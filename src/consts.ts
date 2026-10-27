@@ -967,10 +967,10 @@ export const EVENTS = {
   OFFERS_SAW_INACTIVE_LEFT_QUEUE_TOAST: 'OFFERS_SAW_INACTIVE_LEFT_QUEUE_TOAST',
 }
 
-export const VERIFICATION_METHOD = {
-  SMS: 'sms',
-  EMAIL: 'email',
-} as const
+export enum VERIFICATION_METHOD {
+  SMS = 'sms',
+  EMAIL = 'email',
+}
 
 export enum POSTHOG_FEATURE_FLAGS {
   POLL_FLAGS = 'polling-flags',
