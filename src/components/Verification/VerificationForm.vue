@@ -1,5 +1,9 @@
+<script lang="ts">
+export const RESEND_CODE_COOLDOWN_SECONDS = 30
+</script>
+
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useStore } from 'vuex'
 import Loader from '@/components/Loader.vue'
 import FormInput from '@/components/FormInput.vue'
@@ -46,11 +50,24 @@ const canContinue = ref(true)
 const isSubmitting = ref(false)
 const loadingMessage = ref('')
 const error = ref('')
+const resendCooldownSecondsRemaining = ref(0)
+let resendCooldownInterval: ReturnType<typeof setInterval> | undefined
 
 const method = computed(() => props.target.verificationMethod)
 const sendTo = computed(() => props.target.sendTo)
 const methodText = computed(() =>
   method.value === VERIFICATION_METHOD.SMS ? 'phone number' : 'email'
+)
+const isResendCooldownActive = computed(
+  () => resendCooldownSecondsRemaining.value > 0
+)
+const isResendDisabled = computed(
+  () => isSubmitting.value || isResendCooldownActive.value
+)
+const resendButtonText = computed(() =>
+  isResendCooldownActive.value
+    ? `Resend code in ${resendCooldownSecondsRemaining.value}s`
+    : 'Resend code'
 )
 const isValidVerificationCode = computed(() =>
   /^\d{6}$/.test(verificationCode.value)
@@ -67,8 +84,12 @@ onMounted(() => {
   sendCode()
 })
 
+onBeforeUnmount(() => {
+  stopResendCooldown()
+})
+
 async function sendCode() {
-  if (isSubmitting.value) return
+  if (isSubmitting.value || isResendCooldownActive.value) return
   error.value = ''
   isSubmitting.value = true
   loadingMessage.value = 'Sending a verification code. Please wait...'
@@ -92,6 +113,7 @@ async function sendCode() {
       emit('send-failed', error.value)
     }
   } finally {
+    startResendCooldown()
     isSubmitting.value = false
     loadingMessage.value = ''
   }
@@ -159,6 +181,27 @@ async function completeVerification() {
   }
 }
 
+function startResendCooldown() {
+  stopResendCooldown()
+  const expiresAt = Date.now() + RESEND_CODE_COOLDOWN_SECONDS * 1000
+  resendCooldownSecondsRemaining.value = RESEND_CODE_COOLDOWN_SECONDS
+  resendCooldownInterval = setInterval(() => {
+    resendCooldownSecondsRemaining.value = Math.max(
+      0,
+      Math.ceil((expiresAt - Date.now()) / 1000)
+    )
+    if (resendCooldownSecondsRemaining.value <= 0) {
+      stopResendCooldown()
+    }
+  }, 1000)
+}
+
+function stopResendCooldown() {
+  clearInterval(resendCooldownInterval)
+  resendCooldownInterval = undefined
+  resendCooldownSecondsRemaining.value = 0
+}
+
 function handleRequestError(err: RequestError) {
   error.value =
     err?.response?.data?.err ??
@@ -202,10 +245,10 @@ function handleRequestError(err: RequestError) {
               type="button"
               id="resend-btn"
               class="uc-link resend-btn"
-              :disabled="isSubmitting"
+              :disabled="isResendDisabled"
               @click.prevent="sendCode"
             >
-              Resend code
+              {{ resendButtonText }}
             </button>
           </p>
         </div>

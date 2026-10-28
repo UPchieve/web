@@ -4,6 +4,7 @@ import { storeOptions } from '@/store'
 import VerificationModal from '@/components/Verification/VerificationModal.vue'
 import AuthService from '@/services/AuthService'
 import { VERIFICATION_METHOD } from '@/consts'
+import { RESEND_CODE_COOLDOWN_SECONDS } from '@/components/Verification/VerificationForm.vue'
 import { vi } from 'vitest'
 
 describe('VerificationModal', () => {
@@ -80,12 +81,18 @@ describe('VerificationModal', () => {
   })
 
   describe('Resend Code', () => {
-    it('Should call the AuthService when the Resend Code button is clicked', async () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('Should call the AuthService when the Resend Code button is clicked after the cooldown', async () => {
+      vi.useFakeTimers()
       AuthService.initiateVerification = vi.fn().mockResolvedValue({})
       const wrapper = getWrapper()
       await flushPromises()
       expect(AuthService.initiateVerification).toHaveBeenCalledTimes(1)
 
+      await vi.advanceTimersByTimeAsync(RESEND_CODE_COOLDOWN_SECONDS * 1000)
       await wrapper.find('#resend-btn').trigger('click')
       await flushPromises()
       expect(AuthService.initiateVerification).toHaveBeenCalledTimes(2)

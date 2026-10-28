@@ -1,12 +1,14 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createStore } from 'vuex'
-import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { storeOptions } from '@/store'
 import AuthService from '@/services/AuthService'
 import AnalyticsService from '@/services/AnalyticsService'
 import LoggerService from '@/services/LoggerService'
 import { EVENTS, VERIFICATION_METHOD, VERIFICATION_TYPE } from '@/consts'
-import VerificationForm from '@/components/Verification/VerificationForm.vue'
+import VerificationForm, {
+  RESEND_CODE_COOLDOWN_SECONDS,
+} from '@/components/Verification/VerificationForm.vue'
 import Loader from '@/components/Loader.vue'
 
 const userFields = { userId: 'user-id', firstName: 'Test' }
@@ -30,11 +32,18 @@ describe('VerificationForm', () => {
     vi.spyOn(LoggerService, 'noticeError').mockImplementation(() => {})
   })
 
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   const submitCode = async (wrapper: VueWrapper, code = '123456') => {
     await wrapper.find('#verification-code-field').setValue(code)
     await wrapper.find('[data-testid="verify-code-btn"]').trigger('click')
     await flushPromises()
   }
+
+  const waitForResendCooldown = () =>
+    vi.advanceTimersByTimeAsync(RESEND_CODE_COOLDOWN_SECONDS * 1000)
 
   const getWrapper = ({
     props = {},
@@ -90,8 +99,10 @@ describe('VerificationForm', () => {
     })
 
     test('should send the code again when resending', async () => {
+      vi.useFakeTimers()
       const wrapper = getWrapper()
       await flushPromises()
+      await waitForResendCooldown()
 
       await wrapper.find('#resend-btn').trigger('click')
       await flushPromises()
@@ -114,8 +125,10 @@ describe('VerificationForm', () => {
     })
 
     test('should keep the code form when a resend fails', async () => {
+      vi.useFakeTimers()
       const wrapper = getWrapper()
       await flushPromises()
+      await waitForResendCooldown()
 
       vi.mocked(AuthService.initiateVerification).mockRejectedValueOnce({
         response: { data: { err: 'Too many requests' } },
@@ -128,7 +141,10 @@ describe('VerificationForm', () => {
       expect(wrapper.find('[data-testid="verify-code-btn"]').exists()).toBe(
         true
       )
-      expect(wrapper.find('#resend-btn').attributes('disabled')).toBeUndefined()
+      expect(wrapper.find('#resend-btn').attributes('disabled')).toBeDefined()
+      expect(wrapper.find('#resend-btn').text()).toBe(
+        `Resend code in ${RESEND_CODE_COOLDOWN_SECONDS}s`
+      )
       expect(wrapper.emitted('send-failed')).toBeUndefined()
       expect(AnalyticsService.captureEvent).not.toHaveBeenCalledWith(
         EVENTS.VERIFICATION_CODE_RESENT,
@@ -137,14 +153,17 @@ describe('VerificationForm', () => {
     })
 
     test('should clear the previous error once a resend succeeds', async () => {
+      vi.useFakeTimers()
       const wrapper = getWrapper()
       await flushPromises()
+      await waitForResendCooldown()
 
       vi.mocked(AuthService.initiateVerification).mockRejectedValueOnce({
         response: { data: { err: 'Too many requests' } },
       })
       await wrapper.find('#resend-btn').trigger('click')
       await flushPromises()
+      await waitForResendCooldown()
       await wrapper.find('#resend-btn').trigger('click')
       await flushPromises()
 
@@ -261,6 +280,40 @@ describe('VerificationForm', () => {
         forSignup: true,
         userId: userFields.userId,
       })
+    })
+  })
+
+  describe('resend code', () => {
+    test('should not allow resending the code until the cooldown has passed', async () => {
+      vi.useFakeTimers()
+      const wrapper = getWrapper({
+        props: {
+          target: {
+            sendTo: 'test@email.com',
+            verificationMethod: VERIFICATION_METHOD.EMAIL,
+          },
+        },
+      })
+      await flushPromises()
+      expect(AuthService.initiateVerification).toHaveBeenCalledTimes(1)
+
+      const resendButton = wrapper.find('#resend-btn')
+      expect(resendButton.attributes('disabled')).toBeDefined()
+      expect(resendButton.text()).toBe(
+        `Resend code in ${RESEND_CODE_COOLDOWN_SECONDS}s`
+      )
+
+      await resendButton.trigger('click')
+      expect(AuthService.initiateVerification).toHaveBeenCalledTimes(1)
+
+      await vi.advanceTimersByTimeAsync(RESEND_CODE_COOLDOWN_SECONDS * 1000)
+      expect(resendButton.attributes('disabled')).toBeUndefined()
+      expect(resendButton.text()).toBe('Resend code')
+
+      await resendButton.trigger('click')
+      await flushPromises()
+      expect(AuthService.initiateVerification).toHaveBeenCalledTimes(2)
+      expect(wrapper.find('#resend-btn').attributes('disabled')).toBeDefined()
     })
   })
 })
