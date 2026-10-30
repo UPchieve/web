@@ -3,7 +3,7 @@ import { useAppModalStore } from '@/stores/app/modal'
 import { VERIFICATION_METHOD } from '@/consts'
 import { computed } from 'vue'
 import { useStore } from 'vuex'
-import VerificationModal from '@/views/VerificationModal.vue'
+import VerificationModal from '@/components/Verification/VerificationModal.vue'
 
 const store = useStore()
 

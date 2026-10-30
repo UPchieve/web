@@ -481,7 +481,7 @@ import {
 } from '@/consts'
 import { getAcademicYear } from '@/utils/academic-year'
 import Loader from '@/components/Loader.vue'
-import VerificationModal from '@/views/VerificationModal.vue'
+import VerificationModal from '@/components/Verification/VerificationModal.vue'
 import FormCheckBox from '@/components/FormCheckBox.vue'
 import RemovePhoneConfirmationModal from '@/views/ProfileView/RemovePhoneConfirmationModal.vue'
 import TutoringLanguagesChecklist from '@/views/TutoringLanguagesChecklist.vue'

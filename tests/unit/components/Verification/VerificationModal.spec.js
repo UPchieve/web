@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createStore } from 'vuex'
 import { storeOptions } from '@/store'
-import VerificationModal from '@/views/VerificationModal.vue'
+import VerificationModal from '@/components/Verification/VerificationModal.vue'
 import AuthService from '@/services/AuthService'
 import { VERIFICATION_METHOD } from '@/consts'
 import { vi } from 'vitest'
