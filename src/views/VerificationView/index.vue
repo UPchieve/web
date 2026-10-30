@@ -1,3 +1,93 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useStore } from 'vuex'
+import { useRouter } from 'vue-router'
+import FormPageTemplate from '@/components/FormPageTemplate.vue'
+import LargeButton from '@/components/LargeButton.vue'
+import RecaptchaCaption from '@/components/recaptcha/RecaptchaCaption.vue'
+import VerificationForm from '@/components/Verification/VerificationForm.vue'
+import VerificationMethodSelector from '@/views/VerificationView/VerificationMethodSelector.vue'
+import AuthService from '@/services/AuthService'
+import AnalyticsService from '@/services/AnalyticsService'
+import { EVENTS, VERIFICATION_METHOD } from '@/consts'
+
+type VerificationInputs = {
+  method: VERIFICATION_METHOD
+  phoneInputInfo: { isValid?: boolean; e164?: string }
+}
+
+const store = useStore()
+const router = useRouter()
+
+const user = computed(() => store.state.user.user)
+
+const verificationInputs = ref<VerificationInputs>({
+  method: VERIFICATION_METHOD.EMAIL,
+  phoneInputInfo: {},
+})
+const target = ref<{
+  sendTo: string
+  verificationMethod: VERIFICATION_METHOD
+} | null>(null)
+const sendError = ref('')
+
+const isSms = computed(
+  () => verificationInputs.value.method === VERIFICATION_METHOD.SMS
+)
+const isSendCodeDisabled = computed(
+  () =>
+    isSms.value &&
+    !user.value.phone &&
+    !verificationInputs.value.phoneInputInfo.isValid
+)
+
+onMounted(() => {
+  store.dispatch('app/hideNavigation')
+})
+
+function chooseMethod() {
+  sendError.value = ''
+  target.value = {
+    sendTo: isSms.value
+      ? user.value.phone || verificationInputs.value.phoneInputInfo.e164
+      : user.value.email,
+    verificationMethod: verificationInputs.value.method,
+  }
+}
+
+function onSendFailed(error: string) {
+  sendError.value = error
+  target.value = null
+}
+
+async function onVerified({
+  method,
+  sendTo,
+}: {
+  method: VERIFICATION_METHOD
+  sendTo: string
+}) {
+  AnalyticsService.captureEvent(EVENTS.ACCOUNT_VERIFIED, {
+    verificationMethod: method,
+  })
+  const userUpdates =
+    method === VERIFICATION_METHOD.SMS
+      ? { verified: true, phoneVerified: true, phone: sendTo }
+      : { verified: true, emailVerified: true }
+  if (!store.getters['user/isStudentVolunteer']) {
+    await store.dispatch('user/firstDashboardVisit', true)
+  }
+
+  await store.dispatch('user/addToUser', userUpdates)
+
+  await router.push(store.getters['user/isAutoFlowUser'] ? '/welcome' : '/')
+}
+
+function logout() {
+  AuthService.logout({ router, store })
+}
+</script>
+
 <template>
   <form-page-template>
     <div class="uc-form">
@@ -57,105 +147,6 @@
     </div>
   </form-page-template>
 </template>
-
-<script>
-import { mapGetters, mapState } from 'vuex'
-import FormPageTemplate from '@/components/FormPageTemplate.vue'
-import RecaptchaCaption from '@/components/recaptcha/RecaptchaCaption.vue'
-import AuthService from '@/services/AuthService'
-import AnalyticsService from '@/services/AnalyticsService'
-import { EVENTS, VERIFICATION_METHOD } from '@/consts'
-import VerificationForm from '@/components/Verification/VerificationForm.vue'
-import VerificationMethodSelector from '@/views/VerificationView/VerificationMethodSelector.vue'
-import LargeButton from '@/components/LargeButton.vue'
-
-export default {
-  name: 'VerificationView',
-  components: {
-    FormPageTemplate,
-    RecaptchaCaption,
-    VerificationForm,
-    VerificationMethodSelector,
-    LargeButton,
-  },
-  data() {
-    return {
-      verificationInputs: {
-        method: VERIFICATION_METHOD.EMAIL,
-        phoneInputInfo: {},
-      },
-      target: null,
-      sendError: '',
-    }
-  },
-  mounted() {
-    this.$store.dispatch('app/hideNavigation')
-  },
-  computed: {
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
-    ...mapGetters({
-      isAutoFlowUser: 'user/isAutoFlowUser',
-      isStudentVolunteer: 'user/isStudentVolunteer',
-    }),
-    isSms() {
-      return this.verificationInputs.method === VERIFICATION_METHOD.SMS
-    },
-    isSendCodeDisabled() {
-      return (
-        this.isSms &&
-        !this.user.phone &&
-        !this.verificationInputs.phoneInputInfo.isValid
-      )
-    },
-  },
-  methods: {
-    chooseMethod() {
-      this.sendError = ''
-      this.target = {
-        sendTo: this.isSms
-          ? this.user.phone || this.verificationInputs.phoneInputInfo.e164
-          : this.user.email,
-        verificationMethod: this.verificationInputs.method,
-      }
-    },
-    onSendFailed(error) {
-      this.sendError = error
-      this.target = null
-    },
-    async onVerified({ method, sendTo }) {
-      AnalyticsService.captureEvent(EVENTS.ACCOUNT_VERIFIED, {
-        verificationMethod: method,
-      })
-      const userUpdates = { verified: true }
-      if (method === VERIFICATION_METHOD.SMS) {
-        userUpdates.phoneVerified = true
-        userUpdates.phone = sendTo
-      } else {
-        userUpdates.emailVerified = true
-      }
-      if (!this.isStudentVolunteer) {
-        await this.$store.dispatch('user/firstDashboardVisit', true)
-      }
-
-      await this.$store.dispatch('user/addToUser', userUpdates)
-
-      if (this.isAutoFlowUser) {
-        await this.$router.push('/welcome')
-      } else {
-        await this.$router.push('/')
-      }
-    },
-    logout() {
-      AuthService.logout({
-        router: this.$router,
-        store: this.$store,
-      })
-    },
-  },
-}
-</script>
 
 <style lang="scss" scoped>
 .verification-view__step {
