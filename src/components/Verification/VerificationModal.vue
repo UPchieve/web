@@ -1,3 +1,58 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useStore } from 'vuex'
+import Modal from '@/components/Modal.vue'
+import VerificationForm from '@/components/Verification/VerificationForm.vue'
+import AnalyticsService from '@/services/AnalyticsService'
+import { VERIFICATION_METHOD, EVENTS } from '@/consts'
+
+const props = defineProps<{
+  phoneOrEmailToVerify: string
+  verificationMethod: VERIFICATION_METHOD
+  closeModal: (isSuccess: boolean) => void
+}>()
+
+const store = useStore()
+const user = computed(() => store.state.user.user)
+
+const verificationComplete = ref(false)
+
+const isSms = computed(
+  () => props.verificationMethod === VERIFICATION_METHOD.SMS
+)
+const verificationMethodText = computed(() =>
+  isSms.value ? 'phone number' : 'email'
+)
+const verificationTarget = computed(() => ({
+  sendTo: props.phoneOrEmailToVerify,
+  verificationMethod: props.verificationMethod,
+}))
+const isNewPhoneOrEmail = computed(() => {
+  const current = isSms.value ? user.value.phone : user.value.email
+  return props.phoneOrEmailToVerify !== current
+})
+
+onMounted(() => {
+  AnalyticsService.captureEvent(EVENTS.VERIFICATION_MODAL_OPENED, {
+    verificationMethod: props.verificationMethod,
+    userId: user.value.id,
+  })
+})
+
+async function onVerified({ sendTo }: { sendTo: string }) {
+  if (isNewPhoneOrEmail.value) {
+    AnalyticsService.captureEvent(
+      isSms.value ? EVENTS.PHONE_NUMBER_UPDATED : EVENTS.EMAIL_UPDATED
+    )
+  }
+  const updates = isSms.value
+    ? { phoneVerified: true, phone: sendTo }
+    : { emailVerified: true, email: sendTo }
+  await store.dispatch('user/addToUser', updates)
+  verificationComplete.value = true
+}
+</script>
+
 <template>
   <Modal :closeModal="() => closeModal(verificationComplete)">
     <div v-if="!verificationComplete" data-testid="verification-body">
@@ -39,81 +94,6 @@
     </div>
   </Modal>
 </template>
-<script>
-import Modal from '@/components/Modal.vue'
-import { VERIFICATION_METHOD, EVENTS } from '@/consts'
-import { mapState } from 'vuex'
-import AnalyticsService from '@/services/AnalyticsService'
-import VerificationForm from '@/components/Verification/VerificationForm.vue'
-
-export default {
-  name: 'verification-modal',
-  components: {
-    Modal,
-    VerificationForm,
-  },
-  props: {
-    phoneOrEmailToVerify: {
-      type: String,
-      required: true,
-    },
-    verificationMethod: {
-      type: String,
-      required: true,
-    },
-    closeModal: {
-      type: Function,
-      required: true,
-    },
-  },
-  data() {
-    return {
-      verificationComplete: false,
-    }
-  },
-  mounted() {
-    AnalyticsService.captureEvent(EVENTS.VERIFICATION_MODAL_OPENED, {
-      verificationMethod: this.verificationMethod,
-      userId: this.user.id,
-    })
-  },
-  computed: {
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
-    isSms() {
-      return this.verificationMethod === VERIFICATION_METHOD.SMS
-    },
-    verificationMethodText() {
-      return this.isSms ? 'phone number' : 'email'
-    },
-    verificationTarget() {
-      return {
-        sendTo: this.phoneOrEmailToVerify,
-        verificationMethod: this.verificationMethod,
-      }
-    },
-    isNewPhoneOrEmail() {
-      const current = this.isSms ? this.user.phone : this.user.email
-      return this.phoneOrEmailToVerify !== current
-    },
-  },
-  methods: {
-    async onVerified({ sendTo }) {
-      if (this.isNewPhoneOrEmail) {
-        AnalyticsService.captureEvent(
-          this.isSms ? EVENTS.PHONE_NUMBER_UPDATED : EVENTS.EMAIL_UPDATED
-        )
-      }
-      const updates = this.isSms
-        ? { phoneVerified: true, phone: sendTo }
-        : { emailVerified: true, email: sendTo }
-      await this.$store.dispatch('user/addToUser', updates)
-      this.verificationComplete = true
-    },
-  },
-}
-</script>
 
 <style lang="scss" scoped>
 :deep(.uc-form-element) {
