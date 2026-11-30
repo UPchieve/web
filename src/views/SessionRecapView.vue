@@ -212,7 +212,7 @@
                 v-show="!isConnectedToWhiteboard && !loadingWhiteboardError"
               />
             </transition>
-            <div id="zwibbler-container"></div>
+            <div id="zwibbler-container" ref="zwibblerContainer"></div>
           </div>
         </div>
       </div>
@@ -285,6 +285,7 @@ import { dayjs } from '@/utils/time-utils'
 import Quill from 'quill'
 import { mapGetters, mapState } from 'vuex'
 import config from '@/config'
+import { loadZwibblerScript } from '@/utils/third-party-loader'
 import { socket } from '@/socket'
 import { markRaw } from 'vue'
 
@@ -440,6 +441,13 @@ export default {
       }
 
       if (this.session.hasWhiteboardDoc) {
+        try {
+          await loadZwibblerScript()
+        } catch {
+          this.failedLoadingWhiteboard()
+          return
+        }
+        if (!this.$refs.zwibblerContainer) return
         this.zwibblerCtx = markRaw(
           window.Zwibbler.create('zwibbler-container', {
             showToolbar: false,

@@ -1,7 +1,7 @@
 import config from '@/config'
 
 const load = () => {
-  appendScript(config.zwibblerUrl)
+  loadZwibblerScript().catch(() => {})
   configureRecaptcha()
   configureMathJax()
   configureGTM()
@@ -15,6 +15,25 @@ export function loadThirdPartyScripts() {
       setTimeout(load, 10)
     }
   })
+}
+
+let zwibblerScriptPromise: Promise<void> | null = null
+
+export function loadZwibblerScript(): Promise<void> {
+  if (!zwibblerScriptPromise) {
+    zwibblerScriptPromise = new Promise<void>((resolve, reject) => {
+      const fail = () => {
+        zwibblerScriptPromise = null
+        reject(new Error('Failed to load the Zwibbler script'))
+      }
+      const script = appendScript(config.zwibblerUrl)
+      script.addEventListener('load', () =>
+        window.Zwibbler ? resolve() : fail()
+      )
+      script.addEventListener('error', fail)
+    })
+  }
+  return zwibblerScriptPromise
 }
 
 function whenDocumentReady(callback: () => void) {
@@ -40,6 +59,7 @@ function appendScript(
   }
   script.defer = true
   document.head.appendChild(script)
+  return script
 }
 
 function configureRecaptcha() {

@@ -8,4 +8,5 @@ declare interface Window {
     ) => Promise<void>
   }
   newrelic: any
+  Zwibbler?: any
 }

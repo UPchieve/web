@@ -4,18 +4,21 @@
       <div
         v-if="!loadingText && !isConnected && !isSessionOver"
         class="whiteboard-warning whiteboard-warning--failure"
+        data-testid="whiteboard-connection-failed"
       >
         Failed to connect to the whiteboard. Please refresh your page.
       </div>
       <loading-message
         :message="loadingText"
         class="whiteboard-warning whiteboard-warning--connection"
+        data-testid="whiteboard-connecting"
         v-else-if="loadingText"
       />
     </transition>
     <div
       id="zwib-div"
       ref="zwibDiv"
+      data-testid="whiteboard-board"
       :class="{ 'whiteboard-open': isWhiteboardOpen }"
     ></div>
     <div id="partner-cursor" ref="partnerCursor"></div>
@@ -421,6 +424,7 @@ import TextIcon from '@/assets/whiteboard_icons/text_tool.svg'
 import SmallTextIcon from '@/assets/whiteboard_icons/small_text_tool.svg'
 import LoadingMessage from '@/components/LoadingMessage.vue'
 import config from '@/config'
+import { loadZwibblerScript } from '@/utils/third-party-loader'
 import LoggerService from '@/services/LoggerService'
 import { EVENTS } from '@/consts'
 import AnalyticsService from '@/services/AnalyticsService'
@@ -1279,6 +1283,18 @@ export default {
     },
 
     async loadZwibbler() {
+      try {
+        await loadZwibblerScript()
+      } catch (err) {
+        this.isConnected = false
+        this.loadingText = null
+        LoggerService.noticeError(err, {
+          sessionId: this.sessionId,
+          isZwibserveSession: this.isZwibserveSession,
+        })
+        return
+      }
+      if (!this.$refs.zwibDiv) return
       const collabRoot = this.isZwibserveSession
         ? config.zwibblerCollabServerRoot
         : config.websocketRoot
@@ -1588,15 +1604,15 @@ export default {
     },
   },
   async beforeUnmount() {
-    await this.$store.dispatch('socket/resetPartnerImageUploadStatus')
     this.removeListeners()
     this.clearHeartBeat()
     this.whiteboardToken?.dispose()
     // Zwibbler cleanup.
-    this.zwibblerCtx.leaveSharedSession()
-    this.zwibblerCtx.destroy()
+    this.zwibblerCtx?.leaveSharedSession()
+    this.zwibblerCtx?.destroy()
     this.zwibblerCtx = null
     useSessionStore().setZwibbler(null)
+    await this.$store.dispatch('socket/resetPartnerImageUploadStatus')
   },
   watch: {
     partnerImageUploadStatus(newValue, oldValue) {
@@ -1639,6 +1655,7 @@ export default {
 
       Then when the resizing ends, we restore the previous selection
     */
+      if (!this.zwibblerCtx) return
       if (current) {
         this.previouslySelectedTool = this.selectedTool
         this.zwibblerCtx.useCustomTool(new WhiteboardNullTool())

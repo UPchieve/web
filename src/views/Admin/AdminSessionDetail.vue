@@ -164,7 +164,7 @@
       <p v-if="loadingWhiteboardError" class="error">
         {{ loadingWhiteboardError }}
       </p>
-      <div id="zwibbler-container"></div>
+      <div id="zwibbler-container" ref="zwibblerContainer"></div>
     </div>
   </div>
 </template>
@@ -180,6 +180,7 @@ import Quill from 'quill'
 import SessionFlags from '@/components/Admin/SessionFlags.vue'
 import Separator from '@/components/Separator.vue'
 import config from '@/config'
+import { loadZwibblerScript } from '@/utils/third-party-loader'
 import { SESSION_TOOL_TYPES } from '@/consts'
 import { markRaw } from 'vue'
 
@@ -302,6 +303,13 @@ export default {
       }
 
       if (this.isWhiteboardSession) {
+        try {
+          await loadZwibblerScript()
+        } catch {
+          this.loadingWhiteboardError = 'Failed to load the whiteboard.'
+          return
+        }
+        if (!this.$refs.zwibblerContainer) return
         this.zwibblerCtx = markRaw(
           window.Zwibbler.create('zwibbler-container', {
             showToolbar: false,
