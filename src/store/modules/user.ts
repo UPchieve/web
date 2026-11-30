@@ -1,6 +1,6 @@
 import type { ActionContext } from 'vuex'
 import Case from 'case'
-import { some } from 'lodash-es'
+import { isEmpty, some } from 'lodash-es'
 import StudentIcon from '@/assets/user_avatars/student-icon.svg'
 import TeacherIcon from '@/assets/user_avatars/teacher-icon.svg'
 import VolunteerIcon from '@/assets/user_avatars/volunteer-icon.svg'
@@ -313,15 +313,15 @@ export default {
           commit('updateUser', user)
         })
         .catch((err) => {
-          // erase the user only if not authenticated
+          LoggerService.noticeError(err)
+          // Erase the user only if not authenticated. On any other failure keep
+          // the user we already have: an empty user reads as logged out and
+          // unverified everywhere in the app.
           if (err?.response?.status === 401) {
             commit('setUser', {})
           }
+          throw err
         })
-    },
-
-    clearUser: ({ commit }: UserActionContext) => {
-      commit('setUser', {})
     },
 
     fetchSession: ({ state, commit, getters }: UserActionContext) => {
@@ -687,18 +687,20 @@ export default {
       return path
     },
 
-    sessionPartner: (state: UserStoreState, getters: UserStoreGetterValues) => {
-      if (
-        typeof state.session.volunteer !== 'object' ||
-        typeof state.session.student !== 'object'
-      ) {
-        return {}
+    sessionPartner: (state: UserStoreState) => {
+      const session = state.session
+      if (!session || isEmpty(session)) {
+        return null
       }
 
-      if (getters.isVolunteer) {
-        return state.session.student
+      const userId = state.user.id
+      const isSessionStudent =
+        (session.studentId || session.student.id) === userId
+      if (isSessionStudent) {
+        // partner must be the coach
+        return session.volunteer
       } else {
-        return state.session.volunteer
+        return session.student
       }
     },
 

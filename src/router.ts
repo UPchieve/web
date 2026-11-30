@@ -257,7 +257,8 @@ async function getAuthStatus(
     if (isAuthenticated && !isBlockingRoute) {
       getStatus().then(async (data) => {
         if (data.authenticated) {
-          store.dispatch('user/fetchUser')
+          // fetchUser already handles logging the error
+          store.dispatch('user/fetchUser').catch(() => {})
         } else {
           store.commit('user/setUser', {})
           router.push({

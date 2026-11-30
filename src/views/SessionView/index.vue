@@ -50,7 +50,7 @@
         :isViewingPartnerScreenShare="isViewingPartnerScreenShare"
         :firstName="
           isViewingPartnerScreenShare
-            ? sessionPartner.firstName
+            ? sessionPartner?.firstName
             : user?.firstName
         "
         :meetingActor="meetingActor"
@@ -179,7 +179,7 @@
             :info="partnerSharedInfo"
             viewerRole="student"
             :sessionId="sessionId"
-            :volunteerId="sessionPartner.id"
+            :volunteerId="sessionPartner?.id"
           />
         </div>
         <div
@@ -744,7 +744,7 @@ export default {
       return !this.isPartnerLiveMediaBanned
     },
     partnerMicStatus() {
-      const name = this.sessionPartner.firstname
+      const name = this.sessionPartner?.firstname
       const isMuted = this.snapshot.context.isPartnerMicMuted
       if (this.isPartnerLiveMediaBanned) return `${name}'s mic is censored`
       else if (isMuted) return `${name} has muted their mic`
@@ -823,7 +823,7 @@ export default {
         this.$store.dispatch('liveMedia/audio/setDisplayCallStatus', {
           type: 'partner-speaking',
           icon: markRaw(SpeakerFilledIcon),
-          main: `${this.sessionPartner.firstName} is speaking`,
+          main: `${this.sessionPartner?.firstName ?? 'Partner'} is speaking`,
           secondary: `Click the speaker icon to listen`,
           fadeOutAfterMs: 6000,
         })

@@ -16,7 +16,7 @@ const sessionPartner = computed(() => store.getters['user/sessionPartner'])
   <div class="name-container">
     <div>
       <div class="name">
-        {{ sessionPartner.firstname }}
+        {{ sessionPartner?.firstname ?? 'Partner' }}
         <StarIcon class="star-icon" v-if="props.isFavoriteVolunteer" />
       </div>
       <div class="status">

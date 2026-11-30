@@ -773,12 +773,6 @@ export default {
       this._errorHandler
     )
   },
-  userGlobal() {
-    return httpGetDeprecated(`${API_ROOT}/user`).then(
-      this._successHandler,
-      this._errorHandler
-    )
-  },
   async sendVerification(data: {
     sendTo: string
     verificationMethod: VerificationMethod

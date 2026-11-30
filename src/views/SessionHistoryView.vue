@@ -379,7 +379,7 @@ export default {
     },
     title() {
       return this.isFilteredFromSession
-        ? `Session History with ${this.sessionPartner.firstname}`
+        ? `Session History with ${this.sessionPartner?.firstname}`
         : `Session History`
     },
     firstNames() {

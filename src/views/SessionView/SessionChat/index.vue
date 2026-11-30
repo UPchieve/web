@@ -130,7 +130,7 @@
           <div class="avatar-container">
             <component
               class="avatar"
-              :is="avatar({ user: sessionPartner.id })"
+              :is="avatar({ user: sessionPartner?.id })"
             />
           </div>
           <transcribed-message

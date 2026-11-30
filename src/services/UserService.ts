@@ -15,7 +15,7 @@ export default {
       })
       .catch((err) => {
         LoggerService.noticeError(err, "Couldn't retrieve user")
-        return {}
+        throw err
       })
   },
   async setProfile(data, store) {

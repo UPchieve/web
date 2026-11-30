@@ -16,7 +16,9 @@
             message="Contacting coaches"
           />
           <div v-else-if="isSessionInProgress" class="volunteer-info">
-            <span class="volunteer-name">{{ sessionPartner.firstname }}</span>
+            <span class="volunteer-name">{{
+              sessionPartner?.firstname ?? 'Partner'
+            }}</span>
             <div class="partner-status">
               <activity-dot
                 :class="{
@@ -192,7 +194,7 @@ export default {
           console.log('Unable to play audio', error)
         }
         sendWebNotification('We found a coach!', {
-          body: `Start chatting with ${this.sessionPartner.firstname} now.`,
+          body: `Start chatting with ${this.sessionPartner?.firstname ?? 'the coach'} now.`,
         })
       }
     },

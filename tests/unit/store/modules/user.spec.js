@@ -509,6 +509,50 @@ describe('User store module', () => {
     })
   })
 
+  describe('fetchUser', () => {
+    beforeEach(() => {
+      vi.spyOn(LoggerService, 'noticeError').mockImplementation(() => {})
+    })
+
+    it('replaces the user with the fetched one', async () => {
+      vi.spyOn(NetworkService, 'user').mockResolvedValue({
+        data: { user: { ...baseUser, firstname: 'Fetched' } },
+      })
+      const store = getStore()
+
+      await store.dispatch('user/fetchUser')
+
+      expect(store.state.user.user.firstname).toBe('Fetched')
+    })
+
+    it('clears the user and rethrows on a 401', async () => {
+      const err = { response: { status: 401 } }
+      vi.spyOn(NetworkService, 'user').mockRejectedValue(err)
+      const store = getStore()
+
+      await expect(store.dispatch('user/fetchUser')).rejects.toBe(err)
+
+      expect(store.state.user.user).toEqual({})
+    })
+
+    it.each([
+      ['a 400', { response: { status: 400 } }],
+      ['a 403', { response: { status: 403 } }],
+      ['a 500', { response: { status: 500 } }],
+      ['a network error with no response', new Error('Network Error')],
+    ])('keeps the current user and rethrows on %s', async (_label, err) => {
+      vi.spyOn(NetworkService, 'user').mockRejectedValue(err)
+      const store = getStore()
+
+      await expect(store.dispatch('user/fetchUser')).rejects.toBe(err)
+
+      expect(store.state.user.user).toEqual(
+        expect.objectContaining({ id: baseUser.id })
+      )
+      expect(store.getters['user/isAuthenticated']).toBe(true)
+    })
+  })
+
   describe('fetchSession', () => {
     it.each([
       [
