@@ -1377,7 +1377,8 @@ export default {
   getVolunteerFacingStats() {
     return httpGet<{
       ongoingSessions: number
-      studentsOnline: number
+      studentsOnline?: number // Remove after merge and make the below non-optional
+      studentsServedThisYear?: number
     }>(`${API_ROOT}/stats/volunteer`)
   },
   joinVolunteerQueue() {

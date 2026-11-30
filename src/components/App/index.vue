@@ -355,6 +355,7 @@ export default {
 
         if (this.isVolunteer) {
           useSessionOfferStore().loadQueueStatus()
+          this.$store.dispatch('volunteer/startPollingStats')
         }
 
         this.$store.dispatch('user/getProgressReportOverviewSubjectStats')
@@ -379,6 +380,8 @@ export default {
         }
 
         this.$store.dispatch('user/fetchUnreadDMs')
+      } else if (!currentUserValue.id && previousUserValue.id) {
+        this.$store.dispatch('volunteer/stopPollingStats')
       } else if (currentUserValue.id) {
         const userProps = this.getUserPropsForAnalytics()
         AnalyticsService.updateUser(userProps)

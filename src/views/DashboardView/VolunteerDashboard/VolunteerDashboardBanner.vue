@@ -1,41 +1,28 @@
 <script lang="ts" setup>
 import Wave from '@/assets/volunteer_dashboard_banner/banner_wave.svg'
 import Dust from '@/assets/volunteer_dashboard_banner/dust.svg'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
-import Spinner from '@/components/Spinner.vue'
-import NetworkService from '@/services/NetworkService'
-import LoggerService from '@/services/LoggerService'
-import { secondsInMs } from '@/utils/time-utils'
+import { computed } from 'vue'
+import { useStore } from 'vuex'
+import type NetworkService from '@/services/NetworkService'
 
-const POLL_INTERVAL_MS = secondsInMs(10)
-
-const stats = ref<Awaited<
+type VolunteerFacingStats = Awaited<
   ReturnType<typeof NetworkService.getVolunteerFacingStats>
-> | null>(null)
-let pollIntervalId: ReturnType<typeof setInterval> | undefined
+>
 
-async function fetchStats() {
-  try {
-    stats.value = await NetworkService.getVolunteerFacingStats()
-  } catch (error) {
-    LoggerService.noticeError(error)
-  }
-}
-
-onMounted(() => {
-  fetchStats()
-  pollIntervalId = setInterval(fetchStats, POLL_INTERVAL_MS)
-})
-
-onUnmounted(() => {
-  clearInterval(pollIntervalId)
-})
+const store = useStore()
+const stats = computed<VolunteerFacingStats | null>(
+  () => store.state.volunteer.stats
+)
 
 const displayStats = computed(() => {
+  const currentYear = new Date().getUTCFullYear()
   return [
-    { label: 'students online', value: stats.value?.studentsOnline },
+    {
+      label: `students served in ${currentYear}`,
+      value: stats.value?.studentsServedThisYear,
+    },
     { label: 'active sessions', value: stats.value?.ongoingSessions },
-  ]
+  ].filter((stat: { label: string; value: any }) => stat.value !== undefined)
 })
 </script>
 
@@ -48,14 +35,7 @@ const displayStats = computed(() => {
       <h1 class="title">Every session counts.</h1>
       <ul>
         <li v-for="(stat, index) in displayStats" :key="`stat-${index}`">
-          <Spinner
-            :containerWidth="10"
-            :containerHeight="10"
-            :width="10"
-            :height="10"
-            v-if="stat.value === undefined"
-          />
-          <span v-else class="stat-value">{{ stat.value }}</span>
+          <span class="stat-value">{{ stat.value }}</span>
           {{ stat.label }}
         </li>
       </ul>

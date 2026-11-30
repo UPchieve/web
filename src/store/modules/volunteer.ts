@@ -4,6 +4,11 @@ import Case from 'case'
 import * as AmericaCountsVolunteerService from '@/services/AmericaCountsVolunteerService'
 import * as PresenceService from '@/services/PresenceService'
 import { useNotificationsStore } from '@/stores/notifications'
+import NetworkService from '@/services/NetworkService'
+import LoggerService from '@/services/LoggerService'
+import { secondsInMs } from '@/utils/time-utils'
+
+const STATS_POLL_INTERVAL_MS = secondsInMs(10)
 
 export default {
   namespaced: true,
@@ -12,6 +17,8 @@ export default {
     allOpenSessions: [],
     tickIntervalId: null,
     ticks: 0,
+    stats: null,
+    statsPollIntervalId: null,
   },
   mutations: {
     setNewWaitingStudentAudioElement: (state, element) =>
@@ -22,6 +29,9 @@ export default {
       (state.tickIntervalId = tickIntervalId),
     incTicks: (state) => (state.ticks = state.ticks + 1),
     resetTicks: (state) => (state.ticks = 0),
+    setStats: (state, stats) => (state.stats = stats),
+    setStatsPollIntervalId: (state, statsPollIntervalId) =>
+      (state.statsPollIntervalId = statsPollIntervalId),
     removeSession: (state, sessionId) => {
       state.allOpenSessions = state.allOpenSessions.filter(
         (s) => s.id !== sessionId
@@ -29,6 +39,29 @@ export default {
     },
   },
   actions: {
+    async fetchStats({ commit }) {
+      try {
+        commit('setStats', await NetworkService.getVolunteerFacingStats())
+      } catch (error) {
+        LoggerService.noticeError(error)
+      }
+    },
+
+    startPollingStats({ commit, dispatch, state }) {
+      if (state.statsPollIntervalId) return
+      dispatch('fetchStats')
+      commit(
+        'setStatsPollIntervalId',
+        setInterval(() => dispatch('fetchStats'), STATS_POLL_INTERVAL_MS)
+      )
+    },
+
+    stopPollingStats({ commit, state }) {
+      clearInterval(state.statsPollIntervalId)
+      commit('setStatsPollIntervalId', null)
+      commit('setStats', null)
+    },
+
     gotoSession({ dispatch }, { context, session }) {
       const { type, subTopic, id } = session
       const path = `/session/${Case.kebab(type)}/${Case.kebab(subTopic)}/${id}`
