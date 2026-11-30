@@ -6,6 +6,11 @@ import QuillCursors from 'quill-cursors'
 import { QuillBinding } from 'y-quill'
 import { applyUpdate, Doc } from 'yjs'
 import { socket } from '@/socket'
+import {
+  decodeUpdate,
+  encodeUpdate,
+  getUpdateServerIsMissing,
+} from '@/quill/sync-doc-editor'
 import { toastController } from '@ionic/vue'
 import { closeCircleOutline } from 'ionicons/icons'
 import LoadingMessage from '@/components/LoadingMessage.vue'
@@ -38,9 +43,6 @@ import NetworkService from '@/services/NetworkService'
 Quill.register('modules/cursors', QuillCursors)
 Quill.register('modules/image', ImageDropPaste)
 
-const encode = (array: Uint8Array): string => array.toString()
-const decode = (str: string): Uint8Array =>
-  Uint8Array.from(str.split(',').map(Number))
 const DEFAULT_IMAGE_QUALITY = 0.8
 
 type Range = {
@@ -215,13 +217,17 @@ function destroyBoundDoc() {
   binding = null
 }
 
+function emitDelta(update: Uint8Array) {
+  socket.emit('transmitQuillDeltaV2', {
+    sessionId: currentSession.value?.id,
+    update: encodeUpdate(update),
+  })
+}
+
 function quillTextChange(update: Uint8Array, origin: unknown, currentDoc: Doc) {
   // Only emit changes that are made in this component
   if ((origin as { doc?: Doc } | undefined)?.doc === currentDoc) {
-    socket.emit('transmitQuillDeltaV2', {
-      sessionId: currentSession.value?.id,
-      update: encode(update),
-    })
+    emitDelta(update)
   }
   text.value = quillEditor?.getText() ?? ''
 }
@@ -359,8 +365,12 @@ function handleQuillState({ updates }: { updates: string[] }) {
   if (!doc || !quillEditor) return
 
   for (const update of updates) {
-    applyUpdate(doc, decode(update))
+    applyUpdate(doc, decodeUpdate(update))
   }
+
+  // Resend anything this client sent that never reached the server, so the
+  // partner's doc and the saved doc aren't stuck at the gap
+  emitDelta(getUpdateServerIsMissing(doc, updates))
 
   if (!uploadingImageTimeout.value) loadingText.value = null
   if (!isSessionEnded.value) quillEditor.enable()
@@ -370,7 +380,7 @@ function handleQuillState({ updates }: { updates: string[] }) {
 
 function handlePartnerQuillDeltaV2({ update }: { update: string }) {
   if (!doc) return
-  applyUpdate(doc, decode(update))
+  applyUpdate(doc, decodeUpdate(update))
 }
 
 function handleQuillPartnerSelection({ range }: { range: Range }) {
