@@ -4,23 +4,20 @@ import { useStore } from 'vuex'
 import { useProductFlagsStore } from '@/stores/product-flags'
 import useVuelidate from '@vuelidate/core'
 import { useRouter } from 'vue-router'
-import { EVENTS, VERIFICATION_TYPE } from '@/consts'
+import { EVENTS, VERIFICATION_METHOD, VERIFICATION_TYPE } from '@/consts'
 import CrossIcon from '@/assets/cross.svg'
 import UpdogStarIcon from '@/assets/updog-star.svg'
 import LargeButton from '@/components/LargeButton.vue'
 import Modal from '@/components/Modal.vue'
 import FormEmail from '@/components/FormEmail.vue'
-import FormInput from '@/components/FormInput.vue'
 import RecaptchaCaption from '@/components/recaptcha/RecaptchaCaption.vue'
-import Loader from '@/components/Loader.vue'
-import { useVerification } from '@/composables/useVerification'
+import VerificationForm from '@/components/Verification/VerificationForm.vue'
 import { useStepper } from '@/composables/useStepper'
 import AnalyticsService from '@/services/AnalyticsService'
 import FeatureFlagService from '@/services/FeatureFlagService'
 import NetworkService from '@/services/NetworkService'
 
 type ModalView = 'intro' | 'email-verify' | ''
-type EmailVerifyModalView = 'proxy' | 'email' | ''
 
 const props = defineProps({
   closeModal: {
@@ -36,28 +33,15 @@ const props = defineProps({
 const store = useStore()
 const $router = useRouter()
 const v$ = useVuelidate()
-const {
-  proxyEmail,
-  email,
-  sendCode,
-  isSendingCodeDisabled,
-  verificationCode,
-  hasResentCode,
-  resendCode,
-  handleCodeConfirmation,
-  isValidVerificationCode,
-  updateVerificationType,
-} = useVerification()
 
 const totalSteps = ref<number>(2)
 const { currentStep, nextStep, goToStep } = useStepper(totalSteps)
 
 const modalView = ref<ModalView>('')
-const emailVerifyModalView = ref<EmailVerifyModalView>('')
 const error = ref('')
 const onMountError = ref('')
-const isSubmitting = ref(false)
-const loadingMessage = ref('')
+const emailToVerify = ref('')
+const verificationType = ref<VERIFICATION_TYPE>()
 
 const user = computed(() => store.state.user.user)
 const productFlagsStore = useProductFlagsStore()
@@ -65,12 +49,17 @@ const productFlags = computed(() => productFlagsStore.flags)
 const mobileMode = computed(() => store.getters['app/mobileMode'])
 const impactStudyCampaign = computed(
   () =>
-    productFlags.value.impactStudyCampaigns[props.impactStudyCampaignId] ??
+    productFlags.value.impactStudyCampaigns?.[props.impactStudyCampaignId] ??
     undefined
 )
 const surveyRewardAmount = computed(() =>
   impactStudyCampaign.value ? impactStudyCampaign.value.rewardAmount : 0
 )
+const verificationTarget = computed(() => ({
+  sendTo: emailToVerify.value,
+  verificationMethod: VERIFICATION_METHOD.EMAIL,
+  verificationType: verificationType.value,
+}))
 const isValidInput = computed(
   () => !v$.value.$error && !v$.value.$silentErrors?.length
 )
@@ -87,55 +76,42 @@ function handleClose() {
   props.closeModal()
 }
 
-async function handleSendCode() {
+function handleSendCode() {
   error.value = ''
-  if (!isValidInput.value || isSubmitting.value) return
+  if (!isValidInput.value) return
 
-  isSubmitting.value = true
-  loadingMessage.value = 'Sending a verification code. Please wait...'
-
-  try {
-    await sendCode()
-    nextStep()
-  } catch (err) {
-    error.value = (err as Error).message
-  } finally {
-    isSubmitting.value = false
-    loadingMessage.value = ''
-  }
+  AnalyticsService.captureEvent(EVENTS.USER_CLICKED_SEND_VERIFICATION_CODE, {
+    verificationMethod: VERIFICATION_METHOD.EMAIL,
+  })
+  // VerificationForm sends the code once it mounts on the next step.
+  nextStep()
 }
 
-async function handleVerificationSubmit() {
-  error.value = ''
-  if (isSubmitting.value) return
-  if (!isValidVerificationCode.value) {
-    error.value = 'Please enter a 6-digit verification code'
-    return
-  }
+function handleSendFailed(sendError: string) {
+  error.value = sendError
+  goToStep(1)
+}
 
-  isSubmitting.value = true
-  loadingMessage.value = 'Checking the verification code. Please wait...'
-
-  try {
-    await handleCodeConfirmation()
-    goToSurveyPage()
-  } catch (err) {
-    error.value = (err as Error).message
-  } finally {
-    isSubmitting.value = false
-    loadingMessage.value = ''
-  }
+async function handleVerified({ sendTo }: { sendTo: string }) {
+  await store.dispatch(
+    'user/addToUser',
+    verificationType.value === VERIFICATION_TYPE.EMAIL_FOR_PROXY_EMAIL
+      ? { proxyEmail: sendTo }
+      : { email: sendTo, emailVerified: true }
+  )
+  await goToSurveyPage()
 }
 
 function handleViewFromIntroView() {
   if (user.value.isSchoolPartner && !user.value.proxyEmail) {
     modalView.value = 'email-verify'
-    emailVerifyModalView.value = 'proxy'
-    updateVerificationType(VERIFICATION_TYPE.EMAIL_FOR_PROXY_EMAIL)
+    verificationType.value = VERIFICATION_TYPE.EMAIL_FOR_PROXY_EMAIL
   } else if (!user.value.email && !user.value.verifiedEmail) {
+    // TODO(if actually still use impact survey): This case would never execute.
+    // All accounts must have an email, so not having an email is never
+    // going to return true.
     modalView.value = 'email-verify'
-    emailVerifyModalView.value = 'email'
-    updateVerificationType(VERIFICATION_TYPE.EMAIL_FOR_EMAIL)
+    verificationType.value = VERIFICATION_TYPE.EMAIL_FOR_EMAIL
   } else goToSurveyPage()
 }
 
@@ -147,13 +123,13 @@ function goToSurveyPage() {
     return
   }
 
-  $router.push(`/surveys/impact-study/${surveyId}`)
+  return $router.push(`/surveys/impact-study/${surveyId}`)
 }
 
 async function handleModalViewCount() {
   const campaignId = props.impactStudyCampaignId
   const campaigns = productFlags.value.impactStudyCampaigns
-  const campaign = campaigns[campaignId]
+  const campaign = campaigns?.[campaignId]
   if (!campaign) return
 
   try {
@@ -212,16 +188,7 @@ watch(modalView, () => {
       {{ onMountError }}
     </p>
 
-    <loader
-      v-if="isSubmitting"
-      :message="loadingMessage"
-      class="impact-study-modal__loader"
-    />
-
-    <section
-      v-else-if="modalView === 'intro'"
-      class="impact-study-verification"
-    >
+    <section v-if="modalView === 'intro'" class="impact-study-verification">
       <div v-if="currentStep === 1" class="impact-study-verification">
         <section>
           <updog-star-icon class="updog" />
@@ -286,14 +253,7 @@ watch(modalView, () => {
 
         <section class="impact-study-modal__section">
           <FormEmail
-            v-if="emailVerifyModalView === 'proxy'"
-            v-model="proxyEmail"
-            :is-required="true"
-            label="Personal email"
-          />
-          <FormEmail
-            v-else
-            v-model="email"
+            v-model="emailToVerify"
             :is-required="true"
             label="Personal email"
           />
@@ -318,7 +278,7 @@ watch(modalView, () => {
             <LargeButton
               class="impact-study-buttons--secondary-button impact-study-buttons--primary"
               @click="handleSendCode"
-              :disabled="isSendingCodeDisabled"
+              :disabled="!isValidInput"
               primary
               :showArrow="false"
             >
@@ -330,65 +290,28 @@ watch(modalView, () => {
       </div>
 
       <div v-else-if="currentStep === 2" class="impact-study-verification">
-        <header>
-          <h1 class="impact-study-modal__title">
-            Enter your verification code
-            <span class="impact-study-verification__send-to">{{
-              proxyEmail
-            }}</span>
-          </h1>
-        </header>
-
-        <section class="impact-study-modal__section">
-          <FormInput
-            name="verification-code"
-            label="You can find your 6-digit code in your email"
-            placeholder="XXXXXX"
-            v-model="verificationCode"
-            maxlength="6"
-            :is-required="false"
-          />
-          <div
-            class="uc-form-subtext impact-study-verification__sub-text"
-            v-if="!hasResentCode"
-          >
-            Did not receive a code?
-            <span
-              :disabled="isSubmitting ? true : null"
-              @click="resendCode"
-              class="uc-link"
+        <VerificationForm
+          class="impact-study-modal__section"
+          :target="verificationTarget"
+          :on-verified="handleVerified"
+          @send-failed="handleSendFailed"
+        >
+          <template #intro>
+            <header>
+              <h1 class="impact-study-modal__title">
+                Enter your verification code
+              </h1>
+            </header>
+          </template>
+          <template #secondary-action>
+            <LargeButton
+              class="impact-study-buttons--secondary-button"
+              @click="handleClose"
             >
-              Resend code
-            </span>
-          </div>
-
-          <p v-if="error" class="impact-study-error">
-            {{
-              error || 'We were unable to verify your number. Please try again.'
-            }}
-          </p>
-        </section>
-
-        <div v-if="!mobileMode" class="impact-study-modal__separator" />
-
-        <footer class="impact-study-buttons">
-          <LargeButton
-            v-if="error"
-            class="impact-study-buttons--secondary-button"
-            @click="handleClose"
-          >
-            Close
-          </LargeButton>
-          <LargeButton
-            class="impact-study-buttons--primary impact-study-buttons--verify"
-            @click="handleVerificationSubmit"
-            :disabled="!isValidVerificationCode"
-            :showArrow="false"
-            primary
-          >
-            Start survey
-          </LargeButton>
-        </footer>
+              No, thanks
+            </LargeButton>
+          </template>
+        </VerificationForm>
       </div>
     </section>
   </modal>
@@ -458,12 +381,6 @@ watch(modalView, () => {
         margin-left: auto;
       }
     }
-  }
-}
-
-.impact-study-verification {
-  &__send-to {
-    font-weight: bold;
   }
 }
 

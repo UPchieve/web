@@ -1,57 +1,18 @@
 <template>
-  <Modal :closeModal="completeModal">
-    <Loader v-if="isSubmitting" :message="loadingMessage" overlay />
-    <!-- Step 1 content: Need to complete verification -->
-    <div v-if="!verificationComplete">
-      <div v-show="error" class="alert alert-danger" role="alert">
-        {{ error }}
-      </div>
-      <div v-if="!flowIncompletable" data-testid="verification-body">
-        <p
-          class="uc-form-text"
-          data-testid="phone-or-email-changed-message"
-          v-if="phoneOrEmailToVerify !== phoneOrEmail"
-        >
-          Before we can save your new {{ verificationMethodText }}, we need to
-          verify it.
-        </p>
-        <p class="uc-form-text">
-          We just sent a verification code to
-          <span class="verification-destination ph-mask">{{
-            phoneOrEmailToVerify
-          }}</span
-          >.
-        </p>
-        <FormInput
-          name="verification-code-field"
-          label="Enter your 6-digit verification code"
-          placeholder="XXXXXX"
-          v-model="verificationCode"
-          maxlength="6"
-          :is-required="false"
-        />
-        <p class="uc-form-subtext">
-          Did not receive a code?
-          <span
-            class="uc-link secondary-btn"
-            :disabled="isSubmitting ? true : null"
-            @click.prevent="resendCode"
-            id="resend-btn"
+  <Modal :closeModal="() => closeModal(verificationComplete)">
+    <div v-if="!verificationComplete" data-testid="verification-body">
+      <VerificationForm :target="verificationTarget" :on-verified="onVerified">
+        <template #intro>
+          <p
+            v-if="isNewPhoneOrEmail"
+            class="uc-form-text"
+            data-testid="phone-or-email-changed-message"
           >
-            Resend code
-          </span>
-        </p>
-
-        <div class="buttons-container">
-          <button
-            type="submit"
-            :disabled="!isValidVerificationCode ? true : null"
-            class="uc-form-button"
-            data-testid="verify-code-btn"
-            @click.prevent="confirmVerification"
-          >
-            Verify my {{ verificationMethodText }}
-          </button>
+            Before we can save your new {{ verificationMethodText }}, we need to
+            verify it.
+          </p>
+        </template>
+        <template #secondary-action>
           <button
             class="uc-form-button-secondary"
             id="cancel-btn"
@@ -60,49 +21,36 @@
           >
             Cancel
           </button>
-        </div>
-        <RecaptchaCaption />
-      </div>
-      <button
-        v-if="flowIncompletable"
-        class="uc-form-button-secondary"
-        id="cancel-btn"
-        @click="() => closeModal(verificationComplete)"
-        type="button"
-      >
-        Go Back
-      </button>
+        </template>
+      </VerificationForm>
     </div>
 
-    <!-- Step 2 content: Completed state -->
     <div v-if="verificationComplete">
       <p class="uc-form-text">
         Your {{ verificationMethodText }} has been verified!
       </p>
-      <button class="uc-form-button" @click="completeModal" type="button">
+      <button
+        class="uc-form-button"
+        @click="() => closeModal(verificationComplete)"
+        type="button"
+      >
         Close
       </button>
     </div>
   </Modal>
 </template>
 <script>
-import Loader from '@/components/Loader.vue'
 import Modal from '@/components/Modal.vue'
-import { VERIFICATION_METHOD } from '@/consts'
-import AuthService from '@/services/AuthService'
+import { VERIFICATION_METHOD, EVENTS } from '@/consts'
 import { mapState } from 'vuex'
 import AnalyticsService from '@/services/AnalyticsService'
-import { EVENTS } from '@/consts'
-import RecaptchaCaption from '@/components/recaptcha/RecaptchaCaption.vue'
-import FormInput from '@/components/FormInput.vue'
+import VerificationForm from '@/components/Verification/VerificationForm.vue'
 
 export default {
   name: 'verification-modal',
   components: {
-    RecaptchaCaption,
     Modal,
-    Loader,
-    FormInput,
+    VerificationForm,
   },
   props: {
     phoneOrEmailToVerify: {
@@ -120,160 +68,59 @@ export default {
   },
   data() {
     return {
-      verificationCode: '',
-      isSubmitting: false,
-      error: '',
-      loadingMessage: '',
-      loadingMessageCodeSent: 'Sending a verification code. Please wait...',
-      loadingMessageCodeVerifying: 'Verifying your code. Please wait...',
-      phoneOrEmail: '',
       verificationComplete: false,
-      defaultErrorMessage: 'Something went wrong',
-      flowIncompletable: false,
-      verificationMethodText:
-        this.verificationMethod === VERIFICATION_METHOD.SMS
-          ? 'phone number'
-          : 'email',
     }
   },
   mounted() {
-    this.initiateVerification()
     AnalyticsService.captureEvent(EVENTS.VERIFICATION_MODAL_OPENED, {
       verificationMethod: this.verificationMethod,
       userId: this.user.id,
     })
   },
-  created() {
-    this.phoneOrEmail =
-      this.verificationMethod === VERIFICATION_METHOD.SMS
-        ? this.user.phone
-        : this.user.email
-  },
   computed: {
-    VERIFICATION_METHOD() {
-      return VERIFICATION_METHOD
-    },
     ...mapState({
       user: (state) => state.user.user,
     }),
-    isValidVerificationCode() {
-      return !(
-        this.verificationCode.length !== 6 ||
-        isNaN(Number(this.verificationCode))
-      )
+    isSms() {
+      return this.verificationMethod === VERIFICATION_METHOD.SMS
+    },
+    verificationMethodText() {
+      return this.isSms ? 'phone number' : 'email'
+    },
+    verificationTarget() {
+      return {
+        sendTo: this.phoneOrEmailToVerify,
+        verificationMethod: this.verificationMethod,
+      }
+    },
+    isNewPhoneOrEmail() {
+      const current = this.isSms ? this.user.phone : this.user.email
+      return this.phoneOrEmailToVerify !== current
     },
   },
   methods: {
-    async initiateVerification() {
-      this.loadingMessage = this.loadingMessageCodeSent
-      this.isSubmitting = true
-      this.error = ''
-
-      try {
-        await AuthService.initiateVerification({
-          sendTo: this.phoneOrEmailToVerify,
-          verificationMethod: this.verificationMethod,
-          firstName: this.user.firstName,
-          userId: this.user.id,
-        })
-      } catch (error) {
-        // 4xx errors: User has done something wrong, which is either to do with the phone number/email
-        // or making too many requests.
-        // 5xx: Something is malfunctioning.
-        // In either case, there is nothing to do but close the modal.
-        this.flowIncompletable = true
-        this.displayError(error)
+    async onVerified({ sendTo }) {
+      if (this.isNewPhoneOrEmail) {
+        AnalyticsService.captureEvent(
+          this.isSms ? EVENTS.PHONE_NUMBER_UPDATED : EVENTS.EMAIL_UPDATED
+        )
       }
-
-      this.isSubmitting = false
-    },
-
-    /**
-     * Calls /verify/confirm and emits events if successful.
-     * @returns {Promise<void>}
-     */
-    async confirmVerification() {
-      this.loadingMessage = this.loadingMessageCodeVerifying
-      this.isSubmitting = true
-      this.error = ''
-      try {
-        const result = await AuthService.confirmVerification({
-          verificationCode: this.verificationCode,
-          sendTo: this.phoneOrEmailToVerify,
-          verificationMethod: this.verificationMethod,
-          forSignup: false,
-          userId: this.user.id,
-        })
-        if (result.data.success) {
-          this.verificationComplete = true
-          if (this.verificationMethod === VERIFICATION_METHOD.SMS) {
-            AnalyticsService.captureEvent(EVENTS.PHONE_NUMBER_VERIFIED)
-            if (this.user.phone !== this.phoneOrEmailToVerify) {
-              AnalyticsService.captureEvent(EVENTS.PHONE_NUMBER_UPDATED)
-            }
-          } else {
-            AnalyticsService.captureEvent(EVENTS.EMAIL_VERIFIED)
-            if (this.user.email !== this.phoneOrEmailToVerify) {
-              AnalyticsService.captureEvent(EVENTS.EMAIL_UPDATED)
-            }
-          }
-          this.error = ''
-        } else {
-          this.error =
-            'Please enter the most recent verification code that was sent to you'
-        }
-      } catch (error) {
-        this.displayError(error)
-      }
-
-      this.isSubmitting = false
-    },
-    async resendCode() {
-      this.initiateVerification()
-    },
-    async completeModal() {
-      this.closeModal(this.verificationComplete)
-      if (!this.verificationComplete) return
-
-      const updates = {}
-      if (this.verificationMethod === VERIFICATION_METHOD.EMAIL) {
-        updates.emailVerified = true
-        updates.email = this.phoneOrEmailToVerify
-      } else if (this.verificationMethod === VERIFICATION_METHOD.SMS) {
-        updates.phoneVerified = true
-        updates.phone = this.phoneOrEmailToVerify
-      }
+      const updates = this.isSms
+        ? { phoneVerified: true, phone: sendTo }
+        : { emailVerified: true, email: sendTo }
       await this.$store.dispatch('user/addToUser', updates)
-    },
-    displayError(error) {
-      this.error = error?.response?.data?.err ?? this.defaultErrorMessage
+      this.verificationComplete = true
     },
   },
 }
 </script>
 
 <style lang="scss" scoped>
-.verification-destination {
-  font-weight: bold;
-}
-
-.secondary-btn {
-  &:hover {
-    cursor: pointer;
-  }
-}
-
-.uc-form-element {
+:deep(.uc-form-element) {
   text-align: initial;
 }
 
 .uc-form-button-secondary {
   width: 100%;
-}
-
-.buttons-container {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 </style>

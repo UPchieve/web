@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createStore } from 'vuex'
 import { storeOptions } from '@/store'
 import VerificationModal from '@/views/VerificationModal.vue'
@@ -38,7 +38,9 @@ describe('VerificationModal', () => {
 
   describe('Verify Phone Number', () => {
     it('Should disable this button while the textbox has an invalid code input', async () => {
+      AuthService.initiateVerification = vi.fn().mockResolvedValue({})
       const wrapper = getWrapper()
+      await flushPromises()
       const verifyButton = wrapper.find('[data-testid="verify-code-btn"]')
       const codeInput = wrapper.find('#verification-code-field')
 
@@ -57,7 +59,9 @@ describe('VerificationModal', () => {
     })
 
     it('Should call the AuthService when the verify phone number button is clicked', async () => {
+      AuthService.initiateVerification = vi.fn().mockResolvedValue({})
       const wrapper = getWrapper()
+      await flushPromises()
       const verifyButton = wrapper.find('[data-testid="verify-code-btn"]')
       expect(verifyButton.isVisible()).toBeTruthy()
 
@@ -77,14 +81,35 @@ describe('VerificationModal', () => {
 
   describe('Resend Code', () => {
     it('Should call the AuthService when the Resend Code button is clicked', async () => {
-      AuthService.initiateVerification = vi.fn()
+      AuthService.initiateVerification = vi.fn().mockResolvedValue({})
       const wrapper = getWrapper()
-      const resendBtn = wrapper.find('#resend-btn')
+      await flushPromises()
+      expect(AuthService.initiateVerification).toHaveBeenCalledTimes(1)
 
-      // Click it
-      resendBtn.trigger('click')
-      await wrapper.vm.$nextTick()
-      expect(AuthService.initiateVerification).toHaveBeenCalled()
+      await wrapper.find('#resend-btn').trigger('click')
+      await flushPromises()
+      expect(AuthService.initiateVerification).toHaveBeenCalledTimes(2)
+    })
+  })
+
+  describe('Verified', () => {
+    it('should update the user once the code is confirmed', async () => {
+      AuthService.initiateVerification = vi.fn().mockResolvedValue({})
+      AuthService.confirmVerification = vi
+        .fn()
+        .mockResolvedValue({ data: { success: true } })
+      const wrapper = getWrapper({ phone: DEFAULT_PROPS.phoneOrEmailToVerify })
+      await flushPromises()
+
+      await wrapper.find('#verification-code-field').setValue('123456')
+      await wrapper.find('[data-testid="verify-code-btn"]').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.vm.$store.state.user.user).toMatchObject({
+        phone: DEFAULT_PROPS.phoneOrEmailToVerify,
+        phoneVerified: true,
+      })
+      expect(wrapper.text()).toContain('Your phone number has been verified!')
     })
   })
 
@@ -124,7 +149,7 @@ describe('VerificationModal', () => {
           phoneOrEmailToVerify: '+18180000001',
         }
       )
-      const numberToVerifyWrapper = wrapper.find('.verification-destination')
+      const numberToVerifyWrapper = wrapper.find('.verification-send-to')
       expect(numberToVerifyWrapper.exists()).toBeTruthy()
       expect(numberToVerifyWrapper.text()).toContain('+18180000001')
 
@@ -146,10 +171,6 @@ describe('VerificationModal', () => {
           phoneOrEmailToVerify: phone,
         }
       )
-      wrapper.setData({
-        phoneOrEmail: phone,
-      })
-      await wrapper.vm.$nextTick()
       expect(
         wrapper.find('[data-testid="phone-or-email-changed-message"]').exists()
       ).toBeFalsy()
@@ -190,7 +211,7 @@ describe('VerificationModal', () => {
         expect(
           wrapper.find('[data-testid="verify-code-btn"]').text()
         ).toContain(renderedText)
-        expect(wrapper.find('.verification-destination').text()).toContain(
+        expect(wrapper.find('.verification-send-to').text()).toContain(
           props.phoneOrEmailToVerify
         )
 

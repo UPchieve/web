@@ -44,7 +44,7 @@ describe('VerificationView', () => {
       expect(
         wrapper.find('[data-testid="verification-method-selector"]').exists()
       ).toBeTruthy()
-      expect(wrapper.find('[data-testid="step-2"]').exists()).toBeFalsy()
+      expect(wrapper.find('#verification-code-field').exists()).toBeFalsy()
     })
   })
 })

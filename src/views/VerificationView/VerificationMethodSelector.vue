@@ -30,17 +30,29 @@
             :value="VERIFICATION_METHOD.SMS"
             v-model="verificationInputs.method"
           />
-          <label for="sms-option">By text message</label>
+          <label for="sms-option">
+            By text message<span v-if="phone">
+              (<span class="ph-mask"
+                ><strong>{{ phone }}</strong></span
+              >)</span
+            >
+          </label>
         </div>
       </div>
     </fieldset>
-    <!--    <legend v-else>Let's verify your phone number</legend>-->
+    <p v-else-if="phone" data-testid="forced-sms-destination">
+      We'll text your verification code to
+      <span class="ph-mask"
+        ><strong>{{ phone }}</strong></span
+      >.
+    </p>
     <div
       id="phone-number-input-container"
       data-testid="phone-number-input-container"
       v-if="
-        verificationInputs.method === VERIFICATION_METHOD.SMS ||
-        isForceSmsVerificationEnabled
+        !phone &&
+        (verificationInputs.method === VERIFICATION_METHOD.SMS ||
+          isForceSmsVerificationEnabled)
       "
     >
       <label for="phone-number-input">Enter your phone number</label>
@@ -49,6 +61,7 @@
         class="ph-mask"
         required="true"
         show-code-on-list
+        :model-value="verificationInputs.phoneInputInfo.e164"
         @update="handlePhoneUpdate"
         :country-code="showNationalPhoneNumbersOnly ? 'US' : null"
         :only-countries="
@@ -73,6 +86,10 @@ export default {
     email: {
       type: String,
       required: true,
+    },
+    phone: {
+      type: String,
+      default: '',
     },
     modelValue: {
       type: Object,
@@ -102,6 +119,14 @@ export default {
         this.$emit('update:modelValue', newVal)
       },
       deep: true,
+    },
+    isForceSmsVerificationEnabled: {
+      handler(isEnabled) {
+        if (isEnabled) {
+          this.verificationInputs.method = VERIFICATION_METHOD.SMS
+        }
+      },
+      immediate: true,
     },
   },
   computed: {
