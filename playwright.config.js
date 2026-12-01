@@ -96,7 +96,8 @@ const localServers = [
 
 const ciServers = [
   {
-    command: `pnpm run build --mode test_e2e &&  pnpm run preview --mode test_e2e --port ${highLinePort} > high-line.log 2>&1`,
+    // The CI job builds dist/ in the background; the fallback covers an older job template that does not.
+    command: `(test -d dist || pnpm run build --mode test_e2e) && pnpm run preview --mode test_e2e --port ${highLinePort} > high-line.log 2>&1`,
     name: 'HIGH-LINE SERVE',
     url: highLineUrl,
     reuseExistingServer: false,

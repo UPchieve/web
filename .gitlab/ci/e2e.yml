@@ -7,16 +7,25 @@
   stage: test
   # The job builds its own bundle, so it has nothing to wait for in the build stage.
   needs: []
-  # Mirrors the global cache in both repos; keep the key and path in step.
+  # Each shard uploads its own HTML report; there is no merged one.
+  parallel: 3
+  # The first entry mirrors the global cache in both repos; keep its key and path in step.
+  # The key is fixed: Go's caches are content-addressed, so a graffiti change still recompiles.
+  # The module cache never trims itself: bump -v1 when graffiti's dependencies have moved on.
   cache:
-    key:
-      files:
-        - pnpm-lock.yaml
-    paths:
-      - .pnpm-store
-    # Only this job caches the other repo's packages (canvas's built binary too),
-    # so consumers set pull-push on main and MR runs skip the upload.
-    policy: $E2E_CACHE_POLICY
+    - key:
+        files:
+          - pnpm-lock.yaml
+      paths:
+        - .pnpm-store
+      # Only this job caches the other repo's packages (canvas's built binary too),
+      # so consumers set pull-push on main and MR runs skip the upload.
+      policy: $E2E_CACHE_POLICY
+    - key: graffiti-go-v1
+      paths:
+        - .go-cache/mod
+        - .go-cache/build
+      policy: $E2E_CACHE_POLICY
   image: mcr.microsoft.com/playwright:v1.59.1-jammy
   services:
     - postgres:15.17
@@ -42,6 +51,11 @@
     - cd $HIGH_LINE_DIR
     - 'echo "High-line commit version: $(git rev-parse HEAD)"'
     - pnpm install --frozen-lockfile
+    # The bundle bakes in VUE_APP_ values at build time, so export the key first.
+    - export VUE_APP_GOOGLE_RECAPTCHA_KEY=$GOOGLE_RECAPTCHA_KEY
+    # Builds while subway and graffiti set up; the script step waits for it.
+    - pnpm run build --mode test_e2e > $CI_PROJECT_DIR/high-line-build.log 2>&1 &
+    - HIGH_LINE_BUILD_PID=$!
     - echo 'Install Chrome to test against the branded browser...'
     - pnpm exec playwright install chrome
     - echo 'Set up subway...'
@@ -66,12 +80,11 @@
     - export SUBWAY_REDIS_HOST=$REDIS_HOST
     - export SUBWAY_REDIS_PORT=$REDIS_PORT
     - export SUBWAY_SERVER_HOST=localhost:8081
-    - export VUE_APP_GOOGLE_RECAPTCHA_KEY=$GOOGLE_RECAPTCHA_KEY
     - export SUBWAY_POSTHOG_LOCAL_FLAGS=zwibserve
     - echo 'Build and start graffiti, the whiteboard server...'
     - curl -fsSL https://go.dev/dl/go1.25.14.linux-amd64.tar.gz | tar -C /usr/local -xz
     - git clone --depth=1 https://gitlab.com/upchieve/graffiti.git /tmp/graffiti
-    - CGO_ENABLED=0 /usr/local/go/bin/go build -C /tmp/graffiti -o /usr/local/bin/graffiti
+    - GOMODCACHE=$CI_PROJECT_DIR/.go-cache/mod GOCACHE=$CI_PROJECT_DIR/.go-cache/build CGO_ENABLED=0 /usr/local/go/bin/go build -C /tmp/graffiti -o /usr/local/bin/graffiti
     # Use the public half of Subway's E2E signing key pair for Graffiti.
     - |
       WHITEBOARD_AUTH_TOKEN_PUBLIC="$(node -e 'const dotenv = require("dotenv"); const result = dotenv.config({ path: ".env.e2e", processEnv: {} }); if (result.error) throw result.error; process.stdout.write(result.parsed.WHITEBOARD_AUTH_TOKEN_PUBLIC || "")')"
@@ -101,7 +114,13 @@
     - cd $HIGH_LINE_DIR
     - echo 'e2e environment ready!'
   script:
-    - pnpm run test:e2e
+    - |
+      if ! wait $HIGH_LINE_BUILD_PID; then
+        echo 'High-line e2e build failed:'
+        tail -n 200 $CI_PROJECT_DIR/high-line-build.log
+        exit 1
+      fi
+    - pnpm exec playwright test --shard=$CI_NODE_INDEX/$CI_NODE_TOTAL
   after_script:
     # Artifact paths are relative to $CI_PROJECT_DIR. When high-line is
     # cloned into a subdirectory (i.e. in subway), copy its outputs up.
@@ -117,5 +136,6 @@
       - subway.log
       - graffiti.log
       - high-line.log
+      - high-line-build.log
       - playwright-report/
     expire_in: 7 days

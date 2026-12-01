@@ -202,7 +202,12 @@ test.describe('Session', async () => {
       .locator('[contenteditable]')
       .pressSequentially(followUp)
     await expect(volunteerPage.locator('.send-button')).toBeEnabled()
+    // The message goes out only after /api/moderate/message answers. The e2e
+    // backend calls OpenAI with a bogus key and waits for the 401, which can
+    // take over 5 s in CI.
+    const moderated = volunteerPage.waitForResponse('**/api/moderate/message')
     await volunteerPage.keyboard.press('Enter')
+    await moderated
     await volunteerSessionView.hasMessage(followUp)
     await expect
       .poll(async () => {
