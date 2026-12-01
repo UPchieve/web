@@ -94,8 +94,12 @@ export type NTHSRenewalResponse = { renewal: NTHSRenewalPublic }
 
 export type NTHSAcceptanceOutcome = 'accepted' | 'has_president'
 
+export type NTHSGroupAction = { actionName: string }
+
 export type NTHSRenewalAcceptResponse = NTHSRenewalResponse & {
   outcome: NTHSAcceptanceOutcome
+  // Optional while frontend and backend releases roll out independently.
+  groupActions?: NTHSGroupAction[]
 }
 
 export type NTHSRenewalCommitmentKey =

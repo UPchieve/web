@@ -14,7 +14,7 @@ import RenewalBanner from '@/components/NTHS/Renewal/RenewalBanner.vue'
 import LoggerService from '@/services/LoggerService'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
-import NetworkService, { getNTHSGroupActions } from '@/services/NetworkService'
+import NetworkService from '@/services/NetworkService'
 import Spinner from '@/components/Spinner.vue'
 import { useChapterContext } from '@/composables/useChapterContext'
 import { provideChapterImpact } from '@/composables/useChapterImpact'
@@ -38,9 +38,6 @@ watch(orientationStarted, async (started, wasStarted) => {
     ?.querySelector<HTMLElement>('#orientation-title, .content h1')
     ?.focus({ preventScroll: true })
 })
-const orientationStatus = ref<'loading' | 'incomplete' | 'complete' | 'error'>(
-  'loading'
-)
 const savingOrientation = ref(false)
 const orientationSaveError = ref(false)
 const {
@@ -49,6 +46,19 @@ const {
   leaveChapter: onLeaveChapter,
 } = useChapterContext()
 const isGroupAdmin = computed(() => nths.hasAdminRole)
+const orientationStatus = computed<
+  'loading' | 'incomplete' | 'complete' | 'error'
+>(() => {
+  const groupId = group.value?.groupInfo?.id
+  const state = groupId ? nths.NTHSGroupActions[groupId] : undefined
+  if (!state || state.status === 'loading') return 'loading'
+  if (state.status === 'error') return 'error'
+  return state.actions.some(
+    (action) => action.actionName === 'ATTENDED ORIENTATION'
+  )
+    ? 'complete'
+    : 'incomplete'
+})
 
 const hidePageContentReason = computed(function ():
   | 'not ready to tutor'
@@ -110,31 +120,27 @@ function goToDashboard() {
 }
 
 async function loadOrientationStatus(groupId: string) {
-  orientationStatus.value = 'loading'
-  orientationStarted.value = false
   try {
-    const result = await getNTHSGroupActions(groupId)
-    if (group.value?.groupInfo?.id !== groupId) return
-    orientationStatus.value = result.groupActions.some(
-      (action) => action.actionName === 'ATTENDED ORIENTATION'
-    )
-      ? 'complete'
-      : 'incomplete'
-    if (orientationStatus.value === 'complete' && store.state.user.user.id) {
+    await nths.fetchNTHSGroupActions(groupId)
+    if (
+      group.value?.groupInfo?.id === groupId &&
+      orientationStatus.value === 'complete' &&
+      store.state.user.user.id
+    ) {
       clearOrientationProgress(groupId, store.state.user.user.id)
     }
   } catch (error) {
-    if (group.value?.groupInfo?.id !== groupId) return
-    LoggerService.noticeError(error, 'Could not load orientation status')
-    orientationStatus.value = 'error'
+    if (group.value?.groupInfo?.id === groupId) {
+      LoggerService.noticeError(error, 'Could not load orientation status')
+    }
   }
 }
 
 watch(
   () => group.value?.groupInfo?.id,
   (groupId) => {
+    orientationStarted.value = false
     if (groupId) void loadOrientationStatus(groupId)
-    else orientationStatus.value = 'loading'
   },
   { immediate: true }
 )
@@ -154,7 +160,7 @@ async function finishOrientation() {
   savingOrientation.value = true
   orientationSaveError.value = false
   try {
-    await NetworkService.createActionForNTHSGroup(
+    const { data } = await NetworkService.createActionForNTHSGroup(
       groupId,
       'ATTENDED ORIENTATION'
     )
@@ -167,7 +173,7 @@ async function finishOrientation() {
     if (store.state.user.user.id) {
       clearOrientationProgress(groupId, store.state.user.user.id)
     }
-    orientationStatus.value = 'complete'
+    nths.addNTHSGroupAction(groupId, data.action)
     orientationStarted.value = false
     await router.replace('/groups/home')
   } catch (error) {

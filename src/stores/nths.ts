@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import store from '@/store'
-import NetworkService from '@/services/NetworkService'
+import NetworkService, { getNTHSGroupActions } from '@/services/NetworkService'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
 import axios from 'axios'
@@ -11,6 +11,7 @@ import { nthsDestination } from '@/views/NTHS/nths-route-helpers'
 import type {
   AffiliationStatus,
   NTHSAcceptanceReason,
+  NTHSGroupAction,
   NTHSRenewalCommitments,
   NTHSRenewalPublic,
 } from '@/services/NTHSGroupService'
@@ -22,6 +23,49 @@ import type {
 
 export const useNthsStore = defineStore('nths', () => {
   const NTHSGroups = ref<any[]>([])
+  const NTHSGroupActions = ref<
+    Record<
+      string,
+      {
+        status: 'loading' | 'loaded' | 'error'
+        actions: NTHSGroupAction[]
+      }
+    >
+  >({})
+  const groupActionVersions: Record<string, number> = {}
+
+  function setNTHSGroupActions(groupId: string, actions: NTHSGroupAction[]) {
+    groupActionVersions[groupId] = (groupActionVersions[groupId] ?? 0) + 1
+    NTHSGroupActions.value[groupId] = { status: 'loaded', actions }
+  }
+
+  async function fetchNTHSGroupActions(groupId: string) {
+    const version = (groupActionVersions[groupId] ?? 0) + 1
+    groupActionVersions[groupId] = version
+    NTHSGroupActions.value[groupId] = {
+      status: 'loading',
+      actions: NTHSGroupActions.value[groupId]?.actions ?? [],
+    }
+    try {
+      const { groupActions } = await getNTHSGroupActions(groupId)
+      if (groupActionVersions[groupId] === version) {
+        NTHSGroupActions.value[groupId] = {
+          status: 'loaded',
+          actions: groupActions,
+        }
+      }
+    } catch (error) {
+      if (groupActionVersions[groupId] === version) {
+        NTHSGroupActions.value[groupId] = { status: 'error', actions: [] }
+      }
+      throw error
+    }
+  }
+
+  function addNTHSGroupAction(groupId: string, action: NTHSGroupAction) {
+    const actions = NTHSGroupActions.value[groupId]?.actions ?? []
+    setNTHSGroupActions(groupId, [...actions, action])
+  }
   const NTHSChecklistData = ref<NTHSChecklistPublic | null>(null)
   const NTHSCandidateApplicationStatus = ref<any>(undefined)
   const approvalExpiresAt = ref<string | null>(null)
@@ -156,12 +200,20 @@ export const useNthsStore = defineStore('nths', () => {
     commitments?: NTHSRenewalCommitments
     reason?: NTHSAcceptanceReason
   }) {
-    const { renewal, outcome } =
+    const { renewal, outcome, groupActions } =
       await NetworkService.acceptNTHSRenewalPresidency(groupId, {
         commitments,
         reason,
       })
     setNTHSGroupRenewal({ groupId, renewal })
+    if (outcome === 'accepted') {
+      const group = NTHSGroups.value.find((g) => g.groupInfo.id === groupId)
+      if (group?.memberInfo) {
+        group.memberInfo.roleName = 'admin'
+        group.memberInfo.title = 'President'
+      }
+    }
+    if (groupActions) setNTHSGroupActions(groupId, groupActions)
     return outcome
   }
   async function fetchNTHSChecklist(groupId: string) {
@@ -239,6 +291,7 @@ export const useNthsStore = defineStore('nths', () => {
 
   return {
     NTHSGroups,
+    NTHSGroupActions,
     NTHSChecklistData,
     NTHSCandidateApplicationStatus,
     approvalExpiresAt,
@@ -246,6 +299,9 @@ export const useNthsStore = defineStore('nths', () => {
     canApplyForNTHSPresident,
     NTHSApplicationIneligibilityReasons,
     setNTHSGroups,
+    setNTHSGroupActions,
+    fetchNTHSGroupActions,
+    addNTHSGroupAction,
     setNTHSGroupName,
     setNTHSGroupSchoolAffiliationStatus,
     setNTHSGroupRenewal,

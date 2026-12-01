@@ -7,6 +7,7 @@ import type { ImpactStudyCampaign } from '@/types'
 import type {
   NTHSAcceptanceReason,
   NTHSActionName,
+  NTHSGroupAction,
   NTHSMemberUpdate,
   NTHSRenewalAcceptResponse,
   NTHSRenewalCommitments,
@@ -437,7 +438,7 @@ export function getNTHSHomeContent(groupId: string) {
 }
 
 export function getNTHSGroupActions(groupId: string) {
-  return httpGet<{ groupActions: { actionName: string }[] }>(
+  return httpGet<{ groupActions: NTHSGroupAction[] }>(
     `${API_ROOT}/nths-groups/${groupId}/actions`
   )
 }
