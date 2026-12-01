@@ -3,6 +3,7 @@ import {
   buildEmptyResponses,
   collectResponses,
   HIGH_SCHOOL_GRADES,
+  NTHS_HEARD_ABOUT_OPTIONS,
   NTHS_APPLICATION_QUESTIONS,
   sanitizeNTHSApplicationDraft,
   type NTHSApplicationDraft,
@@ -114,6 +115,7 @@ describe('sanitizeNTHSApplicationDraft', () => {
         website: '',
       },
       gradeLevel: '10th grade',
+      heardAbout: 'Discord',
       responses: answersFor(NTHS_APPLICATION_QUESTIONS),
       ...overrides,
     }
@@ -121,6 +123,21 @@ describe('sanitizeNTHSApplicationDraft', () => {
 
   it('keeps a well-formed draft', () => {
     expect(sanitizeNTHSApplicationDraft(buildDraft())).toEqual(buildDraft())
+  })
+
+  it.each([
+    [
+      'a listed option',
+      NTHS_HEARD_ABOUT_OPTIONS[1],
+      NTHS_HEARD_ABOUT_OPTIONS[1],
+    ],
+    ['an unlisted value', 'A billboard', ''],
+  ])('keeps heardAbout only when listed: %s', (_name, saved, expected) => {
+    const draft = sanitizeNTHSApplicationDraft(
+      buildDraft({ heardAbout: saved })
+    )
+
+    expect(draft?.heardAbout).toBe(expected)
   })
 
   it('drops answers the current form does not ask', () => {

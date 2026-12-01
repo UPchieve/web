@@ -6,8 +6,12 @@ import { useNthsStore } from '@/stores/nths'
 import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
 import NTHSApplicationFormView from '@/views/NTHS/NTHSApplicationFormView.vue'
+import FormSelect from '@/components/FormInputs/FormSelect.vue'
 import { US_COUNTRY } from '@/consts'
-import { NTHS_APPLICATION_QUESTIONS } from '@/services/NTHSApplicationService'
+import {
+  NTHS_APPLICATION_QUESTIONS,
+  NTHS_HEARD_ABOUT_OPTIONS,
+} from '@/services/NTHSApplicationService'
 import {
   getNTHSApplicationDraft,
   setNTHSApplicationDraft,
@@ -19,12 +23,15 @@ vi.mock('@/services/LoggerService', () => ({
 
 // Mounts the view and fills step two, since submit refuses to run while any
 // required answer is missing.
-async function mountAtQuestions() {
+async function mountAtQuestions(heardAbout?: string) {
   const wrapper = mount(NTHSApplicationFormView, {
     global: { plugins: [store, router] },
   })
   await wrapper.vm.$nextTick()
   const vm = wrapper.vm as any
+  if (heardAbout) {
+    await pickHeardAbout(wrapper, heardAbout)
+  }
   for (const question of NTHS_APPLICATION_QUESTIONS) {
     vm.responses[question.key] =
       question.type === 'longText' || question.type === 'shortText'
@@ -38,6 +45,25 @@ async function mountAtQuestions() {
 }
 
 const USER_ID = 'coach-1'
+
+function heardAboutSelect(wrapper: ReturnType<typeof mount>) {
+  return wrapper
+    .findAllComponents(FormSelect)
+    .find((select) => select.props('name') === 'heard-about')!
+}
+
+async function pickHeardAbout(
+  wrapper: ReturnType<typeof mount>,
+  option: string
+) {
+  heardAboutSelect(wrapper).vm.$emit('update:modelValue', option)
+  await flushPromises()
+}
+
+async function clickButton(vm: any, testId: string) {
+  vm.$el.querySelector(`[data-testid="${testId}"]`).click()
+  await flushPromises()
+}
 
 describe('NTHSApplicationFormView submit', () => {
   beforeEach(() => {
@@ -64,6 +90,7 @@ describe('NTHSApplicationFormView submit', () => {
         website: '',
       },
       gradeLevel: '11th grade',
+      heardAbout: '',
       responses: { [question.key]: 'To help my peers' },
     })
 
@@ -78,6 +105,34 @@ describe('NTHSApplicationFormView submit', () => {
     expect(vm.school.city).toBe('Riverside')
     expect(vm.gradeLevel).toBe('11th grade')
     expect(vm.responses[question.key]).toBe('To help my peers')
+  })
+
+  it('restores a saved how-they-heard answer into the select', async () => {
+    setNTHSApplicationDraft(USER_ID, {
+      schoolId: null,
+      schoolName: '',
+      cannotFindSchool: false,
+      unlistedSchool: {
+        name: '',
+        city: '',
+        country: '',
+        state: '',
+        region: '',
+        website: '',
+      },
+      gradeLevel: '',
+      heardAbout: NTHS_HEARD_ABOUT_OPTIONS[2],
+      responses: {},
+    })
+
+    const wrapper = mount(NTHSApplicationFormView, {
+      global: { plugins: [store, router] },
+    })
+    await flushPromises()
+
+    expect(heardAboutSelect(wrapper).props('modelValue')).toBe(
+      NTHS_HEARD_ABOUT_OPTIONS[2]
+    )
   })
 
   it('does not re-save a draft once another tab reports the coach applied', async () => {
@@ -202,6 +257,49 @@ describe('NTHSApplicationFormView submit', () => {
   )
 })
 
+describe('NTHSApplicationFormView step two exits', () => {
+  beforeEach(() => {
+    useNthsStore().setNTHSCandidateApplicationStatus(undefined)
+    store.commit('user/setUser', { id: USER_ID })
+    localStorage.clear()
+  })
+
+  it('deletes the draft and lands on the intro when the applicant cancels', async () => {
+    const replace = vi.spyOn(router, 'replace').mockResolvedValue()
+    const vm = await mountAtQuestions()
+    expect(getNTHSApplicationDraft(USER_ID)).toBeDefined()
+
+    await clickButton(vm, 'nths-cancel')
+
+    expect(getNTHSApplicationDraft(USER_ID)).toBeUndefined()
+    expect(replace).toHaveBeenCalledWith('/groups/apply')
+  })
+
+  it('keeps the draft and every answer when the applicant goes back', async () => {
+    const vm = await mountAtQuestions()
+    const [firstKey] = Object.keys(vm.responses)
+
+    await clickButton(vm, 'nths-back')
+
+    expect(vm.step).toBe('school')
+    expect(vm.responses[firstKey]).toBe('An answer')
+    expect((getNTHSApplicationDraft(USER_ID) as any).responses[firstKey]).toBe(
+      'An answer'
+    )
+  })
+
+  it('sends how they heard with the application', async () => {
+    const submitSpy = vi
+      .spyOn(NetworkService, 'submitNTHSApplication')
+      .mockRejectedValue({})
+    const vm = await mountAtQuestions('Discord')
+
+    await vm.submit()
+
+    expect(submitSpy.mock.calls[0][0].responses.howDidYouHear).toBe('Discord')
+  })
+})
+
 describe('NTHSApplicationFormView unlisted school', () => {
   beforeEach(() => {
     useNthsStore().setNTHSCandidateApplicationStatus(undefined)
@@ -251,6 +349,7 @@ describe('NTHSApplicationFormView unlisted school', () => {
           website: '',
         } as never,
         gradeLevel: '',
+        heardAbout: '',
         responses: {},
       })
 

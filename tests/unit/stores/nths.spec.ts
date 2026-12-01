@@ -48,6 +48,7 @@ describe('fetchNthsData', () => {
           website: '',
         },
         gradeLevel: '10th grade',
+        heardAbout: '',
         responses: {},
       })
 

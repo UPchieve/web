@@ -152,6 +152,9 @@ async function createTeam() {
           ×
         </button>
       </div>
+      <p v-if="nths.approvalDeadline" class="deadline">
+        Your approval runs out {{ nths.approvalDeadline }}.
+      </p>
       <span
         id="chapter-name-error"
         class="error"
@@ -294,6 +297,12 @@ input {
   .spinner {
     animation: none;
   }
+}
+.deadline {
+  margin: 8px 0 0;
+  text-align: left;
+  font-size: 13px;
+  color: $c-secondary-grey;
 }
 .error {
   color: $c-error-red;

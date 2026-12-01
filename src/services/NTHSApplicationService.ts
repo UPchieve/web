@@ -1,5 +1,6 @@
 import { COUNTRIES, US_COUNTRY } from '@/consts'
 import { dayjs } from '@/utils/time-utils'
+import { getAcademicYear } from '@/utils/academic-year'
 import type { NTHSRenewalCommitmentKey } from '@/services/NTHSGroupService'
 
 export const HIGH_SCHOOL_GRADES = [
@@ -30,52 +31,54 @@ export type NTHSQuestion = {
   isRequired?: boolean
 }
 
-export const NTHS_COMMITMENTS: (NTHSQuestion & {
-  key: NTHSRenewalCommitmentKey
-})[] = [
-  {
-    key: 'commitWeeklyHours',
-    type: 'attestation',
-    label: 'I can spend 1-2 hours a week leading my chapter.',
-  },
-  {
-    key: 'commitRecruitThreeTutors',
-    type: 'attestation',
-    label: 'I can recruit at least 3 tutors.',
-  },
-  {
-    key: 'commitHostFourMeetings',
-    type: 'attestation',
-    label: 'I will host at least 4 chapter meetings.',
-  },
-  {
-    key: 'commitFortyTutoringHours',
-    type: 'attestation',
-    label:
-      'My chapter will provide 40 hours of free tutoring by the end of the school year.',
-  },
-  {
-    key: 'commitRecruitKnownHighSchoolers',
-    type: 'attestation',
-    label:
-      'I will only recruit current high school students I know in real life.',
-  },
-]
+export function nthsCommitments(
+  schoolYearEnd: number
+): (NTHSQuestion & { key: NTHSRenewalCommitmentKey })[] {
+  return [
+    {
+      key: 'commitWeeklyHours',
+      type: 'attestation',
+      label: 'I can spend 1-2 hours a week leading my chapter.',
+    },
+    {
+      key: 'commitRecruitThreeTutors',
+      type: 'attestation',
+      label: "I'll recruit at least 3 active tutors.",
+    },
+    {
+      key: 'commitHostFourMeetings',
+      type: 'attestation',
+      label: "I'll host regular chapter meetings.",
+    },
+    {
+      key: 'commitFortyTutoringHours',
+      type: 'attestation',
+      label: `My chapter will give 40 hours of free tutoring by June ${schoolYearEnd}.`,
+    },
+    {
+      key: 'commitRecruitKnownHighSchoolers',
+      type: 'attestation',
+      label: "I'll only recruit current high school students.",
+    },
+  ]
+}
+
+export const NTHS_COMMITMENTS = nthsCommitments(getAcademicYear().yearEnd)
 
 // Question keys have to match subway's NTHS_APPLICATION_FIELDS, which rejects
-// any key it does not list.
+// any key it does not list. Its howDidYouHear comes from the heard-about
+// dropdown rather than from a question here.
 export const NTHS_APPLICATION_QUESTIONS: NTHSQuestion[] = [
   {
     key: 'whyStartChapter',
     type: 'longText',
-    label: 'Why are you interested in starting an NTHS chapter?',
+    label: 'Why do you want to start a chapter?',
     placeholder: '1-2 sentences',
   },
   {
     key: 'leadershipExperience',
     type: 'longText',
-    label:
-      'Tell us about a time you took initiative or led a group (school, sports, club, or other).',
+    label: 'When have you led a group or taken charge of something?',
     placeholder: '2-3 sentences',
   },
   {
@@ -100,12 +103,15 @@ export const NTHS_APPLICATION_QUESTIONS: NTHSQuestion[] = [
       "Co-President's or Vice President's email, if you are applying with one (optional)",
     isRequired: false,
   },
-  {
-    key: 'howDidYouHear',
-    type: 'shortText',
-    label: 'How did you hear about NTHS? (optional)',
-    isRequired: false,
-  },
+]
+
+export const NTHS_HEARD_ABOUT_OPTIONS = [
+  'A friend or classmate',
+  'My school',
+  'Social media',
+  'UPchieve email',
+  'Discord',
+  'Other',
 ]
 
 export type NTHSApplicationResponses = Record<string, string | boolean>
@@ -144,6 +150,7 @@ export type NTHSApplicationDraft = {
     website: string
   }
   gradeLevel: string
+  heardAbout: string
   responses: NTHSApplicationResponses
 }
 
@@ -189,6 +196,9 @@ export function sanitizeNTHSApplicationDraft(
     },
     gradeLevel: HIGH_SCHOOL_GRADES.includes(saved.gradeLevel)
       ? saved.gradeLevel
+      : '',
+    heardAbout: NTHS_HEARD_ABOUT_OPTIONS.includes(saved.heardAbout)
+      ? saved.heardAbout
       : '',
     responses,
   }

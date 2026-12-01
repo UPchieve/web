@@ -14,6 +14,7 @@ import FormErrors from '@/components/FormErrors.vue'
 import LargeButton from '@/components/LargeButton.vue'
 import Loader from '@/components/Loader.vue'
 import { getAcademicYear } from '@/utils/academic-year'
+import { NTHS_ROUTES } from '@/views/NTHS/nths-route-helpers'
 import {
   COUNTRIES,
   EVENTS,
@@ -28,6 +29,8 @@ import {
   collectResponses,
   HIGH_SCHOOL_GRADES,
   NTHS_APPLICATION_QUESTIONS,
+  NTHS_COMMITMENTS,
+  NTHS_HEARD_ABOUT_OPTIONS,
   sanitizeNTHSApplicationDraft,
   type NTHSApplicationDraft,
   type NTHSApplicationResponses,
@@ -62,6 +65,7 @@ const school = reactive({
 })
 const isSchoolInUS = computed(() => school.country === US_COUNTRY)
 const gradeLevel = ref<string>(store.getters['user/gradeLevel'])
+const heardAbout = ref('')
 
 const userId: string | undefined = store.state.user.user?.id
 
@@ -69,7 +73,8 @@ const draft = sanitizeNTHSApplicationDraft(getNTHSApplicationDraft(userId))
 
 const responses = reactive(buildEmptyResponses())
 
-const academicYear = getAcademicYear().asString
+const { yearStart, yearEnd } = getAcademicYear()
+const academicYear = `${yearStart}-${String(yearEnd).slice(-2)}`
 
 const profileSchoolName = store.state.user.user?.schoolName ?? ''
 // The autocomplete reads default-value only on mount, so this tracks what the
@@ -128,7 +133,7 @@ onMounted(async () => {
   } finally {
     isLoading.value = false
   }
-  watch([school, gradeLevel, responses], saveDraft, { deep: true })
+  watch([school, gradeLevel, heardAbout, responses], saveDraft, { deep: true })
 })
 
 function restoreDraft(draft: NTHSApplicationDraft) {
@@ -138,6 +143,7 @@ function restoreDraft(draft: NTHSApplicationDraft) {
   Object.assign(school, unlistedSchool)
   if (country) school.country = country
   if (draft.gradeLevel) gradeLevel.value = draft.gradeLevel
+  heardAbout.value = draft.heardAbout
   Object.assign(responses, draft.responses)
 }
 
@@ -158,6 +164,7 @@ function saveDraft() {
       website: school.website,
     },
     gradeLevel: gradeLevel.value,
+    heardAbout: heardAbout.value,
     responses: { ...responses },
   })
 }
@@ -175,6 +182,11 @@ function goToQuestions() {
   step.value = 'questions'
 }
 
+function cancel() {
+  clearNTHSApplicationDraft(userId)
+  router.replace(NTHS_ROUTES.apply)
+}
+
 function goBackToSchool() {
   error.value = ''
   AnalyticsService.captureEvent(EVENTS.NTHS_APPLICATION_STEP_BACK, {
@@ -190,6 +202,9 @@ async function submit() {
   error.value = ''
 
   const collected = collectResponses(responses)
+  if (heardAbout.value) {
+    collected.howDidYouHear = heardAbout.value
+  }
   const submitted = await postApplication(collected)
   if (!submitted) {
     isSubmitting.value = false
@@ -203,6 +218,7 @@ async function submit() {
     usedUnlistedSchool: !school.schoolId,
     gradeLevel: submittedGradeLevel.value,
     optionalQuestionsAnswered: answeredOptionalQuestions(collected),
+    heardAbout: heardAbout.value || undefined,
     secondsFromFormOpen: secondsSince(formOpenedAt),
   })
 
@@ -300,7 +316,19 @@ function submitErrorClass(httpStatus?: number) {
     <div class="container">
       <loader v-if="isLoading" />
       <template v-else>
-        <h1 class="title">Apply to start an NTHS chapter</h1>
+        <header class="heading">
+          <p class="eyebrow">
+            {{ step === 'school' ? 'Step 1 of 2' : 'Step 2 of 2' }}
+          </p>
+          <h1 class="title">Start an NTHS chapter</h1>
+          <p class="subtitle">
+            {{
+              step === 'school'
+                ? 'A few quick questions first. Then the rest of the application.'
+                : 'Takes about 10 minutes.'
+            }}
+          </p>
+        </header>
 
         <FormErrors :errors="error ? [error] : []" />
 
@@ -309,18 +337,14 @@ function submitErrorClass(httpStatus?: number) {
           @submit.prevent="goToQuestions"
           autocomplete="off"
         >
-          <p class="step-label">Step 1 of 2</p>
-          <strong data-testid="nths-high-school-only"
-            >NTHS chapters are currently only open to high school
-            students.</strong
-          >
           <p class="help">
-            We need your school and grade before the rest of the application.
+            If you're in high school with a 3.0+ GPA you can apply to lead.
           </p>
 
           <FormSchoolSearch
             :allowCannotFindSchool="true"
-            label="What high school do you currently attend?"
+            label="Your high school"
+            placeholder="Begin typing"
             :isRequired="true"
             requiredMessage="Pick your school from the list"
             :defaultValue="selectedSchoolName"
@@ -389,8 +413,17 @@ function submitErrorClass(httpStatus?: number) {
             name="grade level"
             data-testid="nths-grade-select"
             :options="HIGH_SCHOOL_GRADES"
-            placeholder="Grade level"
-            :label="`What grade will you be in during the ${academicYear} academic year?`"
+            placeholder="Choose from the list"
+            :label="`Your grade this year (${academicYear})`"
+          />
+
+          <FormSelect
+            v-model="heardAbout"
+            name="heard-about"
+            data-testid="nths-heard-about-select"
+            :options="NTHS_HEARD_ABOUT_OPTIONS"
+            placeholder="Choose from the list"
+            label="How did you hear about NTHS?"
           />
 
           <div class="footer">
@@ -405,12 +438,13 @@ function submitErrorClass(httpStatus?: number) {
         </form>
 
         <form v-else @submit.prevent="submit" autocomplete="off">
-          <p class="step-label">Step 2 of 2</p>
-
           <template
             v-for="question in NTHS_APPLICATION_QUESTIONS"
             :key="question.key"
           >
+            <p v-if="question.key === NTHS_COMMITMENTS[0].key" class="eyebrow">
+              What you're signing up for
+            </p>
             <FormTextArea
               v-if="question.type === 'longText'"
               v-model="responses[question.key] as string"
@@ -445,6 +479,14 @@ function submitErrorClass(httpStatus?: number) {
 
           <div class="footer">
             <LargeButton
+              data-testid="nths-cancel"
+              :showArrow="false"
+              :disabled="isSubmitting"
+              @click="cancel"
+              >Cancel</LargeButton
+            >
+            <LargeButton
+              data-testid="nths-back"
               :showArrow="false"
               :disabled="isSubmitting"
               @click="goBackToSchool"
@@ -484,18 +526,28 @@ function submitErrorClass(httpStatus?: number) {
     -3px 3px 3px $c-shadow-header;
 }
 
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 20px;
+}
+
+.eyebrow {
+  @include nths-quiet-eyebrow;
+}
+
 .title {
   font-weight: 500;
-  margin-bottom: 8px;
+  margin: 0;
   @include breakpoint-below('medium') {
     font-size: 24px;
   }
 }
 
-.step-label {
+.subtitle {
   color: $c-secondary-grey;
-  font-size: 14px;
-  margin-bottom: 8px;
+  margin: 0;
 }
 
 .help {

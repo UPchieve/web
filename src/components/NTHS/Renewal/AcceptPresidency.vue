@@ -2,26 +2,31 @@
 import { computed, reactive } from 'vue'
 import LargeButton from '@/components/LargeButton.vue'
 import FormCheckBox from '@/components/FormCheckBox.vue'
-import { NTHS_COMMITMENTS } from '@/services/NTHSApplicationService'
+import { nthsCommitments } from '@/services/NTHSApplicationService'
+import { getAcademicYear } from '@/utils/academic-year'
 import type { NTHSRenewalCommitments } from '@/services/NTHSGroupService'
 
 export type AcceptPresidencyProps = {
   chapterName: string
   schoolYear?: string
+  schoolYearEnd?: number
   confirmReturn?: boolean
 }
 
-defineProps<AcceptPresidencyProps>()
+const props = defineProps<AcceptPresidencyProps>()
 const emit = defineEmits<{
   (e: 'accept', commitments: NTHSRenewalCommitments): void
   (e: 'cancel'): void
 }>()
 
+const commitments = computed(() =>
+  nthsCommitments(props.schoolYearEnd ?? getAcademicYear().yearEnd)
+)
 const checked = reactive<Record<string, boolean>>(
-  Object.fromEntries(NTHS_COMMITMENTS.map(({ key }) => [key, false]))
+  Object.fromEntries(commitments.value.map(({ key }) => [key, false]))
 )
 const canAccept = computed(() =>
-  NTHS_COMMITMENTS.every(({ key }) => checked[key])
+  commitments.value.every(({ key }) => checked[key])
 )
 
 function onAccept() {
@@ -29,7 +34,7 @@ function onAccept() {
   emit(
     'accept',
     Object.fromEntries(
-      NTHS_COMMITMENTS.map(({ key }) => [key, true])
+      commitments.value.map(({ key }) => [key, true])
     ) as NTHSRenewalCommitments
   )
 }
@@ -57,7 +62,7 @@ defineExpose({ onCancel })
     </p>
     <div class="commitments">
       <FormCheckBox
-        v-for="commitment in NTHS_COMMITMENTS"
+        v-for="commitment in commitments"
         :key="commitment.key"
         v-model="checked[commitment.key]"
         :name="`renewal-${commitment.key}`"

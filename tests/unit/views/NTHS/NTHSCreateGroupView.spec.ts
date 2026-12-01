@@ -27,6 +27,11 @@ function mountView(approvalExpiresAt: string | null) {
 enableAutoUnmount(afterEach)
 
 describe('NTHSCreateGroupView', () => {
+  it('shows the date the approval runs out', () => {
+    const wrapper = mountView('2999-03-05T12:00:00.000Z')
+    expect(wrapper.text()).toContain('March 5')
+  })
+
   describe('create fails with a 422', () => {
     const past = '2020-01-01T00:00:00.000Z'
     const future = '2999-01-01T00:00:00.000Z'

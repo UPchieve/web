@@ -12,13 +12,15 @@
     <div
       class="volunteer-dashboard__body"
       :class="{
-        'volunteer-dashboard__body--essay-review': shouldShowEssayReviewCard,
+        'volunteer-dashboard__body--essay-review':
+          shouldShowEssayReviewCard || shouldShowNameChapterCard,
       }"
     >
       <template v-if="user.isApproved && user.isOnboarded">
         <ListSessionsCard
           :notificationsCardWasDismissed="notificationsCardWasDismissed"
         />
+        <NameChapterCard v-if="shouldShowNameChapterCard" />
         <TaskCard
           v-if="shouldShowEssayReviewCard"
           title="Review Student Submissions"
@@ -37,6 +39,7 @@
           :notificationsCardWasDismissed="notificationsCardWasDismissed"
           :sessionClickOverride="sessionClickDialog"
         />
+        <NameChapterCard v-if="shouldShowNameChapterCard" />
         <TaskCard
           title="New Volunteer Checklist"
           :show-estimated-time="true"
@@ -50,6 +53,7 @@
         </TaskCard>
       </template>
       <template v-else>
+        <NameChapterCard v-if="shouldShowNameChapterCard" />
         <TaskCard
           v-if="!user.isApproved"
           data-testid="safety-screening"
@@ -150,6 +154,8 @@
 import { mapActions, mapState as mapPiniaState } from 'pinia'
 import { useAppModalStore } from '@/stores/app/modal'
 import { useNthsStore } from '@/stores/nths'
+import { nthsDestination } from '@/views/NTHS/nths-route-helpers'
+import NameChapterCard from './NameChapterCard.vue'
 import { mapState, mapGetters } from 'vuex'
 import PhotoUploadModal from './PhotoUploadModal.vue'
 import NextTaskModal from './NextTaskModal.vue'
@@ -200,6 +206,7 @@ export default {
     VolunteerDashboardBanner,
     ListSessionsCard,
     TaskCard,
+    NameChapterCard,
     PhotoUploadModal,
 
     SquareTextIcon,
@@ -321,6 +328,9 @@ export default {
           ['applicationEssays', 'collegeList'].includes(subject)
         )
       )
+    },
+    shouldShowNameChapterCard() {
+      return nthsDestination(this.$store) === 'create'
     },
     essayReviewActions() {
       const title =

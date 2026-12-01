@@ -30,13 +30,15 @@ const store = useStore()
 const { renewal, chapterName, isSubmitting, errorMessage, accept } =
   useRenewalAccept(
     () => props.groupId,
-    () =>
-      ModalService.showNthsAcceptPresidency({
+    () => {
+      const isStepUp = renewal.value?.prompt === 'step-up'
+      return ModalService.showNthsAcceptPresidency({
         chapterName: chapterName.value,
-        schoolYear:
-          renewal.value?.prompt === 'step-up' ? undefined : schoolYear.value,
+        schoolYear: isStepUp ? undefined : schoolYear.value,
+        schoolYearEnd: isStepUp ? undefined : Number(handoffYear.value) + 1,
         confirmReturn: renewal.value?.prompt === 'confirm-return',
       })
+    }
   )
 
 const schoolYear = computed(() =>

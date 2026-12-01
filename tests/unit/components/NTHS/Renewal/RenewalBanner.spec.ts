@@ -161,17 +161,29 @@ describe('RenewalBanner', () => {
   it.each([
     {
       prompt: 'confirm-return',
-      modal: { schoolYear: '2027–⁠28', confirmReturn: true },
+      modal: {
+        schoolYear: '2027–⁠28',
+        schoolYearEnd: 2028,
+        confirmReturn: true,
+      },
       body: { commitments: COMMITMENTS, reason: undefined },
     },
     {
       prompt: 'member-countdown',
-      modal: { schoolYear: '2027–⁠28', confirmReturn: false },
+      modal: {
+        schoolYear: '2027–⁠28',
+        schoolYearEnd: 2028,
+        confirmReturn: false,
+      },
       body: { commitments: COMMITMENTS, reason: undefined },
     },
     {
       prompt: 'step-up',
-      modal: { schoolYear: undefined, confirmReturn: false },
+      modal: {
+        schoolYear: undefined,
+        schoolYearEnd: undefined,
+        confirmReturn: false,
+      },
       body: { commitments: COMMITMENTS, reason: 'step-up' },
     },
   ] as const)(

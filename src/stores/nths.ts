@@ -5,6 +5,7 @@ import NetworkService from '@/services/NetworkService'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
 import axios from 'axios'
+import { dayjs } from '@/utils/time-utils'
 import { clearNTHSApplicationDraft } from '@/services/BrowserStorageService'
 import { nthsDestination } from '@/views/NTHS/nths-route-helpers'
 import type {
@@ -24,6 +25,11 @@ export const useNthsStore = defineStore('nths', () => {
   const NTHSChecklistData = ref<NTHSChecklistPublic | null>(null)
   const NTHSCandidateApplicationStatus = ref<any>(undefined)
   const approvalExpiresAt = ref<string | null>(null)
+  const approvalDeadline = computed(() =>
+    approvalExpiresAt.value
+      ? dayjs(approvalExpiresAt.value).format('MMMM D')
+      : null
+  )
   const canApplyForNTHSPresident = ref(false)
   const NTHSApplicationIneligibilityReasons = ref<any[]>([])
 
@@ -236,6 +242,7 @@ export const useNthsStore = defineStore('nths', () => {
     NTHSChecklistData,
     NTHSCandidateApplicationStatus,
     approvalExpiresAt,
+    approvalDeadline,
     canApplyForNTHSPresident,
     NTHSApplicationIneligibilityReasons,
     setNTHSGroups,

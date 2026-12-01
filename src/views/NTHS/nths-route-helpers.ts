@@ -46,7 +46,7 @@ export const NTHS_DESTINATION_PATHS: Record<NTHSDestination, string> = {
 export const NTHS_DESTINATION_LABELS: Record<NTHSDestination, string> = {
   group: 'NTHS',
   create: 'NTHS',
-  pending: 'NTHS application',
+  pending: 'Join NTHS',
   apply: 'Apply to NTHS',
   expired: 'NTHS',
 }

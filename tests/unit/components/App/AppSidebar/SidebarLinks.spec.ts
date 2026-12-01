@@ -69,7 +69,7 @@ const NTHS_CREATE_TEAM_LINK = { to: '/groups/create', text: 'NTHS' }
 const NTHS_TEAM_LINK = { to: '/groups', text: 'NTHS' }
 const NTHS_PENDING_LINK = {
   to: '/groups/application-pending',
-  text: 'NTHS application',
+  text: 'Join NTHS',
 }
 
 // Links organized by route & user type. Array indices of the links are important.
@@ -590,7 +590,7 @@ describe('SidebarLinks', () => {
         expect(applyLinkPresent).toEqual(true)
       })
 
-      it('Renders the "NTHS application" link while an application is under review', async () => {
+      it('Renders the "Join NTHS" link while an application is under review', async () => {
         const wrapper = getWrapper({
           props: {
             authenticated: true,
@@ -630,7 +630,7 @@ describe('SidebarLinks', () => {
         expect(wrapper.vm.shouldShowNthsChapterCreationDot).toEqual(false)
       })
 
-      it('Renders the "NTHS application" link while the application page is flagged off', async () => {
+      it('Renders the "Join NTHS" link while the application page is flagged off', async () => {
         const wrapper = getWrapper({
           props: {
             authenticated: true,
