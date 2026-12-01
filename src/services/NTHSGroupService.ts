@@ -27,8 +27,6 @@ export type GroupMember = {
   accountClosed?: boolean
 }
 
-export const NTHS_APPLY_URL = 'https://nationaltutor.org/apply'
-
 const MS_PER_DAY = 86_400_000
 
 export function tipForDay(tips: string[], date: Date): string | undefined {

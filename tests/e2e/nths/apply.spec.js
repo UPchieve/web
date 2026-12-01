@@ -30,9 +30,7 @@ test.describe('NTHS president application', () => {
     await page.waitForURL('**/groups/apply')
 
     await expect(page.getByTestId('nths-high-school-only')).toBeVisible()
-    await page
-      .getByRole('link', { name: 'Apply to Become a President' })
-      .click()
+    await page.getByRole('link', { name: 'Apply to start a chapter' }).click()
     await page.waitForURL('**/groups/apply/form')
 
     const schoolInput = page.locator('input#school')
