@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useStore } from 'vuex'
 import { RouterView, useRouter } from 'vue-router'
 import { useDocumentVisibility } from '@vueuse/core'
@@ -7,8 +7,15 @@ import LargeButton from '@/components/LargeButton.vue'
 import Callout from '@/components/Callout.vue'
 import DocumentTitle from '@/components/DocumentTitle.vue'
 import ChapterHeader from '@/components/NTHS/HQ/ChapterHeader.vue'
+import OrientationWelcome from '@/components/NTHS/HQ/OrientationWelcome.vue'
+import OrientationFlow from '@/components/NTHS/Orientation/OrientationFlow.vue'
+import { clearOrientationProgress } from '@/components/NTHS/Orientation/orientationProgress'
 import RenewalBanner from '@/components/NTHS/Renewal/RenewalBanner.vue'
 import LoggerService from '@/services/LoggerService'
+import AnalyticsService from '@/services/AnalyticsService'
+import { EVENTS } from '@/consts'
+import NetworkService, { getNTHSGroupActions } from '@/services/NetworkService'
+import Spinner from '@/components/Spinner.vue'
 import { useChapterContext } from '@/composables/useChapterContext'
 import { provideChapterImpact } from '@/composables/useChapterImpact'
 import { renewalWarningLine } from '@/services/NTHSRenewalService'
@@ -21,6 +28,21 @@ import { useNthsStore } from '@/stores/nths'
 const store = useStore()
 const nths = useNthsStore()
 const router = useRouter()
+const orientationStarted = ref(false)
+const chapterHq = ref<HTMLElement | null>(null)
+watch(orientationStarted, async (started, wasStarted) => {
+  if (started || !wasStarted) return
+  await nextTick()
+  chapterHq.value?.scrollTo({ top: 0 })
+  chapterHq.value
+    ?.querySelector<HTMLElement>('#orientation-title, .content h1')
+    ?.focus({ preventScroll: true })
+})
+const orientationStatus = ref<'loading' | 'incomplete' | 'complete' | 'error'>(
+  'loading'
+)
+const savingOrientation = ref(false)
+const orientationSaveError = ref(false)
 const {
   group,
   referralCode,
@@ -87,6 +109,75 @@ function goToDashboard() {
   router.push('/dashboard')
 }
 
+async function loadOrientationStatus(groupId: string) {
+  orientationStatus.value = 'loading'
+  orientationStarted.value = false
+  try {
+    const result = await getNTHSGroupActions(groupId)
+    if (group.value?.groupInfo?.id !== groupId) return
+    orientationStatus.value = result.groupActions.some(
+      (action) => action.actionName === 'ATTENDED ORIENTATION'
+    )
+      ? 'complete'
+      : 'incomplete'
+    if (orientationStatus.value === 'complete' && store.state.user.user.id) {
+      clearOrientationProgress(groupId, store.state.user.user.id)
+    }
+  } catch (error) {
+    if (group.value?.groupInfo?.id !== groupId) return
+    LoggerService.noticeError(error, 'Could not load orientation status')
+    orientationStatus.value = 'error'
+  }
+}
+
+watch(
+  () => group.value?.groupInfo?.id,
+  (groupId) => {
+    if (groupId) void loadOrientationStatus(groupId)
+    else orientationStatus.value = 'loading'
+  },
+  { immediate: true }
+)
+
+async function finishOrientation() {
+  const groupId = group.value?.groupInfo?.id
+  if (!groupId || savingOrientation.value) return
+  if (orientationStatus.value === 'complete') {
+    AnalyticsService.captureEvent(EVENTS.NTHS_ORIENTATION_STEP_COMPLETED, {
+      step: 6,
+      chapterId: groupId,
+      replay: true,
+    })
+    orientationStarted.value = false
+    return
+  }
+  savingOrientation.value = true
+  orientationSaveError.value = false
+  try {
+    await NetworkService.createActionForNTHSGroup(
+      groupId,
+      'ATTENDED ORIENTATION'
+    )
+    if (group.value?.groupInfo?.id !== groupId) return
+    AnalyticsService.captureEvent(EVENTS.NTHS_ORIENTATION_STEP_COMPLETED, {
+      step: 6,
+      chapterId: groupId,
+      replay: false,
+    })
+    if (store.state.user.user.id) {
+      clearOrientationProgress(groupId, store.state.user.user.id)
+    }
+    orientationStatus.value = 'complete'
+    orientationStarted.value = false
+    await router.replace('/groups/home')
+  } catch (error) {
+    LoggerService.noticeError(error, 'Could not save orientation completion')
+    orientationSaveError.value = true
+  } finally {
+    savingOrientation.value = false
+  }
+}
+
 let isUnmounted = false
 onBeforeUnmount(() => {
   isUnmounted = true
@@ -148,12 +239,20 @@ watch(useDocumentVisibility(), (visibility) => {
 </script>
 
 <template>
-  <div class="chapter-hq">
+  <div ref="chapterHq" class="chapter-hq">
     <DocumentTitle :title="documentTitle" />
     <ChapterHeader
       :name="group?.groupInfo?.name"
       :isGroupAdmin="isGroupAdmin"
-      :gated="!!hidePageContentReason"
+      :gated="
+        !!hidePageContentReason ||
+        orientationStatus !== 'complete' ||
+        orientationStarted
+      "
+      :orientation-pending="
+        orientationStatus === 'incomplete' && !hidePageContentReason
+      "
+      :orientation-active="orientationStarted && !hidePageContentReason"
       :impact="impact"
       :inviteCode="group?.groupInfo?.inviteCode"
       :referralCode="referralCode"
@@ -207,12 +306,56 @@ watch(useDocumentVisibility(), (visibility) => {
           </template>
         </Callout>
       </div>
+      <OrientationFlow
+        v-else-if="orientationStarted"
+        @back="orientationStarted = false"
+        @finish="finishOrientation"
+        :chapter-id="group?.groupInfo?.id"
+        :replay="orientationStatus === 'complete'"
+        :progress-group-id="
+          orientationStatus === 'incomplete' ? group?.groupInfo?.id : undefined
+        "
+        :progress-user-id="
+          orientationStatus === 'incomplete'
+            ? store.state.user.user.id
+            : undefined
+        "
+        :saving="savingOrientation"
+        :save-error="orientationSaveError"
+      />
+      <Spinner v-else-if="orientationStatus === 'loading'" />
+      <div v-else-if="orientationStatus === 'error'" role="alert">
+        <p>
+          We couldn't load your chapter's orientation status. Please try again.
+        </p>
+        <LargeButton
+          variant="secondary"
+          :showArrow="false"
+          @click="
+            group?.groupInfo?.id && loadOrientationStatus(group.groupInfo.id)
+          "
+          >Try again</LargeButton
+        >
+      </div>
+      <p v-else-if="orientationStatus === 'incomplete' && !isGroupAdmin">
+        Your chapter president needs to complete orientation before Chapter HQ
+        is available.
+      </p>
+      <OrientationWelcome
+        v-else-if="orientationStatus === 'incomplete'"
+        @start="orientationStarted = true"
+      />
       <template v-else>
         <RenewalBanner
           v-if="group?.groupInfo?.id"
           :groupId="group.groupInfo.id"
         />
-        <RouterView />
+        <RouterView v-slot="{ Component }">
+          <component
+            :is="Component"
+            @replay-orientation="orientationStarted = true"
+          />
+        </RouterView>
       </template>
     </div>
   </div>

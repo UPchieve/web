@@ -12,6 +12,9 @@ import type { NTHSRenewalPublic } from '@/services/NTHSGroupService'
 
 vi.mock('@/services/NetworkService', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/services/NetworkService')>()),
+  getNTHSGroupActions: vi.fn().mockResolvedValue({
+    groupActions: [{ actionName: 'ATTENDED ORIENTATION' }],
+  }),
   default: {
     getNTHSGroupsForUser: vi.fn(),
   },

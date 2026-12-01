@@ -12,6 +12,8 @@ const props = defineProps<{
   name?: string
   isGroupAdmin: boolean
   gated: boolean
+  orientationPending?: boolean
+  orientationActive?: boolean
   impact?: NTHSChapterImpactPublic
   inviteCode?: string
   referralCode: string
@@ -78,8 +80,12 @@ watch(
     <div class="identity">
       <img class="seal" src="@/assets/nths/nths-logo.svg?url" alt="" />
       <div class="identity-text">
-        <div v-if="!gated" class="chip-row">
-          <template v-if="impact">
+        <div
+          v-if="!gated || orientationPending || orientationActive"
+          class="chip-row"
+        >
+          <span v-if="orientationPending" class="pending-status">Pending</span>
+          <template v-else-if="impact">
             <span class="status-label">Chapter status:</span>
             <StandingChip :impact="impact" />
           </template>
@@ -87,7 +93,7 @@ watch(
         <div class="title-line">
           <p class="chapter-name">{{ name }}</p>
           <LargeButton
-            v-if="!gated && inviteCode"
+            v-if="(!gated || orientationActive) && inviteCode"
             class="invite"
             variant="primary-blue"
             :showArrow="false"
@@ -108,17 +114,33 @@ watch(
         </div>
       </div>
     </div>
-    <nav v-if="!gated" ref="tabsNav" class="tabs" aria-label="Chapter sections">
-      <RouterLink
-        v-for="tab in tabs"
-        :key="tab.to"
-        class="tab"
-        activeClass="active"
-        :to="tab.to"
-        v-ph:nthshq="`tab.${tab.name}`"
-      >
-        {{ tab.label }}
-      </RouterLink>
+    <nav
+      v-if="(!gated || orientationPending) && !orientationActive"
+      ref="tabsNav"
+      class="tabs"
+      aria-label="Chapter sections"
+    >
+      <template v-for="tab in tabs" :key="tab.to">
+        <span
+          v-if="orientationPending"
+          class="tab"
+          :class="{
+            active: tab.name === 'home',
+            disabled: tab.name !== 'home',
+          }"
+          :aria-current="tab.name === 'home' ? 'page' : undefined"
+          :aria-disabled="tab.name !== 'home' ? 'true' : undefined"
+          >{{ tab.label }}</span
+        >
+        <RouterLink
+          v-else
+          class="tab"
+          activeClass="active"
+          :to="tab.to"
+          v-ph:nthshq="`tab.${tab.name}`"
+          >{{ tab.label }}</RouterLink
+        >
+      </template>
     </nav>
   </div>
 </template>
@@ -168,6 +190,20 @@ $fade: 40px;
 }
 .status-label {
   @include visually-hidden;
+}
+.pending-status {
+  display: inline-block;
+  padding: 0 8px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  border: 1px solid $c-nths-gold;
+  border-radius: 20px;
+  background: rgba($c-volunteer, 0.4);
+}
+.tab.disabled {
+  color: $c-secondary-grey;
+  opacity: 0.5;
 }
 .chip-row {
   // Reserves the chip's height so nothing moves when it arrives.

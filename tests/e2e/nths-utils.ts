@@ -77,6 +77,13 @@ export const createNthsPresident = async (
     presidentId: president.id,
   })
 
+  // These existing HQ scenarios start after the president's orientation.
+  await dbClient.query(
+    `INSERT INTO nths_group_actions (nths_group_id, nths_action_id)
+     SELECT $1, id FROM nths_actions WHERE name = 'ATTENDED ORIENTATION'`,
+    [chapter.groupId]
+  )
+
   return { president, chapter }
 }
 

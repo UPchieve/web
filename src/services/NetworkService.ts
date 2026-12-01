@@ -436,6 +436,12 @@ export function getNTHSHomeContent(groupId: string) {
   )
 }
 
+export function getNTHSGroupActions(groupId: string) {
+  return httpGet<{ groupActions: { actionName: string }[] }>(
+    `${API_ROOT}/nths-groups/${groupId}/actions`
+  )
+}
+
 export function getNTHSResources(groupId: string) {
   return httpGet<NTHSResources>(`${API_ROOT}/nths-groups/${groupId}/resources`)
 }

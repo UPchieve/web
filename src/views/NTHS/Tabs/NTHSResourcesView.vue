@@ -11,11 +11,18 @@ import { useStore } from 'vuex'
 import ChevronDownIcon from '@/assets/chevron-down.svg'
 import ArrowUpRightIcon from '@/assets/icons/resources/arrow-up-right.svg'
 
+const emit = defineEmits<{ replayOrientation: [] }>()
+
 const { groupId } = useChapterContext()
 
 const resources = ref<NTHSResources>()
 const loaded = ref(false)
 const groups = computed(() => resources.value?.groups ?? [])
+const orientationGroupIndex = computed(() =>
+  groups.value.findIndex(
+    (group) => group.title.trim().toLowerCase() === 'before you recruit'
+  )
+)
 
 const isMobile = useStore().getters['app/mobileMode'] as boolean
 const toggledSections = ref(new Set<number>())
@@ -46,97 +53,139 @@ onBeforeMount(async () => {
 
 <template>
   <div class="resources">
-    <h1 class="visually-hidden">Resources</h1>
+    <h1 class="visually-hidden" tabindex="-1">Resources</h1>
 
     <Spinner v-if="!loaded" data-testid="resources-loading" />
 
-    <ul v-else-if="groups.length" class="groups">
-      <li
-        v-for="(group, index) in groups"
-        :key="index"
-        class="group"
-        :class="`tint-${index % 4}`"
-        data-testid="resource-group"
+    <template v-else>
+      <button
+        v-if="orientationGroupIndex === -1"
+        type="button"
+        class="tile orientation-fallback"
+        @click="emit('replayOrientation')"
       >
-        <div class="band-row">
-          <h2 class="band-heading">
-            <component
-              :is="isMobile ? 'button' : 'span'"
-              class="band"
-              v-bind="
-                isMobile
-                  ? {
-                      type: 'button',
-                      'aria-expanded': !isCollapsed(index),
-                      'aria-controls': isCollapsed(index)
-                        ? undefined
-                        : `resource-group-${index}`,
-                    }
-                  : {}
-              "
-              @click="isMobile && toggleSection(index)"
-            >
-              <ResourceIcon :name="group.icon" class="band-icon" />
-              <span class="group-title">{{ group.title }}</span>
-              <ChevronDownIcon
-                v-if="isMobile"
-                class="chevron"
-                :class="{ open: !isCollapsed(index) }"
-                aria-hidden="true"
-              />
-            </component>
-          </h2>
-          <span v-if="group.subtitle" class="tagline">{{
-            group.subtitle
-          }}</span>
-        </div>
+        Review president orientation
+      </button>
 
-        <ul
-          v-if="!isCollapsed(index)"
-          :id="`resource-group-${index}`"
-          class="tiles"
+      <ul v-if="groups.length" class="groups">
+        <li
+          v-for="(group, index) in groups"
+          :key="index"
+          class="group"
+          :class="`tint-${index % 4}`"
+          data-testid="resource-group"
         >
-          <li v-for="(card, cardIndex) in group.cards" :key="cardIndex">
-            <NTHSLink
-              :href="card.link"
-              class="tile"
-              data-testid="resource-tile"
-              v-ph:nthshq="'resources.link'"
-            >
-              <ResourceIcon :name="card.icon" class="tile-icon" />
-              <span class="tile-text">
-                <span class="tile-title">{{ card.title }}</span>
-                <span v-if="card.body" class="tile-body">{{ card.body }}</span>
-              </span>
-              <ArrowUpRightIcon class="tile-arrow" aria-hidden="true" />
-              <span v-if="!isAppPath(card.link)" class="visually-hidden"
-                >(opens in a new tab)</span
+          <div class="band-row">
+            <h2 class="band-heading">
+              <component
+                :is="isMobile ? 'button' : 'span'"
+                class="band"
+                v-bind="
+                  isMobile
+                    ? {
+                        type: 'button',
+                        'aria-expanded': !isCollapsed(index),
+                        'aria-controls': isCollapsed(index)
+                          ? undefined
+                          : `resource-group-${index}`,
+                      }
+                    : {}
+                "
+                @click="isMobile && toggleSection(index)"
               >
-            </NTHSLink>
-          </li>
-        </ul>
-      </li>
-    </ul>
+                <ResourceIcon :name="group.icon" class="band-icon" />
+                <span class="group-title">{{ group.title }}</span>
+                <ChevronDownIcon
+                  v-if="isMobile"
+                  class="chevron"
+                  :class="{ open: !isCollapsed(index) }"
+                  aria-hidden="true"
+                />
+              </component>
+            </h2>
+            <span v-if="group.subtitle" class="tagline">{{
+              group.subtitle
+            }}</span>
+          </div>
 
-    <p v-else class="fallback" data-testid="resources-fallback">
-      <a
-        v-ph:nthshq="'resources.fallback'"
-        :href="NTHS_RESOURCES_URL"
-        data-testid="resources-fallback-link"
-        target="_blank"
-        rel="noopener noreferrer"
-        >Find guides and templates at nationaltutor.org/resources.<span
-          class="visually-hidden"
-          >(opens in a new tab)</span
-        ></a
-      >
-    </p>
+          <ul
+            v-if="!isCollapsed(index)"
+            :id="`resource-group-${index}`"
+            class="tiles"
+          >
+            <li v-if="index === orientationGroupIndex">
+              <button
+                type="button"
+                class="tile orientation-tile"
+                @click="emit('replayOrientation')"
+              >
+                <ResourceIcon name="document" class="tile-icon" />
+                <span class="tile-text">
+                  <span class="tile-title">Review president orientation</span>
+                  <span class="tile-body"
+                    >Learn how to lead and grow your chapter</span
+                  >
+                </span>
+                <ArrowUpRightIcon class="tile-arrow" aria-hidden="true" />
+              </button>
+            </li>
+            <li v-for="(card, cardIndex) in group.cards" :key="cardIndex">
+              <NTHSLink
+                :href="card.link"
+                class="tile"
+                data-testid="resource-tile"
+                v-ph:nthshq="'resources.link'"
+              >
+                <ResourceIcon :name="card.icon" class="tile-icon" />
+                <span class="tile-text">
+                  <span class="tile-title">{{ card.title }}</span>
+                  <span v-if="card.body" class="tile-body">{{
+                    card.body
+                  }}</span>
+                </span>
+                <ArrowUpRightIcon class="tile-arrow" aria-hidden="true" />
+                <span v-if="!isAppPath(card.link)" class="visually-hidden"
+                  >(opens in a new tab)</span
+                >
+              </NTHSLink>
+            </li>
+          </ul>
+        </li>
+      </ul>
+
+      <p v-else class="fallback" data-testid="resources-fallback">
+        <a
+          v-ph:nthshq="'resources.fallback'"
+          :href="NTHS_RESOURCES_URL"
+          data-testid="resources-fallback-link"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Find guides and templates at nationaltutor.org/resources.<span
+            class="visually-hidden"
+            >(opens in a new tab)</span
+          ></a
+        >
+      </p>
+    </template>
   </div>
 </template>
 
 <style scoped lang="scss">
 .resources {
   @include nths-tab-column(1060px);
+}
+.orientation-tile,
+.orientation-fallback {
+  border: 0;
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.orientation-fallback {
+  margin-bottom: 16px;
+  border: 1px solid $c-border-grey;
+  border-radius: 8px;
 }
 .groups {
   list-style: none;

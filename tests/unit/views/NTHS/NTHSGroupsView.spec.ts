@@ -22,6 +22,9 @@ type UserOverrides = {
 const getImpact = vi.fn()
 vi.mock('@/services/NetworkService', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/services/NetworkService')>()),
+  getNTHSGroupActions: vi.fn().mockResolvedValue({
+    groupActions: [{ actionName: 'ATTENDED ORIENTATION' }],
+  }),
   getNTHSChapterImpact: (groupId: string) => getImpact(groupId),
 }))
 
