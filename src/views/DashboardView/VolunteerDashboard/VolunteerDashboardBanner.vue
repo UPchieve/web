@@ -16,10 +16,14 @@ const stats = computed<VolunteerFacingStats | null>(
 
 const displayStats = computed(() => {
   const currentYear = new Date().getUTCFullYear()
+  const studentsHelped = stats.value?.studentsServedThisYear
+  const studentsHelpedFormatted: string | undefined = studentsHelped
+    ? new Intl.NumberFormat('en-US').format(studentsHelped)
+    : undefined
   return [
     {
-      label: `students served in ${currentYear}`,
-      value: stats.value?.studentsServedThisYear,
+      label: `students helped in ${currentYear}`,
+      value: studentsHelpedFormatted,
     },
     { label: 'active sessions', value: stats.value?.ongoingSessions },
   ].filter((stat: { label: string; value: any }) => stat.value !== undefined)
@@ -34,7 +38,11 @@ const displayStats = computed(() => {
     <div class="content">
       <h1 class="title">Every session counts.</h1>
       <ul>
-        <li v-for="(stat, index) in displayStats" :key="`stat-${index}`">
+        <li
+          v-for="(stat, index) in displayStats"
+          :key="`stat-${index}`"
+          :data-testid="`stat-${index}`"
+        >
           <span class="stat-value">{{ stat.value }}</span>
           {{ stat.label }}
         </li>
