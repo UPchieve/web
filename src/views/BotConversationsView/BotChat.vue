@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useStore } from 'vuex'
 import { useAppStore } from '@/stores/app'
+import { useBotConversationsStore } from '@/stores/bot-conversations'
 import { onMounted, computed, ref, watch, nextTick } from 'vue'
 import BotChatMessages from './BotChatMessages.vue'
 import Textarea from './Textarea.vue'
@@ -15,6 +16,7 @@ const props = defineProps<{
 }>()
 const store = useStore<RootState>()
 const appStore = useAppStore()
+const botStore = useBotConversationsStore()
 const user = computed(() => store.state.user.user)
 
 const chatLogRef = ref<HTMLElement | null>(null)
@@ -33,16 +35,12 @@ async function scrollToBottom() {
   el.scrollTop = el.scrollHeight
 }
 
-const conversation = computed(
-  () => store.getters['botConversations/currentConversation']
+const conversation = computed(() => botStore.currentConversation)
+const messageSending = computed(() => botStore.messageIsSending)
+const fetchingConversation = computed(() => botStore.isFetchingConversation)
+const messages = computed(() =>
+  'messages' in conversation.value ? conversation.value.messages : []
 )
-const messageSending = computed(
-  () => store.state.botConversations.messageIsSending
-)
-const fetchingConversation = computed(
-  () => store.state.botConversations.isFetchingConversation
-)
-const messages = computed(() => conversation.value.messages ?? [])
 const isMobileMode = computed(() => appStore.mobileMode)
 
 onMounted(() => scrollToBottom())

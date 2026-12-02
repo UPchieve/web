@@ -7,6 +7,7 @@ import ModalService from '@/services/ModalService'
 import LoggerService from '@/services/LoggerService'
 import userModule, { type UserStoreState } from '@/store/modules/user'
 import { createStore, type Store } from 'vuex'
+import vuexStore from '@/store'
 import { h } from 'vue'
 import { useAppModalStore } from '@/stores/app/modal'
 import { useNthsStore } from '@/stores/nths'
@@ -52,6 +53,12 @@ function storeFor(roleName: string, userOverrides: UserOverrides = {}) {
   ]
   vi.spyOn(nths, 'fetchNthsData').mockImplementation(fetchNthsData)
   vi.spyOn(nths, 'refreshNTHSGroups').mockImplementation(refreshNTHSGroups)
+  // The volunteer store reads the app's global Vuex store.
+  vuexStore.commit('user/setUser', {
+    userType: 'volunteer',
+    isOnboarded: userOverrides.isOnboardedAndApproved ?? true,
+    isApproved: true,
+  })
   return createStore({
     state: {
       // A member who isn't a high-school student or isn't ready to tutor has
@@ -73,8 +80,6 @@ function storeFor(roleName: string, userOverrides: UserOverrides = {}) {
         userModule.getters.isVolunteerInHighSchool(
           state.user as unknown as UserStoreState
         ),
-      'volunteer/isOnboardedAndApproved': () =>
-        userOverrides.isOnboardedAndApproved ?? true,
     },
     mutations: {
       setOccupation(state, occupation) {
@@ -136,6 +141,10 @@ async function getWrapper(
 }
 
 enableAutoUnmount(afterEach)
+
+afterEach(() => {
+  vuexStore.commit('user/setUser', {})
+})
 
 describe('NTHSGroupsView', () => {
   beforeEach(() => {

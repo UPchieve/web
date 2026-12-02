@@ -3,12 +3,12 @@ import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useAppModalStore } from '@/stores/app/modal'
 import TransferToSessionButton from '@/views/BotConversationsView/TransferToSessionView/TransferToSessionButton.vue'
 import SubjectSelectionModal from '@/views/DashboardView/StudentDashboard/SubjectSelection/SubjectSelectionModal.vue'
-import { useStore } from 'vuex'
 import { computed } from 'vue'
 import TutorIcon from '@/assets/icons/graduation_cap_icon.svg'
 import { useSessionStore } from '@/stores/session'
+import { useBotConversationsStore } from '@/stores/bot-conversations'
 
-const store = useStore()
+const botStore = useBotConversationsStore()
 
 const modalStore = useAppModalStore()
 
@@ -19,7 +19,7 @@ const props = defineProps<{
 }>()
 
 const currentConversationId = computed(
-  () => store.state.botConversations.currentConversation?.conversationId
+  () => botStore.currentConversation?.conversationId
 )
 
 const cooldownMinutes = computed(() => useSessionStore().cooldownMinutes)
@@ -30,10 +30,7 @@ const isAsyncEssayReviewEnabled = computed(
 
 const showPresessionSurvey = () => {
   if (currentConversationId.value) {
-    store.commit(
-      'botConversations/setPendingTransferredConversationId',
-      currentConversationId.value
-    )
+    botStore.setPendingTransferredConversationId(currentConversationId.value)
   }
 
   if (

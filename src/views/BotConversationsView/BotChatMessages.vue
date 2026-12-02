@@ -20,7 +20,7 @@ const props = defineProps<{
     createdAt: string
     message: string
     traceId?: string
-    observationId: string | undefined
+    observationId: string | null | undefined
   }>[]
   messageSending: boolean
   user: Partial<{ id: string; firstName: string }>

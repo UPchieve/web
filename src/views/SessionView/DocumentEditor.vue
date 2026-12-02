@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import { useLiveMediaStore } from '@/stores/live-media'
+import { useSocketStore } from '@/stores/socket'
 import { computed, markRaw, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useStore } from 'vuex'
 import Quill from 'quill'
@@ -77,6 +79,7 @@ const props = defineProps<{
 }>()
 
 const store = useStore()
+const socketStore = useSocketStore()
 
 const fileDialog = ref<InstanceType<typeof FileDialog> | null>(null)
 const quillContainer = ref<HTMLDivElement | null>(null)
@@ -97,7 +100,7 @@ const currentSession = computed(() => store.state.user.session)
 const isSessionConnectionAlive = computed(
   () => store.state.user.isSessionConnectionAlive
 )
-const isConnected = computed(() => store.state.socket.isConnected)
+const isConnected = computed(() => socketStore.isConnected)
 const isSessionEnded = computed(() => !!store.state.user.session?.endedAt)
 const blockSessionImageUpload = computed<boolean>(
   () => useFeatureFlagsStore().blockSessionImageUpload
@@ -229,8 +232,8 @@ function setTemporaryErrorMessage(message: string, timeout = 2000) {
 }
 
 function onImageUploadModerationFailure(failures: unknown) {
-  store.commit('liveMedia/setModerationInfraction', {
-    infraction: failures,
+  useLiveMediaStore().setModerationInfraction({
+    infraction: failures as string[],
     isBanned: false,
     source: 'image_upload',
     occurredAt: new Date(),

@@ -396,9 +396,11 @@
 import { useSessionStore } from '@/stores/session'
 import { socket } from '@/socket'
 import { mapGetters } from 'vuex'
-import { mapState as mapPiniaState } from 'pinia'
+import { mapActions, mapState as mapPiniaState } from 'pinia'
 import { useAppStore } from '@/stores/app'
+import { useLiveMediaStore } from '@/stores/live-media'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import { useSocketStore } from '@/stores/socket'
 import { markRaw } from 'vue'
 import { backOff } from 'exponential-backoff'
 import { toastController } from '@ionic/vue'
@@ -598,16 +600,20 @@ export default {
   computed: {
     ...mapPiniaState(useAppStore, ['mobileMode']),
     ...mapPiniaState(useFeatureFlagsStore, ['blockSessionImageUpload']),
+    ...mapPiniaState(useLiveMediaStore, {
+      allowScreenshare: 'screenshareAllowed',
+    }),
+    ...mapPiniaState(useSocketStore, [
+      'partnerImageUploadError',
+      'partnerImageUploadStatus',
+    ]),
     ...mapGetters({
       userType: 'user/userType',
       isStudent: 'user/isStudent',
       isVolunteer: 'user/isVolunteer',
       sessionPartner: 'user/sessionPartner',
       isBanned: 'user/banType',
-      partnerImageUploadError: 'socket/partnerImageUploadError',
-      partnerImageUploadStatus: 'socket/partnerImageUploadStatus',
       roleInCurrentSession: 'user/roleInCurrentSession',
-      allowScreenshare: 'liveMedia/screenshareAllowed',
     }),
     allowSessionImageUpload() {
       return !this.blockSessionImageUpload
@@ -655,6 +661,8 @@ export default {
     this.loadZwibbler()
   },
   methods: {
+    ...mapActions(useLiveMediaStore, ['setModerationInfraction']),
+    ...mapActions(useSocketStore, ['resetPartnerImageUploadStatus']),
     handleInitialTokenError(err) {
       this.isConnected = false
       this.loadingText = null
@@ -777,7 +785,7 @@ export default {
       const failures = moderationResults.filter((result) => !!result)
 
       if (failures.length) {
-        this.$store.commit('liveMedia/setModerationInfraction', {
+        this.setModerationInfraction({
           infraction: Object.keys(failures[0]),
           source: 'whiteboard_text_node',
           isBanned: false,
@@ -1594,7 +1602,7 @@ export default {
       AnalyticsService.captureEvent(EVENTS.IMAGE_UPLOAD_IMAGE_CENSORED, {
         tool: 'whiteboard',
       })
-      this.$store.commit('liveMedia/setModerationInfraction', {
+      this.setModerationInfraction({
         infraction: failures,
         source: isPartnerFailure
           ? this.isStudent
@@ -1615,7 +1623,7 @@ export default {
     this.zwibblerCtx?.destroy()
     this.zwibblerCtx = null
     useSessionStore().setZwibbler(null)
-    await this.$store.dispatch('socket/resetPartnerImageUploadStatus')
+    await this.resetPartnerImageUploadStatus()
   },
   watch: {
     partnerImageUploadStatus(newValue, oldValue) {
@@ -1631,7 +1639,7 @@ export default {
                 this.uploadingImageTimeout = null
                 this.showErrorToast(getPartnerUploadFailedMsg(this.isStudent))
                 this.loadingText = null
-                this.$store.dispatch('socket/resetPartnerImageUploadStatus')
+                this.resetPartnerImageUploadStatus()
               }
             }, secondsInMs(10))
             break

@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import vuexStore from '@/store'
+import { useVolunteerStore } from '@/stores/volunteer'
 import * as AmericaCountsVolunteerService from '@/services/AmericaCountsVolunteerService'
 
 export const useAmericaCountsVolunteerStore = defineStore(
@@ -16,7 +17,7 @@ export const useAmericaCountsVolunteerStore = defineStore(
 
     function maybeJoin() {
       if (isAmericaCountsVolunteer.value) {
-        const sessions = vuexStore.getters['volunteer/autoJoinableSessions']
+        const sessions = useVolunteerStore().autoJoinableSessions
         AmericaCountsVolunteerService.maybeAutoJoinOldestSession(sessions)
       }
     }
@@ -25,7 +26,7 @@ export const useAmericaCountsVolunteerStore = defineStore(
       if (isAmericaCountsVolunteer.value) {
         const id = setTimeout(() => {
           cooldownId.value = null
-          const sessions = vuexStore.getters['volunteer/autoJoinableSessions']
+          const sessions = useVolunteerStore().autoJoinableSessions
           AmericaCountsVolunteerService.maybeAutoJoinOldestSession(sessions)
         }, cooldown)
         cooldownId.value = id

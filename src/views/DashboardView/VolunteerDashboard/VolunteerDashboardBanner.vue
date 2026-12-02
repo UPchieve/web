@@ -2,17 +2,10 @@
 import Wave from '@/assets/volunteer_dashboard_banner/banner_wave.svg'
 import Dust from '@/assets/volunteer_dashboard_banner/dust.svg'
 import { computed } from 'vue'
-import { useStore } from 'vuex'
-import type NetworkService from '@/services/NetworkService'
+import { useVolunteerStore } from '@/stores/volunteer'
 
-type VolunteerFacingStats = Awaited<
-  ReturnType<typeof NetworkService.getVolunteerFacingStats>
->
-
-const store = useStore()
-const stats = computed<VolunteerFacingStats | null>(
-  () => store.state.volunteer.stats
-)
+const volunteerStore = useVolunteerStore()
+const stats = computed(() => volunteerStore.stats)
 
 const displayStats = computed(() => {
   const currentYear = new Date().getUTCFullYear()
@@ -26,7 +19,7 @@ const displayStats = computed(() => {
       value: studentsHelpedFormatted,
     },
     { label: 'active sessions', value: stats.value?.ongoingSessions },
-  ].filter((stat: { label: string; value: any }) => stat.value !== undefined)
+  ].filter((stat) => stat.value !== undefined)
 })
 </script>
 

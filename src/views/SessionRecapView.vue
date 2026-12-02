@@ -286,6 +286,8 @@ import { dayjs } from '@/utils/time-utils'
 import Quill from 'quill'
 import { mapGetters, mapState } from 'vuex'
 import { useAppStore } from '@/stores/app'
+import { useVolunteerStore } from '@/stores/volunteer'
+import { useSocketStore } from '@/stores/socket'
 import config from '@/config'
 import { loadZwibblerScript } from '@/utils/third-party-loader'
 import { socket } from '@/socket'
@@ -318,10 +320,9 @@ export default {
     ...mapState({
       user: (state) => state.user.user,
       recapSession: (state) => state.user.recapSession,
-      socketJoinedRoom: (state) => state.socket.socketJoinedRoom,
-      isConnected: (state) => state.socket.isConnected,
       currentSession: (state) => state.user.session,
     }),
+    ...mapPiniaState(useSocketStore, ['socketJoinedRoom', 'isConnected']),
     ...mapPiniaState(useFeatureFlagsStore, [
       'isSessionSummaryEnabled',
       'isDirectMessagesEnabled',
@@ -330,9 +331,9 @@ export default {
     ...mapGetters({
       isVolunteer: 'user/isVolunteer',
       isStudent: 'user/isStudent',
-      exclusiveSessions: 'volunteer/exclusiveSessions',
     }),
     ...mapPiniaState(useSessionStore, ['hasCooldown']),
+    ...mapPiniaState(useVolunteerStore, ['exclusiveSessions']),
     canRequestSessionWithSameTutor() {
       return (
         this.isStudent &&

@@ -25,8 +25,8 @@
 
 <script>
 import { mapState } from 'pinia'
-import { mapGetters } from 'vuex'
 import { useNotificationsStore } from '@/stores/notifications'
+import { useVolunteerStore } from '@/stores/volunteer'
 import AttentionBox from './AttentionBox.vue'
 export default {
   name: 'AttentionBoxes',
@@ -40,7 +40,7 @@ export default {
   },
   computed: {
     ...mapState(useNotificationsStore, ['notifications']),
-    ...mapGetters({ availableSessions: 'volunteer/availableSessions' }),
+    ...mapState(useVolunteerStore, ['availableSessions']),
     othersWaiting() {
       const frontId = this.notifications[0]?.id
       return this.availableSessions.filter(({ id }) => id !== frontId).length

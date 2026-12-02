@@ -8,6 +8,7 @@ import AnalyticsService from '@/services/AnalyticsService'
 import { maybeAutoJoinOldestSession } from '@/services/AmericaCountsVolunteerService'
 import { EVENTS } from '@/consts'
 import { useAmericaCountsVolunteerStore } from '@/stores/america-counts-volunteer'
+import { useVolunteerStore } from '@/stores/volunteer'
 
 vi.mock('@/router', async () => {
   const { createMemoryHistory, createRouter } = await import('vue-router')
@@ -54,7 +55,7 @@ function makeSession({ id, minutesAgo }: { id: string; minutesAgo: number }) {
 }
 
 async function checkForAutoJoin() {
-  await maybeAutoJoinOldestSession(store.getters['volunteer/availableSessions'])
+  await maybeAutoJoinOldestSession(useVolunteerStore().availableSessions)
   await flushPromises()
 }
 
@@ -91,9 +92,9 @@ afterEach(async () => {
 
 describe('maybeAutoJoinOldestSession', () => {
   it('does not join a session that has waited less than the minimum wait time', async () => {
-    store.commit('volunteer/setAllOpenSessions', [
+    useVolunteerStore().allOpenSessions = [
       makeSession({ id: 's1', minutesAgo: 2 }),
-    ])
+    ]
 
     await checkForAutoJoin()
 
@@ -104,9 +105,9 @@ describe('maybeAutoJoinOldestSession', () => {
   })
 
   it('joins the session when it reaches the minimum wait time', async () => {
-    store.commit('volunteer/setAllOpenSessions', [
+    useVolunteerStore().allOpenSessions = [
       makeSession({ id: 's1', minutesAgo: 2 }),
-    ])
+    ]
 
     await checkForAutoJoin()
     await vi.advanceTimersByTimeAsync(ONE_MINUTE - 1)
@@ -128,9 +129,9 @@ describe('maybeAutoJoinOldestSession', () => {
   })
 
   it('joins immediately when a session has already waited long enough', async () => {
-    store.commit('volunteer/setAllOpenSessions', [
+    useVolunteerStore().allOpenSessions = [
       makeSession({ id: 's1', minutesAgo: 5 }),
-    ])
+    ]
 
     await checkForAutoJoin()
 
@@ -139,11 +140,11 @@ describe('maybeAutoJoinOldestSession', () => {
   })
 
   it('joins the oldest session that has waited long enough', async () => {
-    store.commit('volunteer/setAllOpenSessions', [
+    useVolunteerStore().allOpenSessions = [
       makeSession({ id: 'too-new', minutesAgo: 1 }),
       makeSession({ id: 'older', minutesAgo: 4 }),
       makeSession({ id: 'oldest', minutesAgo: 10 }),
-    ])
+    ]
 
     await checkForAutoJoin()
 
@@ -155,10 +156,10 @@ describe('maybeAutoJoinOldestSession', () => {
   })
 
   it('joins the oldest session as soon as it crosses the wait time', async () => {
-    store.commit('volunteer/setAllOpenSessions', [
+    useVolunteerStore().allOpenSessions = [
       makeSession({ id: 'oldest', minutesAgo: 2 }),
       makeSession({ id: 'newest', minutesAgo: 0 }),
-    ])
+    ]
 
     await checkForAutoJoin()
     await vi.advanceTimersByTimeAsync(ONE_MINUTE)
@@ -171,15 +172,15 @@ describe('maybeAutoJoinOldestSession', () => {
   })
 
   it('uses the current store sessions when the scheduled recheck runs', async () => {
-    store.commit('volunteer/setAllOpenSessions', [
+    useVolunteerStore().allOpenSessions = [
       makeSession({ id: 'removed', minutesAgo: 2 }),
-    ])
+    ]
 
     await checkForAutoJoin()
 
-    store.commit('volunteer/setAllOpenSessions', [
+    useVolunteerStore().allOpenSessions = [
       makeSession({ id: 'replacement', minutesAgo: 2 }),
-    ])
+    ]
 
     await vi.advanceTimersByTimeAsync(ONE_MINUTE)
     await flushPromises()
@@ -192,9 +193,9 @@ describe('maybeAutoJoinOldestSession', () => {
   })
 
   it('does not join on a page where auto-join is disabled', async () => {
-    store.commit('volunteer/setAllOpenSessions', [
+    useVolunteerStore().allOpenSessions = [
       makeSession({ id: 's1', minutesAgo: 5 }),
-    ])
+    ]
     await router.replace('/training')
 
     await checkForAutoJoin()
@@ -205,9 +206,9 @@ describe('maybeAutoJoinOldestSession', () => {
   })
 
   it('waits for the post-session cooldown to expire before joining', async () => {
-    store.commit('volunteer/setAllOpenSessions', [
+    useVolunteerStore().allOpenSessions = [
       makeSession({ id: 's1', minutesAgo: 5 }),
-    ])
+    ]
     useAmericaCountsVolunteerStore().startCooldown(ONE_MINUTE)
 
     await checkForAutoJoin()
@@ -227,9 +228,9 @@ describe('maybeAutoJoinOldestSession', () => {
   })
 
   it('does not join for a volunteer who is not an America Counts volunteer', async () => {
-    store.commit('volunteer/setAllOpenSessions', [
+    useVolunteerStore().allOpenSessions = [
       makeSession({ id: 's1', minutesAgo: 5 }),
-    ])
+    ]
     store.commit('user/setUser', {
       ...store.state.user.user,
       sponsorships: [],

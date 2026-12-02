@@ -16,8 +16,8 @@
 <script lang="ts" setup>
 import { IonToast } from '@ionic/vue'
 import { computed } from 'vue'
-import { useStore } from 'vuex'
 import { useAppStore } from '@/stores/app'
+import { useLiveMediaStore } from '@/stores/live-media'
 import { alertCircleOutline } from 'ionicons/icons'
 
 const props = defineProps<{
@@ -26,12 +26,10 @@ const props = defineProps<{
   onClickMoreInfo: () => void
 }>()
 
-const store = useStore()
+const liveMediaStore = useLiveMediaStore()
 const appStore = useAppStore()
 const mobileMode = computed(() => appStore.mobileMode)
-const moderationInfraction = computed(
-  () => store.state.liveMedia.moderationInfraction
-)
+const moderationInfraction = computed(() => liveMediaStore.moderationInfraction)
 
 const heading = computed(
   () =>
@@ -45,7 +43,7 @@ const message = computed(() => {
 })
 
 const moderationInfractionSource = computed(
-  () => store.getters['liveMedia/moderationInfractionSource']
+  () => liveMediaStore.moderationInfractionSource
 )
 
 const moderationInfractionToastButtons = computed(() => {

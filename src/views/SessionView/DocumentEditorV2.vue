@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import { useLiveMediaStore } from '@/stores/live-media'
+import { useSocketStore } from '@/stores/socket'
 import { computed, markRaw, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useStore } from 'vuex'
 import Quill from 'quill'
@@ -90,6 +92,7 @@ const emit = defineEmits<{
 }>()
 
 const store = useStore()
+const socketStore = useSocketStore()
 
 const fileDialog = ref<InstanceType<typeof FileDialog> | null>(null)
 const quillContainer = ref<HTMLDivElement | null>(null)
@@ -109,7 +112,7 @@ const currentSession = computed(() => store.state.user.session)
 const isSessionConnectionAlive = computed(
   () => store.state.user.isSessionConnectionAlive
 )
-const isConnected = computed(() => store.state.socket.isConnected)
+const isConnected = computed(() => socketStore.isConnected)
 const isSessionEnded = computed(() => !!store.state.user.session?.endedAt)
 
 const isStudent = computed<boolean>(() => store.getters['user/isStudent'])
@@ -120,14 +123,14 @@ const blockSessionImageUpload = computed<boolean>(
 )
 const allowSessionImageUpload = computed(() => !blockSessionImageUpload.value)
 const allowScreenshare = computed<boolean>(
-  () => store.getters['liveMedia/screenshareAllowed']
+  () => useLiveMediaStore().screenshareAllowed
 )
 
 const partnerImageUploadError = computed(
-  () => store.getters['socket/partnerImageUploadError']
+  () => socketStore.partnerImageUploadError
 )
 const partnerImageUploadStatus = computed(
-  () => store.getters['socket/partnerImageUploadStatus']
+  () => socketStore.partnerImageUploadStatus
 )
 const isSocketReadyToRequestForDoc = computed<[boolean, Uuid | undefined]>(
   () => [isConnected.value, currentSession.value?.id]
@@ -280,9 +283,9 @@ function onImageFailedModeration(
     tool: 'document-editor-v2',
   })
 
-  store.commit('liveMedia/setModerationInfraction', {
+  useLiveMediaStore().setModerationInfraction({
     // @TODO This is mixing liveMedia with non-live media concerns, ugh...
-    infraction: failures,
+    infraction: failures as string[],
     isBanned: false,
     source: isPartnerFailure
       ? isStudent.value
@@ -451,7 +454,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  store.dispatch('socket/resetPartnerImageUploadStatus')
+  socketStore.resetPartnerImageUploadStatus()
 
   if (quillEditor) quillEditor.off('selection-change', quillSelectionChange)
 
@@ -476,7 +479,7 @@ watch(partnerImageUploadStatus, (newValue, oldValue) => {
             uploadingImageTimeout.value = null
             showErrorToast(getPartnerUploadFailedMsg(isStudent.value))
             loadingText.value = null
-            store.dispatch('socket/resetPartnerImageUploadStatus')
+            socketStore.resetPartnerImageUploadStatus()
           }
         }, secondsInMs(10))
         break

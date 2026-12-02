@@ -151,7 +151,7 @@ test.describe('Session', async () => {
       volunteerPage.evaluate(
         () =>
           document.querySelector('#mount').__vue_app__.config.globalProperties
-            .$store.state.socket.isConnected
+            .$pinia.state.value.socket.isConnected
       )
 
     const { sessionId } = await studentDashboard.createSessionFor({

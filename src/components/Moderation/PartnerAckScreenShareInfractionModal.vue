@@ -46,6 +46,7 @@ import { computed } from 'vue'
 import { toastController } from '@ionic/vue'
 import { closeCircleOutline } from 'ionicons/icons'
 import { useStore } from 'vuex'
+import { useLiveMediaStore } from '@/stores/live-media'
 import { capitalize } from 'lodash-es'
 import { socket } from '@/socket'
 import Modal from '@/components/Modal.vue'
@@ -55,6 +56,7 @@ import LoggerService from '@/services/LoggerService'
 import Warning from '@/assets/warning.svg'
 
 const store = useStore()
+const liveMediaStore = useLiveMediaStore()
 
 const partner = store.getters['user/isStudent'] ? 'coach' : 'student'
 
@@ -64,7 +66,7 @@ const policyLink = store.getters['user/isStudent']
 
 const upperCasePartner = capitalize(partner)
 const hasPotentialPartnerInfraction = computed(
-  () => store.state.liveMedia.potentialPartnerInfraction != null
+  () => liveMediaStore.potentialPartnerInfraction != null
 )
 
 const banPartner = () => {
@@ -81,7 +83,7 @@ const handlePotentialViolation = async (wasBanMistake: boolean) => {
       socket.emit('removePartnerLiveMediaBan')
     }
 
-    store.commit('liveMedia/setPotentialPartnerInfraction', null)
+    liveMediaStore.setPotentialPartnerInfraction(null)
 
     const message = wasBanMistake
       ? `Thanks for letting us know! Let the ${partner} know they can screen share again.`

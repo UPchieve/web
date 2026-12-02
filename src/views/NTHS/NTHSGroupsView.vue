@@ -24,9 +24,11 @@ import {
   resolveNthsRoute,
 } from '@/views/NTHS/nths-route-helpers'
 import { useNthsStore } from '@/stores/nths'
+import { useVolunteerStore } from '@/stores/volunteer'
 
 const store = useStore()
 const nths = useNthsStore()
+const volunteer = useVolunteerStore()
 const router = useRouter()
 const orientationStarted = ref(false)
 const chapterHq = ref<HTMLElement | null>(null)
@@ -75,7 +77,7 @@ const hidePageContentReason = computed(function ():
   }
   if (isGroupAdmin.value) return
 
-  if (store.getters['volunteer/isOnboardedAndApproved']) return
+  if (volunteer.isOnboardedAndApproved) return
   return 'not ready to tutor'
 })
 

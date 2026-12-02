@@ -10,6 +10,7 @@ import * as PresenceService from '@/services/PresenceService'
 import type { SessionOffer } from '@/types/sessions'
 import sendWebNotification from '@/utils/send-web-notification'
 import { useNotificationsStore } from '@/stores/notifications'
+import { useVolunteerStore } from '@/stores/volunteer'
 import StudentIcon from '@/assets/user_avatars/student-icon.svg?component'
 import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
@@ -54,7 +55,7 @@ export const useSessionOfferStore = defineStore('sessionOffer', () => {
 
   const isQueueEligible = computed((): boolean => {
     return (
-      store.getters['volunteer/isReadyToTutor'] &&
+      useVolunteerStore().isReadyToTutor &&
       !store.getters['user/isSessionAlive'] &&
       useFeatureFlagsStore().isSessionOffersEnabledForCoach
     )
@@ -140,9 +141,9 @@ export const useSessionOfferStore = defineStore('sessionOffer', () => {
       AnalyticsService.captureEvent(event, {
         sessionId,
         countOfAvailableSessionsInList:
-          store.getters['volunteer/availableSessions'].length,
+          useVolunteerStore().availableSessions.length,
         countOfExclusiveSessionsInList:
-          store.getters['volunteer/exclusiveSessions'].length,
+          useVolunteerStore().exclusiveSessions.length,
       })
 
     useNotificationsStore().add(
@@ -183,7 +184,7 @@ export const useSessionOfferStore = defineStore('sessionOffer', () => {
       },
       true
     )
-    store.dispatch('volunteer/playAudio')
+    useVolunteerStore().playAudio()
     webNotification = sendWebNotification(
       `${studentFirstName} has requested ${article(subjectDisplayName)} ${subjectDisplayName} tutor`,
       {

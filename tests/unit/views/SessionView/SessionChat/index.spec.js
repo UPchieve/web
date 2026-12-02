@@ -38,17 +38,6 @@ describe('SessionChat', () => {
             numberOfUnreadChatMessages: () => 0,
           },
         },
-        socket: {
-          messageData: {},
-        },
-        liveMedia: {
-          namespaced: true,
-          modules: {
-            audio: {
-              state: {},
-            },
-          },
-        },
       },
     })
     return shallowMount(SessionChat, {

@@ -37,7 +37,7 @@
 import { computed } from 'vue'
 import Modal from '@/components/Modal.vue'
 import LargeButton from '@/components/LargeButton.vue'
-import { useStore } from 'vuex'
+import { useLiveMediaStore } from '@/stores/live-media'
 import Warning from '@/assets/warning.svg'
 
 const props = defineProps<{
@@ -76,11 +76,11 @@ const detailedMessage = computed(() => {
   return message
 })
 
-const store = useStore()
+const liveMediaStore = useLiveMediaStore()
 const emit = defineEmits(['close'])
 
 const moderationInfractionSource = computed(
-  () => store.getters['liveMedia/moderationInfractionSource']
+  () => liveMediaStore.moderationInfractionSource
 )
 </script>
 

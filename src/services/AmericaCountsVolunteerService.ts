@@ -1,6 +1,6 @@
-import store from '@/store'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useAmericaCountsVolunteerStore } from '@/stores/america-counts-volunteer'
+import { useVolunteerStore } from '@/stores/volunteer'
 import router from '@/router'
 import SessionService, { type Session } from '@/services/SessionService'
 import Case from 'case'
@@ -123,7 +123,7 @@ function getCooldownId() {
     5. student is in one of the approved AMERICA_COUNTS_GRADE_LEVELS above
         AND is one of the whitelisted subjects - AMERICA_COUNTS_SUBTOPICS above
         NOTE: this check is `isEligibleSession` fn above which is called
-        in volunteer/handleIncomingSessions method since we also don't want
+        in the volunteer store's handleIncomingSessions since we also don't want
         to display them on the dashboard
     6. the student has been waiting for at least the auto-join delay
         (the americaCountsAutoJoinDelayPayload flag, which falls back to
@@ -187,7 +187,7 @@ async function shouldAutoJoin() {
 
   return (
     !isOnAutoJoinDisabledPage() &&
-    store.getters['volunteer/isReadyToTutor'] &&
+    useVolunteerStore().isReadyToTutor &&
     useAmericaCountsVolunteerStore().isAmericaCountsVolunteer &&
     getCooldownId() === null
   )

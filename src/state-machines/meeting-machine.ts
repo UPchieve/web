@@ -13,7 +13,8 @@ import {
   requestSpeakerAccess,
   maybeStartTranscription,
 } from './actors'
-import store from '@/store'
+import { useLiveMediaStore } from '@/stores/live-media'
+import { useSessionAudioStore } from '@/stores/live-media/session-audio'
 import LoggerService from '@/services/LoggerService'
 import { EVENTS } from '@/consts'
 import AnalyticsService from '@/services/AnalyticsService'
@@ -120,7 +121,7 @@ export function create() {
     },
     actions: {
       entry: ({ self }) => {
-        store.commit('liveMedia/setScreenShareActor', self)
+        useLiveMediaStore().setScreenShareActor(self)
       },
       incrementRetryCount: assign({
         retryCount: ({ context }) => context.retryCount + 1,
@@ -177,7 +178,7 @@ export function create() {
         return !context?.isMeetingJoined
       },
       allowScreenshare: () => {
-        return store.getters['liveMedia/screenshareAllowed']
+        return useLiveMediaStore().screenshareAllowed
       },
       allowAudioCall: () => {
         return !useFeatureFlagsStore().blockAudioCall
@@ -497,8 +498,7 @@ export function create() {
                 on: {
                   partner_stopped_sharing_screen: [
                     {
-                      guard: () =>
-                        store.getters['liveMedia/isBannedFromLiveMedia'],
+                      guard: () => useLiveMediaStore().isBannedFromLiveMedia,
                       target: 'ViewOnly',
                     },
                     {
@@ -707,7 +707,7 @@ export function create() {
               SpeakerUnmuted: {
                 entry: [
                   () => {
-                    store.dispatch('liveMedia/audio/dismissDisplayCallStatus')
+                    useSessionAudioStore().dismissDisplayCallStatus()
                   },
                 ],
                 on: {

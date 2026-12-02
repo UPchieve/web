@@ -18,9 +18,11 @@ import { rejoinSession } from '@/utils/session'
 import GearIcon from '@/assets/icons/gear.svg'
 import QueueButton from '@/views/DashboardView/VolunteerDashboard/QueueButton.vue'
 import { useSessionOfferStore } from '@/stores/session-offer'
+import { useVolunteerStore } from '@/stores/volunteer'
 import { storeToRefs } from 'pinia'
 
 const store = useStore()
+const volunteerStore = useVolunteerStore()
 const router = useRouter()
 const isSessionAlive = computed(() => store.getters['user/isSessionAlive'])
 const sessionPath = computed(() => store.getters['user/sessionPath'])
@@ -74,7 +76,7 @@ function toggleMenuOpen(value: boolean) {
 }
 
 const studentsCardSubtitle = computed(() => {
-  return store.getters['volunteer/isReadyToTutor']
+  return volunteerStore.isReadyToTutor
     ? undefined
     : 'Students waiting for help will show up below'
 })

@@ -1,5 +1,6 @@
 import { createApp } from 'vue'
 import { pinia } from './stores'
+import { useSocketStore } from './stores/socket'
 import vSelect from 'vue-select'
 import VueStarRating from 'vue-star-rating'
 import App from './components/App/index.vue'
@@ -21,7 +22,7 @@ LoggerService.init()
 
 // remove any existing listeners after HMR
 socket.off()
-store.dispatch('socket/bindEvents')
+useSocketStore(pinia).bindEvents()
 
 function afterMount() {
   loadThirdPartyScripts()

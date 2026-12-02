@@ -1,14 +1,25 @@
-import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
-import { createStore } from 'vuex'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { storeOptions } from '@/store'
+import vuexStore, { storeOptions } from '@/store'
 import { socket } from '@/socket'
 import router from '@/router'
 import LoggerService from '@/services/LoggerService'
 import AnalyticsService from '@/services/AnalyticsService'
+import { useBotConversationsStore } from '@/stores/bot-conversations'
 import { useCelebrationsStore } from '@/stores/celebrations'
+import { useLiveMediaStore, type ScreenShareActor } from '@/stores/live-media'
 import { useSessionStore } from '@/stores/session'
 import { useSessionOfferStore } from '@/stores/session-offer'
+import { useSocketStore } from '@/stores/socket'
+import { useVolunteerStore } from '@/stores/volunteer'
 import {
   IMAGE_UPLOAD_EVENTS,
   PARTNER_IMAGE_UPLOAD_STATUS,
@@ -67,7 +78,7 @@ const getManagerHandler = (event: string): Handler => {
 type Setup = {
   user?: Record<string, any>
   activeDirectMessagePartnerId?: string
-  liveMedia?: Record<string, any>
+  liveMedia?: { screenShareActor?: ScreenShareActor }
   botConversations?: Record<string, any>
   shownOfferSessionId?: string
 }
@@ -75,16 +86,24 @@ type Setup = {
 /**
  * Every read of store state and every spy on a call into another module goes
  * through this adapter; the assertions below only use it.
- * `calls.X` lists the arguments of each call the socket module made to X.
+ * `calls.X` lists the arguments of each call the socket store made to X.
  */
 const adapter = (() => {
-  let store: ReturnType<typeof createStore>
   let spies: Record<string, Mock> = {}
 
-  // Vuex action spies receive (context, payload), so drop the context.
-  const vuexCalls = (name: string) =>
-    spies[name].mock.calls.map((c) => c.slice(1))
-  const piniaCalls = (name: string) => spies[name].mock.calls
+  // Taken before any test runs, since the app store mutates the module's state object.
+  const initialUserState = JSON.parse(
+    JSON.stringify(storeOptions.modules.user.state)
+  )
+  const stubbedUserActions = [
+    'updateSession',
+    'addMessage',
+    'fetchUnreadDMs',
+    'getProgressReportOverviewSubjectStats',
+  ]
+  const realDispatch = vuexStore.dispatch
+
+  const callsTo = (name: string) => spies[name].mock.calls
 
   return {
     build(setup: Setup = {}) {
@@ -93,10 +112,7 @@ const adapter = (() => {
       fakeSocket.io.on.mockClear()
       setActivePinia(createPinia())
       const names = [
-        'updateSession',
-        'addMessage',
-        'fetchUnreadDMs',
-        'getProgressReportOverviewSubjectStats',
+        ...stubbedUserActions,
         'handleIncomingSessions',
         'partnerBannedFromLiveMedia',
         'bannedFromLiveMedia',
@@ -111,80 +127,65 @@ const adapter = (() => {
         'loadQueueStatus',
       ]
       spies = Object.fromEntries(names.map((n) => [n, vi.fn()]))
+      vi.spyOn(vuexStore, 'dispatch').mockImplementation(((
+        type: string,
+        payload?: unknown
+      ) => {
+        const name = type.replace(/^user\//, '')
+        if (type.startsWith('user/') && stubbedUserActions.includes(name)) {
+          return spies[name](payload)
+        }
+        return realDispatch(type, payload)
+      }) as typeof vuexStore.dispatch)
 
-      // The module state objects are shared with the app's real store, so each
-      // build deep-copies them.
-      const m = Object.fromEntries(
-        Object.entries(storeOptions.modules).map(
-          ([name, mod]: [string, any]) => [
-            name,
-            typeof mod.state === 'object' && mod.state !== null
-              ? { ...mod, state: JSON.parse(JSON.stringify(mod.state)) }
-              : mod,
-          ]
-        )
-      ) as typeof storeOptions.modules
-      store = createStore({
-        modules: {
-          ...m,
-          socket: m.socket,
+      // The volunteer store reads the same user, so it is an approved volunteer
+      // unless the setup overrides it.
+      vuexStore.replaceState({
+        ...vuexStore.state,
+        user: {
+          ...JSON.parse(JSON.stringify(initialUserState)),
+          activeDirectMessagePartnerId:
+            setup.activeDirectMessagePartnerId ?? null,
+          unreadDirectMessageSenderIds: [],
+          session: {
+            volunteer: { id: 'volunteer-id' },
+            messages: [],
+          },
           user: {
-            ...m.user,
-            state: {
-              ...m.user.state,
-              activeDirectMessagePartnerId:
-                setup.activeDirectMessagePartnerId ?? null,
-              unreadDirectMessageSenderIds: [],
-              session: {
-                volunteer: { id: 'volunteer-id' },
-                messages: [],
-              },
-              user: { id: 'user-id', ...(setup.user ?? {}) },
-            },
-            actions: {
-              ...m.user.actions,
-              updateSession: spies.updateSession,
-              addMessage: spies.addMessage,
-              fetchUnreadDMs: spies.fetchUnreadDMs,
-              getProgressReportOverviewSubjectStats:
-                spies.getProgressReportOverviewSubjectStats,
-            },
-          },
-          volunteer: {
-            ...m.volunteer,
-            getters: {
-              ...m.volunteer.getters,
-              availableSessions: () => [{ id: 'a' }, { id: 'b' }],
-              exclusiveSessions: () => [{ id: 'c' }],
-            },
-            actions: {
-              ...m.volunteer.actions,
-              handleIncomingSessions: spies.handleIncomingSessions,
-            },
-          },
-          liveMedia: {
-            ...m.liveMedia,
-            state: { ...m.liveMedia.state, ...(setup.liveMedia ?? {}) },
-            actions: {
-              ...m.liveMedia.actions,
-              partnerBannedFromLiveMedia: spies.partnerBannedFromLiveMedia,
-              bannedFromLiveMedia: spies.bannedFromLiveMedia,
-              handleModerationInfraction: spies.handleModerationInfraction,
-              handlePotentialPartnerInfraction:
-                spies.handlePotentialPartnerInfraction,
-              handlePartnerAckLiveMediaBan: spies.handlePartnerAckLiveMediaBan,
-            },
-          },
-          botConversations: {
-            ...m.botConversations,
-            state: {
-              ...m.botConversations.state,
-              ...(setup.botConversations ?? {}),
-            },
+            id: 'user-id',
+            userType: 'volunteer',
+            isApproved: true,
+            isOnboarded: true,
+            subjects: ['algebraOne'],
+            ...(setup.user ?? {}),
           },
         },
       })
-
+      const volunteer = useVolunteerStore()
+      volunteer.allOpenSessions = [
+        { id: 'a', subTopic: 'algebraOne' },
+        { id: 'b', subTopic: 'algebraOne' },
+        {
+          id: 'c',
+          subTopic: 'algebraOne',
+          isExclusive: true,
+          requestedVolunteerId: 'user-id',
+        },
+      ]
+      vi.spyOn(volunteer, 'handleIncomingSessions').mockImplementation(
+        spies.handleIncomingSessions
+      )
+      const liveMedia = useLiveMediaStore()
+      for (const name of [
+        'partnerBannedFromLiveMedia',
+        'bannedFromLiveMedia',
+        'handleModerationInfraction',
+        'handlePotentialPartnerInfraction',
+        'handlePartnerAckLiveMediaBan',
+      ] as const) {
+        vi.spyOn(liveMedia, name).mockImplementation(spies[name])
+      }
+      liveMedia.screenShareActor = setup.liveMedia?.screenShareActor ?? null
       const celebrations = useCelebrationsStore()
       vi.spyOn(celebrations, 'celebrate').mockImplementation(spies.celebrate)
       const offers = useSessionOfferStore()
@@ -199,85 +200,78 @@ const adapter = (() => {
         offers.offer = { sessionId: setup.shownOfferSessionId } as any
       }
 
-      store.dispatch('socket/bindEvents')
+      useBotConversationsStore().$patch(setup.botConversations ?? {})
+
+      useSocketStore().bindEvents()
     },
     state: {
-      isConnected: () => (store.state as any).socket.isConnected as boolean,
-      reconnectAttempts: () =>
-        (store.state as any).socket.reconnectAttempts as number,
-      isTyping: () => (store.state as any).socket.isTyping,
-      messageData: () => (store.state as any).socket.messageData,
-      socketJoinedRoom: () =>
-        (store.state as any).socket.socketJoinedRoom as boolean,
-      partnerImageUploadStatus: () =>
-        (store.state as any).socket.partnerImageUploadStatus,
-      partnerImageUploadError: () =>
-        (store.state as any).socket.partnerImageUploadError,
-      partnerImageUploadStatusGetter: () =>
-        store.getters['socket/partnerImageUploadStatus'],
-      partnerImageUploadErrorGetter: () =>
-        store.getters['socket/partnerImageUploadError'],
+      isConnected: () => useSocketStore().isConnected,
+      isTyping: () => useSocketStore().isTyping,
+      messageData: () => useSocketStore().messageData,
+      socketJoinedRoom: () => useSocketStore().socketJoinedRoom,
+      partnerImageUploadStatus: () => useSocketStore().partnerImageUploadStatus,
+      partnerImageUploadError: () => useSocketStore().partnerImageUploadError,
       isPartnerOnline: () => useSessionStore().isPartnerOnline,
       unreadDirectMessageSenderIds: () =>
-        (store.state as any).user.unreadDirectMessageSenderIds as string[],
+        vuexStore.state.user.unreadDirectMessageSenderIds as string[],
       volunteerPublicProfileStats: () =>
-        (store.state as any).user.session.volunteer.publicProfileStats,
+        (vuexStore.state.user.session as any).volunteer.publicProfileStats,
       botConversationMessages: () =>
-        (store.state as any).botConversations.currentConversation.messages,
+        (useBotConversationsStore().currentConversation as any).messages,
     },
     actions: {
-      connect: () => store.dispatch('socket/connect'),
+      connect: () => useSocketStore().connect(),
       resetPartnerImageUploadStatus: () =>
-        store.dispatch('socket/resetPartnerImageUploadStatus'),
+        useSocketStore().resetPartnerImageUploadStatus(),
     },
     calls: {
       get updateSession() {
-        return vuexCalls('updateSession')
+        return callsTo('updateSession')
       },
       get addMessage() {
-        return vuexCalls('addMessage')
+        return callsTo('addMessage')
       },
       get fetchUnreadDMs() {
-        return vuexCalls('fetchUnreadDMs')
+        return callsTo('fetchUnreadDMs')
       },
       get getProgressReportOverviewSubjectStats() {
-        return vuexCalls('getProgressReportOverviewSubjectStats')
+        return callsTo('getProgressReportOverviewSubjectStats')
       },
       get handleIncomingSessions() {
-        return vuexCalls('handleIncomingSessions')
+        return callsTo('handleIncomingSessions')
       },
       get partnerBannedFromLiveMedia() {
-        return vuexCalls('partnerBannedFromLiveMedia')
+        return callsTo('partnerBannedFromLiveMedia')
       },
       get bannedFromLiveMedia() {
-        return vuexCalls('bannedFromLiveMedia')
+        return callsTo('bannedFromLiveMedia')
       },
       get handleModerationInfraction() {
-        return vuexCalls('handleModerationInfraction')
+        return callsTo('handleModerationInfraction')
       },
       get handlePotentialPartnerInfraction() {
-        return vuexCalls('handlePotentialPartnerInfraction')
+        return callsTo('handlePotentialPartnerInfraction')
       },
       get handlePartnerAckLiveMediaBan() {
-        return vuexCalls('handlePartnerAckLiveMediaBan')
+        return callsTo('handlePartnerAckLiveMediaBan')
       },
       get celebrate() {
-        return piniaCalls('celebrate')
+        return callsTo('celebrate')
       },
       get showOffer() {
-        return piniaCalls('showOffer')
+        return callsTo('showOffer')
       },
       get clearOffer() {
-        return piniaCalls('clearOffer')
+        return callsTo('clearOffer')
       },
       get onLeftQueue() {
-        return piniaCalls('onLeftQueue')
+        return callsTo('onLeftQueue')
       },
       get onJoinedQueue() {
-        return piniaCalls('onJoinedQueue')
+        return callsTo('onJoinedQueue')
       },
       get loadQueueStatus() {
-        return piniaCalls('loadQueueStatus')
+        return callsTo('loadQueueStatus')
       },
     },
   }
@@ -288,6 +282,10 @@ const visibility = () => ({ pageVisibility: document.visibilityState })
 describe('Socket store', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    vuexStore.commit('user/setUser', {})
   })
 
   describe('connection lifecycle', () => {
@@ -332,7 +330,10 @@ describe('Socket store', () => {
     it('disconnect initiated by the server reconnects manually', async () => {
       adapter.build()
       await getHandler('disconnect')('io server disconnect')
-      expect(LoggerService.noticeError).toHaveBeenCalled()
+      expect(LoggerService.noticeError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({ reason: 'io server disconnect' })
+      )
       expect(fakeSocket.connect).toHaveBeenCalled()
     })
 
@@ -367,13 +368,11 @@ describe('Socket store', () => {
       expect(LoggerService.noticeError).not.toHaveBeenCalled()
     })
 
-    it('reconnect_attempt marks disconnected and counts attempts', async () => {
+    it('reconnect_attempt marks disconnected', async () => {
       adapter.build()
       await getHandler('connect')()
       getManagerHandler('reconnect_attempt')()
-      getManagerHandler('reconnect_attempt')()
       expect(adapter.state.isConnected()).toBe(false)
-      expect(adapter.state.reconnectAttempts()).toBe(2)
       expect(fakeSocket.emit).toHaveBeenCalledWith('client_reconnect_attempt')
     })
 
@@ -747,21 +746,6 @@ describe('Socket store', () => {
       await adapter.actions.resetPartnerImageUploadStatus()
       expect(adapter.state.partnerImageUploadStatus()).toBeNull()
       expect(adapter.state.partnerImageUploadError()).toBeNull()
-    })
-
-    it('exposes upload status and error through getters', () => {
-      adapter.build()
-      const moderationFailures = { minors: ['face'] }
-      getHandler(IMAGE_UPLOAD_EVENTS.PARTNER_IMAGE_UPLOAD_FAILED)({
-        moderationFailures,
-        uploadError: undefined,
-      })
-      expect(adapter.state.partnerImageUploadStatusGetter()).toBe(
-        PARTNER_IMAGE_UPLOAD_STATUS.MODERATION_FAILURE
-      )
-      expect(adapter.state.partnerImageUploadErrorGetter()).toEqual(
-        moderationFailures
-      )
     })
   })
 })

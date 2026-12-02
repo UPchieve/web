@@ -137,6 +137,7 @@
 
 <script lang="ts" setup>
 import { useStore } from 'vuex'
+import { useVolunteerStore } from '@/stores/volunteer'
 import { useSubjectsStore } from '@/stores/subjects'
 import { quizRoute } from '@/utils/quiz-route'
 import { EVENTS } from '@/consts'
@@ -166,6 +167,7 @@ const hasError = ref<boolean>(false)
 const ambassadorReferralModalIsOpen = ref<boolean>(false)
 
 const store = useStore()
+const volunteerStore = useVolunteerStore()
 const subjectsStore = useSubjectsStore()
 const router = useRouter()
 
@@ -185,7 +187,7 @@ const sortByCreatedAt = (first: any, second: any) => {
 }
 
 const sortedUnlockedSessions = computed(() => {
-  const sessions = [...store.getters['volunteer/availableSessions']]
+  const sessions = [...volunteerStore.availableSessions]
   sessions.sort(sortByCreatedAt)
   sessions.forEach((session: any) => {
     session.isUnlocked = true
@@ -193,7 +195,7 @@ const sortedUnlockedSessions = computed(() => {
   return sessions
 })
 const sortedLockedSessions = computed(() => {
-  const sessions = [...store.getters['volunteer/lockedOpenSessions']]
+  const sessions = [...volunteerStore.lockedOpenSessions]
   sessions.forEach((session: any) => {
     session.isUnlocked = false
   })
@@ -201,14 +203,14 @@ const sortedLockedSessions = computed(() => {
   return sessions
 })
 const sortedExclusiveSessions = computed(() => {
-  const sessions = [...store.getters['volunteer/exclusiveSessions']]
+  const sessions = [...volunteerStore.exclusiveSessions]
   sessions.forEach((session: any) => {
     session.isUnlocked = true
   })
   sessions.sort(sortByCreatedAt)
   return sessions
 })
-const isReadyToTutor = computed(() => store.getters['volunteer/isReadyToTutor'])
+const isReadyToTutor = computed(() => volunteerStore.isReadyToTutor)
 
 const sessionClicked = (session: {
   id: string
@@ -268,7 +270,7 @@ const claimedSessions = ref<{ session: any; index: number }[]>([])
 const claimedTimeouts = new Map<string, ReturnType<typeof setTimeout>>()
 
 const openSessionIds = computed(
-  () => new Set(store.state.volunteer.allOpenSessions.map((s: any) => s.id))
+  () => new Set(volunteerStore.allOpenSessions.map((s: any) => s.id))
 )
 
 watch(sortedSessions, (newSessions, oldSessions) => {
@@ -403,7 +405,7 @@ function goToSubjectCert(session: any) {
   }
 }
 
-const ticks = computed(() => store.state.volunteer.ticks)
+const ticks = computed(() => volunteerStore.ticks)
 function waitTime(args: { createdAt: any }) {
   // eslint-disable-next-line @typescript-eslint/no-unused-expressions
   ticks.value //This line makes waitTime recalculate as `ticks` changes in the store.

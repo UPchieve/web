@@ -1,12 +1,11 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
-import { useStore } from 'vuex'
+import { useBotConversationsStore } from '@/stores/bot-conversations'
 import CrossIcon from '@/assets/cross.svg'
-import type { RootState } from '@/store'
 
-const store = useStore<RootState>()
-const errors = computed(() => store.state.botConversations.errors)
-const dismiss = () => store.dispatch('botConversations/clearErrors')
+const botStore = useBotConversationsStore()
+const errors = computed(() => botStore.errors)
+const dismiss = () => botStore.clearErrors()
 </script>
 
 <template>

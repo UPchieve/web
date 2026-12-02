@@ -330,9 +330,13 @@
 import { useSessionStore } from '@/stores/session'
 import { ref, markRaw, onBeforeUnmount } from 'vue'
 import { mapState, mapGetters } from 'vuex'
-import { mapState as mapPiniaState } from 'pinia'
+import { mapActions, mapState as mapPiniaState } from 'pinia'
 import { useAppStore } from '@/stores/app'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import { useBotConversationsStore } from '@/stores/bot-conversations'
+import { useLiveMediaStore } from '@/stores/live-media'
+import { useSessionAudioStore } from '@/stores/live-media/session-audio'
+import { useSocketStore } from '@/stores/socket'
 import AnalyticsService from '@/services/AnalyticsService'
 import ModalService from '@/services/ModalService'
 import NetworkService from '@/services/NetworkService'
@@ -613,19 +617,23 @@ export default {
       'isPartnerOnline',
       'journeySessionData',
     ]),
+    ...mapPiniaState(useLiveMediaStore, {
+      moderationInfraction: 'moderationInfraction',
+      potentialPartnerInfraction: 'potentialPartnerInfraction',
+      isLiveMediaBanned: 'isBannedFromLiveMedia',
+      isPartnerLiveMediaBanned: 'isPartnerBannedFromLiveMedia',
+    }),
     ...mapState({
-      moderationInfraction: (state) => state.liveMedia.moderationInfraction,
-      potentialPartnerInfraction: (state) =>
-        state.liveMedia.potentialPartnerInfraction,
       user: (state) => state.user.user,
       session: (state) => state.user.session,
       docEditorVersion: (state) => state.user.session.docEditorVersion,
       auxiliaryType: (state) => state.user.session.toolType,
-      isSocketConnected: (state) => state.socket.isConnected,
-      isFetchingConversation: (state) =>
-        state.botConversations.isFetchingConversation,
-      everShownDisplayCallStatus: (state) =>
-        state.liveMedia.audio.everShownDisplayCallStatus,
+    }),
+    ...mapPiniaState(useSocketStore, { isSocketConnected: 'isConnected' }),
+    ...mapPiniaState(useSessionAudioStore, ['everShownDisplayCallStatus']),
+    ...mapPiniaState(useBotConversationsStore, {
+      isFetchingConversation: 'isFetchingConversation',
+      currentTutorBotConversation: 'currentConversation',
     }),
     ...mapPiniaState(useFeatureFlagsStore, [
       'isTutorBotChatEnabled',
@@ -638,11 +646,8 @@ export default {
       isStudentVolunteer: 'user/isStudentVolunteer',
       isSessionOver: 'user/isSessionOver',
       isSessionAlive: 'user/isSessionAlive',
-      currentTutorBotConversation: 'botConversations/currentConversation',
       isSessionInProgress: 'user/isSessionInProgress',
       sessionPartner: 'user/sessionPartner',
-      isLiveMediaBanned: 'liveMedia/isBannedFromLiveMedia',
-      isPartnerLiveMediaBanned: 'liveMedia/isPartnerBannedFromLiveMedia',
     }),
     attempts() {
       return `${this.attemptNumber}/${this.maxAttempts}`
@@ -823,7 +828,7 @@ export default {
     },
     isPartnerSpeaking(newVal) {
       if (newVal && !this.everShownDisplayCallStatus && this.isSpeakerMuted) {
-        this.$store.dispatch('liveMedia/audio/setDisplayCallStatus', {
+        this.setDisplayCallStatus({
           type: 'partner-speaking',
           icon: markRaw(SpeakerFilledIcon),
           main: `${this.sessionPartner?.firstName ?? 'Partner'} is speaking`,
@@ -846,26 +851,21 @@ export default {
         !isFetchingConversation &&
         sessionId
       ) {
-        this.$store.commit('botConversations/setIsFetchingConversation', true)
+        const botStore = useBotConversationsStore()
+        botStore.setIsFetchingConversation(true)
         try {
           const { data: conversation } =
             await NetworkService.getOrCreateTutorBotConversationWithMessagesBySessionId(
               sessionId
             )
-          await this.$store.dispatch(
-            'botConversations/setConversation',
-            conversation.conversationId
-          )
+          await botStore.setConversation(conversation.conversationId)
         } catch (err) {
           LoggerService.noticeError(
             `Failed to get or created tutor bot conversation for session ${sessionId}`,
             err
           )
         } finally {
-          this.$store.commit(
-            'botConversations/setIsFetchingConversation',
-            false
-          )
+          botStore.setIsFetchingConversation(false)
         }
 
         if (
@@ -957,6 +957,7 @@ export default {
     },
   },
   methods: {
+    ...mapActions(useSessionAudioStore, ['setDisplayCallStatus']),
     handleOpenToAllPrompt() {
       const key = `breakoutPromptSeen:${this.sessionId}`
       if (sessionStorage.getItem(key)) return
@@ -1252,8 +1253,8 @@ export default {
       AnalyticsService.captureEvent(EVENTS.USER_CLICKED_IN_SESSION_HELP)
     },
     async linkTransferredTutorBotConversation(sessionId) {
-      const tutorBotConversationId =
-        this.$store.state.botConversations.pendingTransferredConversationId
+      const botStore = useBotConversationsStore()
+      const tutorBotConversationId = botStore.pendingTransferredConversationId
       if (!tutorBotConversationId) return
 
       try {
@@ -1261,20 +1262,14 @@ export default {
           tutorBotConversationId,
           sessionId
         )
-        await this.$store.dispatch(
-          'botConversations/setConversation',
-          tutorBotConversationId
-        )
+        await botStore.setConversation(tutorBotConversationId)
       } catch (err) {
         LoggerService.noticeError(
           `Failed to link tutor bot conversation ${tutorBotConversationId} to session ${sessionId}`,
           err
         )
       } finally {
-        this.$store.commit(
-          'botConversations/setPendingTransferredConversationId',
-          null
-        )
+        botStore.setPendingTransferredConversationId(null)
       }
     },
   },

@@ -1,16 +1,13 @@
-import { storeOptions } from '@/store'
+import vuexStore, { storeOptions } from '@/store'
 import router from '@/router'
 import { createStore } from 'vuex'
 import { mount } from '@vue/test-utils'
 import ListSessionsCard from '@/views/DashboardView/VolunteerDashboard/ListSessions/ListSessionsCard.vue'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { merge } from 'lodash-es'
 
 type Overrides = {
   user?: {
-    getters?: Record<string, () => unknown>
-  }
-  volunteer?: {
     getters?: Record<string, () => unknown>
   }
 }
@@ -23,12 +20,6 @@ const getWrapper = (overrides: Overrides = {}) => {
           getters: {
             isSessionAlive: () => false,
             ...(overrides.user?.getters ?? {}),
-          },
-        },
-        volunteer: {
-          getters: {
-            isReadyToTutor: () => true,
-            ...(overrides.volunteer?.getters ?? {}),
           },
         },
       },
@@ -51,6 +42,10 @@ const getWrapper = (overrides: Overrides = {}) => {
 }
 
 describe('ListSessionsCard', () => {
+  afterEach(() => {
+    vuexStore.commit('user/setUser', {})
+  })
+
   it('Does not render the QueueButton when the volunteer is in a session', () => {
     const wrapper = getWrapper({
       user: { getters: { isSessionAlive: () => true } },
@@ -59,9 +54,14 @@ describe('ListSessionsCard', () => {
   })
 
   it('Does not render the QueueButton when the volunteer is not ready to coach', () => {
+    vuexStore.commit('user/setUser', {
+      userType: 'volunteer',
+      isOnboarded: true,
+      isApproved: true,
+      banType: 'complete',
+    })
     const wrapper = getWrapper({
       user: { getters: { isSessionAlive: () => false } },
-      volunteer: { getters: { isReadyToTutor: () => false } },
     })
     expect(wrapper.find('[data-testid="queue-button"]').exists()).toBe(false)
   })

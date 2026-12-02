@@ -1,14 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useStore } from 'vuex'
+import { storeToRefs } from 'pinia'
+import { useSessionAudioStore } from '@/stores/live-media/session-audio'
 
-const store = useStore()
-
-const displayCallStatus = computed(() => {
-  return store.state.liveMedia.audio.displayCallStatus
-})
+const sessionAudioStore = useSessionAudioStore()
+const { displayCallStatus } = storeToRefs(sessionAudioStore)
 function clearDisplayCallStatusImmediately() {
-  store.dispatch('liveMedia/audio/dismissDisplayCallStatus')
+  sessionAudioStore.dismissDisplayCallStatus()
 }
 </script>
 

@@ -250,6 +250,8 @@ import {
   DEFAULT_CELEBRATION_DURATION,
   useCelebrationsStore,
 } from '@/stores/celebrations'
+import { useSessionAudioStore } from '@/stores/live-media/session-audio'
+import { useSocketStore } from '@/stores/socket'
 import getChatAvatar from '@/utils/get-chat-avatar'
 import sendWebNotification from '@/utils/send-web-notification'
 
@@ -381,15 +383,14 @@ export default {
   },
   computed: {
     ...mapPiniaState(useAppStore, ['isWebPageHidden']),
+    ...mapPiniaState(useSocketStore, ['isTyping', 'messageData']),
+    ...mapPiniaState(useSessionAudioStore, [
+      'myInProgressCaptionMessage',
+      'partnerInProgressCaptionMessage',
+    ]),
     ...mapState({
       user: (state) => state.user.user,
       unreadChatMessageIndices: (state) => state.user.unreadChatMessageIndices,
-      isTyping: (state) => state.socket.isTyping,
-      messageData: (state) => state.socket.messageData,
-      myInProgressCaptionMessage: (state) =>
-        state.liveMedia.audio.myInProgressCaptionMessage,
-      partnerInProgressCaptionMessage: (state) =>
-        state.liveMedia.audio.partnerInProgressCaptionMessage,
       isComposerEmpty() {
         if (!this.editor) return true
         return (

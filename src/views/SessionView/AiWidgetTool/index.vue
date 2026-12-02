@@ -4,6 +4,7 @@ import { DISPLAY_CONTEXT } from '@/constants/bot-conversations'
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useStore } from 'vuex'
 import { useAppStore } from '@/stores/app'
+import { useBotConversationsStore } from '@/stores/bot-conversations'
 import Errors from '@/views/BotConversationsView/Errors.vue'
 import ChatBotIcon from '@/assets/chat-bot-icon.svg'
 import { EVENTS } from '@/consts'
@@ -16,6 +17,7 @@ const emit = defineEmits<{
 }>()
 const store = useStore()
 const appStore = useAppStore()
+const botStore = useBotConversationsStore()
 const isMobileMode = computed(() => appStore.mobileMode)
 const isVolunteer = computed(() => store.getters['user/isVolunteer'])
 
@@ -167,7 +169,7 @@ function updatePositionTouch(event: Event) {
 }
 
 async function handleSendMessage(message: string): Promise<boolean> {
-  return store.dispatch('botConversations/sendMessage', {
+  return botStore.sendMessage({
     message,
     displayContext: DISPLAY_CONTEXT.SESSION,
     source: '',
@@ -176,8 +178,7 @@ async function handleSendMessage(message: string): Promise<boolean> {
 
 onMounted(() => {
   addEventListener('mousemove', updatePosition)
-  const currentConversation =
-    store.getters['botConversations/currentConversation']
+  const currentConversation = botStore.currentConversation
 
   // Only add this notice once.
   // This will need to be rewritten if we use `system` for anything else
@@ -192,7 +193,7 @@ onMounted(() => {
     const volunteerMessage =
       '<b>Heads up!</b> Your student can see our chat and ask me questions too. Feel free to ask me questions, even while chatting with your student.'
     const message = isVolunteer.value ? volunteerMessage : studentMessage
-    store.commit('botConversations/addToCurrentConversation', {
+    botStore.addToCurrentConversation({
       senderUserType: 'system',
       message,
     })

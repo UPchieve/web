@@ -1,4 +1,5 @@
 import { createStore } from 'vuex'
+import { useSessionAudioStore } from '@/stores/live-media/session-audio'
 
 /**
  * Helper to generate ISO timestamp strings for test messages.
@@ -23,16 +24,6 @@ export function createVoiceChatMockStore(
       user: { id: 'user-1', firstName: 'Test' },
       unreadChatMessageIndices: [],
     },
-    socket: {
-      isTyping: {},
-      messageData: {},
-    },
-    liveMedia: {
-      audio: {
-        myInProgressCaptionMessage: { text: 'I am speaking right now...' },
-        partnerInProgressCaptionMessage: { text: 'They are speaking too...' },
-      },
-    },
   }
 
   const defaultGetters = {
@@ -41,6 +32,20 @@ export function createVoiceChatMockStore(
     'user/isSessionWaitingForVolunteer': () => false,
     'user/numberOfUnreadChatMessages': () => 0,
     'user/sessionPartner': () => ({ id: 'partner-1', firstName: 'Partner' }),
+  }
+
+  const sessionAudio = useSessionAudioStore()
+  sessionAudio.myInProgressCaptionMessage = {
+    text: 'I am speaking right now...',
+    msgId: 'my-caption-1',
+    userType: 'student',
+    user: 'user-1',
+  }
+  sessionAudio.partnerInProgressCaptionMessage = {
+    text: 'They are speaking too...',
+    msgId: 'partner-caption-1',
+    userType: 'volunteer',
+    user: 'partner-1',
   }
 
   return createStore({

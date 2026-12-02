@@ -46,6 +46,8 @@ import { useProductFlagsStore } from '@/stores/product-flags'
 import { useSessionStore } from '@/stores/session'
 import { useAmericaCountsVolunteerStore } from '@/stores/america-counts-volunteer'
 import { useSessionOfferStore } from '@/stores/session-offer'
+import { useVolunteerStore } from '@/stores/volunteer'
+import { useSocketStore } from '@/stores/socket'
 import { IonApp, IonContent, toastController } from '@ionic/vue'
 import Gleap from 'gleap'
 import posthog from 'posthog-js'
@@ -118,10 +120,7 @@ export default {
     if (this.mobileMode) {
       Gleap.hide()
     }
-    this.$store.commit(
-      'volunteer/setNewWaitingStudentAudioElement',
-      this.audioAlert
-    )
+    this.setNewWaitingStudentAudioElement(this.audioAlert)
   },
   beforeUnmount() {
     window.removeEventListener('resize', this.handleResize)
@@ -145,7 +144,14 @@ export default {
     ...mapPiniaActions(useSubjectsStore, ['getSubjects', 'getTopics']),
     ...mapPiniaActions(useProductFlagsStore, ['getUserProductFlags']),
     ...mapPiniaActions(useSessionStore, ['fetchLatestSession']),
+    ...mapPiniaActions(useSocketStore, ['connect']),
     ...mapPiniaActions(useAmericaCountsVolunteerStore, ['maybeJoin']),
+    ...mapPiniaActions(useVolunteerStore, [
+      'setNewWaitingStudentAudioElement',
+      'handleIncomingSessions',
+      'startPollingStats',
+      'stopPollingStats',
+    ]),
     ...mapPiniaActions(useAppBannerStore, {
       showBanner: 'show',
       hideBanner: 'hide',
@@ -197,7 +203,7 @@ export default {
         if (response.status === 200) {
           isAcknowledged = true
           clearTimeout(timeoutId)
-          this.$store.dispatch('volunteer/handleIncomingSessions', {
+          this.handleIncomingSessions({
             context: this,
             sessions: response.sessions,
           })
@@ -247,11 +253,11 @@ export default {
       'mobileMode',
     ]),
     ...mapPiniaState(useSubjectsStore, ['subjects', 'topics']),
+    ...mapPiniaState(useVolunteerStore, ['isReadyToTutor']),
+    ...mapPiniaState(useSocketStore, ['isConnected', 'messageData']),
     ...mapState({
       user: (state) => state.user.user,
       session: (state) => state.user.session,
-      isConnected: (state) => state.socket.isConnected,
-      messageData: (state) => state.socket.messageData,
     }),
     ...mapGetters({
       userAuthenticated: 'user/isAuthenticated',
@@ -261,7 +267,6 @@ export default {
       shouldForceStudentMode: 'user/shouldForceStudentMode',
       isTeacher: 'user/isTeacher',
       getUserPropsForAnalytics: 'user/getUserPropsForAnalytics',
-      isReadyToTutor: 'volunteer/isReadyToTutor',
       isSessionAlive: 'user/isSessionAlive',
     }),
     doMountRefreshAppAlert() {
@@ -281,8 +286,8 @@ export default {
     async user(currentUserValue, previousUserValue) {
       const nowLoggedIn = currentUserValue.id && !previousUserValue.id
       if (nowLoggedIn) {
-        if (!this.$store.state.socket.isConnected) {
-          this.$store.dispatch('socket/connect')
+        if (!this.isConnected) {
+          this.connect()
         }
 
         const userProps = this.getUserPropsForAnalytics()
@@ -321,7 +326,7 @@ export default {
 
         if (this.isVolunteer) {
           useSessionOfferStore().loadQueueStatus()
-          this.$store.dispatch('volunteer/startPollingStats')
+          this.startPollingStats()
         }
 
         this.$store.dispatch('user/getProgressReportOverviewSubjectStats')
@@ -347,7 +352,7 @@ export default {
 
         this.$store.dispatch('user/fetchUnreadDMs')
       } else if (!currentUserValue.id && previousUserValue.id) {
-        this.$store.dispatch('volunteer/stopPollingStats')
+        this.stopPollingStats()
       } else if (currentUserValue.id) {
         const userProps = this.getUserPropsForAnalytics()
         AnalyticsService.updateUser(userProps)

@@ -1,7 +1,8 @@
-import { storeOptions } from '@/store'
+import vuexStore, { storeOptions } from '@/store'
 import router from '@/router'
 import { createStore } from 'vuex'
 import { useSubjectsStore } from '@/stores/subjects'
+import { useVolunteerStore } from '@/stores/volunteer'
 import { mount, VueWrapper } from '@vue/test-utils'
 import ListSessions from '@/views/DashboardView/VolunteerDashboard/ListSessions/ListSessions.vue'
 import { dayjs } from '@/utils/time-utils'
@@ -18,6 +19,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vuexStore.commit('user/setUser', {})
   if (wrapper) {
     wrapper?.unmount()
   }
@@ -105,11 +107,6 @@ const getWrapper = async (overrides: Overrides = {}) => {
             ...(overrides.user?.getters ?? {}),
           },
         },
-        volunteer: {
-          getters: {
-            isReadyToTutor: () => true,
-          },
-        },
       },
     })
   )
@@ -123,8 +120,10 @@ const getWrapper = async (overrides: Overrides = {}) => {
       query: {},
     },
   }
-  await store.dispatch('volunteer/handleIncomingSessions', {
-    context: mockVueContext,
+  // The volunteer store reads the app's global Vuex store.
+  vuexStore.commit('user/setUser', store.state.user.user)
+  await useVolunteerStore().handleIncomingSessions({
+    context: mockVueContext as never,
     sessions: overrides.sessions ?? sessions,
   })
 
@@ -383,7 +382,6 @@ describe('Locked sessions', () => {
       },
       sessions: testSessions,
     })
-    const store = (wrapper.vm as any).$store
     const context = {
       $router: { currentRoute: { value: { path: '/dashboard' } } },
     }
@@ -394,8 +392,8 @@ describe('Locked sessions', () => {
     vi.useFakeTimers()
     try {
       // Another coach picks up the locked biology session (session-4)
-      await store.dispatch('volunteer/handleIncomingSessions', {
-        context,
+      await useVolunteerStore().handleIncomingSessions({
+        context: context as never,
         sessions: testSessions.filter((s) => s.id !== 'session-4'),
       })
       await nextTick()
@@ -407,8 +405,8 @@ describe('Locked sessions', () => {
 
       // A later update within the minute shouldn't reset or remove it early
       vi.advanceTimersByTime(30 * 1000)
-      await store.dispatch('volunteer/handleIncomingSessions', {
-        context,
+      await useVolunteerStore().handleIncomingSessions({
+        context: context as never,
         sessions: testSessions.filter((s) => s.id !== 'session-4'),
       })
       await nextTick()
@@ -576,15 +574,12 @@ describe('Pagination', () => {
       requestedVolunteerId: USER_ID,
       createdAt: new Date(),
     }
-    await (wrapper.vm as any).$store.dispatch(
-      'volunteer/handleIncomingSessions',
-      {
-        context: {
-          $router: { currentRoute: { value: { path: '/dashboard' } } },
-        },
-        sessions: [...testSessions, exclusiveSession],
-      }
-    )
+    await useVolunteerStore().handleIncomingSessions({
+      context: {
+        $router: { currentRoute: { value: { path: '/dashboard' } } },
+      } as never,
+      sessions: [...testSessions, exclusiveSession],
+    })
     await nextTick()
 
     expect(range()).toEqual('1–5 of 12') // back on page 1
@@ -619,13 +614,12 @@ describe('Claimed sessions', () => {
 
   it('Shows a "Claimed!" badge in place of a session that was picked up, then removes it', async () => {
     wrapper = await getWrapper({ sessions: testSessions })
-    const store = (wrapper.vm as any).$store
     const routerPushSpy = vi.spyOn(router, 'push')
     vi.useFakeTimers()
 
     // Another coach picks up the middle session
-    await store.dispatch('volunteer/handleIncomingSessions', {
-      context,
+    await useVolunteerStore().handleIncomingSessions({
+      context: context as never,
       sessions: testSessions.filter((s) => s.id !== 'session-2'),
     })
     await nextTick()

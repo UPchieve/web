@@ -3,6 +3,7 @@ import { computed, onBeforeMount, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useStore } from 'vuex'
 import { useAppStore } from '@/stores/app'
+import { useBotConversationsStore } from '@/stores/bot-conversations'
 import { useSubjectsStore } from '@/stores/subjects'
 import ChatBotIcon from '@/assets/chat-bot-icon.svg'
 import BotChat from './BotChat.vue'
@@ -14,6 +15,7 @@ import type { SubjectWithTopic, TopicWithSubjects } from '@/types/subjects'
 
 const store = useStore<RootState>()
 const appStore = useAppStore()
+const botStore = useBotConversationsStore()
 const subjectsStore = useSubjectsStore()
 const route = useRoute()
 const router = useRouter()
@@ -24,10 +26,8 @@ const isLoading = ref(true)
 
 const user = computed(() => store.state.user.user)
 const session = computed(() => store.state.user.session)
-const conversation = computed(
-  () => store.getters['botConversations/currentConversation']
-)
-const errors = computed(() => store.state.botConversations.errors ?? [])
+const conversation = computed(() => botStore.currentConversation)
+const errors = computed(() => botStore.errors)
 const isMobileMode = computed(() => appStore.mobileMode)
 
 const topics = computed<TopicWithSubjects[]>(
@@ -129,10 +129,10 @@ async function loadConversationFromRoute() {
   isLoading.value = true
 
   if (!conversationId) {
-    await store.dispatch('botConversations/resetCurrentConversation')
+    botStore.resetCurrentConversation()
     clearSelectedTopicAndSubject()
   } else {
-    await store.dispatch('botConversations/setConversation', conversationId)
+    await botStore.setConversation(conversationId)
     applyConversationSubjectToSelection()
   }
 
@@ -142,24 +142,23 @@ async function loadConversationFromRoute() {
 function selectTopic(topicId: string) {
   selectedTopicId.value = topicId
   selectedSubjectId.value = ''
-  store.commit('botConversations/clearErrors')
+  botStore.clearErrors()
 }
 
 function selectSubject(subjectId: string) {
   selectedSubjectId.value = subjectId
-  store.commit('botConversations/clearErrors')
+  botStore.clearErrors()
 }
 
 async function handleSendMessage(message: string): Promise<boolean> {
-  const messageSent = await store.dispatch('botConversations/sendMessage', {
+  const messageSent = await botStore.sendMessage({
     message,
     displayContext: DISPLAY_CONTEXT.STAND_ALONE,
     subjectId: currentSubject.value?.id,
     source: '',
   })
 
-  const conversationId =
-    store.getters['botConversations/currentConversation']?.conversationId
+  const conversationId = botStore.currentConversation?.conversationId
 
   if (
     messageSent &&
@@ -185,7 +184,7 @@ onBeforeMount(async () => {
 })
 
 onUnmounted(() => {
-  store.dispatch('botConversations/resetCurrentConversation')
+  botStore.resetCurrentConversation()
 })
 
 watch(

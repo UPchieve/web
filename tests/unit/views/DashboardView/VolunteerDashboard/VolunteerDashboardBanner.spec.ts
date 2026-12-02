@@ -2,24 +2,15 @@ import VolunteerDashboardBanner from '@/views/DashboardView/VolunteerDashboard/V
 import type NetworkService from '@/services/NetworkService'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createStore } from 'vuex'
+import { useVolunteerStore } from '@/stores/volunteer'
 
 type VolunteerFacingStats = Awaited<
   ReturnType<typeof NetworkService.getVolunteerFacingStats>
 >
 
 function getWrapper(stats: VolunteerFacingStats | null = null) {
-  const store = createStore({
-    modules: {
-      volunteer: {
-        namespaced: true,
-        state: { stats },
-      },
-    },
-  })
-  return mount(VolunteerDashboardBanner, {
-    global: { plugins: [store] },
-  })
+  useVolunteerStore().stats = stats
+  return mount(VolunteerDashboardBanner)
 }
 
 // give back the text value of each stat in an array ordered in the

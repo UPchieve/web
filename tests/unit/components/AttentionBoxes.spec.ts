@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { createStore } from 'vuex'
 import { createPinia, setActivePinia } from 'pinia'
 import AttentionBoxes from '@/components/AttentionBoxes.vue'
 import { useNotificationsStore } from '@/stores/notifications'
@@ -12,10 +11,7 @@ beforeEach(() => {
 })
 
 function mountBoxes() {
-  const store = createStore({
-    getters: { 'volunteer/availableSessions': () => [] },
-  })
-  return mount(AttentionBoxes, { global: { plugins: [store] } })
+  return mount(AttentionBoxes)
 }
 
 describe('AttentionBoxes', () => {

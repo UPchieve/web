@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { h } from 'vue'
 import { createStore } from 'vuex'
-import { storeOptions } from '@/store'
+import vuexStore, { storeOptions } from '@/store'
 import { useNthsStore } from '@/stores/nths'
 import NTHSGroupsView from '@/views/NTHS/NTHSGroupsView.vue'
 import NetworkService from '@/services/NetworkService'
@@ -28,7 +28,6 @@ vi.mock('@ionic/vue', () => ({
 const GROUP_ID = 'group-1'
 const CHAPTER = 'Lincoln High NTHS'
 const CLOSES_ON = '2027-09-30'
-const volunteerModule = (storeOptions.modules as any).volunteer
 
 let serverRenewal: NTHSRenewalPublic
 let serverRole: string
@@ -75,6 +74,12 @@ async function mountHq(
 ) {
   serverRenewal = renewalPayload(renewal)
   serverRole = viewer.role
+  // The volunteer store reads the app's global Vuex store.
+  vuexStore.commit('user/setUser', {
+    userType: 'volunteer',
+    isOnboarded: viewer.isOnboardedAndApproved ?? true,
+    isApproved: true,
+  })
   const store = createStore<any>({
     modules: {
       ...storeOptions.modules,
@@ -87,13 +92,6 @@ async function mountHq(
               VolunteerOccupations.HIGH_SCHOOL_STUDENT,
             ],
           },
-        },
-      },
-      volunteer: {
-        ...volunteerModule,
-        getters: {
-          ...volunteerModule.getters,
-          isOnboardedAndApproved: () => viewer.isOnboardedAndApproved ?? true,
         },
       },
     },
@@ -149,6 +147,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vuexStore.commit('user/setUser', {})
   vi.useRealTimers()
   vi.restoreAllMocks()
 })

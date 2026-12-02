@@ -16,6 +16,8 @@ import type { Context, Events } from './meeting-machine'
 import type { Attendee } from '@/types/sessions'
 import { moderateScreenShare } from '@/services/LiveShareService/moderation-tools'
 import store from '@/store'
+import { useLiveMediaStore } from '@/stores/live-media'
+import { useSessionAudioStore } from '@/stores/live-media/session-audio'
 import { CustomActiveSpeakerPolicy } from '@/utils/CustomActiveSpeakerPolicy'
 
 export const fetchChimeMeeting = fromPromise(
@@ -221,9 +223,9 @@ export const joinMeeting = fromCallback(
       // eventually, we can use the `entities` value (in alternatives) to identify PII for moderation
       for (const result of event.results) {
         if (result.isPartial) {
-          store.dispatch('liveMedia/audio/inProgressCaptionMessage', result)
+          useSessionAudioStore().inProgressCaptionMessage(result)
         } else {
-          store.dispatch('liveMedia/audio/setCaptionMessage', result)
+          useSessionAudioStore().setCaptionMessage(result)
         }
       }
     }
@@ -252,7 +254,7 @@ export const joinMeeting = fromCallback(
 
 export const isBannedFromLiveMedia = fromCallback(
   ({ sendBack }: { sendBack: (event: Events) => void }) => {
-    const isBanned = store.getters['liveMedia/isBannedFromLiveMedia']
+    const isBanned = useLiveMediaStore().isBannedFromLiveMedia
     if (isBanned) {
       sendBack({ type: 'banned' })
     } else {
@@ -323,7 +325,7 @@ async function unsubscribeAll(
   await context.meetingSession!.audioVideo.stopContentShare()
   await context.meetingSession!.audioVideo.stopAudioInput()
 
-  store.dispatch('liveMedia/reset')
+  useLiveMediaStore().reset()
 }
 
 export const startingShareMyScreen = fromPromise(

@@ -97,7 +97,7 @@ describe('Whiteboard', () => {
     setActivePinia(createPinia())
     const zwibblerCtx = { leaveSharedSession: vi.fn(), destroy: vi.fn() }
     const whiteboard = {
-      $store: { dispatch: vi.fn(() => new Promise(() => {})) },
+      resetPartnerImageUploadStatus: vi.fn(() => new Promise(() => {})),
       removeListeners: vi.fn(),
       clearHeartBeat: vi.fn(),
       whiteboardToken: null,

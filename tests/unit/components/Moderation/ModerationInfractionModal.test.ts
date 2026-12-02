@@ -1,9 +1,7 @@
 import { beforeEach, expect, it, vi, describe } from 'vitest'
 import { mount } from '@vue/test-utils'
 import ModerationInfractionModal from '@/components/Moderation/ModerationInfractionModal.vue'
-import { createStore } from 'vuex'
-import { storeOptions } from '@/store'
-import { merge } from 'lodash-es'
+import { createPinia } from 'pinia'
 
 describe('ModerationInfractionModal', () => {
   beforeEach(() => {
@@ -17,25 +15,13 @@ describe('ModerationInfractionModal', () => {
     source: 'screenshare',
   }
 
-  const getWrapper = (props: { moderationInfraction: any }) => {
-    const store = createStore(
-      merge({}, storeOptions, {
-        modules: {
-          liveMedia: {
-            getters: {
-              moderationInfractionSource: vi.fn(),
-            },
-          },
-        },
-      })
-    )
-    return mount(ModerationInfractionModal, {
-      global: { plugins: [store] },
+  const getWrapper = (props: { moderationInfraction: any }) =>
+    mount(ModerationInfractionModal, {
+      global: { plugins: [createPinia()] },
       propsData: {
         ...props,
       },
     })
-  }
 
   it.each([
     [
