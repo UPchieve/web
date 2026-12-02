@@ -904,9 +904,8 @@ const routes: RouteRecordRaw[] = [
           }
         )
       }
-      const response =
+      const subject =
         await NetworkService.getLatestProgressReportOverviewSubject()
-      const subject = response.data
       if (subject) next(`/sessions/progress/${Case.kebab(subject)}`)
       else next()
     },

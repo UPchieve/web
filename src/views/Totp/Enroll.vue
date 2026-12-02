@@ -15,9 +15,7 @@ const qrElement = ref<any>(null)
 
 onMounted(async () => {
   try {
-    const {
-      data: { qrUrl },
-    } = await NetworkService.totpEnroll()
+    const { qrUrl } = await NetworkService.totpEnroll()
 
     const qrCode = new QRCodeStyling({
       width: 200,
@@ -55,7 +53,7 @@ async function submit() {
 
   try {
     const res = await NetworkService.totpVerify(token.value)
-    if (res.data.verified) {
+    if (res.verified) {
       router.push('/dashboard')
     } else {
       error.value = 'Invalid code. Please try again.'

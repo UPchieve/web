@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Gleap from 'gleap'
 import AdminTestAudience from '@/views/Admin/AdminTestAudience.vue'
 import NetworkService from '@/services/NetworkService'
+import { networkErrorFromServer } from '../../helpers/network-error'
 
 describe('AdminTestAudience', () => {
   let identify: ReturnType<typeof vi.spyOn>
@@ -12,7 +13,7 @@ describe('AdminTestAudience', () => {
     identify = vi.spyOn(Gleap, 'identify')
     getUserId = vi.spyOn(NetworkService, 'adminGetUserIdFromEmail')
     identify.mockImplementation(() => undefined as never)
-    getUserId.mockResolvedValue({ data: { userId: 'u-1' } } as never)
+    getUserId.mockResolvedValue({ userId: 'u-1' })
   })
 
   async function submit(button: string) {
@@ -44,8 +45,9 @@ describe('AdminTestAudience', () => {
   ])(
     '$button shows an error when the lookup $lookup',
     async ({ button, lookup }) => {
-      if (lookup === 'fails') getUserId.mockRejectedValue(new Error('nope'))
-      else getUserId.mockResolvedValue({ data: {} } as never)
+      if (lookup === 'fails')
+        getUserId.mockRejectedValue(networkErrorFromServer(500, { err: 'x' }))
+      else getUserId.mockResolvedValue({})
       const wrapper = await submit(button)
       expect(identify).not.toHaveBeenCalled()
       expect(wrapper.text()).toContain('An error occurred')

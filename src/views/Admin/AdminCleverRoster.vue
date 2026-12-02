@@ -4,7 +4,7 @@ import { isEmpty } from 'lodash-es'
 import FormInput from '@/components/FormInput.vue'
 import Loader from '@/components/Loader.vue'
 import NetworkService from '@/services/NetworkService'
-import type { AxiosError } from 'axios'
+import { getResponseError } from '@/utils/error-utils'
 import type { CleverRosterReport } from '@/types/roster'
 
 const districtId = ref<string>('')
@@ -19,17 +19,13 @@ async function onSubmitRoster() {
   msg.value = ''
 
   try {
-    const {
-      data: { report },
-    } = await NetworkService.adminCleverRoster(districtId.value)
+    const { report } = await NetworkService.adminCleverRoster(districtId.value)
     if (!isEmpty(report.failedSchools)) {
       isError.value = true
     }
     msg.value = report
   } catch (err) {
-    msg.value =
-      ((err as AxiosError).response?.data as { err?: string }).err ??
-      'Something went wrong.'
+    msg.value = getResponseError(err) ?? 'Something went wrong.'
     isError.value = true
   }
 }
@@ -47,9 +43,7 @@ async function onSubmitSchool() {
     cleverSchoolId.value = ''
     upchieveSchoolId.value = ''
   } catch (err) {
-    msg.value =
-      ((err as AxiosError).response?.data as { err?: string }).err ??
-      'Something went wrong.'
+    msg.value = getResponseError(err) ?? 'Something went wrong.'
     isError.value = true
   }
 }
@@ -69,6 +63,7 @@ function disableSchoolSubmit() {
 
     <div
       v-if="msg"
+      data-testid="clever-roster-message"
       class="m-4 alert alert-success"
       :class="{
         'alert-danger': isError,
@@ -94,7 +89,11 @@ function disableSchoolSubmit() {
         Compatibility section). If any of the required fields are missing, those
         records will be skipped and will be marked as such in the output report.
       </p>
-      <form @submit.prevent="onSubmitRoster" autocomplete="off">
+      <form
+        data-testid="clever-roster-form"
+        @submit.prevent="onSubmitRoster"
+        autocomplete="off"
+      >
         <form-input
           label="Clever District ID"
           name="clever-district-id"
@@ -119,7 +118,11 @@ function disableSchoolSubmit() {
         this explicit mapping, even if they have an NCES ID, will NOT roster.
       </p>
       <p>Simply enter the Clever and UPchieve school IDs below.</p>
-      <form @submit.prevent="onSubmitSchool" autocomplete="off">
+      <form
+        data-testid="clever-school-form"
+        @submit.prevent="onSubmitSchool"
+        autocomplete="off"
+      >
         <form-input
           label="Clever School ID"
           name="clever-school-id"

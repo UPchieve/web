@@ -159,7 +159,6 @@
 import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRoute, useRouter } from 'vue-router'
-import type { AxiosError } from 'axios'
 import { useUserStore } from '@/stores/user'
 import { useSubjectsStore } from '@/stores/subjects'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
@@ -167,6 +166,7 @@ import { useAppModalStore } from '@/stores/app/modal'
 import { useSessionStore } from '@/stores/session'
 import Loader from '@/components/Loader.vue'
 import NetworkService from '@/services/NetworkService'
+import { getResponseError } from '@/utils/error-utils'
 import AnalyticsService from '@/services/AnalyticsService'
 import * as AssignmentService from '@/services/AssignmentService'
 import ClassImgPreferred from '@/assets/class.avif?url'
@@ -283,10 +283,6 @@ const pages = [
   },
 ]
 
-function getResponseError(err: unknown): string | undefined {
-  return (err as AxiosError<{ err?: string }> | undefined)?.response?.data?.err
-}
-
 async function showToast(message: string, isError?: boolean) {
   const toast = await toastController.create({
     message,
@@ -300,9 +296,7 @@ async function showToast(message: string, isError?: boolean) {
 async function getTeacherClasses() {
   isLoading.value = true
   try {
-    const {
-      data: { teacherClasses },
-    } = await NetworkService.getTeacherClasses()
+    const { teacherClasses } = await NetworkService.getTeacherClasses()
     // TODO: Filter by active vs. not active; Have a tab to switch between the two.
     classes.value = teacherClasses.filter((c) => !c.deactivatedOn)
   } catch (err) {
@@ -324,9 +318,10 @@ async function createTeacherClass({
 }) {
   isLoading.value = true
   try {
-    const {
-      data: { teacherClass },
-    } = await NetworkService.createTeacherClass(className, topicId)
+    const { teacherClass } = await NetworkService.createTeacherClass(
+      className,
+      topicId
+    )
     classes.value.push({ ...teacherClass } as DashboardClass)
   } catch (err) {
     const error = getResponseError(err) ?? 'Unable to create class.'

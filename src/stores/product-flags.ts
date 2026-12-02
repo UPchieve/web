@@ -21,7 +21,7 @@ export const useProductFlagsStore = defineStore('product-flags', () => {
     isLoaded.value = false
     flags.value = {}
     const response = await NetworkService.getUserProductFlags()
-    const loaded: ProductFlags = response.data.flags ?? {}
+    const loaded: ProductFlags = response.flags ?? {}
     flags.value = {
       ...loaded,
       // Keep a dismissal made while the flags were loading

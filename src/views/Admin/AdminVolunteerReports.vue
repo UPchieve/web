@@ -32,12 +32,13 @@
       </div>
     </div>
 
-    <p class="error">{{ error }}</p>
+    <p class="error" data-testid="report-error">{{ error }}</p>
     <Loader v-if="isGeneratingReport" />
 
     <button
       type="button"
       class="report-btn"
+      data-testid="analytics-report-button"
       @click="generatePartnerAnalyticsReport"
       :disabled="isGeneratingReport"
     >
@@ -47,6 +48,7 @@
     <button
       type="button"
       class="report-btn"
+      data-testid="telecom-report-button"
       @click="generateTelecomReport"
       :disabled="isGeneratingReport"
     >
@@ -57,8 +59,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { isAxiosError } from 'axios'
-import NetworkService from '@/services/NetworkService'
+import NetworkService, { isNetworkError } from '@/services/NetworkService'
 import Loader from '@/components/Loader.vue'
 import { dayjs } from '@/utils/time-utils'
 import exportToCsv from '@/utils/export-to-csv'
@@ -77,9 +78,7 @@ const endDate = ref('')
 const todaysDate = computed(() => dayjs().format('MMMM_D'))
 
 onMounted(async () => {
-  const {
-    data: { partnerOrgs },
-  } = await NetworkService.adminGetVolunteerPartners()
+  const { partnerOrgs } = await NetworkService.adminGetVolunteerPartners()
   volunteerPartnerOrgs.value = partnerOrgs
 })
 
@@ -91,15 +90,17 @@ async function generatePartnerAnalyticsReport() {
   const query = getQuery()
 
   try {
-    const response = await NetworkService.adminGetPartnerAnalyticsReport(query)
+    const report = await NetworkService.adminGetPartnerAnalyticsReport(query)
     fileDownload(
-      response.data,
+      report,
       `${volunteerPartnerOrg.value.name}-analytics-report.xlsx`
     )
     isGeneratingReport.value = false
   } catch (e) {
-    if (!isAxiosError<ArrayBuffer>(e) || !e.response) throw e
-    const data = convertBufferToObject(e.response.data)
+    if (!isNetworkError(e) || !(e.responseData instanceof ArrayBuffer)) {
+      throw e
+    }
+    const data = convertBufferToObject(e.responseData)
     if (e.status === 422) {
       errorHandler(
         typeof data === 'object' &&
@@ -120,9 +121,7 @@ async function generateTelecomReport() {
 
   const query = getQuery()
   try {
-    const {
-      data: { data },
-    } = await NetworkService.adminGetVolunteerTelecomReport(query)
+    const { data } = await NetworkService.adminGetVolunteerTelecomReport(query)
 
     if (data.length === 0)
       error.value = 'Unable to find any data that meets your request'

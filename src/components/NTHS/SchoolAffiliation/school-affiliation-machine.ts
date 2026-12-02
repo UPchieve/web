@@ -6,7 +6,7 @@ import {
   refetchGroup,
   recordAffiliationStatus,
 } from './actors'
-import axios from 'axios'
+import { isNetworkError } from '@/services/NetworkService'
 import {
   OPTED_OUT_ACTION,
   SCHOOL_AFFILIATION_ACTION,
@@ -41,8 +41,8 @@ export type SchoolAffiliationEventType = SchoolAffiliationEvent['type']
 const STATUS_UPDATE_ERROR = 'We could not save your choice. Please try again.'
 
 function errorMessage(error: unknown, fallback: string): string {
-  if (axios.isAxiosError(error)) {
-    return error.response?.data?.err ?? fallback
+  if (isNetworkError(error)) {
+    return error.serverMessage ?? fallback
   }
   return fallback
 }

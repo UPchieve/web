@@ -3,13 +3,12 @@ import { useRouter, type LocationQueryValue } from 'vue-router'
 import AuthService from '@/services/AuthService'
 import AnalyticsService from '@/services/AnalyticsService'
 import LoggerService from '@/services/LoggerService'
-import NetworkService from '@/services/NetworkService'
+import NetworkService, { isNetworkError } from '@/services/NetworkService'
 import {
   getReferredByCode,
   hasIneligibleStudentFlag,
   setIneligibleStudentFlag,
 } from '@/services/BrowserStorageService'
-import { getResponseError, isErrorWithResponse } from '@/utils/error-utils'
 import { EVENTS } from '@/consts'
 import type { useBigFutureEmailFlow } from '@/composables/useBigFutureEmailFlow'
 import type { useStudentSignupForm } from '@/composables/useStudentSignupForm'
@@ -102,8 +101,8 @@ export function useStudentEligibilityCheck({
       zipCode: eligibility.value.zipCode as string,
     })
       .then(async (response) => {
-        const isEligible = response.data.isEligible
-        const isExistingUser = response.data.isExistingUser || false
+        const isEligible = response.isEligible
+        const isExistingUser = response.isExistingUser || false
 
         if (isExistingUser) {
           const redirectUriParams = new URLSearchParams({
@@ -150,11 +149,10 @@ export function useStudentEligibilityCheck({
               })
               .catch((err) => {
                 errors.value.push(
-                  getResponseError(err) ?? 'Failed: Please try again.'
+                  (isNetworkError(err) ? err.serverMessage : undefined) ??
+                    'Failed: Please try again.'
                 )
-                if (
-                  !(isErrorWithResponse(err) && err.response?.status === 422)
-                ) {
+                if (!(isNetworkError(err) && err.status === 422)) {
                   LoggerService.noticeError(err)
                 }
               })
@@ -163,7 +161,7 @@ export function useStudentEligibilityCheck({
             router.replace('/sign-up/student/eligible')
           }
         } else {
-          if (response.data.isCollegeStudent) {
+          if (response.isCollegeStudent) {
             isCollegeStudent.value = true
           }
           // If not eligible, isn't a college student, and is on first eligibility

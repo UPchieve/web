@@ -1,4 +1,3 @@
-import type { AxiosResponse } from 'axios'
 import { backOff } from 'exponential-backoff'
 import NetworkService from './NetworkService'
 import type { SessionUserRole } from '@/types/users'
@@ -67,7 +66,7 @@ export enum SURVEY_TYPES {
 /**
  *
  * The survey API responses can return the survey definition in a flat format
- * or nested within `response.data.survey`.
+ * or nested within `data.survey`.
  *
  * This function handles both structures by checking for the presence of `surveyId`
  * and `surveyTypeId` either directly on `data` or within `data.survey`.
@@ -76,10 +75,8 @@ export enum SURVEY_TYPES {
  *
  */
 function extractSurveyFromResponse(
-  response: AxiosResponse<SurveyQueryResponsePublic | SurveyDefinitionResponse>
+  data: SurveyQueryResponsePublic | SurveyDefinitionResponse
 ): SurveyDefinition {
-  const { data } = response
-
   if (
     'surveyId' in data &&
     'surveyTypeId' in data &&

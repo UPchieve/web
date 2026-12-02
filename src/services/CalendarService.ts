@@ -15,7 +15,7 @@ export default {
 
   getWaitTimes() {
     return NetworkService.getWaitTimes()
-      .then((response) => response.data.heatMap)
+      .then((response) => response.heatMap)
       .catch(() => ({
         /* return empty waittimes object */
       }))

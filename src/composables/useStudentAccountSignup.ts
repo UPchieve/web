@@ -6,6 +6,7 @@ import {
   type LocationQueryValue,
 } from 'vue-router'
 import AuthService from '@/services/AuthService'
+import { isNetworkError } from '@/services/NetworkService'
 import AnalyticsService from '@/services/AnalyticsService'
 import LoggerService from '@/services/LoggerService'
 import config from '@/config'
@@ -14,7 +15,6 @@ import {
   getReferredByCode,
   setIsSSOSignUpRedirect,
 } from '@/services/BrowserStorageService'
-import { getResponseError, isErrorWithResponse } from '@/utils/error-utils'
 import { EVENTS } from '@/consts'
 import type { useStudentSignupForm } from '@/composables/useStudentSignupForm'
 import type { StudentSignupStep } from '@/composables/useStudentSignupSteps'
@@ -108,12 +108,14 @@ export function useStudentAccountSignup({
       clearReferredByCode()
       router.replace('/verify')
     } catch (e) {
-      const errorMsg = getResponseError(e) ?? 'Failed: Please try again.'
+      const errorMsg =
+        (isNetworkError(e) ? e.serverMessage : undefined) ??
+        'Failed: Please try again.'
       errors.value.push(errorMsg)
       if (errorMsg && errorMsg.match(/^Password/)) {
         AnalyticsService.captureEvent(EVENTS.STUDENT_ENTERED_INVALID_PASSWORD)
       }
-      if (!(isErrorWithResponse(e) && e.response?.status === 422)) {
+      if (!(isNetworkError(e) && e.status === 422)) {
         LoggerService.noticeError(e)
       }
     } finally {

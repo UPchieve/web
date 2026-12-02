@@ -9,11 +9,11 @@ import {
 } from 'vitest'
 import { flushPromises, shallowMount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { AxiosError } from 'axios'
 import SessionRecapView from '@/views/SessionRecapView.vue'
 import ChatLog from '@/components/ChatLog.vue'
 import LargeButton from '@/components/LargeButton.vue'
 import RequestCoachButton from '@/components/RequestCoachButton.vue'
+import type { SessionForSessionRecapPublic } from '@upchieve/api-contracts/sessions'
 import NetworkService from '@/services/NetworkService'
 import SessionService from '@/services/SessionService'
 import { socket } from '@/socket'
@@ -25,20 +25,25 @@ import { useSessionStore } from '@/stores/session'
 import { useSocketStore } from '@/stores/socket'
 import { useVolunteerStore } from '@/stores/volunteer'
 import { POSTHOG_FEATURE_FLAGS } from '@/consts'
-import { axiosResponse } from '../fixtures/axios-response'
+import { networkErrorFromServer } from '../helpers/network-error'
 
 const router = createRouter({
   history: createMemoryHistory(),
   routes: [{ path: '/:p(.*)*', component: { template: '<div />' } }],
 })
 
-function recapSession(overrides: Record<string, unknown> = {}) {
+function recapSession(
+  overrides: Partial<SessionForSessionRecapPublic> = {}
+): SessionForSessionRecapPublic {
   return {
     id: 's1',
     topic: 'math',
     topicIconLink: '/icon.png',
     subject: 'Algebra',
+    subjectKey: 'algebraOne',
     createdAt: '2026-03-04T15:30:00.000Z',
+    endedAt: '2026-03-04T16:30:00.000Z',
+    timeTutored: 3600000,
     isFavorited: false,
     studentId: 'stu',
     studentFirstName: 'Ann',
@@ -70,25 +75,23 @@ async function mountView({
   useUserStore().setUser({ id: 'me', userType, ...user } as never)
   useFeatureFlagsStore().toggleFlags[POSTHOG_FEATURE_FLAGS.DIRECT_MESSAGES] =
     directMessagesFlag
-  vi.spyOn(NetworkService, 'getSessionRecap').mockResolvedValue(
-    axiosResponse({
-      session: recapSession(),
-      isRecapDmsAvailable,
-      summary,
-    }) as never
-  )
+  vi.spyOn(NetworkService, 'getSessionRecap').mockResolvedValue({
+    session: recapSession(),
+    isRecapDmsAvailable,
+    summary,
+  })
   vi.spyOn(NetworkService, 'getPastStudents').mockResolvedValue({
     pastStudents,
   } as never)
   vi.spyOn(NetworkService, 'getProgressReportForSession').mockResolvedValue(
-    axiosResponse('OK') as never
+    'OK'
   )
   vi.spyOn(NetworkService, 'updateSessionLastSeen').mockResolvedValue(
     undefined as never
   )
-  vi.spyOn(NetworkService, 'checkForUnreadDMs').mockResolvedValue(
-    axiosResponse({ sessionsWithUnreadDMs: [] }) as never
-  )
+  vi.spyOn(NetworkService, 'checkForUnreadDMs').mockResolvedValue({
+    sessionsWithUnreadDMs: [],
+  })
   vi.spyOn(SessionService, 'getRecapSessionForDms').mockResolvedValue({
     sessionData: { id: 's1', messages: [] },
   } as never)
@@ -194,7 +197,7 @@ describe('loading the recap', () => {
   it('sends a forbidden viewer to the dashboard', async () => {
     useUserStore().setUser({ id: 'me', userType: 'student' } as never)
     vi.spyOn(NetworkService, 'getSessionRecap').mockRejectedValue(
-      Object.assign(new AxiosError('forbidden', '403'), { status: 403 })
+      networkErrorFromServer(403, { err: 'forbidden' })
     )
     await router.push('/recap/s1')
 
@@ -207,7 +210,7 @@ describe('loading the recap', () => {
   it('keeps the page open on other errors', async () => {
     useUserStore().setUser({ id: 'me', userType: 'student' } as never)
     vi.spyOn(NetworkService, 'getSessionRecap').mockRejectedValue(
-      Object.assign(new AxiosError('boom', '500'), { status: 500 })
+      networkErrorFromServer(500, { err: 'boom' })
     )
     await router.push('/recap/s1')
 

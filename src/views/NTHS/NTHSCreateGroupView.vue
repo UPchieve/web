@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import LargeButton from '@/components/LargeButton.vue'
-import NetworkService from '@/services/NetworkService'
+import NetworkService, { isNetworkError } from '@/services/NetworkService'
 import { useUserStore } from '@/stores/user'
 import { useRouter } from 'vue-router'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import LoggerService from '@/services/LoggerService'
-import { isErrorWithResponse } from '@/utils/error-utils'
 import { useNthsStore } from '@/stores/nths'
 import { nthsDestination } from '@/views/NTHS/nths-route-helpers'
 import AnalyticsService from '@/services/AnalyticsService'
@@ -55,7 +54,7 @@ async function createTeam() {
   try {
     errorMessage.value = ''
     const result = await NetworkService.createNTHSGroup(name)
-    if (!result.data.group?.groupInfo?.id) {
+    if (!result.group?.groupInfo?.id) {
       throw new Error('Chapter creation response is missing a chapter ID')
     }
     AnalyticsService.captureEvent(EVENTS.NTHS_CHAPTER_CREATED)
@@ -71,28 +70,28 @@ async function createTeam() {
     })
     celebrations.celebrate()
     await transitionFinished
-    if (!unmounted) nths.setNTHSGroups([result.data.group])
+    if (!unmounted) nths.setNTHSGroups([result.group])
   } catch (e) {
     clearInterval(progressTimer)
     clearTimeout(holdTimer)
     creating.value = false
-    if (isErrorWithResponse(e)) {
+    if (isNetworkError(e) && e.status !== undefined) {
       // The use shouldn't really be able to get to this
       // unless they have multiple tabs open. let's redirect them to their
       // group page right away if they are a member of a group
-      if (e.response.data.err === 'User already in a group') {
+      if (e.serverMessage === 'User already in a group') {
         router.replace('/groups')
-      } else if (e.response.status === 422) {
+      } else if (e.status === 422) {
         // Besides an expired approval, 422 covers rule hits such as a school
         // already claimed, whose message is shown as is.
         if (nthsDestination() === 'expired') {
           router.replace('/groups/application-expired')
         } else {
-          errorMessage.value = e.response.data.err
+          errorMessage.value = e.serverMessage ?? ''
         }
       } else {
-        errorMessage.value = `Unknown error, please try again: ${e.response.data.err}`
-        LoggerService.noticeError(e.response.data.err)
+        errorMessage.value = `Unknown error, please try again: ${e.serverMessage}`
+        LoggerService.noticeError(e.serverMessage)
       }
     } else {
       errorMessage.value = 'Unknown error, please try again'

@@ -335,9 +335,9 @@ async function setUpZwibbler(current: AdminSessionPublic) {
 }
 
 async function loadSession() {
-  const {
-    data: { session: loaded },
-  } = await NetworkService.adminGetSession(String(route.params.sessionId))
+  const { session: loaded } = await NetworkService.adminGetSession(
+    String(route.params.sessionId)
+  )
   session.value = loaded
 
   // Set quill document after the DOM has been updated to show session div

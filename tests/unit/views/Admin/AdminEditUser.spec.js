@@ -36,7 +36,7 @@ describe('AdminEditUser.vue', () => {
   it('should show TRUE OR FALSE options for banned for volunteers', async () => {
     NetworkService.adminGetVolunteerPartners = vi
       .fn()
-      .mockResolvedValueOnce({ data: { partnerOrgs: [] } })
+      .mockResolvedValueOnce({ partnerOrgs: [] })
     const wrapper = getWrapper({
       user: { userType: 'volunteer', roles: ['volunteer'] },
     })
@@ -57,10 +57,10 @@ describe('AdminEditUser.vue', () => {
   it('should show NONE, COMPLETE OR SHADOW options for banned for students', async () => {
     NetworkService.adminGetStudentPartners = vi
       .fn()
-      .mockResolvedValueOnce({ data: { partnerOrgs: [] } })
+      .mockResolvedValueOnce({ partnerOrgs: [] })
     NetworkService.adminGetActivePartnersForStudent = vi
       .fn()
-      .mockResolvedValueOnce({ data: { activePartners: [] } })
+      .mockResolvedValueOnce({ activePartners: [] })
     const wrapper = getWrapper({ user: { userType: 'student' } })
 
     await flushPromises()

@@ -13,6 +13,7 @@ import {
 } from '@/utils/user-type'
 import { VolunteerOccupations } from '@/services/VolunteerService'
 import UserService from '@/services/UserService'
+import { isNetworkError } from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
 import FeatureFlagService from '@/services/FeatureFlagService'
 import AnalyticsService from '@/services/AnalyticsService'
@@ -268,7 +269,7 @@ export const useUserStore = defineStore('user', () => {
         // Erase the user only if not authenticated. On any other failure keep
         // the user we already have: an empty user reads as logged out and
         // unverified everywhere in the app.
-        if (err?.response?.status === 401) {
+        if (isNetworkError(err) && err.status === 401) {
           setUser({})
         }
         throw err

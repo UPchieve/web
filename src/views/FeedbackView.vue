@@ -356,9 +356,9 @@ onBeforeMount(async () => {
     NetworkService.getPostsessionSurveyResponse(sessionId, role),
   ])
 
-  const loadedSession = sessionResponse.data.session
+  const loadedSession = sessionResponse.session
   session.value = loadedSession
-  if (postsessionAlreadySavedResponse.data.length > 0) {
+  if (postsessionAlreadySavedResponse.length > 0) {
     isLoading.value = false
     completedFeedback.value = true
     return
@@ -371,7 +371,7 @@ onBeforeMount(async () => {
       loadedSession.id,
       role
     )
-  const survey = postsessionSurveyDefinitionResponse.data.survey
+  const survey = postsessionSurveyDefinitionResponse.survey
   surveyDefinition.value = survey
   if (!survey?.survey?.length) {
     await router.replace('/dashboard')

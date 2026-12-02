@@ -22,11 +22,10 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { isAxiosError } from 'axios'
 import StarIcon from '@/assets/icons/star_icon.svg'
 import StarIconFilled from '@/assets/icons/star_icon_filled.svg'
 import FavoritedListFullModal from '@/views/FavoritedListFullModal.vue'
-import NetworkService from '@/services/NetworkService'
+import NetworkService, { isNetworkError } from '@/services/NetworkService'
 
 const props = withDefaults(
   defineProps<{
@@ -63,20 +62,27 @@ const starClass = computed(() =>
   isFavorite.value ? 'star-icon-favorited' : 'star-icon-unfavorited'
 )
 
+function hasSuccessFalse(body: unknown) {
+  return typeof body === 'object' && body !== null && 'success' in body
+    ? body.success === false
+    : false
+}
+
 async function setIsFavorite(value: boolean) {
   try {
     const response = await NetworkService.updateFavoriteVolunteerStatus(
       props.volunteerId,
       { isFavorite: value }
     )
-    isFavorite.value = response.data.isFavorite
+    isFavorite.value = response.isFavorite
     emit('change-favorited', props.volunteerId, isFavorite.value)
   } catch (error) {
-    if (!isAxiosError<{ success?: boolean; err?: string }>(error)) throw error
-    if (!error.response) throw error
-    if (error.response.data.success === false)
+    if (!isNetworkError(error) || error.status === undefined) throw error
+    if (hasSuccessFalse(error.responseData)) {
       showFavoritedListFullModal.value = true
-    else emit('error-favoriting', error.response.data.err)
+    } else {
+      emit('error-favoriting', error.serverMessage)
+    }
   }
 }
 
@@ -85,9 +91,7 @@ async function toggleFavoritedStatus() {
     await setIsFavorite(false)
     return
   }
-  const {
-    data: { remaining },
-  } = await NetworkService.getRemainingFavoriteVolunteers()
+  const { remaining } = await NetworkService.getRemainingFavoriteVolunteers()
   if (remaining > 0) setIsFavorite(true)
   else toggleFavoritedListFullModal()
 }

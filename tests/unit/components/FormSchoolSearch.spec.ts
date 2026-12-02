@@ -8,6 +8,8 @@ const SCHOOL = {
   name: 'Central High School',
   city: 'Denver',
   state: 'CO',
+  upchieveId: 'upchieve-123',
+  districtName: 'Denver Public Schools',
 }
 
 const CANNOT_FIND_OPTION = '[data-testid="cannot-find-school-option"]'
@@ -32,9 +34,9 @@ async function search(wrapper: VueWrapper, query: string) {
 
 describe('FormSchoolSearch', () => {
   beforeEach(() => {
-    NetworkService.searchSchool = vi
-      .fn()
-      .mockResolvedValue({ data: { results: [SCHOOL] } })
+    vi.spyOn(NetworkService, 'searchSchool').mockResolvedValue({
+      results: [SCHOOL],
+    })
   })
 
   it('links out to the cannot-find-school form by default', async () => {

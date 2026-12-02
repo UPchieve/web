@@ -43,8 +43,7 @@ const error = ref('')
 async function setAudienceValue(value: number) {
   error.value = ''
   try {
-    const user = await NetworkService.adminGetUserIdFromEmail(query.value)
-    const { userId } = user.data
+    const { userId } = await NetworkService.adminGetUserIdFromEmail(query.value)
     if (!userId) throw new Error('No user with that email')
     Gleap.identify(userId, { value })
   } catch {

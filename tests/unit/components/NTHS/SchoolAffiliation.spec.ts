@@ -1,11 +1,15 @@
 import SchoolAffiliation from '@/components/NTHS/SchoolAffiliation.vue'
+import SchoolAffiliationForm from '@/components/NTHS/SchoolAffiliation/Form.vue'
 import Spinner from '@/components/Spinner.vue'
 import type { AffiliationStatus } from '@/services/NTHSGroupService'
 import NetworkService from '@/services/NetworkService'
 import { useNthsStore } from '@/stores/nths'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { AxiosError, AxiosHeaders } from 'axios'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  networkErrorFromServer,
+  networkFailure,
+} from '../../helpers/network-error'
 
 const GROUP_ID = 'group-123'
 
@@ -77,33 +81,30 @@ function expectRecordedStatus(schoolAffiliationStatus: AffiliationStatus) {
 }
 
 function failCreateAction(serverMessage?: string) {
-  const failure = new AxiosError('Request failed')
-  if (serverMessage) {
-    failure.response = {
-      data: { err: serverMessage },
-    } as AxiosError['response']
-  }
+  const failure = serverMessage
+    ? networkErrorFromServer(500, { err: serverMessage })
+    : networkFailure()
   vi.mocked(NetworkService.createActionForNTHSGroup).mockRejectedValue(failure)
 }
 
 function actionCreated(schoolAffiliationStatus: AffiliationStatus) {
   return {
-    data: {
+    groupId: GROUP_ID,
+    action: {
+      id: 1,
       groupId: GROUP_ID,
-      action: {
-        id: 1,
-        groupId: GROUP_ID,
-        actionId: 1,
-        actionName: 'MARKED SCHOOL AFFILIATION IN PROGRESS',
-        createdAt: '2026-01-01T00:00:00.000Z',
-      },
-      schoolAffiliationStatus,
+      actionId: 1,
+      actionName: 'MARKED SCHOOL AFFILIATION IN PROGRESS',
+      createdAt: '2026-01-01T00:00:00.000Z',
     },
-    status: 200,
-    statusText: 'OK',
-    headers: {},
-    config: { headers: new AxiosHeaders() },
+    schoolAffiliationStatus,
   }
+}
+
+async function submitAdvisorForm(wrapper: VueWrapper) {
+  await wrapper.find(ADD_ADVISOR_BUTTON).trigger('click')
+  await wrapper.find('form').trigger('submit')
+  await flushPromises()
 }
 
 let nthsActions: { name: string; args: unknown[] }[]
@@ -117,9 +118,9 @@ describe('SchoolAffiliation', () => {
     })
     NetworkService.createActionForNTHSGroup = vi
       .fn()
-      .mockResolvedValue({ data: { schoolAffiliationStatus: 'OPTED_OUT' } })
+      .mockResolvedValue({ schoolAffiliationStatus: 'OPTED_OUT' })
     NetworkService.submitSchoolAffiliation = vi.fn().mockResolvedValue({
-      data: { schoolAffiliationStatus: 'PENDING_UPCHIEVE_VERIFICATION' },
+      schoolAffiliationStatus: 'PENDING_UPCHIEVE_VERIFICATION',
     })
   })
 
@@ -313,16 +314,14 @@ describe('SchoolAffiliation', () => {
   })
 
   it('keeps the advisor form open with the error when the submit fails', async () => {
-    const failure = new AxiosError('Request failed')
-    failure.response = {
-      data: { err: 'That advisor email is already in use' },
-    } as AxiosError['response']
-    NetworkService.submitSchoolAffiliation = vi.fn().mockRejectedValue(failure)
+    vi.spyOn(NetworkService, 'submitSchoolAffiliation').mockRejectedValue(
+      networkErrorFromServer(409, {
+        err: 'That advisor email is already in use',
+      })
+    )
     const wrapper = await getWrapper('PENDING_SCHOOL_AFFILIATION')
 
-    await wrapper.find(ADD_ADVISOR_BUTTON).trigger('click')
-    await wrapper.find('form').trigger('submit')
-    await flushPromises()
+    await submitAdvisorForm(wrapper)
 
     expect(wrapper.text()).toContain('That advisor email is already in use')
     expect(wrapper.find('form').exists()).toBe(true)
@@ -331,6 +330,20 @@ describe('SchoolAffiliation', () => {
     await cancelForm(wrapper)
     await wrapper.find(ADD_ADVISOR_BUTTON).trigger('click')
     expect(wrapper.text()).not.toContain('That advisor email is already in use')
+
+    wrapper.unmount()
+  })
+
+  it('keeps the advisor form open when the failed submit has no server message', async () => {
+    vi.spyOn(NetworkService, 'submitSchoolAffiliation').mockRejectedValue(
+      networkErrorFromServer(500, {})
+    )
+    const wrapper = await getWrapper('PENDING_SCHOOL_AFFILIATION')
+
+    await submitAdvisorForm(wrapper)
+
+    expect(wrapper.findComponent(SchoolAffiliationForm).exists()).toBe(true)
+    expect(wrapper.find(SCHOOL_APPROVED_PATH).exists()).toBe(false)
 
     wrapper.unmount()
   })

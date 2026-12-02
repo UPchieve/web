@@ -135,9 +135,8 @@ async function getUsers() {
       query: data,
     })
   }
-  const {
-    data: { users: loaded, isLastPage: last },
-  } = await NetworkService.adminGetUsers(data)
+  const { users: loaded, isLastPage: last } =
+    await NetworkService.adminGetUsers(data)
   users.value = loaded
   isLastPage.value = last
 }
@@ -169,12 +168,8 @@ async function loadPartnerOrgs(selectedKey: string) {
       NetworkService.adminGetStudentPartners(),
     ])
 
-  const {
-    data: { partnerOrgs: studentPartnerOrgs },
-  } = studentPartnersResponse
-  const {
-    data: { partnerOrgs: volunteerPartnerOrgs },
-  } = volunteerPartnersResponse
+  const { partnerOrgs: studentPartnerOrgs } = studentPartnersResponse
+  const { partnerOrgs: volunteerPartnerOrgs } = volunteerPartnersResponse
 
   listedPartnerOrgs.value = [...studentPartnerOrgs, ...volunteerPartnerOrgs]
   if (selectedKey) {

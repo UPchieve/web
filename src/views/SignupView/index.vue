@@ -131,9 +131,7 @@ async function init() {
     isCheckingReferral.value = true
 
     try {
-      const {
-        data: { user },
-      } = await NetworkService.getReferredBy(referralCode)
+      const { user } = await NetworkService.getReferredBy(referralCode)
       if (!user) {
         AnalyticsService.captureEvent(
           EVENTS.USER_VISITED_INCORRECT_REFERRAL_LINK,

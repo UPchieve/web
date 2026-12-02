@@ -1,12 +1,22 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import Whiteboard from '@/views/SessionView/Whiteboard.vue'
 import LoggerService from '@/services/LoggerService'
+import NetworkService from '@/services/NetworkService'
 import { loadZwibblerScript } from '@/utils/third-party-loader'
+import { processImage } from '@/utils/image-pipeline'
+import { socket } from '@/socket'
+import { networkErrorFromServer } from '../../helpers/network-error'
 
 vi.mock('@/utils/third-party-loader', () => ({
   loadZwibblerScript: vi.fn(),
 }))
+vi.mock('@/utils/image-pipeline', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/image-pipeline')>()),
+  processImage: vi.fn(),
+}))
+vi.mock('@/socket', () => ({ socket: { emit: vi.fn() } }))
+vi.mock('@/services/AnalyticsService')
 
 vi.mock('@/services/LoggerService', () => ({
   default: {
@@ -125,4 +135,124 @@ describe('Whiteboard', () => {
       expect(whiteboard.selectedTool).toBe('brush')
     }
   )
+})
+
+type UploadPhotoThis = {
+  blockSessionImageUpload: boolean
+  isWhiteboardOpen: boolean
+  mobileMode: boolean
+  sessionId: string
+  isZwibserveSession: boolean
+  loadingText: string | null
+  usePickTool: () => void
+  insertPhoto: (url: string) => void
+  handleImageFailedModeration: (failures: unknown) => void
+  showErrorToast: (message: string) => void
+  clearUploadImageTimeout: () => void
+}
+
+const uploadPhoto = (
+  Whiteboard as unknown as {
+    methods: {
+      uploadPhoto: (
+        this: UploadPhotoThis,
+        uploadEvents: object
+      ) => Promise<void>
+    }
+  }
+).methods.uploadPhoto
+
+describe('Whiteboard.uploadPhoto', () => {
+  const file = new File(['x'], 'photo.png', { type: 'image/png' })
+  function makeUploadEvents() {
+    return {
+      files: [file],
+      dialogOpeningEvent: undefined,
+      fileSelectionEvent: { target: { value: 'photo.png' } },
+    }
+  }
+
+  function makeWhiteboard(): UploadPhotoThis {
+    return {
+      blockSessionImageUpload: false,
+      isWhiteboardOpen: true,
+      mobileMode: false,
+      sessionId: 'session-id',
+      isZwibserveSession: true,
+      loadingText: null,
+      usePickTool: vi.fn(),
+      insertPhoto: vi.fn(),
+      handleImageFailedModeration: vi.fn(),
+      showErrorToast: vi.fn(),
+      clearUploadImageTimeout: vi.fn(),
+    }
+  }
+
+  beforeEach(() => {
+    vi.mocked(processImage).mockResolvedValue(file)
+    vi.mocked(LoggerService.noticeError).mockClear()
+    vi.mocked(socket.emit).mockClear()
+  })
+
+  it('inserts the uploaded image when moderation passes', async () => {
+    vi.spyOn(NetworkService, 'uploadSessionImage').mockResolvedValue({
+      isClean: true,
+      imageUrl: 'https://img/1.png',
+    } as Awaited<ReturnType<typeof NetworkService.uploadSessionImage>>)
+    const whiteboard = makeWhiteboard()
+
+    const uploadEvents = makeUploadEvents()
+
+    await uploadPhoto.call(whiteboard, uploadEvents)
+
+    expect(whiteboard.insertPhoto).toHaveBeenCalledWith('https://img/1.png')
+    expect(whiteboard.handleImageFailedModeration).not.toHaveBeenCalled()
+    expect(socket.emit).toHaveBeenCalledWith('imageUploadSuccess', {
+      sessionId: 'session-id',
+    })
+  })
+
+  it('reports the failures when moderation rejects the image', async () => {
+    vi.spyOn(NetworkService, 'uploadSessionImage').mockResolvedValue({
+      isClean: false,
+      failures: ['nudity'],
+    } as Awaited<ReturnType<typeof NetworkService.uploadSessionImage>>)
+    const whiteboard = makeWhiteboard()
+
+    const uploadEvents = makeUploadEvents()
+
+    await uploadPhoto.call(whiteboard, uploadEvents)
+
+    expect(whiteboard.handleImageFailedModeration).toHaveBeenCalledWith([
+      'nudity',
+    ])
+    expect(whiteboard.insertPhoto).not.toHaveBeenCalled()
+    expect(socket.emit).toHaveBeenCalledWith('imageUploadFailed', {
+      sessionId: 'session-id',
+      moderationFailures: ['nudity'],
+    })
+  })
+
+  it('shows the error toast and logs when the upload request fails', async () => {
+    const error = networkErrorFromServer(500, { err: 'boom' })
+    vi.spyOn(NetworkService, 'uploadSessionImage').mockRejectedValue(error)
+    const whiteboard = makeWhiteboard()
+
+    const uploadEvents = makeUploadEvents()
+
+    await uploadPhoto.call(whiteboard, uploadEvents)
+
+    expect(whiteboard.showErrorToast).toHaveBeenCalledOnce()
+    expect(uploadEvents.fileSelectionEvent.target.value).toBe('')
+    expect(whiteboard.loadingText).toBeNull()
+    expect(whiteboard.insertPhoto).not.toHaveBeenCalled()
+    expect(socket.emit).toHaveBeenCalledWith('imageUploadFailed', {
+      sessionId: 'session-id',
+      uploadError: true,
+    })
+    expect(LoggerService.noticeError).toHaveBeenCalledWith(error, {
+      sessionId: 'session-id',
+      isZwibserveSession: true,
+    })
+  })
 })

@@ -44,12 +44,12 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import type { AxiosError } from 'axios'
 import AuthService from '@/services/AuthService'
 import FormEmail from '@/components/FormEmail.vue'
 import FormPageTemplate from '@/components/FormPageTemplate.vue'
 import Loader from '@/components/Loader.vue'
 import LoggerService from '@/services/LoggerService'
+import type { NetworkError } from '@/services/NetworkService'
 
 const router = useRouter()
 const email = ref('')
@@ -72,10 +72,10 @@ function submit() {
   error.value = ''
   AuthService.sendReset(sendResetContext, email.value, '')
     .then(() => (isSendingEmail.value = false))
-    .catch((err: AxiosError<{ err?: string }> | undefined) => {
-      error.value = err?.response?.data?.err ?? 'Failed: Please try again.'
+    .catch((err: NetworkError | undefined) => {
+      error.value = err?.serverMessage ?? 'Failed: Please try again.'
       isSendingEmail.value = false
-      if (err?.response?.status !== 422) {
+      if (err?.status !== 422) {
         LoggerService.noticeError(err)
       }
     })

@@ -46,17 +46,15 @@ const nthsGroupWithRole = (roleName: 'admin' | 'member') => [
 
 beforeEach(() => {
   NetworkService.authStatus = vi.fn().mockResolvedValue({ authenticated: true })
-  NetworkService.user = vi.fn().mockResolvedValue({ data: { user: volunteer } })
+  NetworkService.user = vi.fn().mockResolvedValue({ user: volunteer })
 })
 
 describe('quiz route alias redirect', () => {
   beforeEach(() => {
-    NetworkService.getSubjects = vi
-      .fn()
-      .mockResolvedValue({ data: { subjects } })
+    NetworkService.getSubjects = vi.fn().mockResolvedValue({ subjects })
     NetworkService.getQuestions = vi
       .fn()
-      .mockResolvedValue({ data: { questions: [{ _id: 'q1' }] } })
+      .mockResolvedValue({ questions: [{ _id: 'q1' }] })
   })
 
   it('reroutes a locked alias to the quiz it reuses', async () => {
@@ -151,12 +149,10 @@ describe('nthsAdminOnly route guard', () => {
 describe('blocked student-volunteer route guard', () => {
   it('redirects blocked users away from volunteer routes', async () => {
     NetworkService.user = vi.fn().mockResolvedValue({
-      data: {
-        user: {
-          ...volunteer,
-          isOnboarded: true,
-          roleContext: { roles: ['student', 'volunteer'] },
-        },
+      user: {
+        ...volunteer,
+        isOnboarded: true,
+        roleContext: { roles: ['student', 'volunteer'] },
       },
     })
     useFeatureFlagsStore().toggleFlags[
@@ -241,9 +237,7 @@ describe('NTHS load failure page', () => {
       userType: 'student',
       roleContext: { roles: ['student', 'volunteer'] },
     }
-    NetworkService.user = vi
-      .fn()
-      .mockResolvedValue({ data: { user: studentMode } })
+    NetworkService.user = vi.fn().mockResolvedValue({ user: studentMode })
     NetworkService.switchActiveRole = vi
       .fn()
       .mockRejectedValue(new Error('boom'))

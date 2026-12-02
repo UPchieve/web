@@ -1,8 +1,7 @@
 <script lang="ts" setup>
 import LargeButton from '@/components/LargeButton.vue'
 import LoggerService from '@/services/LoggerService'
-import NetworkService from '@/services/NetworkService'
-import { isErrorWithResponse } from '@/utils/error-utils'
+import NetworkService, { isNetworkError } from '@/services/NetworkService'
 import { computed, ref, watch } from 'vue'
 import { refAutoReset } from '@vueuse/core'
 import { useNthsStore } from '@/stores/nths'
@@ -62,22 +61,20 @@ async function save() {
     })
     nths.setNTHSGroupName({
       groupId: props.groupId,
-      groupName: result.data.group.name,
+      groupName: result.group.name,
     })
     updated.value = true
   } catch (e) {
     if (
-      isErrorWithResponse(e) &&
-      e.response.data?.err?.includes('Team name must be unique')
+      isNetworkError(e) &&
+      e.serverMessage?.includes('Team name must be unique')
     ) {
-      errorMessage.value = e.response.data.err
+      errorMessage.value = e.serverMessage
     } else {
       // Raw server text isn't fit for presidents to read. A proxy 502/504 sends an
-      // HTML body, so data.err can be missing.
+      // HTML body, so the server message can be missing.
       errorMessage.value = 'Unknown error, please try again'
-      LoggerService.noticeError(
-        isErrorWithResponse(e) ? (e.response.data?.err ?? e) : e
-      )
+      LoggerService.noticeError(isNetworkError(e) ? (e.serverMessage ?? e) : e)
     }
   } finally {
     saving.value = false

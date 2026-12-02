@@ -166,7 +166,7 @@ const survey = computed(() => definition.value?.survey ?? [])
 onMounted(async () => {
   const surveyDefinition =
     props.surveyDefinition ??
-    (await NetworkService.getPresessionSurvey(props.subject)).data
+    (await NetworkService.getPresessionSurvey(props.subject))
   // The contract types responseId and responseText as optional and has no `display`; the API sends all three where used.
   definition.value = surveyDefinition as SurveyDefinition
   buildUserResponse()

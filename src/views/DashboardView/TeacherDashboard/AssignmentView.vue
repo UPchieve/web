@@ -230,17 +230,14 @@ function goToYoutubeVideo() {
 }
 
 async function getAssignmentDocuments(id: string) {
-  const {
-    data: { assignmentDocuments },
-  } = await NetworkService.getAssignmentDocuments(id)
+  const { assignmentDocuments } =
+    await NetworkService.getAssignmentDocuments(id)
   return assignmentDocuments
 }
 
 async function getAssignmentDetails(id: string) {
   try {
-    const {
-      data: { assignment },
-    } = await NetworkService.getAssignmentById(id)
+    const { assignment } = await NetworkService.getAssignmentById(id)
     assignmentDocs.value = await getAssignmentDocuments(assignmentId.value)
     return assignment
   } catch (err) {

@@ -2,6 +2,7 @@ import AdminSchools from '@/views/Admin/AdminSchools.vue'
 import FormInput from '@/components/FormInput.vue'
 import SchoolListItem from '@/components/Admin/SchoolListItem.vue'
 import NetworkService from '@/services/NetworkService'
+import { networkErrorFromServer } from '../../helpers/network-error'
 import { defineComponent, h } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -49,20 +50,18 @@ const PageControlStub = defineComponent({
 
 function schoolsResponse(page: number, isLastPage = false) {
   return {
-    data: {
-      totalCount: 40,
-      isLastPage,
-      schools: [
-        {
-          id: `school-${page}`,
-          name: `School ${page}`,
-          city: 'Austin',
-          state: 'TX',
-          isAdminApproved: true,
-          isPartner: false,
-        },
-      ],
-    },
+    totalCount: 40,
+    isLastPage,
+    schools: [
+      {
+        id: `school-${page}`,
+        name: `School ${page}`,
+        city: 'Austin',
+        state: 'TX',
+        isAdminApproved: true,
+        isPartner: false,
+      },
+    ],
   }
 }
 
@@ -150,7 +149,7 @@ describe('AdminSchools', () => {
   })
 
   it('shows a toast and the list stays empty when loading fails', async () => {
-    getSchools.mockRejectedValue(new Error('network'))
+    getSchools.mockRejectedValue(networkErrorFromServer(500, { err: 'x' }))
     const wrapper = await mountPage()
 
     expect(toastCreate).toHaveBeenCalledWith(

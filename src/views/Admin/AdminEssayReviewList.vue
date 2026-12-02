@@ -80,7 +80,7 @@ async function loadEssayReviews() {
 
   try {
     const response = await NetworkService.adminGetEssayReviews()
-    essayReviews.value = response.data.essayReviews ?? []
+    essayReviews.value = response.essayReviews ?? []
 
     if (currentPage.value > totalPages.value) {
       currentPage.value = totalPages.value

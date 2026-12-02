@@ -23,7 +23,7 @@ import {
 } from '@/consts'
 import AnalyticsService from '@/services/AnalyticsService'
 import LoggerService from '@/services/LoggerService'
-import NetworkService from '@/services/NetworkService'
+import NetworkService, { isNetworkError } from '@/services/NetworkService'
 import {
   buildEmptyResponses,
   collectResponses,
@@ -231,8 +231,8 @@ async function submit() {
     await Promise.all([
       nths.fetchNthsData(),
       NetworkService.user().then((res) => {
-        if (res.data.user) {
-          userStore.setUser(res.data.user)
+        if (res.user) {
+          userStore.setUser(res.user)
         }
       }),
     ])
@@ -265,15 +265,16 @@ async function postApplication(
       gradeLevel: submittedGradeLevel.value,
       responses: collected,
     })
-    return !!response.data.application
-  } catch (err: any) {
-    const httpStatus = err?.response?.status
+    return !!response.application
+  } catch (err) {
+    const networkError = isNetworkError(err) ? err : undefined
+    const httpStatus = networkError?.status
     AnalyticsService.captureEvent(EVENTS.NTHS_APPLICATION_SUBMIT_FAILED, {
       httpStatus,
       errorClass: submitErrorClass(httpStatus),
     })
     error.value =
-      err?.response?.data?.err ??
+      networkError?.serverMessage ??
       'We could not submit your application. Please try again.'
     return false
   }

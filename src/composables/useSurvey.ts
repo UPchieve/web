@@ -1,11 +1,11 @@
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
-import type { AxiosError } from 'axios'
 import type { SessionUserRole } from '@/types/users'
 import { ref, computed } from 'vue'
 import { useUserStore } from '@/stores/user'
 import { EVENTS, QUESTION_TYPES } from '@/consts'
 import AnalyticsService from '@/services/AnalyticsService'
 import LoggerService from '@/services/LoggerService'
+import { getResponseError } from '@/utils/error-utils'
 import {
   getSurveyById,
   getPostsessionSurvey,
@@ -241,9 +241,7 @@ export function useSurvey(data: UseSurveyPayload) {
       buildUserResponse()
     } catch (err) {
       error.value =
-        ((err as AxiosError).response?.data as { err?: string })?.err ||
-        (err as Error).message ||
-        'Unknown error'
+        getResponseError(err) || (err as Error).message || 'Unknown error'
       LoggerService.noticeError(error.value)
 
       // eslint-disable-next-line preserve-caught-error
@@ -293,9 +291,7 @@ export function useSurvey(data: UseSurveyPayload) {
       }
     } catch (err) {
       error.value =
-        ((err as AxiosError).response?.data as { err?: string })?.err ||
-        (err as Error).message ||
-        'Unknown error'
+        getResponseError(err) || (err as Error).message || 'Unknown error'
 
       // eslint-disable-next-line preserve-caught-error
       throw new Error(error.value)

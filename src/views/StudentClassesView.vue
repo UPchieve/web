@@ -1,5 +1,4 @@
 <script lang="ts" setup>
-import type { AxiosError } from 'axios'
 import { dayjs } from '@/utils/time-utils'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
@@ -14,6 +13,7 @@ import ActivityDot from '@/components/ActivityDot.vue'
 import Loader from '@/components/Loader.vue'
 import NetworkService from '@/services/NetworkService'
 import { useSubjectsStore } from '@/stores/subjects'
+import { getResponseError } from '@/utils/error-utils'
 import type { TeacherClassForStudentPublic } from '@/types/teachers'
 import type { AssignmentDocumentPublic } from '@/types/assignments'
 import type { ISODateString } from '@/types/shared'
@@ -72,14 +72,7 @@ const subjects = computed(() => subjectsStore.subjects)
 onMounted(async () => {
   isLoading.value = true
   try {
-    const [
-      {
-        data: { classes },
-      },
-      {
-        data: { assignments },
-      },
-    ] = await Promise.all([
+    const [{ classes }, { assignments }] = await Promise.all([
       NetworkService.getStudentClasses(),
       NetworkService.getStudentAssignments(),
     ])
@@ -88,16 +81,13 @@ onMounted(async () => {
 
     await Promise.all(
       assignments.map(async (assignment: Assignment) => {
-        const {
-          data: { assignmentDocuments },
-        } = await NetworkService.getAssignmentDocuments(assignment.id)
+        const { assignmentDocuments } =
+          await NetworkService.getAssignmentDocuments(assignment.id)
         assignment.docs = assignmentDocuments
       })
     )
   } catch (err) {
-    errorMessage.value =
-      ((err as AxiosError).response?.data as { err?: string })?.err ??
-      'Unknown error'
+    errorMessage.value = getResponseError(err) ?? 'Unknown error'
   } finally {
     isLoading.value = false
   }

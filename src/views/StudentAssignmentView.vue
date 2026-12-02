@@ -1,5 +1,4 @@
 <script lang="ts" setup>
-import type { AxiosError } from 'axios'
 import { dayjs } from '@/utils/time-utils'
 import { computed, onMounted, ref } from 'vue'
 
@@ -11,6 +10,7 @@ import UpdogCrying from '@/assets/updog-crying.svg'
 import Loader from '@/components/Loader.vue'
 import NetworkService from '@/services/NetworkService'
 import { useSubjectsStore } from '@/stores/subjects'
+import { getResponseError } from '@/utils/error-utils'
 import type { ISODateString } from '@/types/shared'
 
 const subjectsStore = useSubjectsStore()
@@ -36,22 +36,19 @@ onMounted(async () => {
     isLoading.value = true
 
     try {
-      const {
-        data: { assignment },
-      } = await NetworkService.getAssignmentById(props.assignmentId)
+      const { assignment } = await NetworkService.getAssignmentById(
+        props.assignmentId
+      )
       currentAssignment.value = assignment
 
-      const {
-        data: { assignmentDocuments },
-      } = await NetworkService.getAssignmentDocuments(props.assignmentId)
+      const { assignmentDocuments } =
+        await NetworkService.getAssignmentDocuments(props.assignmentId)
 
       if (assignmentDocuments.length && currentAssignment.value) {
         currentAssignment.value.docs = assignmentDocuments
       }
     } catch (err) {
-      errorMessage.value =
-        ((err as AxiosError).response?.data as { err?: string })?.err ??
-        'Unknown error'
+      errorMessage.value = getResponseError(err) ?? 'Unknown error'
     } finally {
       isLoading.value = false
     }

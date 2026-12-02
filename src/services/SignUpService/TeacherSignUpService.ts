@@ -164,9 +164,7 @@ async function checkEligibility(
   }
 
   try {
-    const {
-      data: { isEligible },
-    } = await NetworkService.checkTeacherEligibility({
+    const { isEligible } = await NetworkService.checkTeacherEligibility({
       [InputName.SCHOOL_ID]: data.schoolId,
     })
 

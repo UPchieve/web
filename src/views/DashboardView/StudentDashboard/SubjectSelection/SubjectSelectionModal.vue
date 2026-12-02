@@ -241,8 +241,8 @@ async function loadVolunteerSurvey(subjectName: string) {
   surveyError.value = ''
   try {
     const response = await NetworkService.getPresessionSurvey(subjectName)
-    volunteerSurveys.value[subjectName] = response.data
-    return response.data
+    volunteerSurveys.value[subjectName] = response
+    return response
   } catch (err) {
     LoggerService.noticeError(err)
     surveyError.value = `Couldn't load the form. Please try again.`

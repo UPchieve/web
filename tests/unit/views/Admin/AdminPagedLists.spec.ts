@@ -64,7 +64,7 @@ describe.each(views)('$name', ({ component, path, fetch, body }) => {
   beforeEach(() => {
     replace = vi.spyOn(router, 'replace')
     get = fetch()
-    get.mockResolvedValue({ data: body(false) } as never)
+    get.mockResolvedValue(body(false) as never)
   })
 
   it.each([
@@ -79,7 +79,7 @@ describe.each(views)('$name', ({ component, path, fetch, body }) => {
   })
 
   it('passes the last-page flag to the page control', async () => {
-    get.mockResolvedValue({ data: body(true) } as never)
+    get.mockResolvedValue(body(true) as never)
     const wrapper = await mountView()
     expect(wrapper.findComponent(PageControl).props('isLastPage')).toBe(true)
     expect(wrapper.findComponent(PageControl).props('isFirstPage')).toBe(true)

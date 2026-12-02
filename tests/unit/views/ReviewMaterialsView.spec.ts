@@ -46,7 +46,7 @@ describe('ReviewMaterialsView', () => {
   it('requests the camel-cased category and lists the materials', async () => {
     const getMaterials = vi
       .spyOn(NetworkService, 'getReviewMaterials')
-      .mockResolvedValue({ data: materials } as never)
+      .mockResolvedValue(materials)
     const wrapper = await mountView()
     expect(getMaterials).toHaveBeenCalledWith('algebraOne')
     expect(wrapper.find('[data-testid="https://x/a.pdf"]').text()).toContain(
@@ -55,9 +55,7 @@ describe('ReviewMaterialsView', () => {
   })
 
   it('shows the under-development message when there are no materials', async () => {
-    vi.spyOn(NetworkService, 'getReviewMaterials').mockResolvedValue({
-      data: [],
-    } as never)
+    vi.spyOn(NetworkService, 'getReviewMaterials').mockResolvedValue([])
     const wrapper = await mountView()
     expect(wrapper.text()).toContain('currently under development')
   })
@@ -85,9 +83,9 @@ describe('ReviewMaterialsView', () => {
   ])(
     'start quiz button with $name: $visible',
     async ({ certifications, visible }) => {
-      vi.spyOn(NetworkService, 'getReviewMaterials').mockResolvedValue({
-        data: materials,
-      } as never)
+      vi.spyOn(NetworkService, 'getReviewMaterials').mockResolvedValue(
+        materials
+      )
       const wrapper = await mountView(certifications)
       expect(wrapper.find('[data-testid="btn-start-quiz"]').exists()).toBe(
         visible

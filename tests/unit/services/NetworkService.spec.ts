@@ -12,19 +12,7 @@ import {
   axiosNetworkFailure,
   networkErrorFromServer,
 } from '../helpers/network-error'
-
-describe('NetworkService._axiosErrorHandler', () => {
-  it('copies the server error code onto the thrown NetworkError', () => {
-    const err = axiosErrorWithBody(422, {
-      clientMessage: 'This session has ended.',
-      code: 'SESSION_ENDED',
-    })
-
-    expect(() => NetworkService._axiosErrorHandler(err)).toThrowError(
-      expect.objectContaining({ code: 'SESSION_ENDED' })
-    )
-  })
-})
+import { VERIFICATION_METHOD } from '@/consts'
 
 const buffer = new ArrayBuffer(8)
 const errorCases = [
@@ -116,20 +104,6 @@ const errorCases = [
   },
 ]
 
-function caught(fn: () => unknown): NetworkError {
-  try {
-    fn()
-  } catch (e) {
-    if (e instanceof NetworkError) return e
-    throw e
-  }
-  throw new Error('expected the function to throw')
-}
-
-function pick<T extends object, K extends keyof T>(obj: T, keys: readonly K[]) {
-  return Object.fromEntries(keys.map((k) => [k, obj[k]]))
-}
-
 describe('toNetworkError', () => {
   it.each(errorCases)('maps $name', ({ error, expected }) => {
     const result = toNetworkError(error)
@@ -157,23 +131,6 @@ describe('toNetworkError', () => {
   it('gives Unknown error for a non-Error value', () => {
     expect(toNetworkError('boom').message).toBe('Unknown error')
   })
-
-  it.each(errorCases)(
-    'agrees with _axiosErrorHandler on $name',
-    ({ error }) => {
-      const fields = [
-        'message',
-        'status',
-        'serverMessage',
-        'clientMessage',
-        'clientTitle',
-        'code',
-      ] as const
-      const viaHandler = caught(() => NetworkService._axiosErrorHandler(error))
-      const viaHelper = toNetworkError(error)
-      expect(pick(viaHelper, fields)).toEqual(pick(viaHandler, fields))
-    }
-  )
 })
 
 describe('httpPatch', () => {
@@ -244,4 +201,80 @@ describe('httpPostKeepAlive', () => {
       serverMessage: 'bad',
     })
   })
+})
+
+describe('moved request methods return data and throw NetworkError', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  function stubRecaptcha() {
+    vi.stubGlobal('grecaptcha', {
+      ready: (cb: () => void) => cb(),
+      execute: async () => 'token',
+    })
+  }
+
+  const verifyArgs = {
+    sendTo: 'a@b.c',
+    verificationMethod: VERIFICATION_METHOD.EMAIL,
+    verificationCode: '123456',
+  }
+
+  const calls: [string, 'post' | 'delete', () => Promise<unknown>][] = [
+    ['sendReset', 'post', () => NetworkService.sendReset({ email: 'a@b.c' })],
+    [
+      'confirmReset',
+      'post',
+      () =>
+        NetworkService.confirmReset({
+          token: 't',
+          email: 'a@b.c',
+          password: 'p',
+          newpassword: 'p',
+        }),
+    ],
+    [
+      'sendVerification',
+      'post',
+      () => NetworkService.sendVerification(verifyArgs),
+    ],
+    [
+      'confirmVerification',
+      'post',
+      () => NetworkService.confirmVerification(verifyArgs),
+    ],
+    ['deletePhone', 'delete', () => NetworkService.deletePhone()],
+    [
+      'adminNTHSAffiliateWithSchool',
+      'post',
+      () => NetworkService.adminNTHSAffiliateWithSchool({ chapterIds: ['c1'] }),
+    ],
+  ]
+
+  it.each(calls)(
+    '%s returns the response body unchanged',
+    async (_name, verb, call) => {
+      stubRecaptcha()
+      const body = { sentinel: 'body' }
+      vi.spyOn(axiosInstance, verb).mockResolvedValue({ data: body })
+      expect(await call()).toBe(body)
+    }
+  )
+
+  it.each(calls)(
+    '%s rejects a 422 as a NetworkError',
+    async (_name, verb, call) => {
+      stubRecaptcha()
+      vi.spyOn(axiosInstance, verb).mockRejectedValue(
+        axiosErrorWithBody(422, { err: 'bad' })
+      )
+      await expect(call()).rejects.toMatchObject({
+        name: 'NetworkError',
+        status: 422,
+        serverMessage: 'bad',
+      })
+    }
+  )
 })

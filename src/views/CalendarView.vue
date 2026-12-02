@@ -280,19 +280,15 @@ function save() {
   CalendarService.updateSchedule(
     convertAvailability(availability.value, offset) as Availability,
     selectedTz.value
-  ).then((response) => {
-    if (response.status == 200) {
-      saveState.value = saveStates.SAVED
-      AnalyticsService.captureEvent(EVENTS.AVAILABILITY_UPDATED, {
-        event: EVENTS.AVAILABILITY_UPDATED,
-      })
+  ).then(() => {
+    saveState.value = saveStates.SAVED
+    AnalyticsService.captureEvent(EVENTS.AVAILABILITY_UPDATED, {
+      event: EVENTS.AVAILABILITY_UPDATED,
+    })
 
-      addToUser({
-        availabilityLastModifiedAt: new Date().toISOString(),
-      })
-    } else {
-      saveState.value = saveStates.ERROR
-    }
+    addToUser({
+      availabilityLastModifiedAt: new Date().toISOString(),
+    })
   })
 }
 </script>

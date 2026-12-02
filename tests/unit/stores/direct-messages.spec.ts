@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { useDirectMessagesStore } from '@/stores/direct-messages'
 import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
+import { networkErrorFromServer } from '../helpers/network-error'
 
 describe('`direct-messages` store', () => {
   afterEach(() => {
@@ -58,6 +59,30 @@ describe('`direct-messages` store', () => {
       expect(noticeError).toHaveBeenCalledWith(error)
       expect(store.unreadDirectMessageSenderIds).toEqual(['volunteer-1'])
     })
+  })
+
+  describe('fetchRecapSessionForDms', () => {
+    it.each([
+      { status: 404, expectedLogCalls: 0 },
+      { status: 500, expectedLogCalls: 1 },
+    ])(
+      'on a $status, clears the recap session and logs $expectedLogCalls time(s)',
+      async ({ status, expectedLogCalls }) => {
+        const store = build()
+        store.setRecapSession({ id: 'old' } as never)
+        vi.spyOn(NetworkService, 'getRecapSessionForDms').mockRejectedValue(
+          networkErrorFromServer(status, { err: 'x' })
+        )
+        const noticeError = vi
+          .spyOn(LoggerService, 'noticeError')
+          .mockImplementation(() => {})
+
+        await store.fetchRecapSessionForDms('session-1')
+        await vi.waitFor(() => expect(store.recapSession).toEqual({}))
+
+        expect(noticeError).toHaveBeenCalledTimes(expectedLogCalls)
+      }
+    )
   })
 
   describe('addUnreadDirectMessageSender', () => {

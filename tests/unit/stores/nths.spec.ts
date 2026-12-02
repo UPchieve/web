@@ -28,10 +28,11 @@ describe('fetchNthsData', () => {
     'with application status $candidateApplicationStatus keeps the draft: $keepsDraft',
     async ({ candidateApplicationStatus, keepsDraft }) => {
       vi.mocked(NetworkService.getNTHSGroupsForUser).mockResolvedValue({
-        data: { groups: [], candidateApplicationStatus },
+        groups: [],
+        candidateApplicationStatus,
       } as never)
       vi.mocked(NetworkService.getNTHSApplicationEligibility).mockResolvedValue(
-        { data: { eligible: false } } as never
+        { eligible: false }
       )
       const store = getStore()
       useUserStore().setUser({ id: USER_ID })
@@ -60,11 +61,11 @@ describe('fetchNthsData', () => {
 
   function mockGroups(groups: unknown[]) {
     vi.mocked(NetworkService.getNTHSGroupsForUser).mockResolvedValue({
-      data: { groups },
+      groups,
     } as never)
     vi.mocked(NetworkService.getNTHSApplicationEligibility).mockResolvedValue({
-      data: { eligible: false },
-    } as never)
+      eligible: false,
+    })
     vi.mocked(AnalyticsService.setContactCustomData).mockClear()
   }
 
@@ -117,7 +118,7 @@ describe('fetchNthsData', () => {
 
   it('refreshNTHSGroups skips the eligibility fetch', async () => {
     vi.mocked(NetworkService.getNTHSGroupsForUser).mockResolvedValue({
-      data: { groups: [] },
+      groups: [],
     } as never)
     vi.mocked(NetworkService.getNTHSApplicationEligibility).mockClear()
 
@@ -129,15 +130,13 @@ describe('fetchNthsData', () => {
   it('stores the approval deadline from the chapter list', async () => {
     const approvalExpiresAt = '2026-11-20T15:00:00.000Z'
     vi.mocked(NetworkService.getNTHSGroupsForUser).mockResolvedValue({
-      data: {
-        groups: [],
-        candidateApplicationStatus: 'approved',
-        approvalExpiresAt,
-      },
+      groups: [],
+      candidateApplicationStatus: 'approved',
+      approvalExpiresAt,
     } as never)
     vi.mocked(NetworkService.getNTHSApplicationEligibility).mockResolvedValue({
-      data: { eligible: false },
-    } as never)
+      eligible: false,
+    })
     const store = getStore()
 
     await store.fetchNthsData()

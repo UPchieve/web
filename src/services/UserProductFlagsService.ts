@@ -7,9 +7,8 @@ import type { ImpactStudyCampaign } from '@/types'
 export async function processImpactStudySurveySubmission(
   campaign: ImpactStudyCampaign
 ) {
-  const {
-    data: { impactStudyEnrollmentAt },
-  } = await NetworkService.upsertImpactStudyCampaign(campaign)
+  const { impactStudyEnrollmentAt } =
+    await NetworkService.upsertImpactStudyCampaign(campaign)
 
   if (impactStudyEnrollmentAt) {
     AnalyticsService.captureEvent(EVENTS.STUDENT_IMPACT_STUDY_ENROLLED, {

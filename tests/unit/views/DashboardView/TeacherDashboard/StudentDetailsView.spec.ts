@@ -8,6 +8,7 @@ import FormDateInput from '@/components/FormInputs/FormDateInput.vue'
 import Loader from '@/components/Loader.vue'
 import StudentDetailsView from '@/views/DashboardView/TeacherDashboard/StudentDetailsView.vue'
 import NetworkService from '@/services/NetworkService'
+import { networkFailure } from '../../../helpers/network-error'
 
 const algebraClassInfo = {
   id: 'classId',
@@ -54,6 +55,7 @@ const sessionDetails = [
     endedAt: twoDaysAgo[1],
     createdAt: twoDaysAgo[0],
     firstName: 'Student',
+    lastName: 'Example',
     messageCount: '4',
   },
   {
@@ -62,6 +64,7 @@ const sessionDetails = [
     endedAt: tenDaysAgo[1],
     createdAt: tenDaysAgo[0],
     firstName: 'Student',
+    lastName: 'Example',
     messageCount: '5',
   },
   {
@@ -70,6 +73,7 @@ const sessionDetails = [
     endedAt: twoDaysAgo[1],
     createdAt: twoDaysAgo[0],
     firstName: 'Student',
+    lastName: 'Example',
     messageCount: '21',
   },
 ]
@@ -161,10 +165,8 @@ const sessionRows = (wrapper: ReturnType<typeof mount>) =>
 
 describe('Student Details View', () => {
   beforeEach(() => {
-    NetworkService.getStudentSessionDetails = vi.fn().mockResolvedValue({
-      data: {
-        sessionDetails,
-      },
+    vi.spyOn(NetworkService, 'getStudentSessionDetails').mockResolvedValue({
+      sessionDetails,
     })
   })
 
@@ -195,13 +197,9 @@ describe('Student Details View', () => {
   })
 
   test('Error when fetching student sessions', async () => {
-    NetworkService.getStudentSessionDetails = vi.fn().mockRejectedValue({
-      response: {
-        data: {
-          err: 'Something went wrong',
-        },
-      },
-    })
+    vi.spyOn(NetworkService, 'getStudentSessionDetails').mockRejectedValue(
+      networkFailure()
+    )
 
     const wrapper = await getWrapper()
 

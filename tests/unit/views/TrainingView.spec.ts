@@ -50,10 +50,10 @@ function getWrapper(user = CERTIFIED_VOLUNTEER) {
 
 describe('TrainingView subjects', () => {
   beforeEach(() => {
-    NetworkService.getTrainingCourse = vi.fn().mockResolvedValue({ data: {} })
-    NetworkService.getVolunteerFirstSessionDate = vi
-      .fn()
-      .mockResolvedValue({ data: { firstSessionDate: null } })
+    NetworkService.getTrainingCourse = vi.fn().mockResolvedValue({})
+    vi.spyOn(NetworkService, 'getVolunteerFirstSessionDate').mockResolvedValue({
+      firstSessionDate: undefined,
+    })
   })
 
   test('shows the loader until the training subjects arrive, then the selected subject', async () => {
@@ -69,7 +69,7 @@ describe('TrainingView subjects', () => {
     expect(wrapper.find('.loader--center').exists()).toBe(true)
 
     if (!deferred.resolve) throw new Error('getTrainingSubjects was not called')
-    deferred.resolve({ data: { training: TRAINING } })
+    deferred.resolve({ training: TRAINING })
     await flushPromises()
 
     expect(wrapper.find('.loader--center').exists()).toBe(false)
@@ -102,15 +102,15 @@ describe('TrainingView certificate', () => {
   beforeEach(() => {
     NetworkService.getTrainingSubjects = vi
       .fn()
-      .mockResolvedValue({ data: { training: TRAINING } })
+      .mockResolvedValue({ training: TRAINING })
 
-    NetworkService.getTrainingCourse = vi.fn().mockResolvedValue({ data: {} })
+    NetworkService.getTrainingCourse = vi.fn().mockResolvedValue({})
   })
 
   test('does not show the download button when there is no first session date', async () => {
-    NetworkService.getVolunteerFirstSessionDate = vi
-      .fn()
-      .mockResolvedValue({ data: { firstSessionDate: null } })
+    vi.spyOn(NetworkService, 'getVolunteerFirstSessionDate').mockResolvedValue({
+      firstSessionDate: undefined,
+    })
 
     const wrapper = getWrapper()
     await flushPromises()
@@ -124,9 +124,9 @@ describe('TrainingView certificate', () => {
   })
 
   test('does show the download button when there is a first session date', async () => {
-    NetworkService.getVolunteerFirstSessionDate = vi
-      .fn()
-      .mockResolvedValue({ data: { firstSessionDate: dayjs().toDate() } })
+    vi.spyOn(NetworkService, 'getVolunteerFirstSessionDate').mockResolvedValue({
+      firstSessionDate: dayjs().toISOString(),
+    })
 
     const wrapper = getWrapper()
     await flushPromises()
@@ -141,9 +141,9 @@ describe('TrainingView certificate', () => {
 
   test('puts the volunteer name and first session date on the certificate', async () => {
     const firstSessionDate = '2026-01-21T10:30:00.000Z'
-    NetworkService.getVolunteerFirstSessionDate = vi
-      .fn()
-      .mockResolvedValue({ data: { firstSessionDate } })
+    vi.spyOn(NetworkService, 'getVolunteerFirstSessionDate').mockResolvedValue({
+      firstSessionDate,
+    })
 
     const wrapper = getWrapper()
     await flushPromises()

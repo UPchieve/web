@@ -7,6 +7,7 @@ import VolunteerDashboard from '@/views/DashboardView/VolunteerDashboard/index.v
 import CrossIcon from '@/assets/heavy-cross.svg'
 import AnalyticsService from '@/services/AnalyticsService'
 import NetworkService from '@/services/NetworkService'
+import { networkErrorFromServer } from '../../../helpers/network-error'
 import config from '@/config'
 import { EVENTS, POSTHOG_FEATURE_FLAGS } from '@/consts'
 import { hasSeenShowOnlineStatusModal } from '@/services/BrowserStorageService'
@@ -149,8 +150,8 @@ beforeEach(() => {
   vi.spyOn(AnalyticsService, 'captureEvent').mockImplementation(() => {})
   vi.spyOn(AnalyticsService, 'registerVolunteer').mockImplementation(() => {})
   vi.spyOn(NetworkService, 'getPendingAsyncReviewCount').mockResolvedValue({
-    data: { count: 3 },
-  } as never)
+    count: 3,
+  })
 })
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -370,11 +371,11 @@ describe('essay review card', () => {
   })
 
   it.each([
-    [{ data: { count: 1 } }, '1 submission awaiting review'],
-    [{ data: { count: 3 } }, '3 submissions awaiting review'],
+    [{ count: 1 }, '1 submission awaiting review'],
+    [{ count: 3 }, '3 submissions awaiting review'],
   ])('shows the count %j', async (response, title) => {
     vi.mocked(NetworkService.getPendingAsyncReviewCount).mockResolvedValue(
-      response as never
+      response
     )
     const { wrapper } = mountDashboard({
       user: eligible,
@@ -386,7 +387,7 @@ describe('essay review card', () => {
 
   it('keeps the default title when the count fails to load', async () => {
     vi.mocked(NetworkService.getPendingAsyncReviewCount).mockRejectedValue(
-      new Error('down')
+      networkErrorFromServer(500, { err: 'down' })
     )
     const { wrapper } = mountDashboard({
       user: eligible,

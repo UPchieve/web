@@ -1,15 +1,17 @@
 import { shallowMount, flushPromises } from '@vue/test-utils'
 import SessionHistoryView from '@/views/SessionHistoryView.vue'
-import { describe, beforeEach, it, vi } from 'vitest'
+import { describe, beforeEach, it, expect, vi, type MockInstance } from 'vitest'
+import LoggerService from '@/services/LoggerService'
 import NetworkService from '@/services/NetworkService'
 import { useUserStore } from '@/stores/user'
 import { nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { axiosResponse } from '../fixtures/axios-response'
+import {
+  networkErrorFromServer,
+  networkFailure,
+} from '../helpers/network-error'
 
-vi.mock('@/services/NetworkService')
-
-const mockedNetworkService = vi.mocked(NetworkService)
+let getSessionHistory: MockInstance<typeof NetworkService.getSessionHistory>
 
 const ROUTE_PATH = '/sessions/history'
 const DEFAULT_ROUTE_QUERY = {
@@ -20,7 +22,10 @@ const DEFAULT_ROUTE_QUERY = {
   hasUnreadDMs: 'false',
 }
 async function getWrapper(
-  overrides: { route?: { path: string; query: Record<string, string> } } = {}
+  overrides: {
+    route?: { path: string; query: Record<string, string> }
+    errorHandler?: (...args: unknown[]) => void
+  } = {}
 ) {
   const route = {
     path: ROUTE_PATH,
@@ -33,18 +38,24 @@ async function getWrapper(
   })
   await router.push(route)
   useUserStore().setUser({ userType: 'volunteer' })
-  return shallowMount(SessionHistoryView, { global: { plugins: [router] } })
+  return shallowMount(SessionHistoryView, {
+    global: {
+      plugins: [router],
+      config: { errorHandler: overrides.errorHandler },
+    },
+  })
 }
 
 beforeEach(() => {
   vi.resetAllMocks()
+  getSessionHistory = vi.spyOn(NetworkService, 'getSessionHistory')
 })
 
 describe('Filtering sessions', () => {
   beforeEach(() => {
-    mockedNetworkService.getSessionHistory.mockResolvedValue(
-      axiosResponse({ pastSessions: [] })
-    )
+    getSessionHistory.mockResolvedValue({
+      pastSessions: [],
+    })
   })
 
   const testCases = [
@@ -96,4 +107,76 @@ describe('Filtering sessions', () => {
       )
     }
   )
+})
+
+describe('Loading the history succeeds', () => {
+  it('lists the returned session', async () => {
+    getSessionHistory.mockResolvedValue({
+      pastSessions: [
+        {
+          id: 's1',
+          topic: 'math',
+          topicIconLink: 'icon.svg',
+          subject: 'Prealgebra',
+          createdAt: '2026-03-04T15:30:00.000Z',
+          timeTutored: 600000,
+          isFavorited: false,
+          studentId: 'stu-123',
+          studentFirstName: 'Malzie',
+          volunteerId: 'coach-456',
+          volunteerFirstName: 'Pat',
+        },
+      ],
+    })
+    const wrapper = await getWrapper({
+      route: { path: ROUTE_PATH, query: {} },
+    })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Prealgebra')
+  })
+})
+
+describe('Loading the history fails', () => {
+  const ERROR_TEXT =
+    'We were unable to load your history. Please try again later.'
+
+  beforeEach(() => {
+    vi.spyOn(LoggerService, 'noticeError').mockImplementation(() => {})
+  })
+
+  it('shows the load error on a server error', async () => {
+    getSessionHistory.mockRejectedValue(
+      networkErrorFromServer(500, { err: 'boom' })
+    )
+    const wrapper = await getWrapper()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain(ERROR_TEXT)
+  })
+
+  it('logs the server message on a server error', async () => {
+    getSessionHistory.mockRejectedValue(
+      networkErrorFromServer(500, { err: 'boom' })
+    )
+    await getWrapper()
+    await flushPromises()
+
+    expect(LoggerService.noticeError).toHaveBeenCalledWith('boom')
+  })
+
+  it('rethrows and logs nothing when the request got no response', async () => {
+    const failure = networkFailure()
+    getSessionHistory.mockRejectedValue(failure)
+    const errorHandler = vi.fn()
+    await getWrapper({ errorHandler })
+    await flushPromises()
+
+    expect(errorHandler).toHaveBeenCalledWith(
+      failure,
+      expect.anything(),
+      expect.anything()
+    )
+    expect(LoggerService.noticeError).not.toHaveBeenCalled()
+  })
 })

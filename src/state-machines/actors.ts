@@ -26,10 +26,7 @@ export const fetchChimeMeeting = fromPromise(
       // @TODO have a state that handles the error, log it and display it
       throw new Error('Session ID is required')
     }
-    const { data } = await NetworkService.getOrCreateSessionMeeting(
-      input.sessionId
-    )
-    return data
+    return NetworkService.getOrCreateSessionMeeting(input.sessionId)
   }
 )
 

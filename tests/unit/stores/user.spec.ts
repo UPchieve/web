@@ -4,6 +4,10 @@ import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useUserStore } from '@/stores/user'
 import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
+import {
+  networkErrorFromServer,
+  networkFailure,
+} from '../helpers/network-error'
 
 describe('`user` store', () => {
   const baseUser = {
@@ -348,7 +352,7 @@ describe('`user` store', () => {
 
     it('replaces the user with the fetched one', async () => {
       vi.spyOn(NetworkService, 'user').mockResolvedValue({
-        data: { user: { ...baseUser, firstname: 'Fetched' } },
+        user: { ...baseUser, firstname: 'Fetched' },
       } as never)
       const store = getStore()
 
@@ -358,7 +362,7 @@ describe('`user` store', () => {
     })
 
     it('clears the user and rethrows on a 401', async () => {
-      const err = { response: { status: 401 } }
+      const err = networkErrorFromServer(401, {})
       vi.spyOn(NetworkService, 'user').mockRejectedValue(err)
       const store = getStore()
 
@@ -368,10 +372,10 @@ describe('`user` store', () => {
     })
 
     it.each([
-      ['a 400', { response: { status: 400 } }],
-      ['a 403', { response: { status: 403 } }],
-      ['a 500', { response: { status: 500 } }],
-      ['a network error with no response', new Error('Network Error')],
+      ['a 400', networkErrorFromServer(400, {})],
+      ['a 403', networkErrorFromServer(403, {})],
+      ['a 500', networkErrorFromServer(500, {})],
+      ['a network error with no response', networkFailure()],
     ])('keeps the current user and rethrows on %s', async (_label, err) => {
       vi.spyOn(NetworkService, 'user').mockRejectedValue(err)
       const store = getStore()

@@ -316,7 +316,7 @@ async function processAndInsertImage(file: File) {
     formData.append('image', file)
     if (props.sessionId) formData.append('sessionId', props.sessionId)
 
-    const { data } = await NetworkService.uploadSessionImage({
+    const data = await NetworkService.uploadSessionImage({
       sessionId: props.sessionId,
       image: file,
     })

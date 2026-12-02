@@ -1183,7 +1183,7 @@ export default {
         file = await processImage(file)
 
         //image moderation and upload happens on the backend
-        const { data } = await NetworkService.uploadSessionImage({
+        const data = await NetworkService.uploadSessionImage({
           sessionId: this.sessionId,
           image: file,
         })

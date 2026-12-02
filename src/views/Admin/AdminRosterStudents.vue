@@ -108,8 +108,8 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import type { AxiosError } from 'axios'
 import NetworkService from '@/services/NetworkService'
+import { getResponseError } from '@/utils/error-utils'
 import FormSelect from '@/components/FormInputs/FormSelect.vue'
 import Loader from '@/components/Loader.vue'
 import type { PartnerSchool } from '@/types/schools'
@@ -124,7 +124,7 @@ const partnerSite = ref<string>()
 const studentDataFile = ref<File>()
 
 onMounted(async () => {
-  const { data } = await NetworkService.adminGetPartnerSchools()
+  const data = await NetworkService.adminGetPartnerSchools()
   // The comparator never returns a negative, so the resulting order is
   // engine-dependent (API order in V8).
   partnerSchools.value = data.sort((a, b) =>
@@ -175,7 +175,7 @@ async function submit() {
   }
 
   try {
-    const { data } = await NetworkService.adminUploadRosterStudents(formData)
+    const data = await NetworkService.adminUploadRosterStudents(formData)
 
     const segments = []
     if (data.created?.length) {
@@ -201,7 +201,7 @@ async function submit() {
       '\n'
     )
   } catch (error) {
-    msg.value = (error as AxiosError<{ err: string }>).response?.data.err ?? ''
+    msg.value = getResponseError(error) ?? ''
     isError.value = true
   } finally {
     clearData()

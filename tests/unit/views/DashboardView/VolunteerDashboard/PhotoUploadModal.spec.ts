@@ -4,8 +4,11 @@ import PhotoUploadModal from '@/views/DashboardView/VolunteerDashboard/PhotoUplo
 import NetworkService from '@/services/NetworkService'
 import * as ImagePipeline from '@/utils/image-pipeline'
 import { useUserStore } from '@/stores/user'
+import {
+  networkErrorFromServer,
+  networkFailure,
+} from '../../../helpers/network-error'
 
-vi.mock('@/services/NetworkService')
 vi.mock('@/utils/image-pipeline')
 
 const DEFAULT_USER = {
@@ -15,13 +18,14 @@ const DEFAULT_USER = {
   },
 }
 function getWrapper(
-  overrides: { user?: { state?: { user?: Record<string, unknown> } } } = {}
+  overrides: { user?: { state?: { user?: Record<string, unknown> } } } = {},
+  closeModal: () => void = () => {}
 ) {
   useUserStore().setUser({
     ...DEFAULT_USER,
     ...(overrides?.user?.state?.user ?? {}),
   })
-  return mount(PhotoUploadModal)
+  return mount(PhotoUploadModal, { props: { closeModal } })
 }
 
 async function selectFile(wrapper: VueWrapper, file: File) {
@@ -78,16 +82,17 @@ describe('submitPhoto', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     vi.mocked(ImagePipeline.processImage).mockResolvedValue(fakeFile)
+    vi.spyOn(NetworkService, 'uploadVolunteerPhoto').mockRejectedValue(
+      networkFailure()
+    )
   })
 
   it('shows the server error message when the upload is rejected', async () => {
-    vi.mocked(NetworkService.uploadVolunteerPhoto).mockRejectedValueOnce({
-      response: {
-        data: {
-          err: "This image can't be uploaded because it doesn't meet our content guidelines. Please choose a different file.",
-        },
-      },
-    })
+    vi.mocked(NetworkService.uploadVolunteerPhoto).mockRejectedValueOnce(
+      networkErrorFromServer(422, {
+        err: "This image can't be uploaded because it doesn't meet our content guidelines. Please choose a different file.",
+      })
+    )
 
     const wrapper = getWrapper()
     await selectFile(wrapper, fakeFile)
@@ -99,10 +104,6 @@ describe('submitPhoto', () => {
   })
 
   it('shows a generic error message when the upload fails without a server message', async () => {
-    vi.mocked(NetworkService.uploadVolunteerPhoto).mockRejectedValueOnce(
-      new Error('Network Error')
-    )
-
     const wrapper = getWrapper()
     await selectFile(wrapper, fakeFile)
     await submit(wrapper)
@@ -110,6 +111,19 @@ describe('submitPhoto', () => {
     expect(pageText(wrapper)).toContain(
       'Sorry, we had trouble uploading your photo.'
     )
+  })
+  it('marks the photo ID submitted and closes the modal on success', async () => {
+    vi.mocked(NetworkService.uploadVolunteerPhoto).mockResolvedValueOnce({
+      imageUrl: 'https://example.com/photo.png',
+    })
+    const closeModal = vi.fn()
+
+    const wrapper = getWrapper({}, closeModal)
+    await selectFile(wrapper, fakeFile)
+    await submit(wrapper)
+
+    expect(useUserStore().user.photoIdStatus).toBe('SUBMITTED')
+    expect(closeModal).toHaveBeenCalledOnce()
   })
 })
 
@@ -120,6 +134,9 @@ describe('ID photo size limit', () => {
 
   beforeEach(() => {
     vi.resetAllMocks()
+    vi.spyOn(NetworkService, 'uploadVolunteerPhoto').mockRejectedValue(
+      networkFailure()
+    )
   })
 
   it('rejects a selected photo one byte over 4 MB', async () => {
@@ -162,9 +179,6 @@ describe('ID photo size limit', () => {
     await selectFile(wrapper, makeFile(100))
     const processed = makeFile(maxSize)
     vi.mocked(ImagePipeline.processImage).mockResolvedValue(processed)
-    vi.mocked(NetworkService.uploadVolunteerPhoto).mockRejectedValue(
-      new Error('Network Error')
-    )
 
     await submit(wrapper)
 

@@ -2,7 +2,11 @@ import AdminRosterStudents from '@/views/Admin/AdminRosterStudents.vue'
 import FormSelect from '@/components/FormInputs/FormSelect.vue'
 import NetworkService from '@/services/NetworkService'
 import { flushPromises, mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
+import {
+  networkErrorFromServer,
+  networkFailure,
+} from '../../helpers/network-error'
 
 const ALPHA = {
   schoolName: 'Alpha High',
@@ -38,13 +42,14 @@ async function chooseSchool(
 }
 
 describe('AdminRosterStudents', () => {
-  let upload: ReturnType<typeof vi.spyOn>
+  let upload: MockInstance<typeof NetworkService.adminUploadRosterStudents>
 
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.spyOn(NetworkService, 'adminGetPartnerSchools').mockResolvedValue({
-      data: [ALPHA, BETA],
-    } as never)
+    vi.spyOn(NetworkService, 'adminGetPartnerSchools').mockResolvedValue([
+      ALPHA,
+      BETA,
+    ] as never)
     upload = vi.spyOn(NetworkService, 'adminUploadRosterStudents')
   })
 
@@ -63,13 +68,11 @@ describe('AdminRosterStudents', () => {
 
   it('uploads the file with the school, partner key and site', async () => {
     upload.mockResolvedValue({
-      data: {
-        created: [{ email: 'a@x.org' }],
-        updated: [{ email: 'b@x.org' }],
-        deactivated: [{ email: 'c@x.org' }],
-        failed: [],
-      },
-    } as never)
+      created: [{ id: 'id-a', email: 'a@x.org', firstName: 'A' }],
+      updated: [{ id: 'id-b', email: 'b@x.org' }],
+      deactivated: [{ id: 'id-c', email: 'c@x.org' }],
+      failed: [],
+    })
     const wrapper = await mountPage()
     await chooseSchool(wrapper, ALPHA)
     await flushPromises()
@@ -90,16 +93,14 @@ describe('AdminRosterStudents', () => {
 
   it('warns about failed rows and resets the form', async () => {
     upload.mockResolvedValue({
-      data: {
-        created: [],
-        updated: [],
-        deactivated: [],
-        failed: [
-          { email: 'a@x.org', reason: 'bad grade' },
-          { email: 'b@x.org' },
-        ],
-      },
-    } as never)
+      created: [],
+      updated: [],
+      deactivated: [],
+      failed: [
+        { email: 'a@x.org', firstName: 'A', reason: 'bad grade' },
+        { email: 'b@x.org', firstName: 'B' },
+      ],
+    })
     const wrapper = await mountPage()
     await chooseSchool(wrapper, BETA)
     await chooseFile(wrapper)
@@ -117,7 +118,9 @@ describe('AdminRosterStudents', () => {
   })
 
   it('shows the server error', async () => {
-    upload.mockRejectedValue({ response: { data: { err: 'Boom' } } })
+    upload.mockRejectedValue(
+      networkErrorFromServer(500, { err: 'Missing required data.' })
+    )
     const wrapper = await mountPage()
     await chooseSchool(wrapper, BETA)
     await chooseFile(wrapper)
@@ -125,7 +128,19 @@ describe('AdminRosterStudents', () => {
     await flushPromises()
 
     const message = wrapper.get('[role=alert]')
-    expect(message.text()).toBe('Boom')
+    expect(message.text()).toBe('Missing required data.')
     expect(message.classes()).toContain('alert-danger')
+  })
+
+  it('shows no message when the upload fails without a response', async () => {
+    upload.mockRejectedValue(networkFailure())
+    const wrapper = await mountPage()
+    await chooseSchool(wrapper, BETA)
+    await chooseFile(wrapper)
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(upload).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('[role=alert]').exists()).toBe(false)
   })
 })

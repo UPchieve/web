@@ -20,9 +20,9 @@ import type {
   SubmitFormRow,
 } from '@/services/SignUpService'
 import { UserType } from '@/services/SignUpService/types'
+import { networkErrorFromServer } from '../../helpers/network-error'
 import { getAcademicYear } from '@/utils/academic-year'
 import { useAppStore } from '@/stores/app'
-import { axiosResponse } from '../../fixtures/axios-response'
 
 vi.mock('@/services/AnalyticsService')
 vi.mock('@/services/AuthService')
@@ -415,9 +415,9 @@ describe('StudentSignUpService', () => {
 
       test('sets local storage key when ineligible', async () => {
         expect(localStorage.getItem(INELIGIBILITY_KEY)).toBe(null)
-        mockedNetworkService.checkStudentEligibility.mockResolvedValue(
-          axiosResponse({ isEligible: false })
-        )
+        mockedNetworkService.checkStudentEligibility.mockResolvedValue({
+          isEligible: false,
+        })
 
         await __test__.checkEligibility({})
         expect(localStorage.getItem(INELIGIBILITY_KEY)).toBeDefined()
@@ -426,9 +426,9 @@ describe('StudentSignUpService', () => {
       test('returns account page as next page when eligible', async () => {
         const data = { gradeLevel: '12th', schoolId: 'school-id-abc' }
 
-        mockedNetworkService.checkStudentEligibility.mockResolvedValue(
-          axiosResponse({ isEligible: true })
-        )
+        mockedNetworkService.checkStudentEligibility.mockResolvedValue({
+          isEligible: true,
+        })
 
         const result = await __test__.checkEligibility(data)
 
@@ -444,9 +444,9 @@ describe('StudentSignUpService', () => {
       test('returns ineligible page as next page when ineligible', async () => {
         const data = { gradeLevel: 'College', schoolId: 'school-id-def' }
 
-        mockedNetworkService.checkStudentEligibility.mockResolvedValue(
-          axiosResponse({ isEligible: false })
-        )
+        mockedNetworkService.checkStudentEligibility.mockResolvedValue({
+          isEligible: false,
+        })
 
         const result = await __test__.checkEligibility(data)
 
@@ -817,7 +817,9 @@ describe('StudentSignUpService', () => {
       })
 
       test('handles registration error', async () => {
-        const error = { response: { data: { err: 'Registration failed' } } }
+        const error = networkErrorFromServer(422, {
+          err: 'Registration failed',
+        })
         mockedAuthService.registerStudent.mockRejectedValue(error)
 
         const data = {
@@ -834,13 +836,9 @@ describe('StudentSignUpService', () => {
       })
 
       test('redirects to login if email already in use', async () => {
-        const error = {
-          response: {
-            data: {
-              err: 'The email address you entered is already in use',
-            },
-          },
-        }
+        const error = networkErrorFromServer(422, {
+          err: 'The email address you entered is already in use',
+        })
         mockedAuthService.registerStudent.mockRejectedValue(error)
         const routerReplaceSpy = vi
           .spyOn(router, 'replace')
@@ -870,9 +868,7 @@ describe('StudentSignUpService', () => {
 
     beforeEach(() => {
       vi.resetAllMocks()
-      mockedNetworkService.checkIpAddress.mockResolvedValue(
-        axiosResponse(undefined)
-      )
+      mockedNetworkService.checkIpAddress.mockResolvedValue(undefined)
     })
 
     test('redirects to eligibility page if starting from a different step and no error/international', async () => {
@@ -974,15 +970,13 @@ describe('StudentSignUpService', () => {
 
     test('processes partner query parameter and gets partner data', async () => {
       mockedNetworkService.getStudentPartner = vi.fn().mockResolvedValue({
-        data: {
-          studentPartner: {
-            key: 'test-partner',
-            name: 'Test Partner',
-            sites: ['Site 1', 'Site 2'],
-            isSchool: false,
-            schoolSignupRequired: true,
-            deactivated: false,
-          },
+        studentPartner: {
+          key: 'test-partner',
+          name: 'Test Partner',
+          sites: ['Site 1', 'Site 2'],
+          isSchool: false,
+          schoolSignupRequired: true,
+          deactivated: false,
         },
       })
 
@@ -1009,21 +1003,19 @@ describe('StudentSignUpService', () => {
     })
 
     test('handles deactivated partner', async () => {
-      mockedNetworkService.getStudentPartner.mockResolvedValue(
-        axiosResponse({
-          studentPartner: {
-            key: 'deactivated-partner',
-            name: 'Deactivated Partner',
-            collegeSignup: false,
-            highSchoolSignup: true,
-            schoolSignupRequired: false,
-            signupCode: 'deactivated',
-            isSchool: false,
-            isManuallyApproved: false,
-            deactivated: true,
-          },
-        })
-      )
+      mockedNetworkService.getStudentPartner.mockResolvedValue({
+        studentPartner: {
+          key: 'deactivated-partner',
+          name: 'Deactivated Partner',
+          collegeSignup: false,
+          highSchoolSignup: true,
+          schoolSignupRequired: false,
+          signupCode: 'deactivated',
+          isSchool: false,
+          isManuallyApproved: false,
+          deactivated: true,
+        },
+      })
 
       const to = {
         name: 'SignupView',

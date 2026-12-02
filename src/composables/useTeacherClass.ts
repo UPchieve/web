@@ -25,9 +25,7 @@ export function useTeacherClass() {
 
   async function getClassInfo(id: Uuid) {
     try {
-      const {
-        data: { teacherClass },
-      } = await NetworkService.getTeacherClassById(id)
+      const { teacherClass } = await NetworkService.getTeacherClassById(id)
       if (!teacherClass) throw new Error('Class not found')
       return teacherClass
     } catch (err) {
@@ -47,9 +45,7 @@ export function useTeacherClass() {
     classData.value = classInfo
 
     // TODO: Pass teacher classes from parent view instead.
-    const {
-      data: { teacherClasses },
-    } = await NetworkService.getTeacherClasses()
+    const { teacherClasses } = await NetworkService.getTeacherClasses()
     classes.value = teacherClasses.filter((c) => !c.deactivatedOn)
     return true
   }
@@ -58,9 +54,7 @@ export function useTeacherClass() {
     data: Parameters<typeof NetworkService.updateTeacherClass>[0]
   ) {
     try {
-      const {
-        data: { updatedClass },
-      } = await NetworkService.updateTeacherClass(data)
+      const { updatedClass } = await NetworkService.updateTeacherClass(data)
       classData.value = updatedClass ?? {}
     } catch (err) {
       error.value = getResponseError(err) ?? 'Unable to edit class.'

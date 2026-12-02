@@ -14,6 +14,7 @@
         placeholder="Class Code"
         :blur-event="EVENTS.STUDENT_ENTERED_CLASS_CODE"
         :is-required="askForClassCode"
+        testid="input-class-code"
       />
       <button
         class="uc-form-button"
@@ -36,9 +37,10 @@ import useVuelidate from '@vuelidate/core'
 import Modal from '@/components/Modal.vue'
 import FormInput from '@/components/FormInput.vue'
 import FormErrors from '@/components/FormErrors.vue'
-import NetworkService from '@/services/NetworkService'
+import NetworkService, { isNetworkError } from '@/services/NetworkService'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
+import { getResponseError } from '@/utils/error-utils'
 
 const userStore = useUserStore()
 const $router = useRouter()
@@ -66,20 +68,20 @@ async function addStudentToClass() {
       gradeLevel: gradeLevel.value,
     })
 
-    if ('teacherClass' in response.data) {
+    if ('teacherClass' in response) {
       AnalyticsService.captureEvent(EVENTS.STUDENT_JOINED_CLASS, {
         classCode: classCode.value,
       })
-      await $router.replace(`/classes/${response.data.teacherClass.id}`)
+      await $router.replace(`/classes/${response.teacherClass.id}`)
       return $router.go(0)
     }
-  } catch (err: any) {
+  } catch (err) {
     const INPUT_ERROR_STATUS_CODE = 422
-    if (err.response?.status === INPUT_ERROR_STATUS_CODE) {
+    if (isNetworkError(err) && err.status === INPUT_ERROR_STATUS_CODE) {
       errorMessage.value = `Invalid class code ${classCode.value}. Please double check the class code you have entered.`
     } else {
       errorMessage.value =
-        err.response?.data?.err ??
+        getResponseError(err) ??
         'Something went wrong. Please refresh the page and try again.'
     }
   }

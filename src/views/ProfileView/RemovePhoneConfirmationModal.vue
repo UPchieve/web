@@ -41,9 +41,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { storeToRefs } from 'pinia'
-import type { AxiosError } from 'axios'
 import Modal from '@/components/Modal.vue'
-import NetworkService from '@/services/NetworkService'
+import NetworkService, { isNetworkError } from '@/services/NetworkService'
 import { useUserStore } from '@/stores/user'
 
 const props = defineProps<{
@@ -58,10 +57,7 @@ const error = ref('')
 
 async function deletePhoneInfo() {
   try {
-    const res = await NetworkService.deletePhone()
-    if (res.status !== 200) {
-      throw new Error()
-    }
+    await NetworkService.deletePhone()
     userStore.addToUser({
       phone: null,
       smsConsent: null,
@@ -69,9 +65,8 @@ async function deletePhoneInfo() {
     })
     props.onAccept()
   } catch (err) {
-    // The catch variable is unknown; the request error carries an axios-shaped response
     error.value =
-      (err as AxiosError<{ err?: string }>).response?.data?.err ??
+      (isNetworkError(err) ? err.serverMessage : undefined) ??
       'Something went wrong. Please try again, or contact us at support@upchieve.org for help.'
   }
 }

@@ -1,13 +1,14 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import router from '@/router'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import { useNthsStore } from '@/stores/nths'
 import { useUserStore } from '@/stores/user'
 import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
 import NTHSApplicationFormView from '@/views/NTHS/NTHSApplicationFormView.vue'
 import FormSelect from '@/components/FormInputs/FormSelect.vue'
-import { US_COUNTRY } from '@/consts'
+import { EVENTS, US_COUNTRY } from '@/consts'
+import AnalyticsService from '@/services/AnalyticsService'
 import {
   NTHS_APPLICATION_QUESTIONS,
   NTHS_HEARD_ABOUT_OPTIONS,
@@ -16,10 +17,21 @@ import {
   getNTHSApplicationDraft,
   setNTHSApplicationDraft,
 } from '@/services/BrowserStorageService'
+import {
+  networkErrorFromServer,
+  networkFailure,
+} from '../../helpers/network-error'
 
 vi.mock('@/services/LoggerService', () => ({
   default: { noticeError: vi.fn() },
 }))
+
+// The app router's guards start background auth checks that blank the user
+// store in whichever test is running when they settle.
+const router = createRouter({
+  history: createMemoryHistory(),
+  routes: [{ path: '/:pathMatch(.*)*', component: { render: () => null } }],
+})
 
 // Mounts the view and fills step two, since submit refuses to run while any
 // required answer is missing.
@@ -149,9 +161,10 @@ describe('NTHSApplicationFormView submit', () => {
   })
 
   it('keeps the applicant on the form when the API refuses the application', async () => {
-    vi.spyOn(NetworkService, 'submitNTHSApplication').mockRejectedValue({
-      response: { data: { err: 'You are not currently eligible' } },
-    })
+    vi.spyOn(NetworkService, 'submitNTHSApplication').mockRejectedValue(
+      networkErrorFromServer(403, { err: 'You are not currently eligible' })
+    )
+    vi.spyOn(AnalyticsService, 'captureEvent').mockImplementation(() => {})
     const replace = vi.spyOn(router, 'replace').mockResolvedValue()
 
     const vm = await mountAtQuestions()
@@ -166,9 +179,49 @@ describe('NTHSApplicationFormView submit', () => {
     })
   })
 
-  // The axios interceptor turns a dropped connection into a TypeError, so
-  // err.message here is a JS internal rather than anything an applicant can act
-  // on.
+  it('reports a refused application as ineligible', async () => {
+    vi.spyOn(NetworkService, 'submitNTHSApplication').mockRejectedValue(
+      networkErrorFromServer(403, { err: 'You are not currently eligible' })
+    )
+    const captureEvent = vi
+      .spyOn(AnalyticsService, 'captureEvent')
+      .mockImplementation(() => {})
+    vi.spyOn(router, 'replace').mockResolvedValue()
+
+    const vm = await mountAtQuestions()
+    await vm.submit()
+    await flushPromises()
+
+    expect(captureEvent).toHaveBeenCalledWith(
+      EVENTS.NTHS_APPLICATION_SUBMIT_FAILED,
+      { httpStatus: 403, errorClass: 'ineligible' }
+    )
+  })
+
+  it('reports a network failure and shows the fallback text', async () => {
+    vi.spyOn(NetworkService, 'submitNTHSApplication').mockRejectedValue(
+      networkFailure()
+    )
+    const captureEvent = vi
+      .spyOn(AnalyticsService, 'captureEvent')
+      .mockImplementation(() => {})
+    vi.spyOn(router, 'replace').mockResolvedValue()
+
+    const vm = await mountAtQuestions()
+    await vm.submit()
+    await flushPromises()
+
+    expect(vm.error).toEqual(
+      'We could not submit your application. Please try again.'
+    )
+    expect(captureEvent).toHaveBeenCalledWith(
+      EVENTS.NTHS_APPLICATION_SUBMIT_FAILED,
+      { httpStatus: undefined, errorClass: 'network' }
+    )
+  })
+
+  // A non-HTTP throw carries a JS internal as err.message, which an applicant
+  // cannot act on.
   it('does not show a raw error message when the failure carries no API copy', async () => {
     vi.spyOn(NetworkService, 'submitNTHSApplication').mockRejectedValue(
       new TypeError("Cannot read properties of undefined (reading 'data')")
@@ -190,12 +243,12 @@ describe('NTHSApplicationFormView submit', () => {
   // would have the pending page's guard send them straight back to /groups/apply.
   it('still moves to the pending page when the refresh after submitting fails', async () => {
     vi.spyOn(NetworkService, 'submitNTHSApplication').mockResolvedValue({
-      data: { application: {} },
+      application: {},
     } as never)
     const boom = new Error('network down')
     vi.spyOn(useNthsStore(), 'fetchNthsData').mockRejectedValue(boom)
     vi.spyOn(NetworkService, 'user').mockResolvedValue({
-      data: { user: { id: USER_ID } },
+      user: { id: USER_ID },
     } as never)
     const replace = vi.spyOn(router, 'replace').mockResolvedValue()
 
@@ -214,11 +267,11 @@ describe('NTHSApplicationFormView submit', () => {
 
   it('moves to the pending page on a clean submit', async () => {
     vi.spyOn(NetworkService, 'submitNTHSApplication').mockResolvedValue({
-      data: { application: {} },
+      application: {},
     } as never)
     vi.spyOn(useNthsStore(), 'fetchNthsData').mockResolvedValue([] as never)
     vi.spyOn(NetworkService, 'user').mockResolvedValue({
-      data: { user: { id: USER_ID, occupation: ['A high school student'] } },
+      user: { id: USER_ID, occupation: ['A high school student'] },
     } as never)
     const replace = vi.spyOn(router, 'replace').mockResolvedValue()
 

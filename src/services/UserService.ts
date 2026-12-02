@@ -10,11 +10,7 @@ import type { Router } from 'vue-router'
 export default {
   getUser() {
     return NetworkService.user()
-      .then((res) => {
-        const { data } = res
-
-        return data.user ?? {}
-      })
+      .then((res) => res.user ?? {})
       .catch((err) => {
         LoggerService.noticeError(err, "Couldn't retrieve user")
         throw err
@@ -28,14 +24,14 @@ export default {
 
   getVolunteersAvailability(certifiedSubject: string) {
     return NetworkService.getVolunteersAvailability(certifiedSubject).then(
-      (res) => res.data.aggAvailabilities
+      (res) => res.aggAvailabilities
     )
   },
 
   async switchActiveRole(activeRole: 'student' | 'volunteer') {
     const response = await NetworkService.switchActiveRole(activeRole)
-    const newActiveRole = response.data.activeRole
-    const newUser = response.data.user
+    const newActiveRole = response.activeRole
+    const newUser = response.user
     useUserStore().addToUser(newUser)
     AnalyticsService.captureEvent(
       newActiveRole === 'volunteer'

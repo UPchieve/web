@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import AdminPendingVolunteerDetail from '@/views/Admin/AdminPendingVolunteerDetail.vue'
 import NetworkService from '@/services/NetworkService'
+import { networkErrorFromServer } from '../../helpers/network-error'
 import type { UserForAdminDetailWithRoleContextPublic } from '@/types/users'
 
 const volunteer = {
@@ -27,7 +28,7 @@ async function save(status: string) {
 it('submits the chosen photo id status', async () => {
   const review = vi
     .spyOn(NetworkService, 'adminReviewPendingVolunteer')
-    .mockResolvedValue(undefined as never)
+    .mockResolvedValue(undefined)
   const wrapper = await save('APPROVED')
   expect(review).toHaveBeenCalledWith({
     volunteerId: 'volunteer-1',
@@ -38,7 +39,7 @@ it('submits the chosen photo id status', async () => {
 
 it('shows an error when the review fails', async () => {
   vi.spyOn(NetworkService, 'adminReviewPendingVolunteer').mockRejectedValue(
-    new Error('boom')
+    networkErrorFromServer(500, { err: 'x' })
   )
   const wrapper = await save('REJECTED')
   expect(wrapper.text()).toContain(

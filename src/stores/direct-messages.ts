@@ -67,7 +67,7 @@ export const useDirectMessagesStore = defineStore('direct-messages', () => {
   async function fetchUnreadDMs() {
     try {
       const response = await NetworkService.checkForUnreadDMs()
-      setSessionsWithUnreadDMs(response.data.sessionsWithUnreadDMs)
+      setSessionsWithUnreadDMs(response.sessionsWithUnreadDMs)
     } catch (err) {
       LoggerService.noticeError(err)
     }

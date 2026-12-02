@@ -1,6 +1,5 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AxiosResponse } from 'axios'
 import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import StudentForm from '@/views/SignupView/StudentForm.vue'
@@ -11,6 +10,10 @@ import config from '@/config'
 import type { SchoolPublic } from '@/contracts/eligibility'
 import type { StudentPartnerOrgPublic } from '@/contracts/partner-orgs'
 import vuetify from '@/plugins/vuetify'
+import {
+  networkErrorFromServer,
+  networkFailure,
+} from '../../helpers/network-error'
 import LoggerService from '@/services/LoggerService'
 import { beforeEnter } from '@/services/SignUpService/StudentSignUpService'
 import {
@@ -61,6 +64,28 @@ const CODE_ORG: StudentPartnerOrgPublic = {
 }
 const PARTNERS = [PARTNER, CODE_ORG]
 
+const REGISTRATION_REJECTIONS: [string, () => unknown, string, number][] = [
+  [
+    '422 with an error',
+    () => networkErrorFromServer(422, { err: 'Email taken' }),
+    'Email taken',
+    0,
+  ],
+  [
+    '422 without an error',
+    () => networkErrorFromServer(422, {}),
+    'Failed: Please try again.',
+    0,
+  ],
+  [
+    '500',
+    () => networkErrorFromServer(500, {}),
+    'Failed: Please try again.',
+    1,
+  ],
+  ['network failure', () => networkFailure(), 'Failed: Please try again.', 1],
+]
+
 // the real FormSelect is an ion-select, so a click on the stub picks 9th grade
 const FormSelectStub = defineComponent({
   emits: ['update:modelValue'],
@@ -72,8 +97,6 @@ const FormSelectStub = defineComponent({
       })
   },
 })
-
-const response = <T>(data: T) => ({ data }) as AxiosResponse<T>
 
 type Fields = {
   grade?: boolean
@@ -207,29 +230,26 @@ describe('StudentForm', () => {
     )
     vi.spyOn(LoggerService, 'noticeError').mockReturnValue(undefined)
     vi.spyOn(NetworkService, 'getStudentPartner').mockImplementation(
-      async (key) =>
-        response({
-          studentPartner: {
-            ...(PARTNERS.find((p) => p.key === key) ?? { ...PARTNER, key }),
-            isManuallyApproved: false,
-          },
-        })
+      async (key) => ({
+        studentPartner: {
+          ...(PARTNERS.find((p) => p.key === key) ?? { ...PARTNER, key }),
+          isManuallyApproved: false,
+        },
+      })
     )
-    vi.spyOn(NetworkService, 'checkIpAddress').mockResolvedValue(
-      response(undefined)
-    )
-    vi.spyOn(NetworkService, 'checkStudentEligibility').mockResolvedValue(
-      response({ isEligible: true })
-    )
-    vi.spyOn(NetworkService, 'searchSchool').mockResolvedValue(
-      response({ results: [{ ...SCHOOL }] })
-    )
+    vi.spyOn(NetworkService, 'checkIpAddress').mockResolvedValue(undefined)
+    vi.spyOn(NetworkService, 'checkStudentEligibility').mockResolvedValue({
+      isEligible: true,
+    })
+    vi.spyOn(NetworkService, 'searchSchool').mockResolvedValue({
+      results: [{ ...SCHOOL }],
+    })
     vi.spyOn(NetworkService, 'saveBigFutureEmailForStudy').mockResolvedValue(
-      response(undefined)
+      undefined
     )
-    vi.spyOn(NetworkService, 'registerStudent').mockResolvedValue(
-      response({ user: { id: 'user-1' } })
-    )
+    vi.spyOn(NetworkService, 'registerStudent').mockResolvedValue({
+      user: { id: 'user-1' },
+    })
   })
 
   afterEach(() => {
@@ -409,10 +429,29 @@ describe('StudentForm', () => {
       expect(confirmation.text()).toContain('student@example.com')
     })
 
+    it.each(REGISTRATION_REJECTIONS)(
+      'shows the error when the parent flow registration is rejected: %s',
+      async (_label, rejection, shown, logged) => {
+        vi.spyOn(NetworkService, 'registerStudent').mockRejectedValue(
+          rejection()
+        )
+        await mountForm({ query: { parent: 'true' }, partner: PARTNER })
+        await fillEligibility({
+          parentFirstName: 'Test',
+          parentLastName: 'Student',
+          parentEmail: 'parent@example.com',
+        })
+        await submitEligibility()
+
+        expect(wrapper.find(ERRORS).text()).toContain(shown)
+        expect(LoggerService.noticeError).toHaveBeenCalledTimes(logged)
+      }
+    )
+
     it('creates no account when the parent flow is ineligible', async () => {
-      vi.spyOn(NetworkService, 'checkStudentEligibility').mockResolvedValue(
-        response({ isEligible: false })
-      )
+      vi.spyOn(NetworkService, 'checkStudentEligibility').mockResolvedValue({
+        isEligible: false,
+      })
       await mountForm({ query: { parent: 'true' }, partner: PARTNER })
       await fillEligibility({
         parentFirstName: 'Test',
@@ -428,9 +467,9 @@ describe('StudentForm', () => {
     })
 
     it('shows the ineligible step', async () => {
-      vi.spyOn(NetworkService, 'checkStudentEligibility').mockResolvedValue(
-        response({ isEligible: false })
-      )
+      vi.spyOn(NetworkService, 'checkStudentEligibility').mockResolvedValue({
+        isEligible: false,
+      })
       await mountForm()
       await fillEligibility()
       await submitEligibility()
@@ -448,9 +487,9 @@ describe('StudentForm', () => {
     })
 
     it('remembers an ineligible student for later visits', async () => {
-      vi.spyOn(NetworkService, 'checkStudentEligibility').mockResolvedValue(
-        response({ isEligible: false })
-      )
+      vi.spyOn(NetworkService, 'checkStudentEligibility').mockResolvedValue({
+        isEligible: false,
+      })
       await mountForm()
       await fillEligibility()
       await submitEligibility()
@@ -463,7 +502,7 @@ describe('StudentForm', () => {
       ['ineligible', { isEligible: false }, EVENTS.ELIGIBILITY_INELIGIBLE],
     ])('counts an %s result once', async (_name, result, event) => {
       vi.spyOn(NetworkService, 'checkStudentEligibility').mockResolvedValue(
-        response(result)
+        result
       )
       await mountForm()
       await fillEligibility()
@@ -473,9 +512,10 @@ describe('StudentForm', () => {
     })
 
     it('offers college students resources instead of an appeal', async () => {
-      vi.spyOn(NetworkService, 'checkStudentEligibility').mockResolvedValue(
-        response({ isEligible: false, isCollegeStudent: true })
-      )
+      vi.spyOn(NetworkService, 'checkStudentEligibility').mockResolvedValue({
+        isEligible: false,
+        isCollegeStudent: true,
+      })
       await mountForm()
       await fillEligibility()
       await submitEligibility()
@@ -492,9 +532,10 @@ describe('StudentForm', () => {
     })
 
     it('sends an existing user to log in with their email', async () => {
-      vi.spyOn(NetworkService, 'checkStudentEligibility').mockResolvedValue(
-        response({ isEligible: true, isExistingUser: true })
-      )
+      vi.spyOn(NetworkService, 'checkStudentEligibility').mockResolvedValue({
+        isEligible: true,
+        isExistingUser: true,
+      })
       await mountForm()
       await fillEligibility()
       await submitEligibility()
@@ -580,17 +621,36 @@ describe('StudentForm', () => {
       expect(router.currentRoute.value.path).toBe('/verify')
     })
 
-    it('shows the error when registration is rejected', async () => {
-      vi.spyOn(NetworkService, 'registerStudent').mockRejectedValue({
-        response: { status: 422, data: { err: 'Email taken' } },
-      })
+    it.each(REGISTRATION_REJECTIONS)(
+      'shows the error for a registration rejection (%s) and logs it only when unexpected',
+      async (_label, rejection, shown, logged) => {
+        vi.spyOn(NetworkService, 'registerStudent').mockRejectedValue(
+          rejection()
+        )
+        await reachAccountStep()
+        await fillAccount()
+        await wrapper.find(ACCOUNT_FORM).trigger('submit')
+        await flushPromises()
+
+        expect(wrapper.find(ERRORS).text()).toContain(shown)
+        expect(router.currentRoute.value.path).not.toBe('/verify')
+        expect(isDisabled(CREATE_ACCOUNT)).toBe(false)
+        expect(LoggerService.noticeError).toHaveBeenCalledTimes(logged)
+      }
+    )
+
+    it('captures the invalid-password event when the server rejects the password', async () => {
+      vi.spyOn(NetworkService, 'registerStudent').mockRejectedValue(
+        networkErrorFromServer(422, { err: 'Password must contain a number' })
+      )
       await reachAccountStep()
       await fillAccount()
       await wrapper.find(ACCOUNT_FORM).trigger('submit')
       await flushPromises()
 
-      expect(wrapper.find(ERRORS).text()).toContain('Email taken')
-      expect(router.currentRoute.value.path).not.toBe('/verify')
+      expect(eventCalls(EVENTS.STUDENT_ENTERED_INVALID_PASSWORD)).toHaveLength(
+        1
+      )
     })
 
     it('redirects to Google sign-up with the eligibility answers', async () => {
@@ -655,9 +715,9 @@ describe('StudentForm', () => {
 
     it('stays on the email form and shows the error when saving fails', async () => {
       enableEmailFirstFlow()
-      vi.spyOn(NetworkService, 'saveBigFutureEmailForStudy').mockRejectedValue({
-        response: { data: { err: 'Save failed' } },
-      })
+      vi.spyOn(NetworkService, 'saveBigFutureEmailForStudy').mockRejectedValue(
+        networkErrorFromServer(500, { err: 'Save failed' })
+      )
       await mountForm(bigFuture)
       await wrapper.find(EMAIL).setValue('student@example.com')
       await wrapper.find(BIG_FUTURE_EMAIL_FORM).trigger('submit')
@@ -668,9 +728,9 @@ describe('StudentForm', () => {
     })
 
     async function reachZipFallback() {
-      vi.spyOn(NetworkService, 'checkStudentEligibility').mockResolvedValue(
-        response({ isEligible: false })
-      )
+      vi.spyOn(NetworkService, 'checkStudentEligibility').mockResolvedValue({
+        isEligible: false,
+      })
       await mountForm(bigFuture)
       await fillEligibility({ zip: '', email: '' })
       await submitEligibility()

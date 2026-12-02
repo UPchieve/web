@@ -8,6 +8,16 @@ import { useSubjectsStore } from '@/stores/subjects'
 import { useUserStore } from '@/stores/user'
 import NetworkService from '@/services/NetworkService'
 import StudentClassesView from '@/views/StudentClassesView.vue'
+import {
+  networkErrorFromServer,
+  networkFailure,
+} from '../helpers/network-error'
+
+type StudentAssignments = Awaited<
+  ReturnType<typeof NetworkService.getStudentAssignments>
+>
+
+const noAssignments: StudentAssignments = { assignments: [] }
 
 const DEFAULT_USER = {
   userType: 'student',
@@ -128,18 +138,14 @@ function buildStudentAssignment(
 describe('StudentClassesView', () => {
   test('shows a list of the student classes', async () => {
     const fakeClasses = [buildStudentClass(), buildStudentClass()]
-    NetworkService.getStudentClasses = vi.fn().mockResolvedValue({
-      data: {
-        classes: fakeClasses,
-      },
+    vi.spyOn(NetworkService, 'getStudentClasses').mockResolvedValue({
+      classes: fakeClasses,
     })
-    NetworkService.getStudentAssignments = vi.fn().mockResolvedValue({
-      data: {
-        assignments: [],
-      },
+    vi.spyOn(NetworkService, 'getStudentAssignments').mockResolvedValue({
+      assignments: [],
     })
-    NetworkService.getAssignmentDocuments = vi.fn().mockResolvedValue({
-      data: { assignmentDocuments: [] },
+    vi.spyOn(NetworkService, 'getAssignmentDocuments').mockResolvedValue({
+      assignmentDocuments: [],
     })
 
     const wrapper = getWrapper()
@@ -165,15 +171,11 @@ describe('StudentClassesView', () => {
       buildStudentClass({ name: 'Class B' }),
       buildStudentClass({ name: 'Class C' }),
     ]
-    NetworkService.getStudentClasses = vi.fn().mockResolvedValue({
-      data: {
-        classes: fakeClasses,
-      },
+    vi.spyOn(NetworkService, 'getStudentClasses').mockResolvedValue({
+      classes: fakeClasses,
     })
-    NetworkService.getStudentAssignments = vi.fn().mockResolvedValue({
-      data: {
-        assignments: [],
-      },
+    vi.spyOn(NetworkService, 'getStudentAssignments').mockResolvedValue({
+      assignments: [],
     })
 
     const wrapper = getWrapper()
@@ -202,14 +204,14 @@ describe('StudentClassesView', () => {
     const older = buildStudentClass({ createdAt: new Date('2025-09-01') })
     const period10 = buildStudentClass({ name: 'Period 10' })
     const period2 = buildStudentClass({ name: 'Period 2' })
-    NetworkService.getStudentClasses = vi.fn().mockResolvedValue({
-      data: { classes: [older, period10, period2] },
+    vi.spyOn(NetworkService, 'getStudentClasses').mockResolvedValue({
+      classes: [older, period10, period2],
     })
-    NetworkService.getStudentAssignments = vi.fn().mockResolvedValue({
-      data: { assignments: [buildStudentAssignment(older.id)] },
-    })
-    NetworkService.getAssignmentDocuments = vi.fn().mockResolvedValue({
-      data: { assignmentDocuments: [] },
+    vi.spyOn(NetworkService, 'getStudentAssignments').mockResolvedValue({
+      assignments: [buildStudentAssignment(older.id)],
+    } as StudentAssignments)
+    vi.spyOn(NetworkService, 'getAssignmentDocuments').mockResolvedValue({
+      assignmentDocuments: [],
     })
 
     const wrapper = getWrapper()
@@ -235,18 +237,14 @@ describe('StudentClassesView', () => {
   })
 
   test('shows no classes yet if student has no classes', async () => {
-    NetworkService.getStudentClasses = vi.fn().mockResolvedValue({
-      data: {
-        classes: [],
-      },
+    vi.spyOn(NetworkService, 'getStudentClasses').mockResolvedValue({
+      classes: [],
     })
-    NetworkService.getStudentAssignments = vi.fn().mockResolvedValue({
-      data: {
-        assignments: [],
-      },
+    vi.spyOn(NetworkService, 'getStudentAssignments').mockResolvedValue({
+      assignments: [],
     })
-    NetworkService.getAssignmentDocuments = vi.fn().mockResolvedValue({
-      data: { assignmentDocuments: [] },
+    vi.spyOn(NetworkService, 'getAssignmentDocuments').mockResolvedValue({
+      assignmentDocuments: [],
     })
 
     const wrapper = getWrapper()
@@ -257,23 +255,14 @@ describe('StudentClassesView', () => {
     expect(studentClasses.length).toBe(0)
   })
 
-  test('shows an error if there is an error message', async () => {
+  test('shows the server error when loading classes fails', async () => {
     const errorMessageContainerText = 'You got an error!'
-    NetworkService.getStudentClasses = vi.fn().mockRejectedValue({
-      response: {
-        data: {
-          err: errorMessageContainerText,
-        },
-      },
-    })
-    NetworkService.getStudentAssignments = vi.fn().mockResolvedValue({
-      data: {
-        assignments: [],
-      },
-    })
-    NetworkService.getAssignmentDocuments = vi.fn().mockResolvedValue({
-      data: { assignmentDocuments: [] },
-    })
+    vi.spyOn(NetworkService, 'getStudentClasses').mockRejectedValue(
+      networkErrorFromServer(500, { err: errorMessageContainerText })
+    )
+    vi.spyOn(NetworkService, 'getStudentAssignments').mockResolvedValue(
+      noAssignments
+    )
 
     const wrapper = getWrapper()
     await flushPromises()
@@ -284,19 +273,50 @@ describe('StudentClassesView', () => {
     )
   })
 
+  test('shows the server error when loading assignment documents fails', async () => {
+    vi.spyOn(NetworkService, 'getStudentClasses').mockResolvedValue({
+      classes: [buildStudentClass()],
+    })
+    vi.spyOn(NetworkService, 'getStudentAssignments').mockResolvedValue({
+      assignments: [buildStudentAssignment('c1')],
+    } as StudentAssignments)
+    vi.spyOn(NetworkService, 'getAssignmentDocuments').mockRejectedValue(
+      networkErrorFromServer(404, { err: 'No documents' })
+    )
+
+    const wrapper = getWrapper()
+    await flushPromises()
+
+    expect(getElements(wrapper).errorMessageContainer.text()).toContain(
+      'No documents'
+    )
+  })
+
+  test('shows a fallback error when the request gets no response', async () => {
+    vi.spyOn(NetworkService, 'getStudentClasses').mockRejectedValue(
+      networkFailure()
+    )
+    vi.spyOn(NetworkService, 'getStudentAssignments').mockResolvedValue(
+      noAssignments
+    )
+
+    const wrapper = getWrapper()
+    await flushPromises()
+
+    expect(getElements(wrapper).errorMessageContainer.text()).toContain(
+      'Unknown error'
+    )
+  })
+
   test('shows no assignments yet if student has no assignments for the class', async () => {
-    NetworkService.getStudentClasses = vi.fn().mockResolvedValue({
-      data: {
-        classes: [buildStudentClass()],
-      },
+    vi.spyOn(NetworkService, 'getStudentClasses').mockResolvedValue({
+      classes: [buildStudentClass()],
     })
-    NetworkService.getStudentAssignments = vi.fn().mockResolvedValue({
-      data: {
-        assignments: [],
-      },
+    vi.spyOn(NetworkService, 'getStudentAssignments').mockResolvedValue({
+      assignments: [],
     })
-    NetworkService.getAssignmentDocuments = vi.fn().mockResolvedValue({
-      data: { assignmentDocuments: [] },
+    vi.spyOn(NetworkService, 'getAssignmentDocuments').mockResolvedValue({
+      assignmentDocuments: [],
     })
 
     const wrapper = getWrapper()
@@ -328,20 +348,16 @@ describe('StudentClassesView', () => {
       buildStudentAssignment(class2.id),
     ]
 
-    NetworkService.getStudentClasses = vi.fn().mockResolvedValue({
-      data: {
-        classes: [class0, class1, class2],
-      },
+    vi.spyOn(NetworkService, 'getStudentClasses').mockResolvedValue({
+      classes: [class0, class1, class2],
     })
-    NetworkService.getStudentAssignments = vi.fn().mockResolvedValue({
-      data: {
-        assignments: class0Assignments
-          .concat(class1Assignments)
-          .concat(class2Assignments),
-      },
-    })
-    NetworkService.getAssignmentDocuments = vi.fn().mockResolvedValue({
-      data: { assignmentDocuments: [] },
+    vi.spyOn(NetworkService, 'getStudentAssignments').mockResolvedValue({
+      assignments: class0Assignments
+        .concat(class1Assignments)
+        .concat(class2Assignments),
+    } as StudentAssignments)
+    vi.spyOn(NetworkService, 'getAssignmentDocuments').mockResolvedValue({
+      assignmentDocuments: [],
     })
 
     const allClasses = getWrapper()
@@ -373,18 +389,14 @@ describe('StudentClassesView', () => {
       isCompleted: false,
       startDate: dayjs().subtract(7, 'days').toDate(),
     })
-    NetworkService.getStudentClasses = vi.fn().mockResolvedValue({
-      data: {
-        classes: [studentClass],
-      },
+    vi.spyOn(NetworkService, 'getStudentClasses').mockResolvedValue({
+      classes: [studentClass],
     })
-    NetworkService.getStudentAssignments = vi.fn().mockResolvedValue({
-      data: {
-        assignments: [pastAssignment, currentAssignment],
-      },
-    })
-    NetworkService.getAssignmentDocuments = vi.fn().mockResolvedValue({
-      data: { assignmentDocuments: [] },
+    vi.spyOn(NetworkService, 'getStudentAssignments').mockResolvedValue({
+      assignments: [pastAssignment, currentAssignment],
+    } as StudentAssignments)
+    vi.spyOn(NetworkService, 'getAssignmentDocuments').mockResolvedValue({
+      assignmentDocuments: [],
     })
 
     const wrapper = getWrapper()
@@ -412,18 +424,14 @@ describe('StudentClassesView', () => {
       dueDate: dayjs().add(3, 'day').toDate(),
     })
 
-    NetworkService.getStudentClasses = vi.fn().mockResolvedValue({
-      data: {
-        classes: [studentClass],
-      },
+    vi.spyOn(NetworkService, 'getStudentClasses').mockResolvedValue({
+      classes: [studentClass],
     })
-    NetworkService.getStudentAssignments = vi.fn().mockResolvedValue({
-      data: {
-        assignments: [assignmentMiddle, assignmentLast, assignmentFirst],
-      },
-    })
-    NetworkService.getAssignmentDocuments = vi.fn().mockResolvedValue({
-      data: { assignmentDocuments: [] },
+    vi.spyOn(NetworkService, 'getStudentAssignments').mockResolvedValue({
+      assignments: [assignmentMiddle, assignmentLast, assignmentFirst],
+    } as StudentAssignments)
+    vi.spyOn(NetworkService, 'getAssignmentDocuments').mockResolvedValue({
+      assignmentDocuments: [],
     })
 
     const wrapper = getWrapper()
@@ -467,18 +475,14 @@ describe('StudentClassesView', () => {
       dueDate: dayjs().subtract(3, 'day').toDate(),
     })
 
-    NetworkService.getStudentClasses = vi.fn().mockResolvedValue({
-      data: {
-        classes: [studentClass],
-      },
+    vi.spyOn(NetworkService, 'getStudentClasses').mockResolvedValue({
+      classes: [studentClass],
     })
-    NetworkService.getStudentAssignments = vi.fn().mockResolvedValue({
-      data: {
-        assignments: [assignmentMiddle, assignmentLast, assignmentFirst],
-      },
-    })
-    NetworkService.getAssignmentDocuments = vi.fn().mockResolvedValue({
-      data: { assignmentDocuments: [] },
+    vi.spyOn(NetworkService, 'getStudentAssignments').mockResolvedValue({
+      assignments: [assignmentMiddle, assignmentLast, assignmentFirst],
+    } as StudentAssignments)
+    vi.spyOn(NetworkService, 'getAssignmentDocuments').mockResolvedValue({
+      assignmentDocuments: [],
     })
 
     const wrapper = getWrapper()
@@ -513,18 +517,14 @@ describe('StudentClassesView', () => {
       startDate: dayjs().add(1, 'day').toDate(),
     })
 
-    NetworkService.getStudentClasses = vi.fn().mockResolvedValue({
-      data: {
-        classes: [studentClass],
-      },
+    vi.spyOn(NetworkService, 'getStudentClasses').mockResolvedValue({
+      classes: [studentClass],
     })
-    NetworkService.getStudentAssignments = vi.fn().mockResolvedValue({
-      data: {
-        assignments: [assignmentInFuture],
-      },
-    })
-    NetworkService.getAssignmentDocuments = vi.fn().mockResolvedValue({
-      data: { assignmentDocuments: [] },
+    vi.spyOn(NetworkService, 'getStudentAssignments').mockResolvedValue({
+      assignments: [assignmentInFuture],
+    } as StudentAssignments)
+    vi.spyOn(NetworkService, 'getAssignmentDocuments').mockResolvedValue({
+      assignmentDocuments: [],
     })
 
     const wrapper = getWrapper()
@@ -544,18 +544,14 @@ describe('StudentClassesView', () => {
       startDate: dayjs().subtract(7, 'day').toDate(),
     })
 
-    NetworkService.getStudentClasses = vi.fn().mockResolvedValue({
-      data: {
-        classes: [studentClass],
-      },
+    vi.spyOn(NetworkService, 'getStudentClasses').mockResolvedValue({
+      classes: [studentClass],
     })
-    NetworkService.getStudentAssignments = vi.fn().mockResolvedValue({
-      data: {
-        assignments: [completedAssignment],
-      },
-    })
-    NetworkService.getAssignmentDocuments = vi.fn().mockResolvedValue({
-      data: { assignmentDocuments: [] },
+    vi.spyOn(NetworkService, 'getStudentAssignments').mockResolvedValue({
+      assignments: [completedAssignment],
+    } as StudentAssignments)
+    vi.spyOn(NetworkService, 'getAssignmentDocuments').mockResolvedValue({
+      assignmentDocuments: [],
     })
 
     const wrapper = getWrapper()
@@ -577,18 +573,14 @@ describe('StudentClassesView', () => {
       startDate: dayjs().subtract(7, 'day').toDate(),
     })
 
-    NetworkService.getStudentClasses = vi.fn().mockResolvedValue({
-      data: {
-        classes: [studentClass],
-      },
+    vi.spyOn(NetworkService, 'getStudentClasses').mockResolvedValue({
+      classes: [studentClass],
     })
-    NetworkService.getStudentAssignments = vi.fn().mockResolvedValue({
-      data: {
-        assignments: [completedAssignment],
-      },
-    })
-    NetworkService.getAssignmentDocuments = vi.fn().mockResolvedValue({
-      data: { assignmentDocuments: [] },
+    vi.spyOn(NetworkService, 'getStudentAssignments').mockResolvedValue({
+      assignments: [completedAssignment],
+    } as StudentAssignments)
+    vi.spyOn(NetworkService, 'getAssignmentDocuments').mockResolvedValue({
+      assignmentDocuments: [],
     })
 
     const wrapper = getWrapper()
@@ -610,18 +602,14 @@ describe('StudentClassesView', () => {
       startDate: dayjs().subtract(7, 'day').toDate(),
     })
 
-    NetworkService.getStudentClasses = vi.fn().mockResolvedValue({
-      data: {
-        classes: [studentClass],
-      },
+    vi.spyOn(NetworkService, 'getStudentClasses').mockResolvedValue({
+      classes: [studentClass],
     })
-    NetworkService.getStudentAssignments = vi.fn().mockResolvedValue({
-      data: {
-        assignments: [incompleteAssignment],
-      },
-    })
-    NetworkService.getAssignmentDocuments = vi.fn().mockResolvedValue({
-      data: { assignmentDocuments: [] },
+    vi.spyOn(NetworkService, 'getStudentAssignments').mockResolvedValue({
+      assignments: [incompleteAssignment],
+    } as StudentAssignments)
+    vi.spyOn(NetworkService, 'getAssignmentDocuments').mockResolvedValue({
+      assignmentDocuments: [],
     })
 
     const wrapper = getWrapper()
@@ -643,18 +631,14 @@ describe('StudentClassesView', () => {
       isCompleted: false,
     })
 
-    NetworkService.getStudentClasses = vi.fn().mockResolvedValue({
-      data: {
-        classes: [studentClass],
-      },
+    vi.spyOn(NetworkService, 'getStudentClasses').mockResolvedValue({
+      classes: [studentClass],
     })
-    NetworkService.getStudentAssignments = vi.fn().mockResolvedValue({
-      data: {
-        assignments: [assignment],
-      },
-    })
-    NetworkService.getAssignmentDocuments = vi.fn().mockResolvedValue({
-      data: { assignmentDocuments: [] },
+    vi.spyOn(NetworkService, 'getStudentAssignments').mockResolvedValue({
+      assignments: [assignment],
+    } as StudentAssignments)
+    vi.spyOn(NetworkService, 'getAssignmentDocuments').mockResolvedValue({
+      assignmentDocuments: [],
     })
 
     const wrapper = getWrapper()
@@ -680,18 +664,14 @@ describe('StudentClassesView', () => {
       isCompleted: false,
     })
 
-    NetworkService.getStudentClasses = vi.fn().mockResolvedValue({
-      data: {
-        classes: [studentClass],
-      },
+    vi.spyOn(NetworkService, 'getStudentClasses').mockResolvedValue({
+      classes: [studentClass],
     })
-    NetworkService.getStudentAssignments = vi.fn().mockResolvedValue({
-      data: {
-        assignments: [assignment],
-      },
-    })
-    NetworkService.getAssignmentDocuments = vi.fn().mockResolvedValue({
-      data: { assignmentDocuments: [] },
+    vi.spyOn(NetworkService, 'getStudentAssignments').mockResolvedValue({
+      assignments: [assignment],
+    } as StudentAssignments)
+    vi.spyOn(NetworkService, 'getAssignmentDocuments').mockResolvedValue({
+      assignmentDocuments: [],
     })
 
     const wrapper = getWrapper()

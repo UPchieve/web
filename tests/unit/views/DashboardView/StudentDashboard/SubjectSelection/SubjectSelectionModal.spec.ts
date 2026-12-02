@@ -10,11 +10,19 @@ import { useAppStore } from '@/stores/app'
 import { useAppModalStore } from '@/stores/app/modal'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { POSTHOG_FEATURE_FLAGS } from '@/consts'
+import type { SurveyQueryResponsePublic } from '@upchieve/api-contracts/surveys'
+import { networkFailure } from '../../../../helpers/network-error'
 
-const survey = {
+const survey: SurveyQueryResponsePublic = {
   surveyId: 1,
   surveyTypeId: 2,
-  survey: [{ questionId: 1 }, { questionId: 2 }],
+  survey: [1, 2].map((questionId) => ({
+    questionId,
+    questionText: `Question ${questionId}`,
+    displayPriority: questionId,
+    questionType: 'free response',
+    responses: [],
+  })),
 }
 
 const modalData = {
@@ -74,9 +82,7 @@ async function mountModal(data: Record<string, unknown>) {
 
 describe('SubjectSelectionModal', () => {
   beforeEach(() => {
-    vi.spyOn(NetworkService, 'getPresessionSurvey').mockResolvedValue({
-      data: survey,
-    } as never)
+    vi.spyOn(NetworkService, 'getPresessionSurvey').mockResolvedValue(survey)
     vi.spyOn(LoggerService, 'noticeError').mockImplementation(() => {})
     useAppStore().$patch({ mobileMode: true })
   })
@@ -160,7 +166,7 @@ describe('SubjectSelectionModal', () => {
 
     it('shows an alert when the survey fails to load', async () => {
       vi.mocked(NetworkService.getPresessionSurvey).mockRejectedValue(
-        new Error('x')
+        networkFailure()
       )
       const { wrapper } = await mountModal(coachData)
       expect(wrapper.text()).toContain(

@@ -18,6 +18,10 @@ import type {
 } from '@/types/assignments'
 import type { SubjectWithTopicPublic } from '@/types/subjects'
 import type { SessionDetailPublic } from '@upchieve/api-contracts/sessions'
+import {
+  networkErrorFromServer,
+  networkFailure,
+} from '../../../helpers/network-error'
 import ClassDetailsView from '@/views/DashboardView/TeacherDashboard/ClassDetailsView.vue'
 
 const { toastCreate } = vi.hoisted(() => ({
@@ -177,39 +181,35 @@ type NetworkResponse<K extends keyof typeof NetworkService> = Awaited<
 const mockNetwork = (overrides: Overrides = {}) => {
   const students = overrides.students ?? []
   vi.spyOn(NetworkService, 'getTeacherClassById').mockResolvedValue({
-    data: {
-      teacherClass: {
-        id: 'class-id',
-        userId: 'user-id',
-        name: 'Algebra 1',
-        code: '4BNK46',
-        active: true,
-        topicId: 1,
-        totalStudents: students.length,
-        createdAt: '2025-01-01T00:00:00.000Z',
-        ...overrides.classData,
-      },
+    teacherClass: {
+      id: 'class-id',
+      userId: 'user-id',
+      name: 'Algebra 1',
+      code: '4BNK46',
+      active: true,
+      topicId: 1,
+      totalStudents: students.length,
+      createdAt: '2025-01-01T00:00:00.000Z',
+      ...overrides.classData,
     },
   } as NetworkResponse<'getTeacherClassById'>)
   vi.spyOn(NetworkService, 'getTeacherClasses').mockResolvedValue({
-    data: { teacherClasses: [] as TeacherClassWithStudentsPublic[] },
+    teacherClasses: [] as TeacherClassWithStudentsPublic[],
   } as NetworkResponse<'getTeacherClasses'>)
   vi.spyOn(NetworkService, 'getStudentsInTeacherClass').mockResolvedValue({
-    data: { students },
+    students,
   } as NetworkResponse<'getStudentsInTeacherClass'>)
   vi.spyOn(NetworkService, 'getStudentSessionDetails').mockImplementation(
     async (studentId: string) =>
       ({
-        data: {
-          sessionDetails: overrides.sessionsByStudentId?.[studentId] ?? [],
-        },
+        sessionDetails: overrides.sessionsByStudentId?.[studentId] ?? [],
       }) as NetworkResponse<'getStudentSessionDetails'>
   )
   vi.spyOn(NetworkService, 'getAssignmentsByClassId').mockResolvedValue({
-    data: { assignments: overrides.assignments ?? [] },
+    assignments: overrides.assignments ?? [],
   } as NetworkResponse<'getAssignmentsByClassId'>)
   vi.spyOn(NetworkService, 'getStudentAssignmentCompletion').mockResolvedValue({
-    data: { studentAssignments: overrides.studentAssignments ?? [] },
+    studentAssignments: overrides.studentAssignments ?? [],
   } as NetworkResponse<'getStudentAssignmentCompletion'>)
 }
 
@@ -371,7 +371,7 @@ describe('ClassDetailsView', () => {
     test('removes a student from the class and the table', async () => {
       const wrapper = await mountView(twoStudents)
       vi.spyOn(NetworkService, 'removeStudentFromClass').mockResolvedValue({
-        data: { removedId: [{ studentid: 's1' }] },
+        removedId: [{ studentid: 's1' }],
       } as NetworkResponse<'removeStudentFromClass'>)
       await byId(wrapper, 'student-menu-btn-s1').trigger('click')
 
@@ -480,9 +480,7 @@ describe('ClassDetailsView', () => {
 
     test('deletes only after confirmation, then removes the card', async () => {
       const wrapper = await mountView(withCompletions)
-      vi.spyOn(NetworkService, 'deleteAssignment').mockResolvedValue(
-        {} as NetworkResponse<'deleteAssignment'>
-      )
+      vi.spyOn(NetworkService, 'deleteAssignment').mockResolvedValue(undefined)
       await byId(wrapper, 'assignment-menu-btn-assignment-1').trigger('click')
 
       await byId(wrapper, 'delete-assignment-btn').trigger('click')
@@ -505,9 +503,9 @@ describe('ClassDetailsView', () => {
       ['getStudentAssignmentCompletion', 'Completion failed'],
     ] as const)('shows a danger toast when %s fails', async (method, err) => {
       mockNetwork({ assignments: [assignment] })
-      vi.spyOn(NetworkService, method).mockRejectedValue({
-        response: { data: { err } },
-      })
+      vi.spyOn(NetworkService, method).mockRejectedValue(
+        networkErrorFromServer(500, { err })
+      )
 
       await mountMocked()
 
@@ -608,7 +606,7 @@ describe('ClassDetailsView', () => {
     test('shows the updated class after the edit modal saves it', async () => {
       const wrapper = await mountView()
       vi.spyOn(NetworkService, 'updateTeacherClass').mockResolvedValue({
-        data: { updatedClass: { id: 'class-id', name: 'Algebra 2' } },
+        updatedClass: { id: 'class-id', name: 'Algebra 2' },
       } as NetworkResponse<'updateTeacherClass'>)
       await byId(wrapper, 'edit-class-btn').trigger('click')
 
@@ -719,7 +717,7 @@ describe('ClassDetailsView', () => {
   })
 
   describe('when a request fails', () => {
-    const networkError = new Error('Network Error')
+    const networkError = networkFailure()
 
     test('keeps the page up with one toast when the class cannot be loaded', async () => {
       mockNetwork()
@@ -732,8 +730,28 @@ describe('ClassDetailsView', () => {
       const wrapper = await mountMocked(errorHandler)
 
       expect(toastCreate).toHaveBeenCalledTimes(1)
+      expect(toastCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          color: 'danger',
+          message:
+            'Unable to get class information. Please refresh the page and try again.',
+        })
+      )
       expect(errorHandler).not.toHaveBeenCalled()
       expect(byId(wrapper, 'class-name').exists()).toBe(true)
+    })
+
+    test('toasts the server error when the class cannot be loaded', async () => {
+      mockNetwork()
+      vi.spyOn(NetworkService, 'getTeacherClassById').mockRejectedValue(
+        networkErrorFromServer(404, { err: 'No such class' })
+      )
+
+      await mountMocked()
+
+      expect(toastCreate).toHaveBeenCalledWith(
+        expect.objectContaining({ color: 'danger', message: 'No such class' })
+      )
     })
 
     test('still shows assignments when the students cannot be loaded', async () => {
@@ -753,7 +771,7 @@ describe('ClassDetailsView', () => {
     test('toasts once when the class does not exist', async () => {
       mockNetwork()
       vi.spyOn(NetworkService, 'getTeacherClassById').mockResolvedValue({
-        data: { teacherClass: undefined },
+        teacherClass: undefined,
       } as unknown as NetworkResponse<'getTeacherClassById'>)
 
       const errorHandler = vi.fn()
@@ -823,7 +841,7 @@ describe('ClassDetailsView', () => {
           errorHandler
         )
         vi.spyOn(NetworkService, 'removeStudentFromClass').mockResolvedValue({
-          data: { removedId },
+          removedId,
         } as unknown as NetworkResponse<'removeStudentFromClass'>)
         await byId(wrapper, 'student-menu-btn-s1').trigger('click')
 

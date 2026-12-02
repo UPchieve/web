@@ -129,9 +129,7 @@ export function getSubmitResponse(
     const error =
       typeof err === 'string'
         ? err
-        : (stringProp(objectProp(objectProp(err, 'response'), 'data'), 'err') ??
-          stringProp(err, 'message') ??
-          'Failed: Please try again.')
+        : (stringProp(err, 'message') ?? 'Failed: Please try again.')
     if (error === EMAIL_ALREADY_IN_USE) {
       router.replace(
         '/login?' +
@@ -355,9 +353,8 @@ export function getSignUpSourceElement(
       blurEvent,
       getOptionsAsync: async function () {
         try {
-          const {
-            data: { signupSources },
-          } = await NetworkService.getStudentSignupSources()
+          const { signupSources } =
+            await NetworkService.getStudentSignupSources()
 
           if (!isStudent) {
             if (!signupSources) {

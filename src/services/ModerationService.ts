@@ -20,10 +20,10 @@ export default {
       source: data.source,
     }).then(
       (res) => {
-        if ('err' in res.data) {
-          return errHandler(res.data.err)
+        if ('err' in res) {
+          return errHandler(res.err)
         } else {
-          return res.data.isClean
+          return res.isClean
         }
       },
       (err) => {
@@ -32,7 +32,6 @@ export default {
     )
   },
   async checkIfVideoFrameIsClean(formData: FormData) {
-    const res = await NetworkService.checkIfVideoFrameIsClean(formData)
-    return res.data
+    return NetworkService.checkIfVideoFrameIsClean(formData)
   },
 }

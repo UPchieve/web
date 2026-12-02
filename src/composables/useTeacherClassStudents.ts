@@ -131,14 +131,12 @@ export function useTeacherClassStudents(
 
   async function getClassStudents() {
     try {
-      const {
-        data: { students: classStudents },
-      } = await NetworkService.getStudentsInTeacherClass(classId.value)
+      const { students: classStudents } =
+        await NetworkService.getStudentsInTeacherClass(classId.value)
       unfilteredStudents.value = await Promise.all(
         classStudents.map(async (student) => {
-          const {
-            data: { sessionDetails },
-          } = await NetworkService.getStudentSessionDetails(student.id)
+          const { sessionDetails } =
+            await NetworkService.getStudentSessionDetails(student.id)
 
           return {
             ...student,
@@ -176,9 +174,7 @@ export function useTeacherClassStudents(
 
   async function removeStudent(studentId: Uuid) {
     try {
-      const {
-        data: { removedId },
-      } = await NetworkService.removeStudentFromClass({
+      const { removedId } = await NetworkService.removeStudentFromClass({
         studentId,
         classId: classData.value.id as Uuid,
       })

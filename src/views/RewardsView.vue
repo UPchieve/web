@@ -54,11 +54,8 @@ async function handleNextPage() {
     userRewards.value.length < totalRewardsCount.value
   ) {
     try {
-      const response = await NetworkService.getUserRewards(
-        userRewards.value.length
-      )
-      if (!response.data) return
-      const { rewards: newRewards, total } = response.data
+      const { rewards: newRewards, total } =
+        await NetworkService.getUserRewards(userRewards.value.length)
 
       if (newRewards?.length) {
         userRewards.value.push(...newRewards)
@@ -94,9 +91,7 @@ watch(itemsPerPage, (newItemsPerPage, oldItemsPerPage) => {
 onMounted(async () => {
   try {
     isLoading.value = true
-    const response = await NetworkService.getUserRewards(0)
-    if (!response.data) return
-    const { rewards, total } = response.data
+    const { rewards, total } = await NetworkService.getUserRewards(0)
 
     userRewards.value = rewards
     totalRewardsCount.value = total

@@ -162,7 +162,7 @@ async function finishOrientation() {
   savingOrientation.value = true
   orientationSaveError.value = false
   try {
-    const { data } = await NetworkService.createActionForNTHSGroup(
+    const { action } = await NetworkService.createActionForNTHSGroup(
       groupId,
       'ATTENDED ORIENTATION'
     )
@@ -175,7 +175,7 @@ async function finishOrientation() {
     if (userStore.user.id) {
       clearOrientationProgress(groupId, userStore.user.id)
     }
-    nths.addNTHSGroupAction(groupId, data.action)
+    nths.addNTHSGroupAction(groupId, action)
     orientationStarted.value = false
     await router.replace('/groups/home')
   } catch (error) {

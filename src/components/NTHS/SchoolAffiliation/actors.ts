@@ -51,7 +51,7 @@ export const updateStatus = fromPromise(
       input.action
     )
 
-    return results.data.schoolAffiliationStatus ?? null
+    return results.schoolAffiliationStatus ?? null
   }
 )
 export const submitAdvisorInfo = fromPromise(
@@ -64,11 +64,7 @@ export const submitAdvisorInfo = fromPromise(
     }
   }) => {
     const { groupId, advisorInfo } = input
-    const result = await NetworkService.submitSchoolAffiliation(
-      groupId,
-      advisorInfo
-    )
-    return result.data
+    return NetworkService.submitSchoolAffiliation(groupId, advisorInfo)
   }
 )
 

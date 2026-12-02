@@ -79,12 +79,11 @@ async function getSessions() {
     path: '/admin/sessions/review',
     query,
   })
-  const {
-    data: { sessions: fetched, isLastPage: last },
-  } = await NetworkService.adminGetSessionsToReview(
-    page.value,
-    studentFirstName.value
-  )
+  const { sessions: fetched, isLastPage: last } =
+    await NetworkService.adminGetSessionsToReview(
+      page.value,
+      studentFirstName.value
+    )
   sessions.value = fetched
   isLastPage.value = last
   isLoading.value = false

@@ -1,3 +1,4 @@
+import { vi } from 'vitest'
 import { AxiosError, AxiosHeaders } from 'axios'
 import type { InternalAxiosRequestConfig } from 'axios'
 import { toNetworkError } from '@/services/NetworkService'
@@ -24,4 +25,41 @@ export function axiosNetworkFailure(): AxiosError {
 
 export function networkErrorFromServer(status: number, data: unknown) {
   return toNetworkError(axiosErrorWithBody(status, data))
+}
+
+export function networkFailure() {
+  return toNetworkError(axiosNetworkFailure())
+}
+
+// Specs that vi.mock('@/services/NetworkService') get an automocked
+// toNetworkError and isNetworkError; these variants use the real ones.
+async function actualNetworkService() {
+  return vi.importActual<typeof import('@/services/NetworkService')>(
+    '@/services/NetworkService'
+  )
+}
+
+export async function actualNetworkErrorFromServer(
+  status: number,
+  data: unknown
+) {
+  return (await actualNetworkService()).toNetworkError(
+    axiosErrorWithBody(status, data)
+  )
+}
+
+export async function actualNetworkFailure() {
+  return (await actualNetworkService()).toNetworkError(axiosNetworkFailure())
+}
+
+export async function restoreIsNetworkError() {
+  const { isNetworkError } = await import('@/services/NetworkService')
+  if (!vi.isMockFunction(isNetworkError)) {
+    throw new Error(
+      "restoreIsNetworkError needs vi.mock('@/services/NetworkService')"
+    )
+  }
+  vi.mocked(isNetworkError).mockImplementation(
+    (await actualNetworkService()).isNetworkError
+  )
 }

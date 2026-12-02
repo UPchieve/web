@@ -1,12 +1,13 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { AxiosError } from 'axios'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import AdminStudentReports from '@/views/Admin/AdminStudentReports.vue'
 import FormDateInput from '@/components/FormInputs/FormDateInput.vue'
 import FormSelect from '@/components/FormInputs/FormSelect.vue'
 import SchoolList from '@/components/SchoolList.vue'
 import NetworkService from '@/services/NetworkService'
 import exportToCsv from '@/utils/export-to-csv'
+import type { SessionReportPublic, UsageReportPublic } from '@/types/reports'
+import { networkErrorFromServer } from '../../helpers/network-error'
 
 vi.mock('@/utils/export-to-csv', () => ({ default: vi.fn() }))
 
@@ -45,25 +46,25 @@ const errorText = (wrapper: Page) =>
   wrapper.get('[data-testid="report-error"]').text()
 
 describe('AdminStudentReports', () => {
-  let sessionReport: ReturnType<typeof vi.spyOn>
-  let usageReport: ReturnType<typeof vi.spyOn>
+  let sessionReport: MockInstance<typeof NetworkService.adminGetSessionReport>
+  let usageReport: MockInstance<typeof NetworkService.adminGetUsageReport>
 
   beforeEach(() => {
     vi.clearAllMocks()
     sessionReport = vi.spyOn(NetworkService, 'adminGetSessionReport')
     usageReport = vi.spyOn(NetworkService, 'adminGetUsageReport')
     vi.spyOn(NetworkService, 'adminGetStudentPartners').mockResolvedValue({
-      data: { partnerOrgs: [ORG_WITH_SITES] },
+      partnerOrgs: [ORG_WITH_SITES],
     } as never)
     vi.spyOn(NetworkService, 'adminGetSponsorOrgs').mockResolvedValue({
-      data: { sponsorOrgs: [SPONSOR] },
+      sponsorOrgs: [SPONSOR],
     } as never)
     sessionReport.mockResolvedValue({
-      data: { sessions: [{ Topic: 'math' }] },
-    } as never)
+      sessions: [{ Topic: 'math' } as SessionReportPublic],
+    })
     usageReport.mockResolvedValue({
-      data: { students: [{ Email: 'a@b.org' }] },
-    } as never)
+      students: [{ Email: 'a@b.org' } as UsageReportPublic],
+    })
   })
 
   it.each([
@@ -92,6 +93,14 @@ describe('AdminStudentReports', () => {
       expect(usageReport).not.toHaveBeenCalled()
     }
   )
+
+  it('offers the partner and sponsor orgs from the server', async () => {
+    const wrapper = await mountPage()
+    const selects = wrapper.findAllComponents(FormSelect)
+
+    expect(selects[0].props('options')).toEqual([ORG_WITH_SITES])
+    expect(selects[1].props('options')).toEqual([SPONSOR])
+  })
 
   it('sends the chosen filters and names the file after the narrowest one', async () => {
     const wrapper = await mountPage()
@@ -154,42 +163,87 @@ describe('AdminStudentReports', () => {
     [
       'session',
       'session-report-button',
-      { sessions: [] },
+      () => sessionReport.mockResolvedValue({ sessions: [] }),
       'No sessions meet the criteria',
     ],
     [
       'usage',
       'usage-report-button',
-      { students: [] },
+      () => usageReport.mockResolvedValue({ students: [] }),
       'No students meet the criteria',
     ],
-  ])('reports an empty %s result', async (report, button, data, message) => {
-    const spy = report === 'session' ? sessionReport : usageReport
-    spy.mockResolvedValue({ data } as never)
-    const wrapper = await mountPage()
-    await fillDates(wrapper, [0, 1, 2, 3])
-    await click(wrapper, button)
+  ] as const)(
+    'reports an empty %s result',
+    async (_report, button, mockEmpty, message) => {
+      mockEmpty()
+      const wrapper = await mountPage()
+      await fillDates(wrapper, [
+        JOINED_AFTER,
+        JOINED_BEFORE,
+        SESSION_FROM,
+        SESSION_TO,
+      ])
+      await click(wrapper, button)
 
-    expect(errorText(wrapper)).toBe(message)
-    expect(exportToCsv).not.toHaveBeenCalled()
-  })
+      expect(errorText(wrapper)).toBe(message)
+      expect(exportToCsv).not.toHaveBeenCalled()
+    }
+  )
 
   it.each([
     [
-      new AxiosError('bad', 'ERR_BAD_REQUEST', undefined, undefined, {
-        status: 422,
-        data: { err: 'bad range' },
-      } as never),
+      'a session 422',
+      'session-report-button',
+      'adminGetSessionReport',
+      422,
+      { err: 'bad range' },
       'bad range',
     ],
-    [new Error('boom'), 'There was a problem with retrieving the report'],
-  ])('shows the failure message for %#', async (failure, message) => {
-    sessionReport.mockRejectedValue(failure)
+    [
+      'a usage 422',
+      'usage-report-button',
+      'adminGetUsageReport',
+      422,
+      { err: 'bad range' },
+      'bad range',
+    ],
+    [
+      'a 500 with an err',
+      'session-report-button',
+      'adminGetSessionReport',
+      500,
+      { err: 'db down' },
+      'There was a problem with retrieving the report',
+    ],
+  ] as const)(
+    'shows the failure message for %s',
+    async (_name, button, method, status, body, message) => {
+      vi.spyOn(NetworkService, method).mockRejectedValue(
+        networkErrorFromServer(status, body)
+      )
+      const wrapper = await mountPage()
+      await fillDates(wrapper, [
+        JOINED_AFTER,
+        JOINED_BEFORE,
+        SESSION_FROM,
+        SESSION_TO,
+      ])
+      await click(wrapper, button)
+
+      expect(errorText(wrapper)).toBe(message)
+      expect(exportToCsv).not.toHaveBeenCalled()
+    }
+  )
+
+  it('shows the generic message for a non-HTTP error', async () => {
+    sessionReport.mockRejectedValue(new Error('boom'))
     const wrapper = await mountPage()
     await fillDates(wrapper, [SESSION_FROM, SESSION_TO])
     await click(wrapper, 'session-report-button')
 
-    expect(errorText(wrapper)).toBe(message)
+    expect(errorText(wrapper)).toBe(
+      'There was a problem with retrieving the report'
+    )
     expect(exportToCsv).not.toHaveBeenCalled()
   })
 })

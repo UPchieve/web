@@ -30,7 +30,7 @@ describe('AdminSessions', () => {
     vi.clearAllMocks()
     adminGetSessions = vi
       .spyOn(NetworkService, 'adminGetSessions')
-      .mockResolvedValue({ data: { sessions: [], isLastPage: false } } as never)
+      .mockResolvedValue({ sessions: [], isLastPage: false })
   })
 
   it('loads page 1 with the default filters', async () => {

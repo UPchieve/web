@@ -22,7 +22,7 @@ async function verify() {
 
   try {
     const res = await NetworkService.totpVerify(token.value)
-    if (res.data.verified) {
+    if (res.verified) {
       const redirect = route.query.redirect as string
       router.push(redirect ?? '/admin')
     } else {

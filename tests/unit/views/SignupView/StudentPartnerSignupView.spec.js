@@ -2,25 +2,32 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router'
 import vuetify from '@/plugins/vuetify'
 import NetworkService from '@/services/NetworkService'
+import LoggerService from '@/services/LoggerService'
+import {
+  networkErrorFromServer,
+  networkFailure,
+} from '../../helpers/network-error'
 import StudentPartnerSignupView from '@/views/SignupView/StudentPartnerSignupView.vue'
 
 describe('StudentPartnerSignupView', () => {
   var DEFAULT_STUDENT_PARTNER = {}
+  let router
 
   const getWrapper = async () => {
     vi.spyOn(NetworkService, 'getStudentPartner').mockResolvedValue({
-      data: { studentPartner: DEFAULT_STUDENT_PARTNER },
+      studentPartner: DEFAULT_STUDENT_PARTNER,
     })
     vi.spyOn(NetworkService, 'getStudentSignupSources').mockResolvedValue({
-      data: { signupSources: [] },
+      signupSources: [],
     })
-    const router = createRouter({
+    router = createRouter({
       history: createMemoryHistory(),
       routes: [
         {
           path: '/signup/student/:partnerKey',
           component: StudentPartnerSignupView,
         },
+        { path: '/verify', component: { template: '<div />' } },
       ],
     })
     await router.push('/signup/student/test-partner-org')
@@ -51,4 +58,51 @@ describe('StudentPartnerSignupView', () => {
       'Site A,Site B,Site G,Site Z'
     ) // alphabetized
   })
+
+  const submitForm = async (wrapper) => {
+    await wrapper.get('[data-testid="partner-signup-form"]').trigger('submit')
+    await flushPromises()
+  }
+
+  it('goes to /verify when registration succeeds', async () => {
+    vi.spyOn(NetworkService, 'registerStudent').mockResolvedValue({})
+    const wrapper = await getWrapper()
+    await submitForm(wrapper)
+
+    expect(NetworkService.registerStudent).toHaveBeenCalledOnce()
+    expect(router.currentRoute.value.path).toBe('/verify')
+  })
+
+  it.each([
+    [
+      '422 with an error',
+      () => networkErrorFromServer(422, { err: 'Email taken' }),
+      'Email taken',
+      0,
+    ],
+    [
+      '422 without an error',
+      () => networkErrorFromServer(422, {}),
+      'Failed: Please try again.',
+      0,
+    ],
+    [
+      '500',
+      () => networkErrorFromServer(500, {}),
+      'Failed: Please try again.',
+      1,
+    ],
+    ['network failure', () => networkFailure(), 'Failed: Please try again.', 1],
+  ])(
+    'shows the error when registration is rejected: %s',
+    async (_label, rejection, shown, logged) => {
+      vi.spyOn(LoggerService, 'noticeError').mockReturnValue(undefined)
+      vi.spyOn(NetworkService, 'registerStudent').mockRejectedValue(rejection())
+      const wrapper = await getWrapper()
+      await submitForm(wrapper)
+
+      expect(wrapper.get('[data-testid="form-errors"]').text()).toContain(shown)
+      expect(LoggerService.noticeError).toHaveBeenCalledTimes(logged)
+    }
+  )
 })

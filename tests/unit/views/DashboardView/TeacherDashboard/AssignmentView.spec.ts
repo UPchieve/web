@@ -26,8 +26,8 @@ const getWrapper = async (
     }>
   }> = []
 ) => {
-  NetworkService.getAssignmentById = vi.fn().mockResolvedValue({
-    data: { assignment: { ...assignment, ...assignmentOverrides } },
+  vi.spyOn(NetworkService, 'getAssignmentById').mockResolvedValue({
+    assignment: { ...assignment, ...assignmentOverrides },
   })
   const wrapper = mount(AssignmentView, {
     global: {
@@ -72,8 +72,8 @@ const studentAssignments = [
 ]
 describe('Assignment View', () => {
   beforeEach(async () => {
-    NetworkService.getAssignmentDocuments = vi.fn().mockResolvedValue({
-      data: { assignmentDocuments: [] },
+    vi.spyOn(NetworkService, 'getAssignmentDocuments').mockResolvedValue({
+      assignmentDocuments: [],
     })
     await router.push(
       `/dashboard/teacher/class/class-id/assignments/assignment-1`

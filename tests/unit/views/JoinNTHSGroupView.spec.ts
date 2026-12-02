@@ -1,4 +1,3 @@
-import { AxiosError } from 'axios'
 import JoinNTHSGroupView from '@/views/JoinNTHSGroupView.vue'
 import NetworkService from '@/services/NetworkService'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -6,14 +5,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { h } from 'vue'
 import { useNthsStore } from '@/stores/nths'
 import { useUserStore } from '@/stores/user'
+import {
+  networkErrorFromServer,
+  networkFailure,
+} from '../helpers/network-error'
 
 const push = vi.fn()
+const route = vi.hoisted(() => ({
+  query: {} as Record<string, string>,
+}))
 
 vi.mock('vue-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-router')>()),
   useRoute: () => ({
     params: { inviteCode: 'TEAM123' },
-    query: { email: 'friend@example.com', referral: 'PERSON123' },
+    query: route.query,
   }),
   useRouter: () => ({ push, replace: vi.fn(), go: vi.fn() }),
 }))
@@ -65,14 +71,15 @@ const mountView = (
 describe('JoinNTHSGroupView', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    route.query = { email: 'friend@example.com', referral: 'PERSON123' }
     mockedNetworkService.authStatus.mockResolvedValue({
       authenticated: false,
     } as any)
     mockedNetworkService.getNTHSGroupByCode.mockResolvedValue({
-      data: { NTHSGroup: { name: 'Test Chapter' } },
+      NTHSGroup: { name: 'Test Chapter' },
     } as any)
     mockedNetworkService.joinVolunteerToNTHSGroup.mockResolvedValue({
-      data: { isExistingVolunteer: false },
+      isExistingVolunteer: false,
     } as any)
   })
 
@@ -91,6 +98,35 @@ describe('JoinNTHSGroupView', () => {
     })
   })
 
+  it('sends a coach who joined an existing chapter to the dashboard with the chapter stored', async () => {
+    mockedNetworkService.joinVolunteerToNTHSGroup.mockResolvedValue({
+      groups: [{ groupInfo: { id: 'g1' } }],
+    } as any)
+    mountView({ id: 'user-1' })
+    await flushPromises()
+
+    expect(useNthsStore().NTHSGroups).toEqual([{ groupInfo: { id: 'g1' } }])
+    expect(push).toHaveBeenCalledWith('/dashboard?inviteCode=TEAM123')
+  })
+
+  it('sends an existing volunteer to log in to finish joining', async () => {
+    mockedNetworkService.joinVolunteerToNTHSGroup.mockResolvedValue({
+      isExistingVolunteer: true,
+    } as any)
+    mountView()
+    await flushPromises()
+
+    expect(push).toHaveBeenCalledTimes(1)
+    const url = new URL(String(push.mock.calls[0][0]), 'http://localhost')
+    expect(url.pathname).toBe('/login')
+    const redirect = new URL(
+      url.searchParams.get('redirect')!,
+      'http://localhost'
+    )
+    expect(redirect.pathname).toBe('/join-team/TEAM123')
+    expect(redirect.searchParams.get('email')).toBe('friend@example.com')
+  })
+
   it('shows the join form for an open chapter', async () => {
     const wrapper = mountView()
     await flushPromises()
@@ -102,11 +138,9 @@ describe('JoinNTHSGroupView', () => {
   describe('former member', () => {
     beforeEach(() => {
       mockedNetworkService.joinVolunteerToNTHSGroup.mockRejectedValue(
-        Object.assign(new AxiosError('Request failed'), {
-          response: {
-            status: 403,
-            data: { err: 'server text', code: 'NTHS_FORMER_MEMBER' },
-          },
+        networkErrorFromServer(403, {
+          err: 'server text',
+          code: 'NTHS_FORMER_MEMBER',
         })
       )
     })
@@ -140,9 +174,7 @@ describe('JoinNTHSGroupView', () => {
 
     it('shows other join refusals as an error on the join form', async () => {
       mockedNetworkService.joinVolunteerToNTHSGroup.mockRejectedValue(
-        Object.assign(new AxiosError('Request failed'), {
-          response: { status: 422, data: { err: 'Invalid invite code' } },
-        })
+        networkErrorFromServer(422, { err: 'Invalid invite code' })
       )
       const wrapper = mountView({ id: 'user-1' })
       await flushPromises()
@@ -156,14 +188,76 @@ describe('JoinNTHSGroupView', () => {
     })
   })
 
+  it.each([
+    [
+      'a 500 with server text',
+      networkErrorFromServer(500, { err: 'db exploded' }),
+    ],
+    ['no response', networkFailure()],
+  ])(
+    'shows the generic error when the join fails with %s',
+    async (_, failure) => {
+      mockedNetworkService.joinVolunteerToNTHSGroup.mockRejectedValue(failure)
+      const wrapper = mountView({ id: 'user-1' })
+      await flushPromises()
+
+      expect(
+        wrapper.find('[data-testid="chapter-former-member"]').exists()
+      ).toBe(false)
+      expect(
+        wrapper.findComponent({ name: 'FormErrors' }).props('errors')
+      ).toEqual([
+        'Something went wrong. Please refresh the page and try again.',
+      ])
+    }
+  )
+
+  describe('invite code lookup fails', () => {
+    beforeEach(() => {
+      route.query = {}
+    })
+
+    it.each([
+      [
+        'a 404 with err',
+        networkErrorFromServer(404, { err: 'Chapter not found' }),
+        'Chapter not found',
+      ],
+      [
+        'a 4xx with clientMessage and err',
+        networkErrorFromServer(400, {
+          clientMessage: 'This invite code is not valid',
+          err: 'internal detail',
+        }),
+        'This invite code is not valid',
+      ],
+      [
+        'a 500 with err',
+        networkErrorFromServer(500, { err: 'db exploded' }),
+        'Something went wrong. Please refresh the page and try again.',
+      ],
+      [
+        'no response',
+        networkFailure(),
+        'Something went wrong. Please refresh the page and try again.',
+      ],
+    ])('shows the right message for %s', async (_, failure, shown) => {
+      mockedNetworkService.getNTHSGroupByCode.mockRejectedValue(failure)
+      const wrapper = mountView()
+      await flushPromises()
+
+      expect(
+        wrapper.findComponent({ name: 'FormErrors' }).props('errors')
+      ).toEqual([shown])
+    })
+  })
+
   describe('closed chapter', () => {
     beforeEach(() => {
       mockedNetworkService.getNTHSGroupByCode.mockResolvedValue({
-        data: {
-          NTHSGroup: {
-            name: 'Test Chapter',
-            closedAt: '2026-06-15T12:00:00.000Z',
-          },
+        NTHSGroup: {
+          name: 'Test Chapter',
+          closedAt: '2026-06-15T12:00:00.000Z',
         },
       } as any)
     })

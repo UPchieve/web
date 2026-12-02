@@ -51,9 +51,9 @@ async function loadEssayReview() {
     const response = await NetworkService.adminGetEssayReview(
       submissionId.value
     )
-    essayReview.value = response.data.essayReview
-    finalReviews.value = response.data.essayReview.finalReviews ?? ['', '', '']
-    previewReviewId.value = response.data.essayReview.reviews[0]?.id ?? ''
+    essayReview.value = response.essayReview
+    finalReviews.value = response.essayReview.finalReviews ?? ['', '', '']
+    previewReviewId.value = response.essayReview.reviews[0]?.id ?? ''
   } catch {
     loadError.value = 'There was an issue loading this submission.'
   } finally {
@@ -85,7 +85,7 @@ async function sendReviews() {
       essayReview.value.id,
       reviewsToSend.value
     )
-    essayReview.value = response.data.essayReview
+    essayReview.value = response.essayReview
     updateSuccess.value = `${reviewsToSend.value.length} ${
       reviewsToSend.value.length === 1 ? 'review was' : 'reviews were'
     } emailed to ${
@@ -112,7 +112,7 @@ async function updateStatus() {
       essayReview.value.id,
       nextStatus.value
     )
-    essayReview.value = response.data.essayReview
+    essayReview.value = response.essayReview
     updateSuccess.value = 'Review status updated.'
   } catch {
     updateError.value = 'There was an issue updating the review status.'
@@ -172,7 +172,12 @@ onMounted(loadEssayReview)
         </button>
       </header>
 
-      <p v-if="updateError" class="error-message" role="alert">
+      <p
+        v-if="updateError"
+        class="error-message"
+        role="alert"
+        data-testid="update-error"
+      >
         {{ updateError }}
       </p>
       <p v-if="updateSuccess" class="success-message" role="status">
@@ -327,6 +332,7 @@ onMounted(loadEssayReview)
               </label>
               <button
                 class="primary-button"
+                data-testid="send-reviews"
                 type="button"
                 :disabled="isUpdating || !reviewsToSend.length"
                 @click="sendReviews"

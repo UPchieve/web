@@ -108,6 +108,7 @@ defineExpose({
       @update:modelValue="onLanguageSelect"
       :modelValue="preferredLanguage?.name"
       name="preferred-language-select"
+      data-testid="preferred-language-select"
       :options="LANGUAGES"
       placeholder="Select a language..."
       optionTextField="name"

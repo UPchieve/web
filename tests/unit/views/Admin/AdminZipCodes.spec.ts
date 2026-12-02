@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import AdminZipCodes from '@/views/Admin/AdminZipCodes.vue'
 import NetworkService from '@/services/NetworkService'
+import { networkErrorFromServer } from '../../helpers/network-error'
 
 let wrapper: VueWrapper
 let adminGetZipCodes: ReturnType<typeof vi.spyOn>
@@ -9,16 +10,14 @@ let adminGetZipCodes: ReturnType<typeof vi.spyOn>
 beforeEach(() => {
   adminGetZipCodes = vi.spyOn(NetworkService, 'adminGetZipCodes')
   adminGetZipCodes.mockResolvedValue({
-    data: {
-      zipCode: {
-        zipCode: '10001',
-        medianIncome: 90000,
-        cbsaIncome: 95000,
-        stateIncome: 85000,
-        isEligible: true,
-      },
+    zipCode: {
+      zipCode: '10001',
+      medianIncome: 90000,
+      cbsaIncome: 95000,
+      stateIncome: 85000,
+      isEligible: true,
     },
-  } as never)
+  })
   wrapper = mount(AdminZipCodes, { attachTo: document.body })
 })
 
@@ -67,7 +66,7 @@ it('shows an error and clears the result when the lookup fails', async () => {
   await input().setValue('10001')
   await searchButton().trigger('click')
   await flushPromises()
-  adminGetZipCodes.mockRejectedValue(new Error('not found'))
+  adminGetZipCodes.mockRejectedValue(networkErrorFromServer(500, { err: 'x' }))
   await searchButton().trigger('click')
   await flushPromises()
   expect(wrapper.text()).not.toContain('Median Income')

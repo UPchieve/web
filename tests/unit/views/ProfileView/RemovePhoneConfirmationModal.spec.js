@@ -4,8 +4,8 @@ import RemovePhoneConfirmationModal from '@/views/ProfileView/RemovePhoneConfirm
 import NetworkService from '@/services/NetworkService'
 import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
+import { networkErrorFromServer } from '../../helpers/network-error'
 
-vi.mock('@/services/NetworkService')
 describe('RemovePhoneConfirmationModal', () => {
   let defaultUserState
   const mockCancel = vi.fn()
@@ -23,7 +23,8 @@ describe('RemovePhoneConfirmationModal', () => {
   }
 
   beforeEach(() => {
-    vi.resetAllMocks()
+    mockCancel.mockReset()
+    mockAccept.mockReset()
     defaultUserState = {
       email: 'testUserEmail123@test.com',
       phone: '+18181234567',
@@ -34,7 +35,7 @@ describe('RemovePhoneConfirmationModal', () => {
   })
 
   it('Should call the NetworkService when the user clicks to confirm action, and calls props.onAccept', async () => {
-    NetworkService.deletePhone = vi.fn().mockResolvedValue({ status: 200 })
+    vi.spyOn(NetworkService, 'deletePhone').mockResolvedValue(undefined)
     const wrapper = getWrapper()
     await wrapper
       .find('[data-testid="remove-phone-accept-btn"]')
@@ -45,9 +46,14 @@ describe('RemovePhoneConfirmationModal', () => {
     expect(NetworkService.deletePhone).toHaveReturned()
     expect(mockCancel).not.toHaveBeenCalled()
     expect(mockAccept).toHaveBeenCalled()
+    expect(useUserStore().user).toMatchObject({
+      phone: null,
+      phoneVerified: false,
+    })
   })
 
   it('Should not call the NetworkService if the user clicks to cancel, and calls props.onCancel', async () => {
+    vi.spyOn(NetworkService, 'deletePhone').mockResolvedValue(undefined)
     const wrapper = getWrapper()
     await wrapper
       .find('[data-testid="remove-phone-cancel-btn"]')
@@ -57,27 +63,28 @@ describe('RemovePhoneConfirmationModal', () => {
     expect(mockCancel).toHaveBeenCalled()
   })
 
-  it('Should render the error message if it receives one', async () => {
-    NetworkService.deletePhone = vi.fn().mockRejectedValue({
-      response: {
-        data: {
-          err: 'Test error message',
-        },
-      },
-    })
-    const wrapper = getWrapper()
-    await wrapper
-      .find('[data-testid="remove-phone-accept-btn"]')
-      .trigger('click')
-    await flushPromises()
+  it.each([
+    [422, { err: 'Test error message' }, 'Test error message'],
+    [500, {}, 'Something went wrong. Please try again'],
+  ])(
+    'Should render the error message when deleting fails with %s',
+    async (status, body, expected) => {
+      vi.spyOn(NetworkService, 'deletePhone').mockRejectedValue(
+        networkErrorFromServer(status, body)
+      )
+      const wrapper = getWrapper()
+      await wrapper
+        .find('[data-testid="remove-phone-accept-btn"]')
+        .trigger('click')
+      await flushPromises()
 
-    expect(NetworkService.deletePhone).toHaveBeenCalledTimes(1)
-    expect(mockCancel).not.toHaveBeenCalled()
-    expect(mockAccept).not.toHaveBeenCalled()
-    expect(wrapper.find('[data-testid="remove-phone-error"]').text()).toEqual(
-      'Test error message'
-    )
-  })
+      expect(NetworkService.deletePhone).toHaveBeenCalledTimes(1)
+      expect(mockCancel).not.toHaveBeenCalled()
+      expect(mockAccept).not.toHaveBeenCalled()
+      const shown = wrapper.find('[data-testid="remove-phone-error"]').text()
+      expect(shown).toContain(expected)
+    }
+  )
 
   it.each([
     [

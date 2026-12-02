@@ -142,6 +142,7 @@ const addGradeLevel = async () => {
         class="cta"
         variant="primary-blue"
         :show-arrow="false"
+        data-testid="become-volunteer-cta"
         @click="becomeAVolunteer"
         >{{ isHonorSocietyVariant ? 'Join NTHS' : 'Get Started' }}</LargeButton
       >

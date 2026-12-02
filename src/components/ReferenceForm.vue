@@ -239,7 +239,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRoute } from 'vue-router'
-import NetworkService from '@/services/NetworkService'
+import NetworkService, { isNetworkError } from '@/services/NetworkService'
 import AnalyticsService from '@/services/AnalyticsService'
 import FormInput from './FormInput.vue'
 import FormSelect from './FormInputs/FormSelect.vue'
@@ -419,10 +419,12 @@ function submitForm() {
       })
     })
     .catch((err) => {
-      if (err?.response?.status === 404)
+      if (isNetworkError(err) && err.status === 404) {
         error.value =
           'Please verify with the applicant that you are still listed as a reference.'
-      else error.value = 'Error submitting form, please try again.'
+      } else {
+        error.value = 'Error submitting form, please try again.'
+      }
     })
 }
 

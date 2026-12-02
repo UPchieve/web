@@ -399,12 +399,12 @@ async function generateSurvey() {
   const replied = await NetworkService.getProgressReportSurveyResponses(
     props.progressReportId
   )
-  previousSurveyResponse.value = replied.data.survey.find(
+  previousSurveyResponse.value = replied.survey.find(
     (survey) => survey.response === 'Like' || survey.response === 'Dislike'
   )
 
   const response = await NetworkService.getProgressReportSurvey()
-  const definition = response.data.survey
+  const definition = response.survey
   if (!definition) throw new Error('Progress report survey definition missing')
   surveyDefinition = definition
 

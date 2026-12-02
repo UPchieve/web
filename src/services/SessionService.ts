@@ -3,7 +3,6 @@ import { EVENTS } from '@/consts'
 import router from '@/router'
 import AnalyticsService from './AnalyticsService'
 import NetworkService, { isNetworkError } from './NetworkService'
-import errorFromHttpResponse from '@/utils/error-from-http-response'
 import ModalService from './ModalService'
 import { useAppModalStore } from '@/stores/app/modal'
 import { useSessionStore } from '@/stores/session'
@@ -65,9 +64,7 @@ export default {
     requestedVolunteerId?: string
   ) {
     const sessionStore = useSessionStore()
-    const {
-      data: { isValid },
-    } = await NetworkService.getIsSubjectValid(subTopic, topic)
+    const { isValid } = await NetworkService.getIsSubjectValid(subTopic, topic)
     if (!isValid) {
       throw new InvalidSubjectTopicError(
         `Invalid subject and topic: ${subTopic}, ${topic}`
@@ -75,9 +72,10 @@ export default {
     }
 
     if (sessionId) {
-      const {
-        data: { session, isZwibserveSession },
-      } = await NetworkService.joinSession({ sessionId, joinedFrom })
+      const { session, isZwibserveSession } = await NetworkService.joinSession({
+        sessionId,
+        joinedFrom,
+      })
       sessionStore.updateSession({
         ...session,
         type: topic,
@@ -88,9 +86,7 @@ export default {
     }
 
     const presessionSurvey = sessionStore.presessionSurvey ?? undefined
-    const {
-      data: { session, isZwibserveSession },
-    } = await NetworkService.newSession({
+    const { session, isZwibserveSession } = await NetworkService.newSession({
       sessionType: topic,
       sessionSubTopic: subTopic,
       docEditorVersion: 2,
@@ -133,7 +129,7 @@ export default {
       const endSessionResponse = await NetworkService.endSession({ sessionId })
       const updatedSession = {
         ...currentSession,
-        ...endSessionResponse.data.session,
+        ...endSessionResponse.session,
       }
       sessionStore.setLatestSession(updatedSession) // @TODO - Eventually remove duplicate state in latestSession
       sessionStore.setSession(updatedSession)
@@ -194,7 +190,7 @@ export default {
       numOfAttempts: 3,
       startingDelay: 500,
       retry: (err) => {
-        const status = err?.response?.status
+        const status = isNetworkError(err) ? err.status : undefined
         return !status || status >= 500
       },
     })
@@ -216,58 +212,46 @@ export default {
   },
 
   getCurrentSession() {
-    return NetworkService.currentSession()
-      .then(
-        (
-          res
-        ):
-          | Promise<{ sessionData: Partial<CurrentSessionPublic> }>
-          | undefined => {
-          if (!res.data || !res.data.sessionId) {
-            return Promise.resolve({ sessionData: {} })
-          }
-
-          const { sessionId, data } = res.data
-          const { type, subTopic } = data
-
-          if (type && subTopic && sessionId) {
-            return Promise.resolve({ sessionData: data })
-          }
+    return NetworkService.currentSession().then(
+      (
+        res
+      ):
+        | Promise<{ sessionData: Partial<CurrentSessionPublic> }>
+        | undefined => {
+        if (!res || !res.sessionId) {
+          return Promise.resolve({ sessionData: {} })
         }
-      )
-      .catch((resp) => {
-        throw errorFromHttpResponse(resp)
-      })
+
+        const { sessionId, data } = res
+        const { type, subTopic } = data
+
+        if (type && subTopic && sessionId) {
+          return Promise.resolve({ sessionData: data })
+        }
+      }
+    )
   },
 
   getRecapSessionForDms(sessionId: string) {
     return NetworkService.getRecapSessionForDms({
       sessionId,
-    })
-      .then((resp) => {
-        const { sessionId, data } = resp.data || {}
-        if (!data) {
-          throw new Error('Recap session response has no data')
-        }
+    }).then((resp) => {
+      const { sessionId, data } = resp || {}
+      if (!data) {
+        throw new Error('Recap session response has no data')
+      }
 
-        if (data.type && data.subTopic && sessionId) {
-          return Promise.resolve({ sessionData: data })
-        }
-      })
-      .catch((resp) => {
-        throw errorFromHttpResponse(resp)
-      })
+      if (data.type && data.subTopic && sessionId) {
+        return Promise.resolve({ sessionData: data })
+      }
+    })
   },
 
   getLatestSession() {
-    return NetworkService.latestSession()
-      .then((res) => {
-        const { data } = res.data || {}
-        return Promise.resolve({ sessionData: data })
-      })
-      .catch((resp) => {
-        throw errorFromHttpResponse(resp)
-      })
+    return NetworkService.latestSession().then((res) => {
+      const { data } = res || {}
+      return Promise.resolve({ sessionData: data })
+    })
   },
 
   getTotalSessionsForPair({
@@ -277,12 +261,11 @@ export default {
     volunteerId: string
     studentId: string
   }) {
-    return NetworkService.getTotalSessionHistory({ volunteerId, studentId })
-      .then((res) => {
-        return res.data.total
-      })
-      .catch((error) => {
-        throw errorFromHttpResponse(error)
-      })
+    return NetworkService.getTotalSessionHistory({
+      volunteerId,
+      studentId,
+    }).then((res) => {
+      return res.total
+    })
   },
 }

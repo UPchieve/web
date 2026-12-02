@@ -2,12 +2,11 @@
 import { computed, onBeforeMount, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
-import axios from 'axios'
 import { EVENTS } from '@/consts'
 import AnalyticsService from '@/services/AnalyticsService'
 import AuthService from '@/services/AuthService'
 import FeatureFlagService from '@/services/FeatureFlagService'
-import NetworkService from '@/services/NetworkService'
+import NetworkService, { isNetworkError } from '@/services/NetworkService'
 import FormEmail from '@/components/FormEmail.vue'
 import FormErrors from '@/components/FormErrors.vue'
 import FormInput from '@/components/FormInput.vue'
@@ -16,6 +15,7 @@ import GradeLevelSelect from '@/components/GradeLevelSelect.vue'
 import Loader from '@/components/Loader.vue'
 import useVuelidate from '@vuelidate/core'
 import { getAcademicYear } from '@/utils/academic-year'
+import { getResponseError } from '@/utils/error-utils'
 
 const userStore = useUserStore()
 const $route = useRoute()
@@ -88,7 +88,7 @@ async function addStudentToClass(_: unknown, overrideEvent?: string) {
       gradeLevel: gradeLevel.value,
     })
 
-    if ('teacherClass' in response.data) {
+    if ('teacherClass' in response) {
       // TODO: Show modal once get to dashboard.
       AnalyticsService.captureEvent(EVENTS.STUDENT_JOINED_CLASS, {
         classCode: classCode.value,
@@ -101,10 +101,7 @@ async function addStudentToClass(_: unknown, overrideEvent?: string) {
       classCode: classCode.value,
       gradeLevel: gradeLevel.value,
     }
-    if (
-      'isExistingStudent' in response.data &&
-      response.data.isExistingStudent
-    ) {
+    if ('isExistingStudent' in response && response.isExistingStudent) {
       const redirectUriParams = new URLSearchParams({
         redirect: `/join-class/${classCode.value}?${new URLSearchParams(data).toString()}`,
         email: email.value,
@@ -135,12 +132,11 @@ async function addStudentToClass(_: unknown, overrideEvent?: string) {
     }
   } catch (err) {
     const INPUT_ERROR_STATUS_CODE = 422
-    const response = axios.isAxiosError(err) ? err.response : undefined
-    if (response?.status === INPUT_ERROR_STATUS_CODE) {
+    if (isNetworkError(err) && err.status === INPUT_ERROR_STATUS_CODE) {
       errorMessage.value = `Invalid class code ${classCode.value}. Please double check the class code you have entered.`
     } else {
       errorMessage.value =
-        response?.data?.err ??
+        getResponseError(err) ??
         'Something went wrong. Please refresh the page and try again.'
     }
   } finally {

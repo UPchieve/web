@@ -56,7 +56,7 @@ export function useEssayReviewCard() {
   async function loadPendingAsyncReviewCount() {
     try {
       const response = await NetworkService.getPendingAsyncReviewCount()
-      pendingSubmissionCount.value = response.data.count
+      pendingSubmissionCount.value = response.count
     } catch {
       // Keep the default card copy if the count cannot be loaded
     }

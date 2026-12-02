@@ -46,7 +46,7 @@ async function load() {
   error.value = ''
   try {
     const response = await NetworkService.getEssayReviewsForVolunteer()
-    submissions.value = response.data.essayReviews
+    submissions.value = response.essayReviews
     if (!selectedSubmission.value) {
       error.value = 'This submission is no longer available for review.'
     }

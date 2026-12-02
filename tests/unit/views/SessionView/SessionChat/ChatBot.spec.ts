@@ -16,10 +16,8 @@ describe('ChatBot', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     vi.useFakeTimers()
-    NetworkService.isSessionRecapEligible = vi.fn().mockResolvedValue({
-      data: {
-        isEligible: true,
-      },
+    vi.spyOn(NetworkService, 'isSessionRecapEligible').mockResolvedValue({
+      isEligible: true,
     })
   })
 
@@ -184,9 +182,9 @@ describe('ChatBot', () => {
       const addMessage = vi
         .spyOn(useSessionStore(), 'addMessage')
         .mockImplementation(() => {})
-      NetworkService.isSessionRecapEligible = vi
-        .fn()
-        .mockResolvedValue({ data: { isEligible: false } })
+      vi.spyOn(NetworkService, 'isSessionRecapEligible').mockResolvedValue({
+        isEligible: false,
+      })
       getWrapper({
         user: {
           id: userId,

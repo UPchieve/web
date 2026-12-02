@@ -216,12 +216,11 @@ async function getSessions() {
     },
   })
 
-  const {
-    data: { sessions: loaded, isLastPage: last },
-  } = await NetworkService.adminGetSessions({
-    page: page.value,
-    ...filters,
-  })
+  const { sessions: loaded, isLastPage: last } =
+    await NetworkService.adminGetSessions({
+      page: page.value,
+      ...filters,
+    })
   sessions.value = loaded
   isLastPage.value = last
 }

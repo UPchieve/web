@@ -355,9 +355,7 @@ async function checkEligibility(
   }
 
   try {
-    const {
-      data: { isEligible },
-    } = await NetworkService.checkStudentEligibility({
+    const { isEligible } = await NetworkService.checkStudentEligibility({
       [InputName.EMAIL]: '',
       [InputName.GRADE_LEVEL]: data.gradeLevel,
       [InputName.REFERRED_BY_CODE]:
@@ -878,9 +876,8 @@ export async function beforeEnter(
   const partnerKey = to.query?.partner as string
   if (partnerKey) {
     try {
-      const {
-        data: { studentPartner },
-      } = await NetworkService.getStudentPartner(partnerKey)
+      const { studentPartner } =
+        await NetworkService.getStudentPartner(partnerKey)
       if (!studentPartner || studentPartner.deactivated) {
         AnalyticsService.captureEvent(
           EVENTS.STUDENT_VISITED_DEACTIVATED_PARTNER,

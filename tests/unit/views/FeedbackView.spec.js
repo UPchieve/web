@@ -40,32 +40,30 @@ vi.mock('@/services/NetworkService', async (importOriginal) => ({
   default: {
     getSession: () =>
       Promise.resolve({
-        data: {
-          session: {
-            id: 'session-id',
-            _id: 'session-id',
-            subTopic: 'algebraOne',
-            volunteer: { _id: 'coach-id', firstName: 'Coach' },
-            student: { firstName: 'Student' },
-          },
+        session: {
+          id: 'session-id',
+          _id: 'session-id',
+          subTopic: 'algebraOne',
+          volunteer: { _id: 'coach-id', firstName: 'Coach' },
+          student: { firstName: 'Student' },
         },
       }),
-    getPostsessionSurveyResponse: vi.fn(() => Promise.resolve({ data: [] })),
+    getPostsessionSurveyResponse: vi.fn(() => Promise.resolve([])),
     getPostsessionSurvey: vi.fn(() =>
       Promise.resolve({
-        data: {
-          survey: { surveyId: 33, surveyTypeId: 2, survey: [caresQuestion] },
-        },
+        survey: { surveyId: 33, surveyTypeId: 2, survey: [caresQuestion] },
       })
     ),
     checkIsFavoriteVolunteer: vi.fn(() =>
-      Promise.resolve({ data: { isFavorite: false } })
+      Promise.resolve({ isFavorite: false })
     ),
     getRemainingFavoriteVolunteers: vi.fn(() =>
-      Promise.resolve({ data: { remaining: 3 } })
+      Promise.resolve({ remaining: 3 })
     ),
-    submitSurvey: vi.fn(() => Promise.resolve({})),
-    updateFavoriteVolunteerStatus: vi.fn(() => Promise.resolve({})),
+    submitSurvey: vi.fn(() => Promise.resolve()),
+    updateFavoriteVolunteerStatus: vi.fn(() =>
+      Promise.resolve({ isFavorite: true })
+    ),
   },
 }))
 
@@ -133,7 +131,7 @@ describe('FeedbackView', () => {
     'renders the $kind question under its section header',
     async ({ question, header, control, userType }) => {
       NetworkService.getPostsessionSurvey.mockResolvedValueOnce({
-        data: { survey: { surveyId: 33, surveyTypeId: 2, survey: [question] } },
+        survey: { surveyId: 33, surveyTypeId: 2, survey: [question] },
       })
       mountFeedback(userType)
       await flushPromises()
@@ -170,7 +168,7 @@ describe('FeedbackView', () => {
     '$description',
     async ({ questions, click, revealed }) => {
       NetworkService.getPostsessionSurvey.mockResolvedValueOnce({
-        data: { survey: { surveyId: 33, surveyTypeId: 2, survey: questions } },
+        survey: { surveyId: 33, surveyTypeId: 2, survey: questions },
       })
       mountFeedback()
       await flushPromises()
@@ -184,16 +182,14 @@ describe('FeedbackView', () => {
 
   it('keeps the favorite-coach radios hidden after a high rating when no favorites remain', async () => {
     NetworkService.getPostsessionSurvey.mockResolvedValueOnce({
-      data: {
-        survey: {
-          surveyId: 33,
-          surveyTypeId: 2,
-          survey: [starGoalQuestion, favoriteQuestion],
-        },
+      survey: {
+        surveyId: 33,
+        surveyTypeId: 2,
+        survey: [starGoalQuestion, favoriteQuestion],
       },
     })
     NetworkService.getRemainingFavoriteVolunteers.mockResolvedValueOnce({
-      data: { remaining: 0 },
+      remaining: 0,
     })
     mountFeedback()
     await flushPromises()
@@ -209,12 +205,10 @@ describe('FeedbackView', () => {
 
   it('hides the guideline checkboxes again when the safety answer changes to no', async () => {
     NetworkService.getPostsessionSurvey.mockResolvedValueOnce({
-      data: {
-        survey: {
-          surveyId: 33,
-          surveyTypeId: 2,
-          survey: [safetyQuestion, guidelineQuestion],
-        },
+      survey: {
+        surveyId: 33,
+        surveyTypeId: 2,
+        survey: [safetyQuestion, guidelineQuestion],
       },
     })
     mountFeedback()
@@ -233,12 +227,10 @@ describe('FeedbackView', () => {
 
   it('shows the what-went-wrong chips as neither radios nor checkboxes', async () => {
     NetworkService.getPostsessionSurvey.mockResolvedValueOnce({
-      data: {
-        survey: {
-          surveyId: 33,
-          surveyTypeId: 2,
-          survey: [starGoalQuestion, sorryToHearQuestion],
-        },
+      survey: {
+        surveyId: 33,
+        surveyTypeId: 2,
+        survey: [starGoalQuestion, sorryToHearQuestion],
       },
     })
     mountFeedback()
@@ -269,59 +261,85 @@ describe('FeedbackView', () => {
     await expect.element(submitButton()).toBeDisabled()
   })
 
-  it('submits the answers, expanding chips and dropping cleared or empty ones', async () => {
-    NetworkService.getPostsessionSurvey.mockResolvedValueOnce({
-      data: {
-        survey: {
-          surveyId: 33,
-          surveyTypeId: 2,
-          survey: [
-            starGoalQuestion,
-            sorryToHearQuestion,
-            safetyQuestion,
-            guidelineQuestion,
-            openFeedbackQuestion,
-          ],
-        },
+  // Each case stays at a few clicks: under full-suite load a single click can
+  // take seconds, and every action shares the test's 15s budget.
+  const submitCases = [
+    {
+      description:
+        'submits each selected what-went-wrong chip as its own answer',
+      questions: [starGoalQuestion, sorryToHearQuestion],
+      answer: async () => {
+        await userEvent.click(goalStar(0))
+        await userEvent.click(page.getByText('Coach was late'))
+        await userEvent.click(page.getByText('Coach was rude'))
       },
-    })
-    mountFeedback()
-    await flushPromises()
-    await userEvent.click(goalStar(0))
-    await userEvent.click(page.getByText('Coach was late'))
-    await userEvent.click(page.getByText('Coach was rude'))
-    await userEvent.click(page.getByText('Coach was rude'))
-    await userEvent.click(page.getByText('Yes', { exact: true }))
-    await userEvent.click(page.getByText('Profanity'))
-    await userEvent.click(page.getByText('No', { exact: true }))
-    await userEvent.click(page.getByText('Yes', { exact: true }))
-    await userEvent.fill(page.getByRole('textbox'), '  hello  ')
-
-    await userEvent.click(submitButton())
-    await flushPromises()
-
-    expect(NetworkService.submitSurvey).toHaveBeenCalledExactlyOnceWith({
-      surveyId: 33,
-      surveyTypeId: 2,
-      sessionId: 'session-id',
-      volunteerFeedbackForStudent: null,
       submissions: [
         { questionId: 2, responseChoiceId: 20, openResponse: '' },
         { questionId: 3, responseChoiceId: 30, openResponse: '' },
-        { questionId: 5, responseChoiceId: 50, openResponse: '' },
+        { questionId: 3, responseChoiceId: 31, openResponse: '' },
+      ],
+    },
+    {
+      description: 'drops a what-went-wrong chip clicked a second time',
+      questions: [starGoalQuestion, sorryToHearQuestion],
+      answer: async () => {
+        await userEvent.click(goalStar(0))
+        await userEvent.click(page.getByText('Coach was rude'))
+        await userEvent.click(page.getByText('Coach was rude'))
+      },
+      submissions: [{ questionId: 2, responseChoiceId: 20, openResponse: '' }],
+    },
+    {
+      description:
+        'drops the guideline answers once the safety answer changes to no',
+      questions: [safetyQuestion, guidelineQuestion],
+      answer: async () => {
+        await userEvent.click(page.getByText('Yes', { exact: true }))
+        await userEvent.click(page.getByText('Profanity'))
+        await userEvent.click(page.getByText('No', { exact: true }))
+        await userEvent.click(page.getByText('Yes', { exact: true }))
+      },
+      submissions: [{ questionId: 5, responseChoiceId: 50, openResponse: '' }],
+    },
+    {
+      description:
+        'submits the trimmed free response and skips unanswered questions',
+      questions: [safetyQuestion, openFeedbackQuestion],
+      answer: () => userEvent.fill(page.getByRole('textbox'), '  hello  '),
+      submissions: [
         { questionId: 9, responseChoiceId: null, openResponse: 'hello' },
       ],
-    })
-  })
+    },
+  ]
+  it.each(submitCases)(
+    '$description',
+    async ({ questions, answer, submissions }) => {
+      NetworkService.getPostsessionSurvey.mockResolvedValueOnce({
+        survey: { surveyId: 33, surveyTypeId: 2, survey: questions },
+      })
+      mountFeedback()
+      await flushPromises()
+      await answer()
+
+      await userEvent.click(submitButton())
+      await flushPromises()
+
+      expect(NetworkService.submitSurvey).toHaveBeenCalledExactlyOnceWith({
+        surveyId: 33,
+        surveyTypeId: 2,
+        sessionId: 'session-id',
+        volunteerFeedbackForStudent: null,
+        submissions,
+      })
+    }
+  )
 
   it('favorites the coach when the student answers yes after a high rating', async () => {
     NetworkService.getPostsessionSurvey.mockResolvedValueOnce({
-      data: {
-        survey: {
-          surveyId: 33,
-          surveyTypeId: 2,
-          survey: [starGoalQuestion, favoriteQuestion],
-        },
+      survey: {
+        surveyId: 33,
+        surveyTypeId: 2,
+        survey: [starGoalQuestion, favoriteQuestion],
       },
     })
     mountFeedback()
@@ -353,12 +371,10 @@ describe('FeedbackView', () => {
 
   describe.each(['student', 'volunteer'])('as a %s', (userType) => {
     const noSurveyCases = [
-      { description: 'no survey', response: { data: {} } },
+      { description: 'no survey', response: {} },
       {
         description: 'a survey with no questions',
-        response: {
-          data: { survey: { surveyId: 33, surveyTypeId: 2, survey: [] } },
-        },
+        response: { survey: { surveyId: 33, surveyTypeId: 2, survey: [] } },
       },
     ]
     it.each(noSurveyCases)(
@@ -375,9 +391,7 @@ describe('FeedbackView', () => {
     )
 
     it('shows the thank-you message without fetching the survey when feedback was already submitted', async () => {
-      NetworkService.getPostsessionSurveyResponse.mockResolvedValueOnce({
-        data: [{}],
-      })
+      NetworkService.getPostsessionSurveyResponse.mockResolvedValueOnce([{}])
       mountFeedback(userType)
       await flushPromises()
 

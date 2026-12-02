@@ -72,11 +72,11 @@ export function useFeedbackSurvey() {
 
   async function loadFavoriteCoachStatus(volunteerId: Uuid) {
     const response = await NetworkService.checkIsFavoriteVolunteer(volunteerId)
-    const isFavoriteCoach = response.data.isFavorite
+    const isFavoriteCoach = response.isFavorite
     if (!isFavoriteCoach) {
       const remainingResponse =
         await NetworkService.getRemainingFavoriteVolunteers()
-      isFavoriteCoachLimitReached.value = remainingResponse.data.remaining === 0
+      isFavoriteCoachLimitReached.value = remainingResponse.remaining === 0
     }
   }
 

@@ -1,16 +1,16 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import axios from 'axios'
 import { useUserStore } from '@/stores/user'
-import NetworkService from '@/services/NetworkService'
+import NetworkService, { isNetworkError } from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
 import { minutesInMs } from '@/utils/time-utils'
 import type { ProgressReportOverviewSubjectStatPublic } from '@/types/progress-reports'
 
 function noticeResponseError(error: unknown) {
-  if (!axios.isAxiosError<{ err?: string }>(error) || !error.response)
+  if (!isNetworkError(error) || error.status === undefined) {
     throw error
-  LoggerService.noticeError(error.response.data.err)
+  }
+  LoggerService.noticeError(error.serverMessage)
 }
 
 export type ProgressReportOverviewSubjectStats =
@@ -39,8 +39,7 @@ export const useProgressReportsStore = defineStore('progress-reports', () => {
 
   async function progressReport() {
     try {
-      const response = await NetworkService.getUnreadProgressReports()
-      return response
+      return await NetworkService.getUnreadProgressReports()
     } catch (error) {
       noticeResponseError(error)
     }
@@ -52,7 +51,7 @@ export const useProgressReportsStore = defineStore('progress-reports', () => {
     if (useUserStore().isVolunteer) return
 
     const report = await progressReport()
-    setProgressReportOverviewSubjectStats(report?.data ?? [])
+    setProgressReportOverviewSubjectStats(report ?? [])
 
     if (progressReportIntervalId.value) {
       clearInterval(progressReportIntervalId.value)
@@ -60,7 +59,7 @@ export const useProgressReportsStore = defineStore('progress-reports', () => {
 
     progressReportIntervalId.value = setInterval(async () => {
       const report = await progressReport()
-      setProgressReportOverviewSubjectStats(report?.data ?? [])
+      setProgressReportOverviewSubjectStats(report ?? [])
     }, minutesInMs(3))
   }
 

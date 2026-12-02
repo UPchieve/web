@@ -1,4 +1,3 @@
-import { AxiosHeaders } from 'axios'
 import EditableName from '@/components/NTHS/EditableName.vue'
 import LoggerService from '@/services/LoggerService'
 import NetworkService from '@/services/NetworkService'
@@ -6,6 +5,10 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useNthsStore } from '@/stores/nths'
+import {
+  networkErrorFromServer,
+  networkFailure,
+} from '../../helpers/network-error'
 
 const GROUP_ID = 'group-123'
 const SAVED_NAME = 'NTHS at Lincoln High School'
@@ -37,11 +40,7 @@ describe('EditableName', () => {
     editGroup = vi
       .spyOn(NetworkService, 'editNTHSGroup')
       .mockImplementation(async ({ groupId, name }) => ({
-        data: { group: { id: groupId, name, key: 'key', inviteCode: 'CODE' } },
-        status: 200,
-        statusText: 'OK',
-        headers: {},
-        config: { headers: new AxiosHeaders() },
+        group: { id: groupId, name, key: 'key', inviteCode: 'CODE' },
       }))
   })
 
@@ -119,6 +118,12 @@ describe('EditableName', () => {
     }
   )
 
+  const badGateway = networkErrorFromServer(
+    502,
+    '<html><body>502 Bad Gateway</body></html>'
+  )
+  const noResponse = networkFailure()
+
   it.each([
     {
       name: 'a plain client-side error',
@@ -128,36 +133,29 @@ describe('EditableName', () => {
     },
     {
       name: 'raw server text',
-      rejection: {
-        response: {
-          status: 500,
-          data: { err: 'Database update error: null value in column "name"' },
-        },
-      },
+      rejection: networkErrorFromServer(500, {
+        err: 'Database update error: null value in column "name"',
+      }),
       shown: 'Unknown error, please try again',
       loggedWith: 'Database update error: null value in column "name"',
     },
     {
       name: 'a response with no err field',
-      rejection: {
-        response: {
-          status: 502,
-          data: '<html><body>502 Bad Gateway</body></html>',
-        },
-      },
+      rejection: badGateway,
       shown: 'Unknown error, please try again',
-      loggedWith: {
-        response: {
-          status: 502,
-          data: '<html><body>502 Bad Gateway</body></html>',
-        },
-      },
+      loggedWith: badGateway,
+    },
+    {
+      name: 'no response',
+      rejection: noResponse,
+      shown: 'Unknown error, please try again',
+      loggedWith: noResponse,
     },
     {
       name: 'the unique-name error',
-      rejection: {
-        response: { status: 422, data: { err: 'Team name must be unique' } },
-      },
+      rejection: networkErrorFromServer(422, {
+        err: 'Team name must be unique',
+      }),
       shown: 'Team name must be unique',
       loggedWith: undefined,
     },

@@ -109,8 +109,8 @@ describe('SignupView', () => {
 
   test('greets a referred visitor and remembers the code', async () => {
     vi.spyOn(NetworkService, 'getReferredBy').mockResolvedValue({
-      data: { user: { id: 'u1', firstName: 'jORDAN' } },
-    } as never)
+      user: { id: 'u1', firstName: 'jORDAN' },
+    })
 
     const { wrapper } = await mountAt('/sign-up?referral=abc')
 
@@ -119,9 +119,7 @@ describe('SignupView', () => {
   })
 
   test('keeps the default greeting for an unknown referral code', async () => {
-    vi.spyOn(NetworkService, 'getReferredBy').mockResolvedValue({
-      data: {},
-    } as never)
+    vi.spyOn(NetworkService, 'getReferredBy').mockResolvedValue({})
 
     const { wrapper } = await mountAt('/sign-up?referral=zzz')
 

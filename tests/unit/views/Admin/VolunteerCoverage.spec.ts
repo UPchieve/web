@@ -1,5 +1,4 @@
 import VolunteerCoverage from '@/views/Admin/VolunteerCoverage.vue'
-import UserService from '@/services/UserService'
 import type { SubjectWithTopicPublic } from '@/types/subjects'
 import type { AvailabilityAggregation } from '@/types/volunteers'
 import { useSubjectsStore } from '@/stores/subjects'
@@ -7,6 +6,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import NetworkService from '@/services/NetworkService'
 
 const FormSelectStub = defineComponent({
   emits: ['update:modelValue'],
@@ -27,6 +27,15 @@ function availability(table: number[][]): AvailabilityAggregation {
     min: Math.min(...table.flat()),
     max: Math.max(...table.flat()),
   }
+}
+
+function mockAvailability(table: number[][]) {
+  return vi
+    .spyOn(NetworkService, 'getVolunteersAvailability')
+    .mockResolvedValue({
+      msg: 'Users retreived from database' as const,
+      aggAvailabilities: availability(table),
+    })
 }
 
 function subject(name: string, id: number): SubjectWithTopicPublic {
@@ -64,14 +73,10 @@ describe('VolunteerCoverage', () => {
   })
 
   it('loads the default subject and flattens the table into cells', async () => {
-    const getAvailability = vi
-      .spyOn(UserService, 'getVolunteersAvailability')
-      .mockResolvedValue(
-        availability([
-          [0, 1, 2],
-          [3, 4, 5],
-        ])
-      )
+    const getAvailability = mockAvailability([
+      [0, 1, 2],
+      [3, 4, 5],
+    ])
     const wrapper = await mountPage()
 
     expect(getAvailability).toHaveBeenCalledWith('algebraOne')
@@ -79,9 +84,7 @@ describe('VolunteerCoverage', () => {
   })
 
   it('reloads when another subject is selected', async () => {
-    const getAvailability = vi
-      .spyOn(UserService, 'getVolunteersAvailability')
-      .mockResolvedValue(availability([[0, 1, 2]]))
+    const getAvailability = mockAvailability([[0, 1, 2]])
     const wrapper = await mountPage()
 
     await wrapper.get('[data-testid="subject-select"]').trigger('click')
@@ -96,12 +99,10 @@ describe('VolunteerCoverage', () => {
   ])(
     'counts the hours matching the %s threshold',
     async (input, metric, value, hours, percent) => {
-      vi.spyOn(UserService, 'getVolunteersAvailability').mockResolvedValue(
-        availability([
-          [0, 1, 2],
-          [3, 4, 5],
-        ])
-      )
+      mockAvailability([
+        [0, 1, 2],
+        [3, 4, 5],
+      ])
       const wrapper = await mountPage()
       expect(wrapper.get(`[data-testid="${metric}"]`).text()).toContain('0hrs')
 
@@ -121,9 +122,7 @@ describe('VolunteerCoverage', () => {
   ])(
     'colors cells for less than %j and greater than %j',
     async (less, greater, colors) => {
-      vi.spyOn(UserService, 'getVolunteersAvailability').mockResolvedValue(
-        availability([[0, 1, 2]])
-      )
+      mockAvailability([[0, 1, 2]])
       const wrapper = await mountPage()
       if (less)
         await wrapper.get('[data-testid="less-than-input"]').setValue(less)

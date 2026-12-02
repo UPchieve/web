@@ -30,11 +30,10 @@ function goBack() {
 }
 
 async function loadNotifications() {
-  const {
-    data: { notifications: loaded },
-  } = await NetworkService.adminGetSessionNotifications(
-    String(route.params.sessionId)
-  )
+  const { notifications: loaded } =
+    await NetworkService.adminGetSessionNotifications(
+      String(route.params.sessionId)
+    )
   notifications.value = loaded
 }
 

@@ -123,9 +123,7 @@ beforeEach(() => {
   vi.mocked(NetworkService.getNTHSGroupsForUser).mockImplementation(
     async () =>
       ({
-        data: {
-          groups: [groupFor(structuredClone(serverRenewal), serverRole)],
-        },
+        groups: [groupFor(structuredClone(serverRenewal), serverRole)],
       }) as never
   )
   setDate(9, 16)

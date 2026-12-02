@@ -395,7 +395,6 @@ import {
 } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRoute, useRouter } from 'vue-router'
-import { isAxiosError } from 'axios'
 import { backOff } from 'exponential-backoff'
 import Chart from 'chart.js/auto'
 import 'chartjs-community-adapter-dayjs'
@@ -418,7 +417,7 @@ import Separator from '@/components/Separator.vue'
 import Loader from '@/components/Loader.vue'
 import GradeBars from '@/components/GradeBars.vue'
 import ProgressReportSubjectSidebar from '@/components/ProgressReportSubjectSidebar.vue'
-import NetworkService from '@/services/NetworkService'
+import NetworkService, { isNetworkError } from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
@@ -504,8 +503,8 @@ async function getProgressReportsForSubject(newPage: number) {
     const response = await backOff(() =>
       NetworkService.getProgressReportsForSubject(subject.value, newPage)
     )
-    sessions.value = response.data.sessions
-    isLastPage.value = response.data.isLastPage
+    sessions.value = response.sessions
+    isLastPage.value = response.isLastPage
     page.value = newPage
   } catch (err) {
     handleError(err)
@@ -533,8 +532,10 @@ function filteredConceptsToFocusArea(focusArea: ProgressReportFocusAreas) {
 }
 
 function handleError(err: unknown) {
-  if (!isAxiosError<{ err?: string }>(err) || !err.response) throw err
-  LoggerService.noticeError(err.response.data.err)
+  if (!isNetworkError(err) || err.status === undefined) {
+    throw err
+  }
+  LoggerService.noticeError(err.serverMessage)
   error.value =
     'We were unable to load your analyzed sessions. Please try again later.'
 }
@@ -700,9 +701,8 @@ async function generatePage() {
       NetworkService.getLatestProgressReportOverviewForSubject(subject.value),
       getProgressReportsForSubject(page.value),
     ])
-    summaries.value = responses[0].data
-    latestProgressReport.value =
-      responses[1].data === 'OK' ? null : responses[1].data
+    summaries.value = responses[0]
+    latestProgressReport.value = responses[1] === 'OK' ? null : responses[1]
 
     // We remove the loading page so that the chart can render on the DOM
     // We must wait for the next tick for the chart to successfully render

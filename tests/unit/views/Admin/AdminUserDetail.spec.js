@@ -60,10 +60,8 @@ describe('Admin User Detail', () => {
     [{ isFakeUser: true }, 'fake'],
   ])('show correct label if property is true', async (arg, label) => {
     NetworkService.adminGetUser = vi.fn().mockResolvedValue({
-      data: {
-        ...DEFAULT_USER,
-        ...arg,
-      },
+      ...DEFAULT_USER,
+      ...arg,
     })
 
     const wrapper = await getWrapper()
@@ -87,7 +85,9 @@ describe('Admin User Detail', () => {
     ],
   ])('shows a chip for each of the roles %j', async (roles, expectedChips) => {
     NetworkService.adminGetUser = vi.fn().mockResolvedValue({
-      data: { ...DEFAULT_USER, ...VOLUNTEER_RENDER_FIELDS, roles },
+      ...DEFAULT_USER,
+      ...VOLUNTEER_RENDER_FIELDS,
+      roles,
     })
 
     const wrapper = await getWrapper()
@@ -100,11 +100,9 @@ describe('Admin User Detail', () => {
 
   it('does not describe the volunteer role as experimental', async () => {
     NetworkService.adminGetUser = vi.fn().mockResolvedValue({
-      data: {
-        ...DEFAULT_USER,
-        ...VOLUNTEER_RENDER_FIELDS,
-        roles: ['student', 'volunteer'],
-      },
+      ...DEFAULT_USER,
+      ...VOLUNTEER_RENDER_FIELDS,
+      roles: ['student', 'volunteer'],
     })
 
     const wrapper = await getWrapper()
@@ -124,10 +122,8 @@ describe('Admin User Detail', () => {
     [{ isFakeUser: false }, 'fake'],
   ])('does not show label if property is false', async (arg, label) => {
     NetworkService.adminGetUser = vi.fn().mockResolvedValue({
-      data: {
-        ...DEFAULT_USER,
-        ...arg,
-      },
+      ...DEFAULT_USER,
+      ...arg,
     })
 
     const wrapper = await getWrapper()

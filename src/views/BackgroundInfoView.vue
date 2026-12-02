@@ -255,7 +255,13 @@
             </p>
           </li>
         </ol>
-        <p class="error form-error" v-if="formError">{{ formError }}</p>
+        <p
+          class="error form-error"
+          data-testid="background-info-form-error"
+          v-if="formError"
+        >
+          {{ formError }}
+        </p>
         <button
           class="uc-form-button submit-btn"
           type="submit"
@@ -274,7 +280,7 @@ import { computed, onBeforeMount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/stores/user'
-import NetworkService from '@/services/NetworkService'
+import NetworkService, { isNetworkError } from '@/services/NetworkService'
 import AnalyticsService from '@/services/AnalyticsService'
 import { COUNTRIES, STATES, EVENTS } from '@/consts'
 import LoggerService from '@/services/LoggerService'
@@ -411,7 +417,7 @@ async function getSignupSources() {
     const response = await backOff(() =>
       NetworkService.getStudentSignupSources()
     )
-    let allSources = response.data.signupSources
+    let allSources = response.signupSources
     if (!allSources) throw new TypeError('signupSources missing from response')
 
     // volunteer sources drop School/Teacher and replace Friend/Classmate with Friend
@@ -481,8 +487,15 @@ async function submitForm(event: Event) {
     addToUser(update)
   } catch (error) {
     LoggerService.noticeError(error)
+    // Rebuild axios's status text so PostHog never gets NetworkError's server message (free text can carry PII).
+    let errorText: string | undefined
+    if (isNetworkError(error) && error.status) {
+      errorText = `Request failed with status code ${error.status}`
+    } else if (error instanceof Error) {
+      errorText = error.message
+    }
     AnalyticsService.captureEvent(EVENTS.BACKGROUND_INFORMATION_ERROR, {
-      error: error instanceof Error ? error.message : undefined,
+      error: errorText,
     })
     formError.value = 'Sorry, we had some trouble saving your information.'
     wasSubmitted.value = false

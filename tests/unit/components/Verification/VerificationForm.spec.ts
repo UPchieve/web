@@ -9,7 +9,7 @@ import VerificationForm, {
   RESEND_CODE_COOLDOWN_SECONDS,
 } from '@/components/Verification/VerificationForm.vue'
 import Loader from '@/components/Loader.vue'
-import { axiosResponse } from '../../fixtures/axios-response'
+import { networkErrorFromServer } from '../../helpers/network-error'
 
 const userFields = { userId: 'user-id', firstName: 'Test' }
 const target = {
@@ -24,12 +24,10 @@ const emailTarget = {
 describe('VerificationForm', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
-    vi.spyOn(AuthService, 'initiateVerification').mockResolvedValue(
-      axiosResponse(undefined)
-    )
-    vi.spyOn(AuthService, 'confirmVerification').mockResolvedValue(
-      axiosResponse({ success: true })
-    )
+    vi.spyOn(AuthService, 'initiateVerification').mockResolvedValue(undefined)
+    vi.spyOn(AuthService, 'confirmVerification').mockResolvedValue({
+      success: true,
+    })
     vi.spyOn(AnalyticsService, 'captureEvent').mockResolvedValue(undefined)
     vi.spyOn(LoggerService, 'noticeError').mockImplementation(() => {})
   })
@@ -74,9 +72,9 @@ describe('VerificationForm', () => {
     })
 
     test('should hide the code form and alert parent component when the first code cannot be sent', async () => {
-      vi.mocked(AuthService.initiateVerification).mockRejectedValue({
-        response: { data: { err: 'Invalid number' } },
-      })
+      vi.mocked(AuthService.initiateVerification).mockRejectedValue(
+        networkErrorFromServer(422, { err: 'Invalid number' })
+      )
       const wrapper = getWrapper()
       await flushPromises()
 
@@ -120,9 +118,9 @@ describe('VerificationForm', () => {
       await flushPromises()
       await waitForResendCooldown()
 
-      vi.mocked(AuthService.initiateVerification).mockRejectedValueOnce({
-        response: { data: { err: 'Too many requests' } },
-      })
+      vi.mocked(AuthService.initiateVerification).mockRejectedValueOnce(
+        networkErrorFromServer(422, { err: 'Too many requests' })
+      )
       await wrapper.find('#resend-btn').trigger('click')
       await flushPromises()
 
@@ -148,9 +146,9 @@ describe('VerificationForm', () => {
       await flushPromises()
       await waitForResendCooldown()
 
-      vi.mocked(AuthService.initiateVerification).mockRejectedValueOnce({
-        response: { data: { err: 'Too many requests' } },
-      })
+      vi.mocked(AuthService.initiateVerification).mockRejectedValueOnce(
+        networkErrorFromServer(422, { err: 'Too many requests' })
+      )
       await wrapper.find('#resend-btn').trigger('click')
       await flushPromises()
       await waitForResendCooldown()
@@ -226,9 +224,9 @@ describe('VerificationForm', () => {
     )
 
     test('should let the user retry when the server rejects the code', async () => {
-      vi.mocked(AuthService.confirmVerification).mockResolvedValue(
-        axiosResponse({ success: false })
-      )
+      vi.mocked(AuthService.confirmVerification).mockResolvedValue({
+        success: false,
+      })
       const onVerified = vi.fn()
       const wrapper = getWrapper({ props: { onVerified } })
       await flushPromises()
@@ -305,5 +303,58 @@ describe('VerificationForm', () => {
       expect(AuthService.initiateVerification).toHaveBeenCalledTimes(2)
       expect(wrapper.find('#resend-btn').attributes('disabled')).toBeDefined()
     })
+  })
+
+  describe('request errors', () => {
+    const failures = [
+      {
+        name: 'shows the server err without logging a 422',
+        status: 422,
+        body: { err: 'Code expired' },
+        shown: 'Code expired',
+        logged: [],
+      },
+      {
+        name: 'logs a 500 and shows the fallback',
+        status: 500,
+        body: { message: 'boom' },
+        shown: 'something went wrong',
+        logged: [
+          [expect.objectContaining({ status: 500 }), { message: 'boom' }],
+        ],
+      },
+    ]
+
+    test.each(failures)(
+      'send code $name',
+      async ({ status, body, shown, logged }) => {
+        vi.mocked(AuthService.initiateVerification).mockRejectedValue(
+          networkErrorFromServer(status, body)
+        )
+        const wrapper = getWrapper()
+        await flushPromises()
+
+        expect(wrapper.text().toLowerCase()).toContain(shown.toLowerCase())
+        expect(vi.mocked(LoggerService.noticeError).mock.calls).toEqual(logged)
+      }
+    )
+
+    test.each(failures)(
+      'confirm code $name',
+      async ({ status, body, shown, logged }) => {
+        vi.mocked(AuthService.confirmVerification).mockRejectedValue(
+          networkErrorFromServer(status, body)
+        )
+        const onVerified = vi.fn()
+        const wrapper = getWrapper({ props: { onVerified } })
+        await flushPromises()
+
+        await submitCode(wrapper)
+
+        expect(wrapper.text().toLowerCase()).toContain(shown.toLowerCase())
+        expect(vi.mocked(LoggerService.noticeError).mock.calls).toEqual(logged)
+        expect(onVerified).not.toHaveBeenCalled()
+      }
+    )
   })
 })

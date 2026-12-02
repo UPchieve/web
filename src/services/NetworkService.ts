@@ -1,6 +1,6 @@
 import config from '@/config'
 import axios from 'axios'
-import type { AxiosError, AxiosRequestConfig } from 'axios'
+import type { AxiosRequestConfig } from 'axios'
 import type { ImpactStudyCampaign } from '@/types'
 import type { UserRewardResponse } from '@/contracts/rewards'
 import type {
@@ -341,44 +341,6 @@ async function getAdditionalConfig(action: string) {
   return { headers: { 'g-recaptcha-response': token } }
 }
 
-export async function httpGetDeprecated<T>(path: string, config?: object) {
-  return axiosInstance.get<T>(path, config)
-}
-
-// TODO: Use generics instead of Object.
-// TODO: Move NetworkError conversion into these helpers instead of
-// converting it in each method through `_axiosErrorHandler`
-export async function httpPostDeprecated<T>(
-  path: string,
-  data?: object,
-  config?: AxiosRequestConfig
-) {
-  return axiosInstance.post<T>(path, data, config)
-}
-
-export async function httpPutDeprecated<T>(
-  path: string,
-  data: object,
-  config?: AxiosRequestConfig
-) {
-  return axiosInstance.put<T>(path, data, config)
-}
-
-export async function httpPatchDeprecated<T>(
-  path: string,
-  data: object,
-  config?: AxiosRequestConfig
-) {
-  return axiosInstance.patch<T>(path, data, config)
-}
-
-export async function httpDeleteDeprecated<T>(
-  path: string,
-  config?: AxiosRequestConfig
-) {
-  return axiosInstance.delete<T>(path, config)
-}
-
 export function toNetworkError(err: unknown): NetworkError {
   if (isNetworkError(err)) {
     return err
@@ -463,20 +425,6 @@ export async function httpDelete<T>(path: string, config?: AxiosRequestConfig) {
   } catch (error) {
     throw toNetworkError(error)
   }
-}
-
-// TODO: Update to follow new HTTP pattern
-export async function httpPostDeprecatedKeepAlive<T>(
-  path: string,
-  data: object
-) {
-  return axiosFetchInstance.post<T>(path, data, {
-    headers: axiosInstance.defaults.headers.common,
-    fetchOptions: {
-      credentials: 'include',
-      keepalive: true,
-    },
-  })
 }
 
 /*
@@ -843,28 +791,6 @@ type VerificationMethod =
   (typeof VERIFICATION_METHOD)[keyof typeof VERIFICATION_METHOD]
 
 export default {
-  _axiosErrorHandler(res: AxiosError): never {
-    const data = res.response?.data as
-      | {
-          err?: string
-          clientMessage?: string
-          clientTitle?: string
-          code?: string
-        }
-      | undefined
-    const message =
-      data?.clientMessage ??
-      data?.err ??
-      res.message ??
-      'An unexpected error occurred.'
-    throw new NetworkError(message, {
-      status: res.response?.status,
-      serverMessage: data?.clientMessage ?? data?.err,
-      clientMessage: data?.clientMessage,
-      clientTitle: data?.clientTitle,
-      code: data?.code,
-    })
-  },
   getBootstrappedFeatureFlags,
   authStatus,
   login,
@@ -882,25 +808,23 @@ export default {
   acceptNTHSRenewalPresidency,
   setShareInfoModalDismissed,
   getVolunteerPartner(partnerId: string) {
-    return httpGetDeprecated<VolunteerPartnerOrgResponse>(
+    return httpGet<VolunteerPartnerOrgResponse>(
       `${AUTH_ROOT}/partner/volunteer?partnerId=${encodeURIComponent(
         partnerId
       )}`
     )
   },
   getStudentPartner(partnerKey: string) {
-    return httpGetDeprecated<StudentPartnerOrgResponse>(
+    return httpGet<StudentPartnerOrgResponse>(
       `${AUTH_ROOT}/partner/student?partnerId=${encodeURIComponent(partnerKey)}`
-    ).catch(this._axiosErrorHandler)
+    )
   },
   checkHealth() {
-    return httpGetDeprecated<{ version: string }>(
-      `${VERSION_ROOT}/version.json`
-    )
+    return httpGet<{ version: string }>(`${VERSION_ROOT}/version.json`)
   },
   async registerOpenVolunteer(data: VolunteerRegistrationData) {
     const config = await getAdditionalConfig('registerVolunteer')
-    return httpPostDeprecated<NewVolunteerResponse>(
+    return httpPost<NewVolunteerResponse>(
       `${AUTH_ROOT}/register/volunteer/open`,
       data,
       config
@@ -910,7 +834,7 @@ export default {
     data: VolunteerRegistrationData & { volunteerPartnerOrg: string }
   ) {
     const config = await getAdditionalConfig('registerVolunteer')
-    return httpPostDeprecated<NewVolunteerResponse>(
+    return httpPost<NewVolunteerResponse>(
       `${AUTH_ROOT}/register/volunteer/partner`,
       data,
       config
@@ -918,7 +842,7 @@ export default {
   },
   async registerStudent(data: StudentRegistrationData) {
     const config = await getAdditionalConfig('registerStudent')
-    return httpPostDeprecated<NewUserResponse | ExistingUserResponse>(
+    return httpPost<NewUserResponse | ExistingUserResponse>(
       `${AUTH_ROOT}/register/student`,
       data,
       config
@@ -926,7 +850,7 @@ export default {
   },
   async registerTeacher(data: TeacherAccountFormData) {
     const config = await getAdditionalConfig('registerTeacher')
-    return httpPostDeprecated<NewUserResponse>(
+    return httpPost<NewUserResponse>(
       `${AUTH_ROOT}/register/teacher`,
       data,
       config
@@ -934,7 +858,7 @@ export default {
   },
   async sendReset(data: { email: string }) {
     const config = await getAdditionalConfig('sendReset')
-    return httpPostDeprecated<ResetPasswordResponse>(
+    return httpPost<ResetPasswordResponse>(
       `${AUTH_ROOT}/reset/send`,
       data,
       config
@@ -947,10 +871,10 @@ export default {
     newpassword: string
   }) {
     const config = await getAdditionalConfig('resetPassword')
-    return httpPostDeprecated<void>(`${AUTH_ROOT}/reset/confirm`, data, config)
+    return httpPost<void>(`${AUTH_ROOT}/reset/confirm`, data, config)
   },
   user() {
-    return httpGetDeprecated<LegacyUserResponse>(`${API_ROOT}/user`)
+    return httpGet<LegacyUserResponse>(`${API_ROOT}/user`)
   },
   async sendVerification(data: {
     sendTo: string
@@ -960,7 +884,7 @@ export default {
     firstName?: string
   }) {
     const config = await getAdditionalConfig('sendVerification')
-    return httpPostDeprecated<void>(`${API_ROOT}/verify/v2/send`, data, config)
+    return httpPost<void>(`${API_ROOT}/verify/v2/send`, data, config)
   },
   confirmVerification(data: {
     sendTo: string
@@ -970,7 +894,7 @@ export default {
     forSignup?: boolean
     userId?: Uuid
   }) {
-    return httpPostDeprecated<ConfirmVerificationResponse>(
+    return httpPost<ConfirmVerificationResponse>(
       `${API_ROOT}/verify/confirm`,
       data
     )
@@ -981,36 +905,33 @@ export default {
     message: string
     userId?: Uuid
   }) {
-    return httpPostDeprecated<{ message: string }>(
-      `${CONTACT_API_ROOT}/send`,
-      data
-    )
+    return httpPost<{ message: string }>(`${CONTACT_API_ROOT}/send`, data)
   },
   setProfile(data: ProfileUpdate) {
-    return httpPutDeprecated<void>(`${API_ROOT}/user`, data)
+    return httpPut<void>(`${API_ROOT}/user`, data)
   },
   deletePhone() {
-    return httpDeleteDeprecated<void>(`${API_ROOT}/user/phone`)
+    return httpDelete<void>(`${API_ROOT}/user/phone`)
   },
   deleteAccount() {
-    return httpDeleteDeprecated<void>(`${API_ROOT}/user`)
+    return httpDelete<void>(`${API_ROOT}/user`)
   },
   getVolunteersAvailability(data: string) {
-    return httpGetDeprecated<AggregateAvailabilitiesResponse>(
+    return httpGet<AggregateAvailabilitiesResponse>(
       `${API_ROOT}/volunteers/availability/${data}`
     )
   },
   getVolunteerLastUpdated() {
-    return httpGetDeprecated<LastHoursUpdatedResponse>(
+    return httpGet<LastHoursUpdatedResponse>(
       `${API_ROOT}/volunteers/hours-last-updated`
     )
   },
   getReferredBy(referralCode: string) {
-    return httpGetDeprecated<UserByReferralCodeResponse>(
+    return httpGet<UserByReferralCodeResponse>(
       `${REFERRAL_API_ROOT}/${referralCode}`
     )
   },
-  async newSession(data: {
+  newSession(data: {
     sessionType: string // topic
     sessionSubTopic: string // subject
     docEditorVersion: number
@@ -1018,66 +939,46 @@ export default {
     requestedVolunteerId?: string
     presessionSurvey?: PresessionSurveySubmission
   }) {
-    try {
-      return await httpPostDeprecated<{
-        sessionId: Uuid
-        session: CurrentSessionPublic
-        isZwibserveSession: boolean
-      }>(`${API_ROOT}/session/new`, data)
-    } catch (err) {
-      return this._axiosErrorHandler(err as AxiosError)
-    }
+    return httpPost<{
+      sessionId: Uuid
+      session: CurrentSessionPublic
+      isZwibserveSession: boolean
+    }>(`${API_ROOT}/session/new`, data)
   },
   async openSessionToAll(sessionId: string) {
     return httpPost<{
       session: CurrentSessionPublic
     }>(`${API_ROOT}/session/${sessionId}/open-to-all`, {})
   },
-  async joinSession(data: { sessionId: Uuid; joinedFrom?: string }) {
-    try {
-      return await httpPostDeprecated<{
-        session: CurrentSessionPublic
-        isZwibserveSession: boolean
-      }>(`${API_ROOT}/session/join`, data)
-    } catch (err) {
-      return this._axiosErrorHandler(err as AxiosError)
-    }
+  joinSession(data: { sessionId: Uuid; joinedFrom?: string }) {
+    return httpPost<{
+      session: CurrentSessionPublic
+      isZwibserveSession: boolean
+    }>(`${API_ROOT}/session/join`, data)
   },
-  async endSession(data: { sessionId: Uuid }) {
-    try {
-      return await httpPostDeprecated<{
-        sessionId: Uuid
-        session: CurrentSessionPublic
-      }>(`${API_ROOT}/session/end`, data)
-    } catch (err) {
-      return this._axiosErrorHandler(err as AxiosError)
-    }
+  endSession(data: { sessionId: Uuid }) {
+    return httpPost<{
+      sessionId: Uuid
+      session: CurrentSessionPublic
+    }>(`${API_ROOT}/session/end`, data)
   },
-  async currentSession() {
-    try {
-      return await httpPostDeprecated<{
-        sessionId: Uuid
-        data: CurrentSessionPublic
-      }>(`${API_ROOT}/session/current`, {})
-    } catch (err) {
-      return this._axiosErrorHandler(err as AxiosError)
-    }
+  currentSession() {
+    return httpPost<{
+      sessionId: Uuid
+      data: CurrentSessionPublic
+    }>(`${API_ROOT}/session/current`, {})
   },
   getRecapSessionForDms(data: { sessionId: Uuid }) {
-    return httpPostDeprecated<CurrentSessionLookupResponse>(
+    return httpPost<CurrentSessionLookupResponse>(
       `${API_ROOT}/session/recap-dms`,
       data
     )
   },
   latestSession() {
-    return httpPostDeprecated<LatestSessionLookupResponse>(
-      `${API_ROOT}/session/latest`
-    )
+    return httpPost<LatestSessionLookupResponse>(`${API_ROOT}/session/latest`)
   },
   getSession(sessionId: Uuid) {
-    return httpGetDeprecated<PublicSessionResponse>(
-      `${API_ROOT}/session/${sessionId}`
-    )
+    return httpGet<PublicSessionResponse>(`${API_ROOT}/session/${sessionId}`)
   },
   reportSession({
     sessionId,
@@ -1090,7 +991,7 @@ export default {
     reportMessage: string
     source?: 'session' | 'recap'
   }) {
-    return httpPostDeprecated<ReportMessageResponse>(
+    return httpPost<ReportMessageResponse>(
       `${API_ROOT}/session/${sessionId}/report`,
       {
         reportReason,
@@ -1103,21 +1004,18 @@ export default {
     const formData = new FormData()
     formData.append('image', image)
 
-    return httpPutDeprecated<SessionImageUploadResponse>(
+    return httpPut<SessionImageUploadResponse, FormData>(
       `${API_ROOT}/session/${sessionId}/image`,
       formData
     )
   },
   async getAssignmentDocuments(assignmentId: Uuid) {
-    return httpGetDeprecated<AssignmentDocumentsResponse>(
+    return httpGet<AssignmentDocumentsResponse>(
       `${API_ROOT}/assignment/${assignmentId}/documents`
     )
   },
   timedOutSession(sessionId: Uuid, data: { timeout: number }) {
-    return httpPostDeprecated<void>(
-      `${API_ROOT}/session/${sessionId}/timed-out`,
-      data
-    )
+    return httpPost<void>(`${API_ROOT}/session/${sessionId}/timed-out`, data)
   },
   adminGetSessions({
     page,
@@ -1161,12 +1059,12 @@ export default {
       isReported,
     })
 
-    return httpGetDeprecated<FilteredSessionsResponse>(
+    return httpGet<FilteredSessionsResponse>(
       `${API_ROOT}/sessions?${queryParams}`
     )
   },
   adminGetSession(sessionId: Uuid) {
-    return httpGetDeprecated<AdminSessionViewResponse>(
+    return httpGet<AdminSessionViewResponse>(
       `${API_ROOT}/session/${sessionId}/admin`
     )
   },
@@ -1177,23 +1075,20 @@ export default {
     volunteerId: Uuid
     data: { photoIdStatus: string; volunteerId: Uuid }
   }) {
-    return httpPostDeprecated<void>(
-      `${API_ROOT}/volunteers/review/${volunteerId}`,
-      data
-    )
+    return httpPost<void>(`${API_ROOT}/volunteers/review/${volunteerId}`, data)
   },
   adminGetVolunteersToReview(page: number) {
-    return httpGetDeprecated<VolunteersToReviewResponse>(
+    return httpGet<VolunteersToReviewResponse>(
       `${API_ROOT}/volunteers/review?page=${page}`
     )
   },
   adminGetSessionNotifications(sessionId: Uuid) {
-    return httpGetDeprecated<SessionNotificationsResponse>(
+    return httpGet<SessionNotificationsResponse>(
       `${API_ROOT}/session/${sessionId}/notifications`
     )
   },
   adminGetSessionsToReview(page: number, studentFirstName: string) {
-    return httpGetDeprecated<SessionReviewResponse>(
+    return httpGet<SessionReviewResponse>(
       `${API_ROOT}/session/review?page=${page}&studentFirstName=${studentFirstName}`
     )
   },
@@ -1201,15 +1096,15 @@ export default {
     sessionId: Uuid,
     data: { reviewed: boolean; toReview: boolean }
   ) {
-    return httpPutDeprecated<void>(`${API_ROOT}/session/${sessionId}`, data)
+    return httpPut<void>(`${API_ROOT}/session/${sessionId}`, data)
   },
   adminGetUser(userId: Uuid, page: number) {
-    return httpGetDeprecated<UserForAdminDetailWithRoleContextPublic>(
+    return httpGet<UserForAdminDetailWithRoleContextPublic>(
       `${API_ROOT}/user/${userId}?page=${page}`
     )
   },
   adminUpdateUser(userId: Uuid, data: AdminUserUpdate) {
-    return httpPutDeprecated<void>(`${API_ROOT}/user/${userId}`, data)
+    return httpPut<void>(`${API_ROOT}/user/${userId}`, data)
   },
   adminGetUsers({
     page,
@@ -1238,19 +1133,15 @@ export default {
       school,
     })
 
-    return httpGetDeprecated<UsersForAdminResponse>(
-      `${API_ROOT}/users?${queryParams}`
-    )
+    return httpGet<UsersForAdminResponse>(`${API_ROOT}/users?${queryParams}`)
   },
   adminGetIneligibleStudents(page: number) {
-    return httpGetDeprecated<IneligibleStudentsResponse>(
+    return httpGet<IneligibleStudentsResponse>(
       `${ELIGIBILITY_API_ROOT}/ineligible-students?page=${page}`
     )
   },
   adminGetSchool(schoolId: Uuid) {
-    return httpGetDeprecated<AdminSchoolResponse>(
-      `${ADMIN_ROOT}/school/${schoolId}`
-    )
+    return httpGet<AdminSchoolResponse>(`${ADMIN_ROOT}/school/${schoolId}`)
   },
   adminGetSchools({
     name,
@@ -1275,9 +1166,7 @@ export default {
       isPartner,
       page,
     })
-    return httpGetDeprecated<AdminSchoolsResponse>(
-      `${ADMIN_ROOT}/schools?${queryParams}`
-    )
+    return httpGet<AdminSchoolsResponse>(`${ADMIN_ROOT}/schools?${queryParams}`)
   },
   adminUpdateSchool(
     schoolId: Uuid,
@@ -1289,47 +1178,33 @@ export default {
       isApproved: boolean
     }
   ) {
-    return httpPutDeprecated<void>(
-      `${ELIGIBILITY_API_ROOT}/school/${schoolId}`,
-      data
-    )
+    return httpPut<void>(`${ELIGIBILITY_API_ROOT}/school/${schoolId}`, data)
   },
   adminUpdateSchoolApproval(data: { schoolId: Uuid; isApproved: boolean }) {
-    return httpPostDeprecated<void>(
-      `${ELIGIBILITY_API_ROOT}/school/approval`,
-      data
-    )
+    return httpPost<void>(`${ELIGIBILITY_API_ROOT}/school/approval`, data)
   },
   adminUpdateSchoolPartnerStatus(data: { schoolId: Uuid; isPartner: boolean }) {
-    return httpPostDeprecated<void>(
-      `${ELIGIBILITY_API_ROOT}/school/partner`,
-      data
-    )
+    return httpPost<void>(`${ELIGIBILITY_API_ROOT}/school/partner`, data)
   },
   adminGetPartnerSchools() {
-    return httpGetDeprecated<PartnerSchool[]>(
-      `${ADMIN_ROOT}/schools/partner-schools`
-    )
+    return httpGet<PartnerSchool[]>(`${ADMIN_ROOT}/schools/partner-schools`)
   },
   adminUploadRosterStudents(data: FormData) {
-    return httpPostDeprecated<RosterStudentsResponse>(
+    return httpPost<RosterStudentsResponse>(
       `${ADMIN_ROOT}/roster-students`,
       data
     )
   },
   adminCleverRoster(districtId: string) {
-    return httpPostDeprecated<CleverRosterResponse>(
-      `${ADMIN_ROOT}/clever/roster`,
-      {
-        districtId,
-      }
-    )
+    return httpPost<CleverRosterResponse>(`${ADMIN_ROOT}/clever/roster`, {
+      districtId,
+    })
   },
   adminCleverAddSchoolMapping(
     cleverSchoolId: string,
     upchieveSchoolId: string
   ) {
-    return httpPostDeprecated<void>(`${ADMIN_ROOT}/clever/school`, {
+    return httpPost<void>(`${ADMIN_ROOT}/clever/school`, {
       cleverSchoolId,
       upchieveSchoolId,
     })
@@ -1354,7 +1229,7 @@ export default {
       studentPartnerSite,
       sponsorOrg,
     })
-    return httpGetDeprecated<SessionReportResponse>(
+    return httpGet<SessionReportResponse>(
       `${API_ROOT}/reports/session-report?${queryParams}`,
       {
         timeout: 300000,
@@ -1381,7 +1256,7 @@ export default {
       studentPartnerSite,
       sponsorOrg,
     })
-    return httpGetDeprecated<UsageReportResponse>(
+    return httpGet<UsageReportResponse>(
       `${API_ROOT}/reports/usage-report?${queryParams}`,
       {
         timeout: 300000,
@@ -1398,7 +1273,7 @@ export default {
       endDate,
       partnerOrg,
     })
-    return httpGetDeprecated<TelecomReportResponse>(
+    return httpGet<TelecomReportResponse>(
       `${API_ROOT}/reports/volunteer-telecom-report?${queryParams}`,
       {
         timeout: 300000,
@@ -1415,7 +1290,7 @@ export default {
       endDate,
       partnerOrg,
     })
-    return httpGetDeprecated<ArrayBuffer>(
+    return httpGet<ArrayBuffer>(
       `${API_ROOT}/reports/partner-analytics-report?${queryParams}`,
       {
         timeout: 300000,
@@ -1429,55 +1304,42 @@ export default {
     )
   },
   adminGetStudentPartners() {
-    return httpGetDeprecated<StudentPartnerOrgsResponse>(
+    return httpGet<StudentPartnerOrgsResponse>(
       `${AUTH_ROOT}/partner/student-partners`
     )
   },
   adminGetVolunteerPartners() {
-    return httpGetDeprecated<VolunteerPartnerOrgsResponse>(
+    return httpGet<VolunteerPartnerOrgsResponse>(
       `${AUTH_ROOT}/partner/volunteer-partners`
     )
   },
   adminGetSponsorOrgs() {
-    return httpGetDeprecated<SponsorOrgsResponse>(
-      `${AUTH_ROOT}/partner/sponsor-orgs`
-    )
+    return httpGet<SponsorOrgsResponse>(`${AUTH_ROOT}/partner/sponsor-orgs`)
   },
   adminGetZipCodes(zipCode: string) {
-    return httpGetDeprecated<ZipCodeResponse>(
+    return httpGet<ZipCodeResponse>(
       `${ELIGIBILITY_API_ROOT}/zip-codes/${zipCode}`
     )
   },
   adminGetUserIdFromEmail(email: string) {
-    return httpGetDeprecated<UserIdByEmailResponse>(
-      `${API_ROOT}/user/email/${email}`
-    )
+    return httpGet<UserIdByEmailResponse>(`${API_ROOT}/user/email/${email}`)
   },
   adminNTHSAffiliateWithSchool(data: { chapterIds: string[] }) {
-    return httpPostDeprecated<void>(
-      `${ADMIN_ROOT}/nths/school-affiliation`,
-      data
-    )
+    return httpPost<void>(`${ADMIN_ROOT}/nths/school-affiliation`, data)
   },
   getQuestions(data: { category: string }) {
-    return httpPostDeprecated<QuestionsResponse>(
-      `${API_ROOT}/training/questions`,
-      data
-    )
+    return httpPost<QuestionsResponse>(`${API_ROOT}/training/questions`, data)
   },
   getQuizScore(data: { category: string; idAnswerMap: AnswerMap }) {
-    return httpPostDeprecated<QuizScoreResponse>(
-      `${API_ROOT}/training/score`,
-      data
-    )
+    return httpPost<QuizScoreResponse>(`${API_ROOT}/training/score`, data)
   },
   getReviewMaterials(data: string) {
-    return httpGetDeprecated<ReviewMaterialPublic[]>(
+    return httpGet<ReviewMaterialPublic[]>(
       `${API_ROOT}/training/review/${data}`
     )
   },
   getTrainingCourse(courseKey: UpchieveTrainingCourseKeyEnum) {
-    return httpGetDeprecated<TrainingCourseResponse>(
+    return httpGet<TrainingCourseResponse>(
       `${API_ROOT}/training/course/${courseKey}`
     )
   },
@@ -1485,7 +1347,7 @@ export default {
     courseKey: UpchieveTrainingCourseKeyEnum,
     materialKey: string
   ) {
-    return httpPostDeprecated<UserTrainingCourseProgressUpdatePublic>(
+    return httpPost<UserTrainingCourseProgressUpdatePublic>(
       `${API_ROOT}/training/course/${courseKey}/progress`,
       {
         materialKey,
@@ -1493,13 +1355,10 @@ export default {
     )
   },
   updateSchedule(data: { availability: Availability; tz: string }) {
-    return httpPostDeprecated<SaveCalendarResponse>(
-      `${API_ROOT}/calendar/save`,
-      data
-    )
+    return httpPost<SaveCalendarResponse>(`${API_ROOT}/calendar/save`, data)
   },
   getWaitTimes() {
-    return httpGetDeprecated<WaitTimeHeatMapResponse>(
+    return httpGet<WaitTimeHeatMapResponse>(
       `${API_ROOT}/stats/volunteer/heatmap`
     )
   },
@@ -1524,7 +1383,7 @@ export default {
     }>(`${API_ROOT}/volunteers/queue`)
   },
   searchSchool({ query }: { query: string }) {
-    return httpGetDeprecated<SchoolSearchResponse>(
+    return httpGet<SchoolSearchResponse>(
       `${ELIGIBILITY_API_ROOT}/school/search?q=${encodeURIComponent(query)}`
     )
   },
@@ -1541,73 +1400,65 @@ export default {
     schoolId?: string
     zipCode: string
   }) {
-    return httpPostDeprecated<CheckEligibilityPublic>(
-      `${ELIGIBILITY_API_ROOT}/check`,
-      {
-        email,
-        gradeLevel,
-        referredByCode,
-        schoolId,
-        zipCode,
-      }
-    ).catch(this._axiosErrorHandler)
+    return httpPost<CheckEligibilityPublic>(`${ELIGIBILITY_API_ROOT}/check`, {
+      email,
+      gradeLevel,
+      referredByCode,
+      schoolId,
+      zipCode,
+    })
   },
   checkTeacherEligibility({ schoolId }: { schoolId: string }) {
     const queryParams = toQueryString({ schoolId })
-    return httpGetDeprecated<IsEligibleResponse>(
+    return httpGet<IsEligibleResponse>(
       `${ELIGIBILITY_API_ROOT}/check/teacher?${queryParams}`
     )
   },
   checkIpAddress() {
-    return httpGetDeprecated<void>(`${ELIGIBILITY_API_ROOT}/ip-check`)
+    return httpGet<void>(`${ELIGIBILITY_API_ROOT}/ip-check`)
   },
   checkIfMessageIsClean(data: CheckMessageRequest) {
-    return httpPostDeprecated<ModerateMessageResponse>(
+    return httpPost<ModerateMessageResponse>(
       `${API_ROOT}/moderate/message`,
       data
     )
   },
   checkIfVideoFrameIsClean(data: FormData) {
-    return httpPostDeprecated<void>(`${API_ROOT}/moderate/video-frame`, data)
+    return httpPost<void, FormData>(`${API_ROOT}/moderate/video-frame`, data)
   },
   checkReference(referenceId: Uuid) {
-    return httpGetDeprecated<void>(`${REFERENCE_API_ROOT}/${referenceId}`)
+    return httpGet<void>(`${REFERENCE_API_ROOT}/${referenceId}`)
   },
   saveReferenceForm(referenceId: Uuid, data: ReferenceFormData) {
-    return httpPostDeprecated<void>(
-      `${REFERENCE_API_ROOT}/${referenceId}/submit`,
-      data
-    )
+    return httpPost<void>(`${REFERENCE_API_ROOT}/${referenceId}/submit`, data)
   },
   uploadVolunteerPhoto(file: File | Blob) {
     const formData = new FormData()
     formData.append('file', file)
-    return httpPutDeprecated<VolunteerPhotoUploadResponse>(
+    return httpPut<VolunteerPhotoUploadResponse, FormData>(
       `${API_ROOT}/user/volunteer-approval/photo`,
       formData
     )
   },
   addBackgroundInfo(data: BackgroundInfoData) {
-    return httpPostDeprecated<void>(
+    return httpPost<void>(
       `${API_ROOT}/user/volunteer-approval/background-information`,
       data
     )
   },
   submitSurvey(survey: SurveySubmissionPayload) {
-    return httpPostDeprecated<void>(`${API_ROOT}/survey/save`, survey)
+    return httpPost<void>(`${API_ROOT}/survey/save`, survey)
   },
   getSurveyById(surveyId: number) {
-    return httpGetDeprecated<SurveyDefinitionResponse>(
-      `${API_ROOT}/surveys/${surveyId}`
-    )
+    return httpGet<SurveyDefinitionResponse>(`${API_ROOT}/surveys/${surveyId}`)
   },
   getPresessionSurvey(subjectName: string) {
-    return httpGetDeprecated<SurveyQueryResponsePublic>(
+    return httpGet<SurveyQueryResponsePublic>(
       `${API_ROOT}/survey/presession?subject=${subjectName}`
     )
   },
   getPresessionSurveyResponse(sessionId: Uuid) {
-    return httpGetDeprecated<VolunteerContextResponsePublic>(
+    return httpGet<VolunteerContextResponsePublic>(
       `${API_ROOT}/survey/presession/response/${sessionId}`
     )
   },
@@ -1616,41 +1467,37 @@ export default {
     sessionId: Uuid,
     role: SessionUserRole
   ) {
-    return httpGetDeprecated<SurveyDefinitionResponse>(
+    return httpGet<SurveyDefinitionResponse>(
       `${API_ROOT}/survey/postsession?subject=${subjectName}&sessionId=${sessionId}&role=${role}`
     )
   },
   getPostsessionSurveyResponse(sessionId: Uuid, role: SessionUserRole) {
-    return httpGetDeprecated<PostsessionSurveyResponsePublic[]>(
+    return httpGet<PostsessionSurveyResponsePublic[]>(
       `${API_ROOT}/survey/postsession/response?sessionId=${sessionId}&role=${role}`
     )
   },
   getImpactStudySurvey() {
-    return httpGetDeprecated<SurveyQueryResponsePublic>(
-      `${API_ROOT}/survey/impact-study`
-    )
+    return httpGet<SurveyQueryResponsePublic>(`${API_ROOT}/survey/impact-study`)
   },
   getUserProductFlags() {
-    return httpGetDeprecated<UserProductFlagsResponse>(
-      `${API_ROOT}/product-flags`
-    )
+    return httpGet<UserProductFlagsResponse>(`${API_ROOT}/product-flags`)
   },
   updateFavoriteVolunteerStatus(
     volunteerId: Uuid,
     data: { isFavorite: boolean; sessionId?: Uuid }
   ) {
-    return httpPostDeprecated<IsFavoriteVolunteerResponse>(
+    return httpPost<IsFavoriteVolunteerResponse>(
       `${API_ROOT}/students/favorite-volunteers/${volunteerId}`,
       data
     )
   },
   getRemainingFavoriteVolunteers() {
-    return httpGetDeprecated<RemainingFavoriteAmountResponse>(
+    return httpGet<RemainingFavoriteAmountResponse>(
       `${API_ROOT}/students/remaining-favorite-volunteers`
     )
   },
   checkIsFavoriteVolunteer(volunteerId: Uuid) {
-    return httpGetDeprecated<IsFavoriteVolunteerResponse>(
+    return httpGet<IsFavoriteVolunteerResponse>(
       `${API_ROOT}/students/favorite-volunteers/${volunteerId}`
     )
   },
@@ -1662,137 +1509,134 @@ export default {
     volunteerId?: Uuid
   }) {
     const queryParams = toQueryString(filter)
-    return httpGetDeprecated<SessionHistoryResponse>(
+    return httpGet<SessionHistoryResponse>(
       `${API_ROOT}/sessions/history${queryParams.length ? `?${queryParams}` : ''}`
     )
   },
   getTotalSessionHistory(filter: { studentId?: Uuid; volunteerId?: Uuid }) {
     const queryParams = toQueryString(filter)
-    return httpGetDeprecated<SessionHistoryTotalResponse>(
+    return httpGet<SessionHistoryTotalResponse>(
       `${API_ROOT}/sessions/history/total${queryParams.length ? `?${queryParams}` : ''}`
     )
   },
   getVolunteerFirstSessionDate() {
-    return httpGetDeprecated<FirstSessionDateResponse>(
+    return httpGet<FirstSessionDateResponse>(
       `${API_ROOT}/sessions/first-session-date`
     )
   },
   getSessionRecap(sessionId: Uuid) {
-    return httpGetDeprecated<SessionRecapResponse>(
+    return httpGet<SessionRecapResponse>(
       `${API_ROOT}/sessions/${sessionId}/recap`
     )
   },
   getStudentSignupSources() {
-    return httpGetDeprecated<StudentSignupSourceResponse>(
+    return httpGet<StudentSignupSourceResponse>(
       `${ELIGIBILITY_API_ROOT}/signup-sources/students`
     )
   },
   adminGetActivePartnersForStudent(studentId: Uuid) {
-    return httpGetDeprecated<ActivePartnerOrgsResponse>(
+    return httpGet<ActivePartnerOrgsResponse>(
       `${API_ROOT}/students/partners/active?student=${studentId}`
     )
   },
   getSubjects() {
-    return httpGetDeprecated<SubjectsResponse>(`${API_ROOT}/subjects`)
+    return httpGet<SubjectsResponse>(`${API_ROOT}/subjects`)
   },
   getIsSubjectValid(subject: string, topic: string) {
-    return httpGetDeprecated<{ isValid: boolean }>(
+    return httpGet<{ isValid: boolean }>(
       `${API_ROOT}/subjects/is-valid?subject=${subject}&topic=${topic}`
     )
   },
   getTrainingSubjects() {
-    return httpGetDeprecated<TrainingResponse>(`${API_ROOT}/subjects/training`)
+    return httpGet<TrainingResponse>(`${API_ROOT}/subjects/training`)
   },
   isSessionRecapEligible(
     sessionId: Uuid,
     data: { studentId: Uuid; volunteerId: Uuid }
   ) {
-    return httpPostDeprecated<SessionRecapEligibilityResponse>(
+    return httpPost<SessionRecapEligibilityResponse>(
       `${API_ROOT}/sessions/history/${sessionId}/eligible`,
       data
     )
   },
   getProgressReportForSession(sessionId: Uuid) {
-    return httpGetDeprecated<ProgressReportPublic | 'OK'>(
+    return httpGet<ProgressReportPublic | 'OK'>(
       `${API_ROOT}/progress-reports/sessions/${sessionId}`
     )
   },
   getProgressReportsForSubject(subject: string, page: number) {
-    return httpGetDeprecated<ProgressReportSessionPaginateResponse>(
+    return httpGet<ProgressReportSessionPaginateResponse>(
       `${API_ROOT}/progress-reports/subjects/${subject}?page=${page}`
     )
   },
   getProgressReportSummariesForSubject(subject: string) {
-    return httpGetDeprecated<ProgressReportSummaryPublic[]>(
+    return httpGet<ProgressReportSummaryPublic[]>(
       `${API_ROOT}/progress-reports/summaries/${subject}`
     )
   },
   getLatestProgressReportOverviewForSubject(subject: string) {
-    return httpGetDeprecated<ProgressReportPublic | 'OK'>(
+    return httpGet<ProgressReportPublic | 'OK'>(
       `${API_ROOT}/progress-reports/summaries/${subject}/latest`
     )
   },
   updateProgressReportsReadStatus(reportIds: string[]) {
-    return httpPostDeprecated<void>(`${API_ROOT}/progress-reports/read`, {
+    return httpPost<void>(`${API_ROOT}/progress-reports/read`, {
       reportIds,
     })
   },
   getUnreadProgressReports() {
-    return httpGetDeprecated<ProgressReportOverviewSubjectStatPublic[]>(
+    return httpGet<ProgressReportOverviewSubjectStatPublic[]>(
       `${API_ROOT}/progress-reports/overview/stats`
     )
   },
   getLatestProgressReportOverviewSubject() {
-    return httpGetDeprecated<string>(
+    return httpGet<string>(
       `${API_ROOT}/progress-reports/overview/latest/subject`
     )
   },
   getProgressReportSurvey() {
-    return httpGetDeprecated<SurveyDefinitionResponse>(
+    return httpGet<SurveyDefinitionResponse>(
       `${API_ROOT}/survey/progress-report`
     )
   },
   getProgressReportSurveyResponses(progressReportId: string) {
-    return httpGetDeprecated<GetSimpleSurveyResponse>(
+    return httpGet<GetSimpleSurveyResponse>(
       `${API_ROOT}/survey/progress-report/${progressReportId}/response`
     )
   },
   getTeacherClasses() {
-    return httpGetDeprecated<TeacherClassWithStudentsResponse>(
+    return httpGet<TeacherClassWithStudentsResponse>(
       `${API_ROOT}/teachers/classes`
     )
   },
   createTeacherClass(className: string, topicId: number | null) {
-    return httpPostDeprecated<TeacherClassResponse>(
-      `${API_ROOT}/teachers/class`,
-      { className, topicId }
-    )
+    return httpPost<TeacherClassResponse>(`${API_ROOT}/teachers/class`, {
+      className,
+      topicId,
+    })
   },
   getStudentsInTeacherClass(classId: Uuid) {
-    return httpGetDeprecated<StudentsInTeacherClassResponse>(
+    return httpGet<StudentsInTeacherClassResponse>(
       `${API_ROOT}/teachers/class/${classId}/students`
     )
   },
   getTeacherClassById(classId: Uuid) {
-    return httpGetDeprecated<TeacherClassResponse>(
+    return httpGet<TeacherClassResponse>(
       `${API_ROOT}/teachers/class/${classId}`
     )
   },
   getStudentSessionDetails(studentId: Uuid) {
-    return httpGetDeprecated<SessionDetailResponse>(
+    return httpGet<SessionDetailResponse>(
       `${API_ROOT}/sessions/student/${studentId}`
     )
   },
   getTopics() {
-    return httpGetDeprecated<TopicsResponse>(`${API_ROOT}/topics`)
+    return httpGet<TopicsResponse>(`${API_ROOT}/topics`)
   },
   saveBigFutureEmailForStudy(email: string) {
-    return httpPostDeprecated<void>(
-      `${ELIGIBILITY_API_ROOT}/big-future/email`,
-      {
-        email,
-      }
-    )
+    return httpPost<void>(`${ELIGIBILITY_API_ROOT}/big-future/email`, {
+      email,
+    })
   },
   addStudentToClass({
     email,
@@ -1803,27 +1647,24 @@ export default {
     classCode: string
     gradeLevel: string
   }) {
-    return httpPostDeprecated<StudentClassResponse>(
-      `${API_PUBLIC_ROOT}/students/class`,
-      { email, classCode, gradeLevel }
+    return httpPost<StudentClassResponse>(`${API_PUBLIC_ROOT}/students/class`, {
+      email,
+      classCode,
+      gradeLevel,
+    })
+  },
+  getAllMessagesForBotConversation(conversationId: Uuid) {
+    return httpGet<TutorBotTranscriptPublic>(
+      `${API_ROOT}/tutor-bot/conversations/${conversationId}`
     )
   },
-  async getAllMessagesForBotConversation(conversationId: Uuid) {
-    try {
-      return await httpGetDeprecated<TutorBotTranscriptPublic>(
-        `${API_ROOT}/tutor-bot/conversations/${conversationId}`
-      )
-    } catch (err) {
-      return this._axiosErrorHandler(err as AxiosError)
-    }
-  },
   getOrCreateTutorBotConversationWithMessagesBySessionId(sessionId: Uuid) {
-    return httpPutDeprecated<TutorBotTranscriptPublic>(
+    return httpPut<TutorBotTranscriptPublic>(
       `${API_ROOT}/session/${sessionId}/tutor-bot-conversation`,
       {}
     )
   },
-  async sendTutorBotMessage({
+  sendTutorBotMessage({
     userId,
     conversationId,
     message,
@@ -1832,84 +1673,76 @@ export default {
     subjectName,
     snapshotBlob,
   }: TutorBotAddMessagePayload) {
-    try {
-      const form = new FormData()
-      form.append('userId', userId)
-      form.append('message', message)
-      form.append('senderUserType', senderUserType)
-      form.append('subjectName', subjectName)
-      if (sessionId) {
-        form.append('sessionId', sessionId)
-      }
-      if (snapshotBlob) {
-        form.append('snapshot', snapshotBlob, 'whiteboard.jpg')
-      }
-
-      return await httpPostDeprecated<TutorBotAddMessageResponsePublic>(
-        `${API_ROOT}/tutor-bot/conversations/${conversationId}/message`,
-        form
-      )
-    } catch (err) {
-      return this._axiosErrorHandler(err as AxiosError)
+    const form = new FormData()
+    form.append('userId', userId)
+    form.append('message', message)
+    form.append('senderUserType', senderUserType)
+    form.append('subjectName', subjectName)
+    if (sessionId) {
+      form.append('sessionId', sessionId)
     }
-  },
-  getStudentClasses() {
-    return httpGetDeprecated<ActiveStudentClassesResponse>(
-      `${API_ROOT}/students/classes`
+    if (snapshotBlob) {
+      form.append('snapshot', snapshotBlob, 'whiteboard.jpg')
+    }
+
+    return httpPost<TutorBotAddMessageResponsePublic, FormData>(
+      `${API_ROOT}/tutor-bot/conversations/${conversationId}/message`,
+      form
     )
   },
+  getStudentClasses() {
+    return httpGet<ActiveStudentClassesResponse>(`${API_ROOT}/students/classes`)
+  },
   getStudentAssignments() {
-    return httpGetDeprecated<StudentAssignmentsResponse>(
+    return httpGet<StudentAssignmentsResponse>(
       `${API_ROOT}/students/assignments`
     )
   },
   getAssignmentById(assignmentId: string) {
-    return httpGetDeprecated<AssignmentResponse>(
-      `${API_ROOT}/assignment/${assignmentId}`
-    )
+    return httpGet<AssignmentResponse>(`${API_ROOT}/assignment/${assignmentId}`)
   },
   upsertAssignment(formData: FormData) {
-    return httpPutDeprecated<TeacherUpsertAssignmentResponse>(
+    return httpPut<TeacherUpsertAssignmentResponse, FormData>(
       `${API_ROOT}/teachers/assignment`,
       formData
     )
   },
   createAssignments(formData: FormData) {
-    return httpPostDeprecated<TeacherCreateAssignmentsResponse>(
+    return httpPost<TeacherCreateAssignmentsResponse, FormData>(
       `${API_ROOT}/teachers/assignments`,
       formData
     )
   },
   getAssignmentsByClassId(classId: string) {
-    return httpGetDeprecated<TeacherAssignmentsResponse>(
+    return httpGet<TeacherAssignmentsResponse>(
       `${API_ROOT}/teachers/class/${classId}/assignments`
     )
   },
   getStudentAssignmentCompletion(assignmentId: Uuid) {
-    return httpGetDeprecated<StudentAssignmentCompletionResponse>(
+    return httpGet<StudentAssignmentCompletionResponse>(
       `${API_ROOT}/assignment/${assignmentId}/students`
     )
   },
   getAssignmentForSession(sessionId: Uuid) {
-    return httpGetDeprecated<StudentAssignmentResponse>(
+    return httpGet<StudentAssignmentResponse>(
       `${API_ROOT}/session/${sessionId}/assignment`
     )
   },
   deleteAssignment(assignmentId: Uuid) {
-    return httpDeleteDeprecated<void>(`${API_ROOT}/assignment/${assignmentId}`)
+    return httpDelete<void>(`${API_ROOT}/assignment/${assignmentId}`)
   },
   updateTeacherClass({
     classData,
   }: {
     classData: { id: Uuid; className: string; topicId: number }
   }) {
-    return httpPostDeprecated<UpdateTeacherClassResponse>(
+    return httpPost<UpdateTeacherClassResponse>(
       `${API_ROOT}/teachers/class/update`,
       classData
     )
   },
   deactivateTeacherClass(data: { id: Uuid }) {
-    return httpPostDeprecated<UpdateTeacherClassResponse>(
+    return httpPost<UpdateTeacherClassResponse>(
       `${API_ROOT}/teachers/class/deactivate`,
       data
     )
@@ -1921,63 +1754,50 @@ export default {
     studentId: Uuid
     classId: Uuid
   }) {
-    return httpDeleteDeprecated<RemovedStudentFromClassResponse>(
+    return httpDelete<RemovedStudentFromClassResponse>(
       `${API_ROOT}/teachers/class/${classId}/student/${studentId}/remove`
     )
   },
   getUserRewards(offset: number) {
-    return httpGetDeprecated<UserRewardResponse>(
-      `${API_ROOT}/rewards?offset=${offset}`
-    )
+    return httpGet<UserRewardResponse>(`${API_ROOT}/rewards?offset=${offset}`)
   },
   getOrCreateSessionMeeting(sessionId: Uuid) {
-    return httpPostDeprecated<SessionMeetingResponse>(
+    return httpPost<SessionMeetingResponse>(
       `${API_ROOT}/sessions/${sessionId}/meeting`
     )
   },
   startSessionMeetingTranscription(sessionId: Uuid) {
-    return httpPostDeprecated<StartTranscriptionResponse>(
+    return httpPost<StartTranscriptionResponse>(
       `${API_ROOT}/sessions/${sessionId}/meeting/start-transcription`
     )
   },
   startSessionRecording(sessionId: string) {
-    return httpPostDeprecated<StartRecordingResponse>(
+    return httpPost<StartRecordingResponse>(
       `${API_ROOT}/sessions/${sessionId}/meeting/start-recording`
     )
   },
   addVolunteerRoleForStudent() {
-    return httpPostDeprecated<void>(`${API_ROOT}/user/roles/volunteer`)
+    return httpPost<void>(`${API_ROOT}/user/roles/volunteer`)
   },
   joinNThs() {
     return httpPost<void>(`${API_ROOT}/nths-groups/at-large/member`, {})
   },
   switchActiveRole(activeRole: 'student' | 'volunteer') {
-    return httpPutDeprecated<SwitchActiveRoleResponse>(
-      `${API_ROOT}/user/roles/active`,
-      {
-        activeRole,
-      }
-    )
+    return httpPut<SwitchActiveRoleResponse>(`${API_ROOT}/user/roles/active`, {
+      activeRole,
+    })
   },
   getVolunteerPresence() {
-    return httpGetDeprecated<VolunteerPresenceResponse>(
-      `${API_ROOT}/volunteers/presence`,
-      {}
-    ).catch(this._axiosErrorHandler)
+    return httpGet<VolunteerPresenceResponse>(`${API_ROOT}/volunteers/presence`)
   },
-  async upsertImpactStudyCampaign(campaign: ImpactStudyCampaign) {
-    try {
-      return await httpPostDeprecated<ImpactStudyEnrollmentResponse>(
-        `${API_ROOT}/product-flags/impact-study-campaigns`,
-        { campaign }
-      )
-    } catch (err) {
-      //  TODO: Error handling and throwing will probably need to be centralized in the `http*` methods (httpGetDeprecated, httpPostDeprecated, etc.)
-      return this._axiosErrorHandler(err as AxiosError)
-    }
+  upsertImpactStudyCampaign(campaign: ImpactStudyCampaign) {
+    return httpPost<ImpactStudyEnrollmentResponse>(
+      `${API_ROOT}/product-flags/impact-study-campaigns`,
+      { campaign }
+    )
   },
   sendReferralText(phoneNumber: string) {
-    return httpPostDeprecated<SendReferralLinkResponse>(
+    return httpPost<SendReferralLinkResponse>(
       `${API_ROOT}/send-referral-text`,
       {
         phoneNumber,
@@ -1985,17 +1805,14 @@ export default {
     )
   },
   trackPresenceActive(clientUUID: string) {
-    return httpPostDeprecated<void>(`${API_ROOT}/user/track-presence/active`, {
+    return httpPost<void>(`${API_ROOT}/user/track-presence/active`, {
       clientUUID,
     })
   },
   trackPresencePassive(clientUUID: string) {
-    return httpPostDeprecatedKeepAlive<void>(
-      `${API_ROOT}/user/track-presence/passive`,
-      {
-        clientUUID,
-      }
-    )
+    return httpPostKeepAlive<void>(`${API_ROOT}/user/track-presence/passive`, {
+      clientUUID,
+    })
   },
   completeGoogleSsoVolunteerSignup(data: {
     terms: boolean
@@ -2005,38 +1822,28 @@ export default {
     signupSourceId: number
     otherSignupSource?: string
   }) {
-    return httpPutDeprecated<void>(
-      `${API_ROOT}/user/volunteer/complete-sso-signup`,
-      data
-    )
+    return httpPut<void>(`${API_ROOT}/user/volunteer/complete-sso-signup`, data)
   },
   getNTHSGroupsForUser() {
-    return httpGetDeprecated<NTHSGroupsResponse>(
-      `${API_ROOT}/nths-groups`,
-      {}
-    ).catch(this._axiosErrorHandler)
+    return httpGet<NTHSGroupsResponse>(`${API_ROOT}/nths-groups`)
   },
   getNTHSGroupByCode(code: string) {
-    return httpGetDeprecated<NTHSInviteCodeResponse>(
-      `${API_PUBLIC_ROOT}/nths-groups/${code}`,
-      {}
-    ).catch(this._axiosErrorHandler)
+    return httpGet<NTHSInviteCodeResponse>(
+      `${API_PUBLIC_ROOT}/nths-groups/${code}`
+    )
   },
   updateNTHSGroupMember(
     groupId: string,
     userId: string,
     data: NTHSMemberUpdate
   ) {
-    return httpPutDeprecated<void>(
+    return httpPut<void, NTHSMemberUpdate>(
       `${API_ROOT}/nths-groups/${groupId}/members/${userId}`,
       data
-    ).catch(this._axiosErrorHandler)
+    )
   },
   leaveNthsChapter(groupId: string) {
-    return httpDeleteDeprecated<void>(
-      `${API_ROOT}/nths-groups/${groupId}/leave`,
-      {}
-    ).catch(this._axiosErrorHandler)
+    return httpDelete<void>(`${API_ROOT}/nths-groups/${groupId}/leave`)
   },
   joinVolunteerToNTHSGroup({
     email,
@@ -2045,37 +1852,37 @@ export default {
     email: string
     inviteCode: string
   }) {
-    return httpPostDeprecated<NTHSJoinGroupResponse>(
-      `${API_PUBLIC_ROOT}/nths-groups/join`,
-      { email, inviteCode }
-    )
+    return httpPost<
+      NTHSJoinGroupResponse,
+      { email: string; inviteCode: string }
+    >(`${API_PUBLIC_ROOT}/nths-groups/join`, { email, inviteCode })
   },
   createNTHSGroup(name: string) {
-    return httpPostDeprecated<NTHSNewGroupResponse>(
+    return httpPost<NTHSNewGroupResponse, { name: string }>(
       `${API_ROOT}/nths-groups/new`,
       { name }
     )
   },
   editNTHSGroup({ groupId, name }: { groupId: string; name: string }) {
-    return httpPutDeprecated<NTHSGroupPublicResponse>(
+    return httpPut<NTHSGroupPublicResponse, { name: string }>(
       `${API_ROOT}/nths-groups/${groupId}`,
       { name }
     )
   },
   createActionForNTHSGroup(groupId: string, action: NTHSActionName) {
-    return httpPostDeprecated<NTHSCreateActionResponse>(
+    return httpPost<NTHSCreateActionResponse, { action: NTHSActionName }>(
       `${API_ROOT}/nths-groups/${groupId}/actions`,
       { action }
     )
   },
   submitSchoolAffiliation(groupId: string, advisorInfo: AdvisorInfo) {
-    return httpPostDeprecated<NTHSSchoolAffiliationResponse>(
+    return httpPost<NTHSSchoolAffiliationResponse, AdvisorInfo>(
       `${API_ROOT}/nths-groups/${groupId}/submit-school-affiliation`,
       advisorInfo
     )
   },
   getNTHSApplicationEligibility() {
-    return httpGetDeprecated<{
+    return httpGet<{
       eligible: boolean
       reasons?: string[]
       currentGradeName?: string
@@ -2087,62 +1894,46 @@ export default {
     gradeLevel: string
     responses: Record<string, string | boolean>
   }) {
-    return httpPostDeprecated<NTHSCandidateApplicationResponse>(
+    return httpPost<NTHSCandidateApplicationResponse, typeof data>(
       `${API_ROOT}/nths-application`,
       data
     )
   },
-  async createTutorBotSession(data: TutorBotCreateConvoPayload) {
-    try {
-      return await httpPostDeprecated<TutorBotNewConversationPublic>(
-        `${API_ROOT}/tutor-bot/conversations`,
-        data
-      )
-    } catch (err) {
-      return this._axiosErrorHandler(err as AxiosError)
-    }
+  createTutorBotSession(data: TutorBotCreateConvoPayload) {
+    return httpPost<TutorBotNewConversationPublic, TutorBotCreateConvoPayload>(
+      `${API_ROOT}/tutor-bot/conversations`,
+      data
+    )
   },
-  async updateTutorBotConversationWithSessionId(
+  updateTutorBotConversationWithSessionId(
     conversationId: Uuid,
     sessionId: Uuid
   ) {
-    try {
-      await httpPatchDeprecated<void>(
-        `${API_ROOT}/tutor-bot/conversations/${conversationId}`,
-        {
-          sessionId,
-        }
-      )
-    } catch (err) {
-      return this._axiosErrorHandler(err as AxiosError)
-    }
+    return httpPatch<void>(
+      `${API_ROOT}/tutor-bot/conversations/${conversationId}`,
+      {
+        sessionId,
+      }
+    )
   },
   totpEnroll() {
-    return httpPostDeprecated<{ qrUrl: string }>(
-      `${API_ROOT}/totp/enroll`,
-      {}
-    ).catch(this._axiosErrorHandler)
+    return httpPost<{ qrUrl: string }>(`${API_ROOT}/totp/enroll`, {})
   },
   totpVerify(token: string) {
-    return httpPostDeprecated<{ verified: boolean }>(
-      `${API_ROOT}/totp/verify`,
-      {
-        token,
-      }
-    ).catch(this._axiosErrorHandler)
+    return httpPost<{ verified: boolean }>(`${API_ROOT}/totp/verify`, {
+      token,
+    })
   },
   updateSessionLastSeen(sessionId: Uuid, userId: Uuid) {
-    return httpPostDeprecated<void>(
+    return httpPost<void>(
       `${API_ROOT}/session/${sessionId}/recap/${userId}/update-last-seen`,
       {}
     )
   },
   checkForUnreadDMs() {
-    return httpGetDeprecated<UnreadDmsResponse>(
-      `${API_ROOT}/sessions/unread-dms`
-    )
+    return httpGet<UnreadDmsResponse>(`${API_ROOT}/sessions/unread-dms`)
   },
-  async submitEssayReview(data: {
+  submitEssayReview(data: {
     subject: AsyncReviewSubject
     essay: string
     essayPurpose?: string
@@ -2151,104 +1942,59 @@ export default {
     reviewReasons: string[]
     reviewEmail: string
   }) {
-    try {
-      return await httpPostDeprecated<{
-        essayReview: {
-          id: Uuid
-          status: EssayReviewStatus
-          submittedAt: DateString
-        }
-      }>(`${API_ROOT}/essay-reviews`, data)
-    } catch (err) {
-      return this._axiosErrorHandler(err as AxiosError)
-    }
+    return httpPost<{
+      essayReview: {
+        id: Uuid
+        status: EssayReviewStatus
+        submittedAt: DateString
+      }
+    }>(`${API_ROOT}/essay-reviews`, data)
   },
-  async adminGetEssayReviews() {
-    try {
-      return await httpGetDeprecated<{ essayReviews: EssayReviewSubmission[] }>(
-        `${ADMIN_ROOT}/essay-reviews`
-      )
-    } catch (err) {
-      return this._axiosErrorHandler(err as AxiosError)
-    }
+  adminGetEssayReviews() {
+    return httpGet<{ essayReviews: EssayReviewSubmission[] }>(
+      `${ADMIN_ROOT}/essay-reviews`
+    )
   },
-  async getEssayReviewsForVolunteer() {
-    try {
-      return await httpGetDeprecated<{
-        essayReviews: EssayReviewSubmissionForVolunteer[]
-      }>(`${API_ROOT}/essay-reviews/list`)
-    } catch (err) {
-      return this._axiosErrorHandler(err as AxiosError)
-    }
+  getEssayReviewsForVolunteer() {
+    return httpGet<{
+      essayReviews: EssayReviewSubmissionForVolunteer[]
+    }>(`${API_ROOT}/essay-reviews/list`)
   },
-  async getPendingAsyncReviewCount() {
-    try {
-      return await httpGetDeprecated<{ count: number }>(
-        `${API_ROOT}/essay-reviews/count`
-      )
-    } catch (err) {
-      return this._axiosErrorHandler(err as AxiosError)
-    }
+  getPendingAsyncReviewCount() {
+    return httpGet<{ count: number }>(`${API_ROOT}/essay-reviews/count`)
   },
-  async submitVolunteerEssayReview(submissionId: string, review: string) {
-    try {
-      return await httpPostDeprecated<void>(
-        `${API_ROOT}/essay-reviews/volunteer/${submissionId}/reviews`,
-        { review }
-      )
-    } catch (err) {
-      return this._axiosErrorHandler(err as AxiosError)
-    }
+  submitVolunteerEssayReview(submissionId: string, review: string) {
+    return httpPost<void>(
+      `${API_ROOT}/essay-reviews/volunteer/${submissionId}/reviews`,
+      { review }
+    )
   },
-  async getEssayReviewEmailPreference() {
-    try {
-      return await httpGetDeprecated<{ optedIn: boolean }>(
-        `${API_ROOT}/essay-reviews/volunteer/email-preference`
-      )
-    } catch (err) {
-      return this._axiosErrorHandler(err as AxiosError)
-    }
+  getEssayReviewEmailPreference() {
+    return httpGet<{ optedIn: boolean }>(
+      `${API_ROOT}/essay-reviews/volunteer/email-preference`
+    )
   },
-  async updateEssayReviewEmailPreference(optedIn: boolean) {
-    try {
-      return await httpPostDeprecated<void>(
-        `${API_ROOT}/essay-reviews/volunteer/email-preference`,
-        { optedIn }
-      )
-    } catch (err) {
-      return this._axiosErrorHandler(err as AxiosError)
-    }
+  updateEssayReviewEmailPreference(optedIn: boolean) {
+    return httpPost<void>(
+      `${API_ROOT}/essay-reviews/volunteer/email-preference`,
+      { optedIn }
+    )
   },
-  async adminGetEssayReview(submissionId: string) {
-    try {
-      return await httpGetDeprecated<{ essayReview: EssayReviewSubmission }>(
-        `${ADMIN_ROOT}/essay-reviews/${submissionId}`
-      )
-    } catch (err) {
-      return this._axiosErrorHandler(err as AxiosError)
-    }
+  adminGetEssayReview(submissionId: string) {
+    return httpGet<{ essayReview: EssayReviewSubmission }>(
+      `${ADMIN_ROOT}/essay-reviews/${submissionId}`
+    )
   },
-  async adminUpdateEssayReview(
-    submissionId: string,
-    status: EssayReviewStatus
-  ) {
-    try {
-      return await httpPostDeprecated<{ essayReview: EssayReviewSubmission }>(
-        `${ADMIN_ROOT}/essay-reviews/${submissionId}`,
-        { status }
-      )
-    } catch (err) {
-      return this._axiosErrorHandler(err as AxiosError)
-    }
+  adminUpdateEssayReview(submissionId: string, status: EssayReviewStatus) {
+    return httpPost<{ essayReview: EssayReviewSubmission }>(
+      `${ADMIN_ROOT}/essay-reviews/${submissionId}`,
+      { status }
+    )
   },
-  async adminSendEssayReviews(submissionId: Uuid, finalReviews: string[]) {
-    try {
-      return await httpPostDeprecated<{ essayReview: EssayReviewSubmission }>(
-        `${ADMIN_ROOT}/essay-reviews/${submissionId}/send`,
-        { finalReviews }
-      )
-    } catch (err) {
-      return this._axiosErrorHandler(err as AxiosError)
-    }
+  adminSendEssayReviews(submissionId: Uuid, finalReviews: string[]) {
+    return httpPost<{ essayReview: EssayReviewSubmission }>(
+      `${ADMIN_ROOT}/essay-reviews/${submissionId}/send`,
+      { finalReviews }
+    )
   },
 }

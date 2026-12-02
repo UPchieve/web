@@ -165,9 +165,7 @@ function toggleEditMode() {
 async function getSchool() {
   const schoolId = String(route.params.schoolId)
 
-  const {
-    data: { school: loaded },
-  } = await NetworkService.adminGetSchool(schoolId)
+  const { school: loaded } = await NetworkService.adminGetSchool(schoolId)
 
   school.value = loaded
 }

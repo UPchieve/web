@@ -1,5 +1,4 @@
 import isEmail from 'validator/lib/isEmail'
-import errorFromHttpResponse from '@/utils/error-from-http-response'
 import AnalyticsService from './AnalyticsService'
 import LoggerService from './LoggerService'
 import NetworkService, { type StudentRegistrationData } from './NetworkService'
@@ -55,11 +54,7 @@ export default {
   },
 
   async registerStudent(signupData: StudentRegistrationData) {
-    try {
-      await NetworkService.registerStudent(signupData)
-    } catch (e) {
-      throw errorFromHttpResponse(e)
-    }
+    await NetworkService.registerStudent(signupData)
   },
 
   async sendReset(
@@ -67,24 +62,15 @@ export default {
     email: string,
     redirect: string
   ) {
-    return NetworkService.sendReset({ email })
-      .then((res) => {
-        const data = { ...res.data }
-        if (res.status !== 200) {
-          throw new Error()
-        }
+    return NetworkService.sendReset({ email }).then((res) => {
+      context.msg = res.msg
 
-        context.msg = data.msg
-
-        if (redirect) {
-          setTimeout(() => {
-            context.$router.push(redirect)
-          }, 2000)
-        }
-      })
-      .catch((res) => {
-        throw errorFromHttpResponse(res)
-      })
+      if (redirect) {
+        setTimeout(() => {
+          context.$router.push(redirect)
+        }, 2000)
+      }
+    })
   },
 
   async confirmReset(
@@ -92,33 +78,25 @@ export default {
     credentials: Parameters<typeof NetworkService.confirmReset>[0],
     redirect: string
   ) {
-    return NetworkService.confirmReset(credentials)
-      .then(() => {
-        if (redirect) {
-          setTimeout(() => {
-            context.$router.push(redirect)
-          }, 2000)
-        }
-      })
-      .catch((res) => {
-        throw errorFromHttpResponse(res)
-      })
+    return NetworkService.confirmReset(credentials).then(() => {
+      if (redirect) {
+        setTimeout(() => {
+          context.$router.push(redirect)
+        }, 2000)
+      }
+    })
   },
 
   async initiateVerification(
     data: Parameters<typeof NetworkService.sendVerification>[0]
   ) {
-    return NetworkService.sendVerification(data).catch((err) => {
-      throw errorFromHttpResponse(err)
-    })
+    return NetworkService.sendVerification(data)
   },
 
   async confirmVerification(
     data: Parameters<typeof NetworkService.confirmVerification>[0]
   ) {
-    return NetworkService.confirmVerification(data).catch((err) => {
-      throw errorFromHttpResponse(err)
-    })
+    return NetworkService.confirmVerification(data)
   },
 
   logout,

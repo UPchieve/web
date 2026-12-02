@@ -97,7 +97,7 @@ export const useBotConversationsStore = defineStore('botConversations', () => {
     try {
       const response =
         await NetworkService.getAllMessagesForBotConversation(conversationId)
-      setCurrentConversation(response.data)
+      setCurrentConversation(response)
     } catch (e) {
       LoggerService.noticeError(e)
       setError('Can not set conversation')
@@ -241,7 +241,7 @@ export const useBotConversationsStore = defineStore('botConversations', () => {
       })
 
       if (isStandAloneBotConversation) {
-        addToCurrentConversation(results.data.botResponse)
+        addToCurrentConversation(results.botResponse)
       }
 
       AnalyticsService.captureEvent(EVENTS.AI_TUTOR_SEND_MESSAGE)
@@ -274,7 +274,7 @@ export const useBotConversationsStore = defineStore('botConversations', () => {
         senderUserType,
         subjectId,
       })
-      setCurrentConversation(results.data)
+      setCurrentConversation(results)
       AnalyticsService.captureEvent(EVENTS.AI_TUTOR_CREATE_CONVERSATION)
     } catch (e) {
       LoggerService.noticeError(e)

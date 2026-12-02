@@ -55,9 +55,9 @@ const error = ref('')
 async function getZipCodes() {
   error.value = ''
   try {
-    const {
-      data: { zipCode: found },
-    } = await NetworkService.adminGetZipCodes(query.value)
+    const { zipCode: found } = await NetworkService.adminGetZipCodes(
+      query.value
+    )
 
     zipCode.value = found
   } catch {

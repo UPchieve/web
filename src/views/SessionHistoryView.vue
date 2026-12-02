@@ -298,7 +298,6 @@
 import { computed, onBeforeMount, ref, watch } from 'vue'
 import { useRoute, useRouter, type LocationQueryValue } from 'vue-router'
 import { storeToRefs } from 'pinia'
-import { isAxiosError } from 'axios'
 import type { SessionForSessionHistoryPublic } from '@upchieve/api-contracts/sessions'
 import { dayjs } from '@/utils/time-utils'
 import { useUserStore } from '@/stores/user'
@@ -310,7 +309,7 @@ import { EVENTS } from '@/consts'
 import CaretIcon from '@/assets/caret.svg'
 import AnalyticsService from '@/services/AnalyticsService'
 import LoggerService from '@/services/LoggerService'
-import NetworkService from '@/services/NetworkService'
+import NetworkService, { isNetworkError } from '@/services/NetworkService'
 import FavoritingToggle from '@/components/FavoritingToggle.vue'
 import FormCheckBox from '@/components/FormCheckBox.vue'
 import FormSelect from '@/components/FormInputs/FormSelect.vue'
@@ -481,16 +480,15 @@ async function fetchSessionHistory() {
       studentId: filters.value.studentId,
       volunteerId: filters.value.volunteerId,
     }
-    const {
-      data: { pastSessions },
-    } = await NetworkService.getSessionHistory(queryFilters)
+    const { pastSessions } =
+      await NetworkService.getSessionHistory(queryFilters)
     allSessions.value = pastSessions
 
     applyFilter()
     paginate()
   } catch (e) {
-    if (!isAxiosError<{ err: string }>(e) || !e.response) throw e
-    LoggerService.noticeError(e.response.data.err)
+    if (!isNetworkError(e) || e.status === undefined) throw e
+    LoggerService.noticeError(e.serverMessage)
     error.value = 'We were unable to load your history. Please try again later.'
   } finally {
     isFetchingSessions.value = false

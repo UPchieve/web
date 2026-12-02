@@ -3,7 +3,7 @@ import FormEmail from '@/components/FormEmail.vue'
 import Modal from '@/components/Modal.vue'
 import { computed, onBeforeUnmount, onMounted, onUnmounted, ref } from 'vue'
 import CrossIcon from '@/assets/cross.svg'
-import NetworkService from '@/services/NetworkService'
+import NetworkService, { isNetworkError } from '@/services/NetworkService'
 import RecaptchaCaption from '@/components/recaptcha/RecaptchaCaption.vue'
 import { useUserStore } from '@/stores/user'
 import { EVENTS, VERIFICATION_METHOD, VERIFICATION_TYPE } from '@/consts'
@@ -29,13 +29,13 @@ type FormStep = 'enter_email' | 'enter_code' | 'complete'
 const formStep = ref<FormStep>('enter_email')
 const errorMessage = ref<string>('')
 
-const handleError = (error: any) => {
+const handleError = (error: unknown) => {
   if (typeof error === 'string') {
     errorMessage.value = error
     return
   }
 
-  const err = error.response.data.err
+  const err = isNetworkError(error) ? error.serverMessage : undefined
   if (err) {
     errorMessage.value = err
   } else {
@@ -86,7 +86,7 @@ const confirmVerificationCode = async (event: Event) => {
       forSignup: false,
       verificationCode: verificationCode.value,
     })
-    if (response.data.success) {
+    if (response.success) {
       formStep.value = 'complete'
       AnalyticsService.captureEvent(EVENTS.SECONDARY_EMAIL_VERIFIED)
     } else {
@@ -157,7 +157,11 @@ const onPermanentlyDismissed = () => {
       />
     </div>
     <div class="content flex-col">
-      <div v-if="errorMessage" class="alert alert-danger">
+      <div
+        v-if="errorMessage"
+        class="alert alert-danger"
+        data-testid="secondary-email-error"
+      >
         {{ errorMessage }}
       </div>
       <div class="message" v-if="formStep === 'enter_email'">
@@ -167,6 +171,7 @@ const onPermanentlyDismissed = () => {
 
       <form
         v-if="formStep === 'enter_email'"
+        data-testid="secondary-email-form"
         autocomplete="off"
         @submit="sendVerificationCode"
       >
@@ -202,6 +207,7 @@ const onPermanentlyDismissed = () => {
       </form>
       <form
         v-else-if="formStep === 'enter_code'"
+        data-testid="secondary-email-code-form"
         autocomplete="off"
         @submit="confirmVerificationCode"
       >

@@ -3,7 +3,6 @@ import { useUserStore } from '@/stores/user'
 import AuthService from '@/services/AuthService'
 import VerificationView from '@/views/VerificationView/index.vue'
 import { vi, describe, expect, afterEach, beforeEach, it } from 'vitest'
-import { axiosResponse } from '../../fixtures/axios-response'
 
 const push = vi.fn()
 vi.mock('vue-router', async (importOriginal) => ({
@@ -16,12 +15,10 @@ describe('VerificationView', () => {
 
   beforeEach(() => {
     vi.resetAllMocks()
-    vi.spyOn(AuthService, 'initiateVerification').mockResolvedValue(
-      axiosResponse(undefined)
-    )
-    vi.spyOn(AuthService, 'confirmVerification').mockResolvedValue(
-      axiosResponse({ success: true })
-    )
+    vi.spyOn(AuthService, 'initiateVerification').mockResolvedValue(undefined)
+    vi.spyOn(AuthService, 'confirmVerification').mockResolvedValue({
+      success: true,
+    })
   })
 
   const getWrapper = (

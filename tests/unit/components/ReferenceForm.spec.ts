@@ -8,7 +8,10 @@ import AnalyticsService from '@/services/AnalyticsService'
 import { useUserStore } from '@/stores/user'
 import { EVENTS } from '@/consts'
 import type { ReferencePublic } from '@/types/users'
-import { axiosResponse } from '../fixtures/axios-response'
+import {
+  networkErrorFromServer,
+  networkFailure,
+} from '../helpers/network-error'
 
 vi.mock('@/services/AnalyticsService')
 
@@ -33,9 +36,7 @@ beforeEach(() => {
   vi.restoreAllMocks()
   setActivePinia(createPinia())
   useUserStore().setUser({ id: 'user-1' })
-  vi.spyOn(NetworkService, 'checkReference').mockResolvedValue(
-    axiosResponse(undefined)
-  )
+  vi.spyOn(NetworkService, 'checkReference').mockResolvedValue(undefined)
 })
 
 async function mountForm(options: Parameters<typeof mount>[1] = {}) {
@@ -121,7 +122,7 @@ describe('ReferenceForm', () => {
   it('submits the answers and records the event', async () => {
     const save = vi
       .spyOn(NetworkService, 'saveReferenceForm')
-      .mockResolvedValue(axiosResponse(undefined))
+      .mockResolvedValue(undefined)
     const wrapper = await mountAndFill()
 
     await wrapper.find('[data-testid="reference-form-submit"]').trigger('click')
@@ -150,8 +151,15 @@ describe('ReferenceForm', () => {
   })
 
   it.each([
-    [{ response: { status: 404 } }, 'still listed as a reference'],
-    [new Error('boom'), 'Error submitting form, please try again.'],
+    [
+      networkErrorFromServer(404, { err: 'Not found' }),
+      'still listed as a reference',
+    ],
+    [
+      networkErrorFromServer(500, { err: 'boom' }),
+      'Error submitting form, please try again.',
+    ],
+    [networkFailure(), 'Error submitting form, please try again.'],
   ])('shows the matching error when saving fails', async (failure, message) => {
     vi.spyOn(NetworkService, 'saveReferenceForm').mockRejectedValue(failure)
     const wrapper = await mountAndFill()

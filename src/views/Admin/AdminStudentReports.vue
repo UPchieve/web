@@ -108,8 +108,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { isAxiosError } from 'axios'
-import NetworkService from '@/services/NetworkService'
+import NetworkService, { isNetworkError } from '@/services/NetworkService'
 import SchoolList from '@/components/SchoolList.vue'
 import Loader from '@/components/Loader.vue'
 import { dayjs } from '@/utils/time-utils'
@@ -141,8 +140,8 @@ onMounted(async () => {
     await NetworkService.adminGetSponsorOrgs(),
   ])
 
-  studentPartnerOrgs.value = partnerOrgResponse.data.partnerOrgs
-  sponsorOrgs.value = sponsorOrgResponse.data.sponsorOrgs
+  studentPartnerOrgs.value = partnerOrgResponse.partnerOrgs
+  sponsorOrgs.value = sponsorOrgResponse.sponsorOrgs
 })
 
 const todaysDate = computed(() => dayjs().format('MMMM_D'))
@@ -232,9 +231,11 @@ function errorHandler(errorMessage = '') {
 }
 
 function handleReportFailure(err: unknown) {
-  if (isAxiosError<{ err: string }>(err) && err.status === 422)
-    errorHandler(err.response?.data.err)
-  else errorHandler()
+  if (isNetworkError(err) && err.status === 422) {
+    errorHandler(err.serverMessage)
+  } else {
+    errorHandler()
+  }
 }
 
 async function generateSessionReport() {
@@ -251,9 +252,7 @@ async function generateSessionReport() {
   }
 
   try {
-    const {
-      data: { sessions },
-    } = await NetworkService.adminGetSessionReport(query)
+    const { sessions } = await NetworkService.adminGetSessionReport(query)
     if (sessions.length === 0) error.value = 'No sessions meet the criteria'
     else
       exportToCsv(
@@ -281,9 +280,7 @@ async function generateUsageReport() {
   }
 
   try {
-    const {
-      data: { students },
-    } = await NetworkService.adminGetUsageReport(query)
+    const { students } = await NetworkService.adminGetUsageReport(query)
     if (students.length === 0) error.value = 'No students meet the criteria'
     else
       exportToCsv(

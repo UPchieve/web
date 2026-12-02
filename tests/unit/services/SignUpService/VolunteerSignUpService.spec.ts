@@ -206,8 +206,8 @@ describe('beforeEnter', () => {
 describe('getPageDetails', () => {
   beforeEach(() => {
     mockedNetworkService.getVolunteerPartner.mockResolvedValue({
-      data: { volunteerPartner: { name: 'Big Telecom' } },
-    } as any)
+      volunteerPartner: { name: 'Big Telecom' },
+    } as Awaited<ReturnType<typeof NetworkService.getVolunteerPartner>>)
   })
 
   it.each([

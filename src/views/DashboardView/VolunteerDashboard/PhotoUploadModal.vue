@@ -117,8 +117,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
-import type { AxiosError } from 'axios'
-import NetworkService from '@/services/NetworkService'
+import NetworkService, { isNetworkError } from '@/services/NetworkService'
 import { useUserStore } from '@/stores/user'
 import Modal from '@/components/Modal.vue'
 import LargeButton from '@/components/LargeButton.vue'
@@ -204,8 +203,8 @@ async function submitPhoto() {
     props.closeModal()
   } catch (err) {
     error.value =
-      ((err as AxiosError)?.response?.data as { err?: string } | undefined)
-        ?.err ?? 'Sorry, we had trouble uploading your photo.'
+      (isNetworkError(err) ? err.serverMessage : undefined) ??
+      'Sorry, we had trouble uploading your photo.'
   }
 }
 </script>

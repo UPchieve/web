@@ -50,9 +50,8 @@ async function setPage(newPage: number) {
     path: '/admin/volunteers/review',
     query: { page: newPage },
   })
-  const {
-    data: { volunteers: loaded, isLastPage: lastPage },
-  } = await NetworkService.adminGetVolunteersToReview(newPage)
+  const { volunteers: loaded, isLastPage: lastPage } =
+    await NetworkService.adminGetVolunteersToReview(newPage)
   volunteers.value = loaded
   isLastPage.value = lastPage
 }

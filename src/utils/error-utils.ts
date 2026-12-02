@@ -1,9 +1,5 @@
-export function isErrorWithResponse(
-  obj: unknown | { response: { status?: number; data: { err: string } } }
-): obj is { response: { status?: number; data: { err: string } } } {
-  return !!obj && Object.hasOwn(obj, 'response')
-}
+import { isNetworkError } from '@/services/NetworkService'
 
 export function getResponseError(err: unknown): string | undefined {
-  return isErrorWithResponse(err) ? err.response?.data?.err : undefined
+  return isNetworkError(err) ? err.serverMessage : undefined
 }

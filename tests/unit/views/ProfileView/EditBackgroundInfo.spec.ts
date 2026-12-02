@@ -13,7 +13,6 @@ import { mount, VueWrapper, flushPromises } from '@vue/test-utils'
 import { useUserStore } from '@/stores/user'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { POSTHOG_FEATURE_FLAGS } from '@/consts'
-import { AxiosHeaders, type AxiosResponse } from 'axios'
 
 function getWrapper(
   user = {},
@@ -39,17 +38,9 @@ function editButton(wrapper: VueWrapper) {
   return wrapper.find('[data-testid="edit-background-info-btn"]')
 }
 
-const EMPTY_RESPONSE: AxiosResponse<void> = {
-  data: undefined,
-  status: 200,
-  statusText: 'OK',
-  headers: {},
-  config: { headers: new AxiosHeaders() },
-}
-
 describe('EditBackgroundInfo', () => {
   beforeEach(() => {
-    vi.spyOn(NetworkService, 'setProfile').mockResolvedValue(EMPTY_RESPONSE)
+    vi.spyOn(NetworkService, 'setProfile').mockResolvedValue(undefined)
     vi.spyOn(NetworkService, 'setShareInfoModalDismissed').mockResolvedValue({
       shareInfoModalDismissedAt: '2026-11-04T12:00:00.000Z',
     })

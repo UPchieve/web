@@ -163,7 +163,7 @@ async function autocompleteSchool(input: string): Promise<SchoolOption[]> {
   if (input.length < 3) return []
 
   const response = await NetworkService.searchSchool({ query: input })
-  const schools: SchoolOption[] = response.data.results
+  const schools: SchoolOption[] = response.results
   schools.push({ cannotFindSchool: true })
   return schools
 }

@@ -184,20 +184,20 @@ export const useNthsStore = defineStore('nths', () => {
 
   async function refreshNTHSGroups() {
     const results = await NetworkService.getNTHSGroupsForUser()
-    setNTHSGroups(results.data.groups)
-    setNTHSCandidateApplicationStatus(results.data.candidateApplicationStatus)
-    setApprovalExpiresAt(results.data.approvalExpiresAt ?? null)
-    if (results.data.candidateApplicationStatus) {
+    setNTHSGroups(results.groups)
+    setNTHSCandidateApplicationStatus(results.candidateApplicationStatus)
+    setApprovalExpiresAt(results.approvalExpiresAt ?? null)
+    if (results.candidateApplicationStatus) {
       clearNTHSApplicationDraft(useUserStore().user?.id)
     }
-    return results.data.groups
+    return results.groups
   }
   async function fetchNthsData() {
     const groups = await refreshNTHSGroups()
 
     const eligibility = await NetworkService.getNTHSApplicationEligibility()
-    setCanApplyForNTHSPresident(eligibility.data.eligible)
-    setNTHSApplicationIneligibilityReasons(eligibility.data.reasons ?? [])
+    setCanApplyForNTHSPresident(eligibility.eligible)
+    setNTHSApplicationIneligibilityReasons(eligibility.reasons ?? [])
 
     syncNTHSStatusToGleap()
     return groups

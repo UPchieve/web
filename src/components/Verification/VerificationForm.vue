@@ -11,17 +11,13 @@ import RecaptchaCaption from '@/components/recaptcha/RecaptchaCaption.vue'
 import AuthService from '@/services/AuthService'
 import AnalyticsService from '@/services/AnalyticsService'
 import LoggerService from '@/services/LoggerService'
+import type { NetworkError } from '@/services/NetworkService'
 import { EVENTS, VERIFICATION_METHOD, VERIFICATION_TYPE } from '@/consts'
 
 type VerificationTarget = {
   sendTo: string
   verificationMethod: VERIFICATION_METHOD
   verificationType?: VERIFICATION_TYPE
-}
-
-type RequestError = {
-  status?: number
-  response?: { data?: { err?: string } }
 }
 
 const props = withDefaults(
@@ -107,7 +103,7 @@ async function sendCode() {
     )
     hasSentCode.value = true
   } catch (err) {
-    handleRequestError(err as RequestError)
+    handleRequestError(err as NetworkError)
     if (!hasSentCode.value) {
       canContinue.value = false
       emit('send-failed', error.value)
@@ -142,9 +138,7 @@ async function confirmVerificationCode() {
 
 async function requestConfirmation(): Promise<boolean> {
   try {
-    const {
-      data: { success },
-    } = await AuthService.confirmVerification({
+    const { success } = await AuthService.confirmVerification({
       ...verificationTarget.value,
       verificationCode: verificationCode.value,
       forSignup: props.forSignup,
@@ -156,7 +150,7 @@ async function requestConfirmation(): Promise<boolean> {
       return false
     }
   } catch (err) {
-    handleRequestError(err as RequestError)
+    handleRequestError(err as NetworkError)
     return false
   }
 
@@ -202,12 +196,12 @@ function stopResendCooldown() {
   resendCooldownSecondsRemaining.value = 0
 }
 
-function handleRequestError(err: RequestError) {
+function handleRequestError(err: NetworkError) {
   error.value =
-    err?.response?.data?.err ??
+    err?.serverMessage ??
     'Sorry, looks like something went wrong. Please try again in a few minutes.'
   if (err?.status !== 422) {
-    LoggerService.noticeError(err, err?.response?.data)
+    LoggerService.noticeError(err, err?.responseData)
   }
 }
 </script>

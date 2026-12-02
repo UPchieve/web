@@ -2,8 +2,13 @@ import FavoritingToggle from '@/components/FavoritingToggle.vue'
 import NetworkService from '@/services/NetworkService'
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  networkErrorFromServer,
+  networkFailure,
+} from '../helpers/network-error'
 
-vi.mock('@/services/NetworkService', () => ({
+vi.mock('@/services/NetworkService', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/services/NetworkService')>()),
   default: {
     getRemainingFavoriteVolunteers: vi.fn(),
     updateFavoriteVolunteerStatus: vi.fn(),
@@ -13,11 +18,13 @@ vi.mock('@/services/NetworkService', () => ({
 const mockedNetworkService = vi.mocked(NetworkService)
 
 function mountToggle(
-  props: { variant?: 'default' | 'badge'; initialIsFavorite?: boolean } = {}
+  props: { variant?: 'default' | 'badge'; initialIsFavorite?: boolean } = {},
+  errorHandler?: (err: unknown) => void
 ) {
   return mount(FavoritingToggle, {
     props: { volunteerId: 'coach-1', volunteerName: 'Kenji', ...props },
     global: {
+      config: { errorHandler },
       stubs: {
         FavoritedListFullModal: true,
       },
@@ -67,11 +74,11 @@ describe('FavoritingToggle', () => {
 
   it('favorites the coach when the badge is clicked and there is room', async () => {
     mockedNetworkService.getRemainingFavoriteVolunteers.mockResolvedValue({
-      data: { remaining: 3 },
-    } as never)
+      remaining: 3,
+    })
     mockedNetworkService.updateFavoriteVolunteerStatus.mockResolvedValue({
-      data: { isFavorite: true },
-    } as never)
+      isFavorite: true,
+    })
     const wrapper = mountToggle({ variant: 'badge' })
 
     await badge(wrapper).trigger('click')
@@ -86,8 +93,8 @@ describe('FavoritingToggle', () => {
 
   it('shows the list-full modal when no favorites remain', async () => {
     mockedNetworkService.getRemainingFavoriteVolunteers.mockResolvedValue({
-      data: { remaining: 0 },
-    } as never)
+      remaining: 0,
+    })
     const wrapper = mountToggle({ variant: 'badge' })
 
     await badge(wrapper).trigger('click')
@@ -103,8 +110,8 @@ describe('FavoritingToggle', () => {
 
   it('unfavorites the coach right away without a confirmation modal', async () => {
     mockedNetworkService.updateFavoriteVolunteerStatus.mockResolvedValue({
-      data: { isFavorite: false },
-    } as never)
+      isFavorite: false,
+    })
     const wrapper = mountToggle({ variant: 'badge', initialIsFavorite: true })
 
     await badge(wrapper).trigger('click')
@@ -118,5 +125,68 @@ describe('FavoritingToggle', () => {
     ).toHaveBeenCalledWith('coach-1', { isFavorite: false })
     expect(wrapper.emitted('change-favorited')).toEqual([['coach-1', false]])
     expect(badge(wrapper).classes('favorite-badge--active')).toBe(false)
+  })
+
+  describe('when updating the favorite status fails', () => {
+    beforeEach(() => {
+      mockedNetworkService.getRemainingFavoriteVolunteers.mockResolvedValue({
+        remaining: 3,
+      })
+    })
+
+    it('shows the list-full modal for a body with success false', async () => {
+      mockedNetworkService.updateFavoriteVolunteerStatus.mockRejectedValue(
+        networkErrorFromServer(422, { success: false, message: 'list full' })
+      )
+      const wrapper = mountToggle({ variant: 'badge' })
+
+      await badge(wrapper).trigger('click')
+      await flushPromises()
+
+      expect(
+        wrapper.findComponent({ name: 'FavoritedListFullModal' }).exists()
+      ).toBe(true)
+      expect(
+        mockedNetworkService.updateFavoriteVolunteerStatus
+      ).toHaveBeenCalledWith('coach-1', { isFavorite: true })
+      expect(wrapper.emitted('error-favoriting')).toBeUndefined()
+    })
+
+    it('emits error-favoriting with the server message otherwise', async () => {
+      mockedNetworkService.updateFavoriteVolunteerStatus.mockRejectedValue(
+        networkErrorFromServer(500, { err: 'boom' })
+      )
+      const wrapper = mountToggle({ variant: 'badge' })
+
+      await badge(wrapper).trigger('click')
+      await flushPromises()
+
+      expect(wrapper.emitted('error-favoriting')).toEqual([['boom']])
+      expect(
+        wrapper.findComponent({ name: 'FavoritedListFullModal' }).exists()
+      ).toBe(false)
+    })
+
+    it('rethrows a failure with no response to the app error handler', async () => {
+      const failure = networkFailure()
+      mockedNetworkService.updateFavoriteVolunteerStatus.mockRejectedValue(
+        failure
+      )
+      const errorHandler = vi.fn()
+      const wrapper = mountToggle(
+        { variant: 'badge', initialIsFavorite: true },
+        errorHandler
+      )
+
+      await badge(wrapper).trigger('click')
+      await flushPromises()
+
+      expect(errorHandler).toHaveBeenCalledWith(
+        failure,
+        expect.anything(),
+        expect.anything()
+      )
+      expect(wrapper.emitted('error-favoriting')).toBeUndefined()
+    })
   })
 })

@@ -1,7 +1,7 @@
-import type { AxiosError } from 'axios'
 import { EVENTS } from '@/consts'
 import AnalyticsService from '@/services/AnalyticsService'
-import NetworkService from '@/services/NetworkService'
+import NetworkService, { isNetworkError } from '@/services/NetworkService'
+import type { TeacherUpsertAssignmentResponse } from '@/types/assignments'
 
 type AssignmentData = {
   id?: string
@@ -13,6 +13,44 @@ type AssignmentData = {
   startDate: Date
   isRequired: boolean
   subjectId: number
+}
+
+type UpsertErrorBody = Pick<
+  TeacherUpsertAssignmentResponse,
+  'moderationInfractions' | 'imageModerationInfractions'
+> & { assignment?: { id: string } }
+
+function isStringArray(v: unknown): v is string[] {
+  return Array.isArray(v) && v.every((s) => typeof s === 'string')
+}
+
+function isUpsertErrorBody(data: unknown): data is UpsertErrorBody {
+  if (typeof data !== 'object' || data === null) return false
+  if (
+    'moderationInfractions' in data &&
+    data.moderationInfractions !== undefined &&
+    !isStringArray(data.moderationInfractions)
+  )
+    return false
+  if (
+    'imageModerationInfractions' in data &&
+    data.imageModerationInfractions !== undefined &&
+    (typeof data.imageModerationInfractions !== 'object' ||
+      data.imageModerationInfractions === null ||
+      !Object.values(data.imageModerationInfractions).every(isStringArray))
+  )
+    return false
+  if ('assignment' in data && data.assignment !== undefined) {
+    const { assignment } = data
+    if (
+      typeof assignment !== 'object' ||
+      assignment === null ||
+      !('id' in assignment) ||
+      typeof assignment.id !== 'string'
+    )
+      return false
+  }
+  return true
 }
 
 type TeacherClass = { id: string }
@@ -88,7 +126,7 @@ async function upsertAssignment(options: {
   try {
     const classIds = selectedClasses.map((selectedClass) => selectedClass.id)
 
-    const { data } = isAssignmentForSingleClass(classIds)
+    const data = isAssignmentForSingleClass(classIds)
       ? await NetworkService.upsertAssignment(
           buildAssignmentFormDataForRequest(
             {
@@ -114,11 +152,10 @@ async function upsertAssignment(options: {
     const assignments = 'assignments' in data ? data.assignments : undefined
     return { assignments: assignments ?? [assignment] }
   } catch (err) {
-    const errData = (err as AxiosError).response?.data as {
-      moderationInfractions?: string[]
-      imageModerationInfractions?: { [fileName: string]: string[] }
-      assignment?: { id: string }
-    }
+    const errData =
+      isNetworkError(err) && isUpsertErrorBody(err.responseData)
+        ? err.responseData
+        : undefined
 
     // If we created the assignment but then something failed (e.g. an
     // attached file was flagged), we have created the assignment, but want

@@ -2,6 +2,13 @@ import BackgroundInfoView from '@/views/BackgroundInfoView.vue'
 import FormSchoolSearch from '@/components/FormSchoolSearch.vue'
 import GradeLevelSelect from '@/components/GradeLevelSelect.vue'
 import NetworkService from '@/services/NetworkService'
+import AnalyticsService from '@/services/AnalyticsService'
+import LoggerService from '@/services/LoggerService'
+import { EVENTS } from '@/consts'
+import {
+  networkErrorFromServer,
+  networkFailure,
+} from '../helpers/network-error'
 import { VolunteerOccupations } from '@/services/VolunteerService'
 import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
 import type { Component } from 'vue'
@@ -101,15 +108,18 @@ function submitButton(wrapper: VueWrapper) {
   return wrapper.find('[data-testid="submit-bg-info"]')
 }
 
+async function submitForm(wrapper: VueWrapper) {
+  await wrapper.find('form').trigger('submit')
+  await flushPromises()
+}
+
 describe('BackgroundInfoView', () => {
   beforeEach(() => {
-    NetworkService.getStudentSignupSources = vi
-      .fn()
-      .mockResolvedValue({ data: { signupSources: [] } })
-    NetworkService.searchSchool = vi
-      .fn()
-      .mockResolvedValue({ data: { results: [] } })
-    NetworkService.addBackgroundInfo = vi.fn().mockResolvedValue({ data: {} })
+    vi.spyOn(NetworkService, 'getStudentSignupSources').mockResolvedValue({
+      signupSources: [],
+    })
+    vi.spyOn(NetworkService, 'searchSchool').mockResolvedValue({ results: [] })
+    vi.spyOn(NetworkService, 'addBackgroundInfo').mockResolvedValue(undefined)
   })
 
   it('blocks submitting while a US high schooler has no school', async () => {
@@ -148,8 +158,7 @@ describe('BackgroundInfoView', () => {
     await wrapper
       .findComponent(FormSchoolSearch)
       .vm.$emit('update:cannotFindSchool', true)
-    await wrapper.find('form').trigger('submit')
-    await flushPromises()
+    await submitForm(wrapper)
 
     expect(NetworkService.addBackgroundInfo).toHaveBeenCalledWith(
       expect.objectContaining({ highSchoolId: null })
@@ -198,8 +207,7 @@ describe('BackgroundInfoView', () => {
     const wrapper = await getWrapper({ hasExistingStudentSchool: true })
     await fillForm(wrapper, HIGH_SCHOOLER_IN_US)
 
-    await wrapper.find('form').trigger('submit')
-    await flushPromises()
+    await submitForm(wrapper)
 
     const payload = (NetworkService.addBackgroundInfo as any).mock.calls.at(
       -1
@@ -275,6 +283,64 @@ describe('BackgroundInfoView', () => {
 
       expect(submitButton(wrapper).attributes('disabled')).toBeUndefined()
     })
+  })
+
+  async function submitFailingForm(rejection: Error) {
+    vi.spyOn(NetworkService, 'addBackgroundInfo').mockRejectedValue(rejection)
+    vi.spyOn(LoggerService, 'noticeError').mockImplementation(() => {})
+    const capture = vi
+      .spyOn(AnalyticsService, 'captureEvent')
+      .mockImplementation(() => {})
+    const wrapper = await getWrapper()
+    await fillForm(wrapper, HIGH_SCHOOLER_IN_US)
+    await wrapper
+      .findComponent(FormSchoolSearch)
+      .vm.$emit('update:cannotFindSchool', true)
+    await submitForm(wrapper)
+    return { wrapper, capture }
+  }
+
+  it.each([
+    [
+      'a server rejection',
+      networkErrorFromServer(422, { err: 'Invalid occupation' }),
+      'Request failed with status code 422',
+    ],
+    ['a network failure', networkFailure(), 'Network Error'],
+  ])(
+    'reports the error text to analytics on %s',
+    async (_label, rejection, text) => {
+      const { capture } = await submitFailingForm(rejection)
+
+      expect(capture).toHaveBeenCalledWith(
+        EVENTS.BACKGROUND_INFORMATION_ERROR,
+        {
+          error: text,
+        }
+      )
+      expect(capture).not.toHaveBeenCalledWith(
+        EVENTS.BACKGROUND_INFORMATION_COMPLETED,
+        expect.anything()
+      )
+    }
+  )
+
+  it('shows the form error and lets the user retry when saving fails', async () => {
+    const { wrapper, capture } = await submitFailingForm(
+      networkErrorFromServer(422, { err: 'Invalid occupation' })
+    )
+    expect(
+      wrapper.find('[data-testid="background-info-form-error"]').exists()
+    ).toBe(true)
+
+    vi.mocked(NetworkService.addBackgroundInfo).mockResolvedValue(undefined)
+    await submitForm(wrapper)
+
+    expect(NetworkService.addBackgroundInfo).toHaveBeenCalledTimes(2)
+    expect(capture).toHaveBeenCalledWith(
+      EVENTS.BACKGROUND_INFORMATION_COMPLETED,
+      expect.anything()
+    )
   })
 
   it('starts blank for a coach with nothing on file', async () => {

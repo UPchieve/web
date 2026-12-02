@@ -247,7 +247,7 @@ function toggleEditMode() {
 }
 
 async function getUser() {
-  const { data } = await NetworkService.adminGetUser(
+  const data = await NetworkService.adminGetUser(
     String(route.params.userId),
     page.value
   )

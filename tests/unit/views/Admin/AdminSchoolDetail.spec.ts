@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import AdminSchoolDetail from '@/views/Admin/AdminSchoolDetail.vue'
 import AdminEditSchool from '@/views/Admin/AdminEditSchool.vue'
 import NetworkService from '@/services/NetworkService'
+import { networkErrorFromServer } from '../../helpers/network-error'
 
 const { route, go } = vi.hoisted(() => ({
   route: { params: { schoolId: 'school-1' } },
@@ -19,23 +20,21 @@ let updatePartner: ReturnType<typeof vi.spyOn>
 
 beforeEach(() => {
   vi.spyOn(NetworkService, 'adminGetSchool').mockResolvedValue({
-    data: {
-      school: {
-        id: 'school-1',
-        name: 'Central High',
-        city: 'Austin',
-        state: 'TX',
-        isAdminApproved: false,
-        isPartner: true,
-      },
+    school: {
+      id: 'school-1',
+      name: 'Central High',
+      city: 'Austin',
+      state: 'TX',
+      isAdminApproved: false,
+      isPartner: true,
     },
   } as never)
   updateApproval = vi
     .spyOn(NetworkService, 'adminUpdateSchoolApproval')
-    .mockResolvedValue(undefined as never)
+    .mockResolvedValue(undefined)
   updatePartner = vi
     .spyOn(NetworkService, 'adminUpdateSchoolPartnerStatus')
-    .mockResolvedValue(undefined as never)
+    .mockResolvedValue(undefined)
 })
 
 afterEach(() => {
@@ -90,7 +89,7 @@ it('sends the partner change', async () => {
 })
 
 it('shows an error when the partner change fails', async () => {
-  updatePartner.mockRejectedValue(new Error('boom'))
+  updatePartner.mockRejectedValue(networkErrorFromServer(500, { err: 'x' }))
   const wrapper = await mountPage()
   await toggle(wrapper, 'togglePartnerSchool', false)
   expect(wrapper.text()).toContain(

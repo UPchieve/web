@@ -854,7 +854,7 @@ export default {
         const botStore = useBotConversationsStore()
         botStore.setIsFetchingConversation(true)
         try {
-          const { data: conversation } =
+          const conversation =
             await NetworkService.getOrCreateTutorBotConversationWithMessagesBySessionId(
               sessionId
             )
@@ -1227,18 +1227,16 @@ export default {
           const presessionSurveyResponse =
             await NetworkService.getPresessionSurveyResponse(this.session.id)
           this.totalStudentSessions =
-            presessionSurveyResponse.data.totalStudentSessions
-          this.studentPresessionResponses =
-            presessionSurveyResponse.data.responses
+            presessionSurveyResponse.totalStudentSessions
+          this.studentPresessionResponses = presessionSurveyResponse.responses
         }
 
-        const {
-          data: { assignment },
-        } = await NetworkService.getAssignmentForSession(this.session.id)
+        const { assignment } = await NetworkService.getAssignmentForSession(
+          this.session.id
+        )
         if (assignment) {
-          const {
-            data: { assignmentDocuments },
-          } = await NetworkService.getAssignmentDocuments(assignment.id)
+          const { assignmentDocuments } =
+            await NetworkService.getAssignmentDocuments(assignment.id)
           assignment.docs = assignmentDocuments
         }
 

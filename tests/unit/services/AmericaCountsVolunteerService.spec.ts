@@ -32,8 +32,8 @@ vi.mock('@/services/NetworkService', async (importOriginal) => {
     ...actual,
     default: {
       ...actual.default,
-      currentSession: vi.fn(async () => ({ data: {} })),
-      latestSession: vi.fn(async () => ({ data: { data: {} } })),
+      currentSession: vi.fn(async () => ({})),
+      latestSession: vi.fn(async () => ({ data: {} })),
     },
   }
 })

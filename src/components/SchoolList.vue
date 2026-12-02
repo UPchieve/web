@@ -30,7 +30,7 @@ async function autocompleteSchool(input: string): Promise<SchoolPublic[]> {
   const response = await NetworkService.searchSchool({
     query: input,
   })
-  return response.data.results
+  return response.results
 }
 
 function getSchoolDisplayName(school: SchoolPublic) {

@@ -47,7 +47,6 @@
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
-import type { AxiosError } from 'axios'
 import { useUserStore } from '@/stores/user'
 
 import AuthService from '@/services/AuthService'
@@ -57,6 +56,7 @@ import FormPassword from '@/components/FormPassword.vue'
 import LargeButton from '@/components/LargeButton.vue'
 import Loader from '@/components/Loader.vue'
 import LoggerService from '@/services/LoggerService'
+import type { NetworkError } from '@/services/NetworkService'
 import RecaptchaCaption from '@/components/recaptcha/RecaptchaCaption.vue'
 
 const props = defineProps<{
@@ -94,10 +94,10 @@ function submit() {
       isResettingPassword.value = false
       showSuccess.value = true
     })
-    .catch((err: AxiosError<{ err?: string }> | undefined) => {
+    .catch((err: NetworkError | undefined) => {
       isResettingPassword.value = false
-      msg.value = err?.response?.data?.err ?? 'Failed: Please try again.'
-      if (err?.response?.status !== 422) {
+      msg.value = err?.serverMessage ?? 'Failed: Please try again.'
+      if (err?.status !== 422) {
         LoggerService.noticeError(err)
       }
     })

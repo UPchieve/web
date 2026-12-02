@@ -98,7 +98,7 @@ export const useSubjectsStore = defineStore('subjects', () => {
     try {
       isFetchingSubjects.value = true
       const response = await backOff(() => NetworkService.getSubjects())
-      subjects.value = response.data.subjects
+      subjects.value = response.subjects
     } catch (err) {
       LoggerService.noticeError(err)
       fetchingSubjectsError.value = true
@@ -111,7 +111,7 @@ export const useSubjectsStore = defineStore('subjects', () => {
     try {
       isFetchingTopics.value = true
       const response = await backOff(() => NetworkService.getTopics())
-      topics.value = response.data.topics
+      topics.value = response.topics
     } catch (err) {
       LoggerService.noticeError(err)
     } finally {
@@ -138,7 +138,7 @@ export const useSubjectsStore = defineStore('subjects', () => {
     try {
       isFetchingTraining.value = true
       const response = await backOff(() => NetworkService.getTrainingSubjects())
-      training.value = response.data.training
+      training.value = response.training
     } catch (err) {
       LoggerService.noticeError(err)
       fetchingTrainingError.value = true

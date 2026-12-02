@@ -2,7 +2,6 @@ import { ref, computed, reactive } from 'vue'
 import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import { parsePhoneNumber } from 'awesome-phonenumber'
-import type { AxiosError } from 'axios'
 import useVuelidate from '@vuelidate/core'
 import {
   required,
@@ -22,7 +21,7 @@ import {
   VERIFICATION_METHOD,
   VERIFICATION_TYPE,
 } from '@/consts'
-import NetworkService from '@/services/NetworkService'
+import NetworkService, { type NetworkError } from '@/services/NetworkService'
 import AuthService from '@/services/AuthService'
 import AnalyticsService from '@/services/AnalyticsService'
 
@@ -182,9 +181,7 @@ export function useVerification(data: UseVerificationPayload = {}) {
         }
       )
     } catch (err) {
-      error.value =
-        ((err as AxiosError).response?.data as { err?: string })?.err ||
-        'Unknown error'
+      error.value = (err as NetworkError).serverMessage || 'Unknown error'
 
       // eslint-disable-next-line preserve-caught-error
       throw new Error(error.value)
@@ -221,9 +218,7 @@ export function useVerification(data: UseVerificationPayload = {}) {
     error.value = ''
 
     try {
-      const {
-        data: { success },
-      } = await AuthService.confirmVerification({
+      const { success } = await AuthService.confirmVerification({
         sendTo: verificationTarget.value.sendTo,
         verificationMethod: verificationTarget.value.verificationMethod,
         verificationType: verificationType.value,
@@ -240,7 +235,7 @@ export function useVerification(data: UseVerificationPayload = {}) {
         )
     } catch (err) {
       error.value =
-        ((err as AxiosError).response?.data as { err?: string })?.err ||
+        (err as NetworkError).serverMessage ||
         (err as Error).message ||
         'Unknown error'
 

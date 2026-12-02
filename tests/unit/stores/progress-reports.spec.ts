@@ -3,6 +3,12 @@ import { createPinia, setActivePinia } from 'pinia'
 import { useUserStore } from '@/stores/user'
 import { useProgressReportsStore } from '@/stores/progress-reports'
 import NetworkService from '@/services/NetworkService'
+import LoggerService from '@/services/LoggerService'
+import {
+  actualNetworkErrorFromServer,
+  actualNetworkFailure,
+  restoreIsNetworkError,
+} from '../helpers/network-error'
 
 vi.mock('@/services/NetworkService')
 
@@ -22,13 +28,12 @@ const STATS = [
 ]
 
 describe('progress reports store', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks()
     setActivePinia(createPinia())
+    await restoreIsNetworkError()
     useUserStore().setUser({ userType: 'student' })
-    vi.mocked(NetworkService.getUnreadProgressReports).mockResolvedValue({
-      data: STATS,
-    } as never)
+    vi.mocked(NetworkService.getUnreadProgressReports).mockResolvedValue(STATS)
   })
 
   afterEach(() => {
@@ -80,5 +85,35 @@ describe('progress reports store', () => {
 
     expect(NetworkService.getUnreadProgressReports).not.toHaveBeenCalled()
     expect(store.progressReportIntervalId).toBeNull()
+  })
+
+  describe('when loading the unread reports fails', () => {
+    it('logs the server message and clears the stats', async () => {
+      const noticeError = vi
+        .spyOn(LoggerService, 'noticeError')
+        .mockImplementation(() => undefined)
+      vi.mocked(NetworkService.getUnreadProgressReports).mockRejectedValue(
+        await actualNetworkErrorFromServer(500, { err: 'boom' })
+      )
+      const store = useProgressReportsStore()
+      store.setProgressReportOverviewSubjectStats(STATS)
+      vi.useFakeTimers()
+
+      await store.getProgressReportOverviewSubjectStats()
+
+      expect(noticeError).toHaveBeenCalledWith('boom')
+      expect(store.progressReportOverviewSubjectStats).toEqual([])
+    })
+
+    it('rejects when the request got no response', async () => {
+      const failure = await actualNetworkFailure()
+      vi.mocked(NetworkService.getUnreadProgressReports).mockRejectedValue(
+        failure
+      )
+
+      await expect(useProgressReportsStore().progressReport()).rejects.toBe(
+        failure
+      )
+    })
   })
 })

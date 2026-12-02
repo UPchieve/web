@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 
 import { useUserStore } from '@/stores/user'
-import CalendarService from '@/services/CalendarService'
+import NetworkService from '@/services/NetworkService'
+import AnalyticsService from '@/services/AnalyticsService'
+import { EVENTS } from '@/consts'
 import { dayjs } from '@/utils/time-utils'
 import { DAYS, HOURS } from '@/constants/availability'
 import type { DAYS as Day, HOURS as Hour, HeatMap } from '@/types/availability'
@@ -21,7 +23,7 @@ function easternAvailability() {
 }
 
 // Heat map in UTC with one cell over the 15 minute flag threshold
-function heatMapWith(day: Day, hour: Hour): HeatMap {
+function heatMapWith(day?: Day, hour?: Hour): HeatMap {
   return Object.fromEntries(
     DAYS.map((d) => [
       d,
@@ -43,10 +45,13 @@ const saveButton = '[data-testid="save-availability-button"]'
 
 describe('CalendarView', () => {
   beforeEach(() => {
-    vi.spyOn(CalendarService, 'getWaitTimes').mockResolvedValue({})
-    vi.spyOn(CalendarService, 'updateSchedule').mockResolvedValue({
-      status: 200,
-    } as never)
+    vi.spyOn(NetworkService, 'getWaitTimes').mockResolvedValue({
+      heatMap: heatMapWith(),
+    })
+    vi.spyOn(NetworkService, 'updateSchedule').mockResolvedValue({
+      msg: 'Schedule saved',
+    })
+    vi.spyOn(AnalyticsService, 'captureEvent').mockImplementation(() => {})
   })
 
   test('shows the saved timezone and skips the request when nothing changed', async () => {
@@ -62,7 +67,7 @@ describe('CalendarView', () => {
 
     await wrapper.find(saveButton).trigger('click')
 
-    expect(CalendarService.updateSchedule).not.toHaveBeenCalled()
+    expect(NetworkService.updateSchedule).not.toHaveBeenCalled()
     expect(wrapper.find(saveButton).text()).toContain('Saved')
   })
 
@@ -92,11 +97,15 @@ describe('CalendarView', () => {
 
     const expected = easternAvailability()
     expected.Tuesday['4p'] = true
-    expect(CalendarService.updateSchedule).toHaveBeenCalledWith(
-      expected,
-      'America/Chicago'
-    )
+    expect(NetworkService.updateSchedule).toHaveBeenCalledWith({
+      availability: expected,
+      tz: 'America/Chicago',
+    })
     expect(wrapper.find(saveButton).text()).toContain('Saved')
+    expect(AnalyticsService.captureEvent).toHaveBeenCalledWith(
+      EVENTS.AVAILABILITY_UPDATED,
+      { event: EVENTS.AVAILABILITY_UPDATED }
+    )
     expect(useUserStore().user.availabilityLastModifiedAt).toBeTruthy()
   })
 
@@ -108,9 +117,9 @@ describe('CalendarView', () => {
   ] as const)(
     'flags wait times shifted to the %s day and hour',
     async (timezone, day, hour, flaggedCell) => {
-      vi.spyOn(CalendarService, 'getWaitTimes').mockResolvedValue(
-        heatMapWith(day, hour)
-      )
+      vi.spyOn(NetworkService, 'getWaitTimes').mockResolvedValue({
+        heatMap: heatMapWith(day, hour),
+      })
       const wrapper = await mountView({
         timezone,
         availability: easternAvailability(),

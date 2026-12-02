@@ -1,6 +1,7 @@
 <template>
   <div class="profile">
     <IonToast
+      data-testid="profile-error-toast"
       :isOpen="errorMessage.length"
       :message="errorMessage"
       header="Uh Oh!"
@@ -167,6 +168,7 @@
             <div class="sms-consent" v-if="shouldSeeSmsConsentCheckbox">
               <FormCheckBox
                 name="sms-consent-checkbox"
+                data-testid="sms-consent-checkbox"
                 :model-value="smsConsent"
                 :is-required="false"
                 label="By checking this box, I consent to receiving SMS messages from UPchieve at the phone number provided above."
@@ -473,6 +475,7 @@ import { toastController } from '@ionic/vue'
 import UserService from '@/services/UserService'
 import AnalyticsService from '@/services/AnalyticsService'
 import ModalService from '@/services/ModalService'
+import { isNetworkError } from '@/services/NetworkService'
 import { SsoProvider, signInWithSso } from '@/services/SsoService'
 import DeactivateAccountModal from '@/views/DeactivateAccountModal.vue'
 import setNotificationPermission from '@/utils/set-notification-permission'
@@ -671,10 +674,19 @@ function showSection(sectionName: ProfileSection) {
   return maybeShowSection
 }
 
-function onPreferredLanguageError(err?: { message?: string }) {
+function onPreferredLanguageError(err: unknown) {
   errorMessage.value =
-    err?.message ??
+    saveErrorText(err) ??
     'Something went wrong while updating your preferred language. Please refresh the page and try again.'
+}
+
+// An HTTP error response without clientMessage falls back to the caller's text.
+function saveErrorText(err: unknown) {
+  if (isNetworkError(err)) {
+    if (err.clientMessage) return err.clientMessage
+    return err.status === undefined ? err.message : undefined
+  }
+  return err instanceof Error ? err.message : undefined
 }
 
 function resetErrorMessage() {
@@ -690,7 +702,7 @@ async function setProfile(
     await UserService.setProfile(data)
   } catch (err) {
     errorMessage.value =
-      (err as { message?: string } | undefined)?.message ??
+      saveErrorText(err) ??
       `Something went wrong while updating your ${fieldName ?? 'information'}. Please refresh the page and try again.`
     if (revertFn) {
       revertFn()

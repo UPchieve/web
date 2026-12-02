@@ -37,7 +37,8 @@ beforeEach(() => {
   getSessions = vi
     .spyOn(NetworkService, 'adminGetSessionsToReview')
     .mockResolvedValue({
-      data: { sessions: [{ id: 's1' }], isLastPage: false },
+      sessions: [{ id: 's1' }],
+      isLastPage: false,
     } as never)
 })
 

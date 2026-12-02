@@ -173,7 +173,7 @@ async function getSchools() {
       query: queryData,
     })
 
-    const { data } = await NetworkService.adminGetSchools(queryData)
+    const data = await NetworkService.adminGetSchools(queryData)
     totalCount.value = data.totalCount
     schools.value = data.schools
     isLastPage.value = data.isLastPage

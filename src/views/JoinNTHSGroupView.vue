@@ -2,13 +2,15 @@
 import { computed, onBeforeMount, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
-import axios from 'axios'
 import { useNthsStore } from '@/stores/nths'
 import AnalyticsService from '@/services/AnalyticsService'
 import AuthService, { getStatus } from '@/services/AuthService'
 import FeatureFlagService from '@/services/FeatureFlagService'
 import LoggerService from '@/services/LoggerService'
-import NetworkService, { NetworkError } from '@/services/NetworkService'
+import NetworkService, {
+  NetworkError,
+  isNetworkError,
+} from '@/services/NetworkService'
 import FormEmail from '@/components/FormEmail.vue'
 import FormErrors from '@/components/FormErrors.vue'
 import FormInput from '@/components/FormInput.vue'
@@ -75,7 +77,7 @@ onBeforeMount(async () => {
   if (inviteCode.value) {
     try {
       const results = await NetworkService.getNTHSGroupByCode(inviteCode.value)
-      team.value = results.data.NTHSGroup
+      team.value = results.NTHSGroup
     } catch (err) {
       if (
         err instanceof NetworkError &&
@@ -158,11 +160,11 @@ async function addVolunteerToTeam() {
       inviteCode: inviteCode.value,
     })
 
-    if ('groups' in response.data) {
+    if ('groups' in response) {
       AnalyticsService.captureEvent(EVENTS.VOLUNTEER_JOINED_TEAM, {
         inviteCode: inviteCode.value,
       })
-      nths.setNTHSGroups(response.data.groups)
+      nths.setNTHSGroups(response.groups)
       return $router.push(`/dashboard?inviteCode=${inviteCode.value}`)
     }
 
@@ -171,10 +173,7 @@ async function addVolunteerToTeam() {
       inviteCode: teamInviteCode,
       ...(referralCode.value ? { referral: referralCode.value } : {}),
     }
-    if (
-      'isExistingVolunteer' in response.data &&
-      response.data.isExistingVolunteer
-    ) {
+    if ('isExistingVolunteer' in response && response.isExistingVolunteer) {
       AnalyticsService.captureEvent(
         EVENTS.VOLUNTEER_JOIN_TEAM_REDIRECT_TO_LOGIN,
         {
@@ -204,13 +203,14 @@ async function addVolunteerToTeam() {
       })
     }
   } catch (err) {
-    const response = axios.isAxiosError(err) ? err.response : undefined
-    const status = response?.status ?? 0
+    const networkError = isNetworkError(err) ? err : undefined
+    const status = networkError?.status ?? 0
     const is4xxError = status >= 400 && status < 500
-    if (response?.data?.code === 'NTHS_FORMER_MEMBER') {
+    const serverMessage = networkError?.serverMessage
+    if (networkError?.code === 'NTHS_FORMER_MEMBER') {
       isFormerMember.value = true
-    } else if (is4xxError && response?.data?.err) {
-      errorMessage.value = response.data.err
+    } else if (is4xxError && serverMessage) {
+      errorMessage.value = serverMessage
     } else {
       errorMessage.value =
         'Something went wrong. Please refresh the page and try again.'

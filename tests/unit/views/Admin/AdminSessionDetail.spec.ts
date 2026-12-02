@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { routeLocationKey, routerKey } from 'vue-router'
 import AdminSessionDetail from '@/views/Admin/AdminSessionDetail.vue'
 import NetworkService from '@/services/NetworkService'
+import { networkErrorFromServer } from '../../helpers/network-error'
 
 const go = vi.fn()
 
@@ -28,7 +29,7 @@ const baseSession = {
 
 async function mountPage(session: Record<string, unknown> = {}) {
   vi.spyOn(NetworkService, 'adminGetSession').mockResolvedValue({
-    data: { session: { ...baseSession, ...session } },
+    session: { ...baseSession, ...session },
   } as never)
   const route = { params: { sessionId: 's1' } }
   const router = { go }
@@ -101,7 +102,7 @@ describe('AdminSessionDetail', () => {
     it('submits the checked state', async () => {
       const update = vi
         .spyOn(NetworkService, 'adminUpdateSession')
-        .mockResolvedValue({} as never)
+        .mockResolvedValue(undefined)
       const wrapper = await mountPage({ toReview: true })
       await wrapper.get('[data-testid="review-checkbox"]').trigger('click')
       expect(update).toHaveBeenCalledWith('s1', {
@@ -113,7 +114,7 @@ describe('AdminSessionDetail', () => {
 
     it('shows an error when the update fails', async () => {
       vi.spyOn(NetworkService, 'adminUpdateSession').mockRejectedValue(
-        new Error('nope')
+        networkErrorFromServer(500, { err: 'x' })
       )
       const wrapper = await mountPage({ toReview: true })
       await wrapper.get('[data-testid="review-checkbox"]').trigger('click')

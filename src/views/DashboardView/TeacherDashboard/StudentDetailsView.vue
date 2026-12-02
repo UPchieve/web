@@ -199,9 +199,8 @@ function filterSessions(rows: SessionRow[]) {
 async function getStudentSessionDetails(): Promise<SessionRow[]> {
   isLoading.value = true
   try {
-    const {
-      data: { sessionDetails },
-    } = await NetworkService.getStudentSessionDetails(studentId)
+    const { sessionDetails } =
+      await NetworkService.getStudentSessionDetails(studentId)
 
     const filteredSessionDetails = sessionDetails.sort(
       (a, b) =>

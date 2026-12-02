@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from 'vue'
 import NetworkService from '@/services/NetworkService'
+import LoggerService from '@/services/LoggerService'
 import AnalyticsService from '@/services/AnalyticsService'
 import FeatureFlagService from '@/services/FeatureFlagService'
 import { SURVEY_TYPES } from '@/services/SurveyService'
@@ -9,7 +10,10 @@ import { useProductFlagsStore } from '@/stores/product-flags'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useUserStore } from '@/stores/user'
 import { POSTHOG_FEATURE_FLAGS } from '@/consts'
-import { axiosResponse } from '../fixtures/axios-response'
+import {
+  networkErrorFromServer,
+  networkFailure,
+} from '../helpers/network-error'
 import type { ImpactStudyCampaign } from '@/types'
 
 const campaign = (id: string): ImpactStudyCampaign => ({
@@ -21,12 +25,8 @@ const campaign = (id: string): ImpactStudyCampaign => ({
 })
 
 beforeEach(() => {
-  vi.spyOn(NetworkService, 'submitSurvey').mockResolvedValue(
-    axiosResponse(undefined)
-  )
-  vi.spyOn(NetworkService, 'upsertImpactStudyCampaign').mockResolvedValue(
-    axiosResponse({})
-  )
+  vi.spyOn(NetworkService, 'submitSurvey').mockResolvedValue()
+  vi.spyOn(NetworkService, 'upsertImpactStudyCampaign').mockResolvedValue({})
   vi.spyOn(AnalyticsService, 'captureEvent').mockImplementation(() => {})
   vi.spyOn(
     FeatureFlagService,
@@ -66,5 +66,30 @@ describe('useSurvey', () => {
     ])
     expect(campaigns?.['campaign-b']).toEqual(campaign('campaign-b'))
     expect(campaigns?.['campaign-a']?.submittedAt).toBeDefined()
+  })
+
+  it.each([
+    [
+      'the server message',
+      networkErrorFromServer(500, { err: 'Survey not found' }),
+      'Survey not found',
+    ],
+    [
+      'the error message when there is no response',
+      networkFailure(),
+      'Network Error',
+    ],
+  ])('rejects initializeSurvey with %s', async (_label, failure, text) => {
+    vi.spyOn(NetworkService, 'getSurveyById').mockRejectedValue(failure)
+    vi.spyOn(LoggerService, 'noticeError').mockImplementation(() => {})
+    const app = createApp({})
+    const survey = app.runWithContext(() =>
+      useSurvey({ surveyType: SURVEY_TYPES.POSTSESSION, surveyId: 7 })
+    )
+
+    await expect(survey.initializeSurvey()).rejects.toThrow(text)
+
+    expect(survey.error.value).toBe(text)
+    expect(LoggerService.noticeError).toHaveBeenCalledWith(text)
   })
 })

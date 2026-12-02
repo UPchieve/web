@@ -93,7 +93,7 @@ describe('VerificationModal', () => {
       AuthService.initiateVerification = vi.fn().mockResolvedValue({})
       AuthService.confirmVerification = vi
         .fn()
-        .mockResolvedValue({ data: { success: true } })
+        .mockResolvedValue({ success: true })
       const wrapper = getWrapper({ phone: DEFAULT_PROPS.phoneOrEmailToVerify })
       await flushPromises()
 

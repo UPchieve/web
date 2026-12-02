@@ -52,9 +52,8 @@ async function setPage(newPage: number) {
     path: '/admin/ineligible-students',
     query: { page: newPage },
   })
-  const {
-    data: { ineligibleStudents: students, isLastPage: lastPage },
-  } = await NetworkService.adminGetIneligibleStudents(newPage)
+  const { ineligibleStudents: students, isLastPage: lastPage } =
+    await NetworkService.adminGetIneligibleStudents(newPage)
   ineligibleStudents.value = students
   isLastPage.value = lastPage
 }

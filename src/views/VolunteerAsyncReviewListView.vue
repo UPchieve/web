@@ -41,8 +41,8 @@ async function load() {
       NetworkService.getEssayReviewsForVolunteer(),
       NetworkService.getEssayReviewEmailPreference(),
     ])
-    submissions.value = submissionResponse.data.essayReviews
-    optedIn.value = preferenceResponse.data.optedIn
+    submissions.value = submissionResponse.essayReviews
+    optedIn.value = preferenceResponse.optedIn
     AnalyticsService.captureEvent(
       EVENTS.VOLUNTEER_ASYNC_ESSAY_REVIEW_LIST_VIEWED,
       {

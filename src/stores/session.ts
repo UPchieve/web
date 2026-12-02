@@ -4,7 +4,6 @@ import Case from 'case'
 import { isEmpty } from 'lodash-es'
 import { useUserStore } from '@/stores/user'
 import LoggerService from '@/services/LoggerService'
-import errorFromHttpResponse from '@/utils/error-from-http-response'
 import SessionService from '@/services/SessionService'
 import type { PresessionSurveySubmission } from '@/services/NetworkService'
 import { useNotificationsStore } from '@/stores/notifications'
@@ -234,7 +233,7 @@ export const useSessionStore = defineStore('session', () => {
     } catch (err) {
       latestSession.value = {} as LatestSession
       LoggerService.noticeError(
-        `Could not set latest session in session store: ${errorFromHttpResponse(err)}`
+        `Could not set latest session in session store: ${err}`
       )
     }
   }

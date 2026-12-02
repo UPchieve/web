@@ -300,7 +300,7 @@ async function getTrainingCourseData() {
     UpchieveTrainingCourseKeyEnum.CURRENT
   )
   trainingCourseData.value = {
-    ...trainingCourseResponse.data.course,
+    ...trainingCourseResponse.course,
     isComplete: isTrainingComplete(),
   }
 }
@@ -324,9 +324,8 @@ function setInitialTopic() {
 
 async function getFirstSessionDate() {
   try {
-    const {
-      data: { firstSessionDate: date },
-    } = await NetworkService.getVolunteerFirstSessionDate()
+    const { firstSessionDate: date } =
+      await NetworkService.getVolunteerFirstSessionDate()
     firstSessionDate.value = date ?? null
   } catch {
     firstSessionDate.value = null

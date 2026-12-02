@@ -3,6 +3,10 @@ import { flushPromises, mount } from '@vue/test-utils'
 import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
 import ResetPasswordView from '@/views/ResetPasswordView.vue'
+import { networkErrorFromServer } from '../helpers/network-error'
+
+const SENT_MESSAGE =
+  'If an account with this email address exists then we will send a password reset email'
 
 const SELECTORS = {
   email: 'input[type="email"]',
@@ -33,25 +37,31 @@ describe('ResetPasswordView', () => {
   test('shows the server message and hides the form once the email is sent', async () => {
     const sendReset = vi
       .spyOn(NetworkService, 'sendReset')
-      .mockResolvedValue({ status: 200, data: { msg: 'Email sent' } } as never)
+      .mockResolvedValue({ msg: SENT_MESSAGE })
 
     const wrapper = await submitEmail('sam@example.com')
 
     expect(sendReset).toHaveBeenCalledWith({ email: 'sam@example.com' })
-    expect(wrapper.get(SELECTORS.message).text()).toBe('Email sent')
+    expect(wrapper.get(SELECTORS.message).text()).toBe(SENT_MESSAGE)
     expect(wrapper.find(SELECTORS.submit).exists()).toBe(false)
   })
 
   test.each([
     {
       name: 'shows the server error without logging a 422',
-      rejection: { response: { status: 422, data: { err: 'Unknown email' } } },
+      rejection: networkErrorFromServer(422, { err: 'Unknown email' }),
       shown: 'Unknown email',
       logged: false,
     },
     {
       name: 'logs other failures and shows the fallback',
-      rejection: { response: { status: 500, data: {} } },
+      rejection: networkErrorFromServer(500, {}),
+      shown: 'Failed: Please try again.',
+      logged: true,
+    },
+    {
+      name: 'shows the fallback when reCAPTCHA rejects',
+      rejection: undefined,
       shown: 'Failed: Please try again.',
       logged: true,
     },

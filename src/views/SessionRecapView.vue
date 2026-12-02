@@ -271,7 +271,6 @@ import {
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
-import { isAxiosError } from 'axios'
 import Quill from 'quill'
 import Case from 'case'
 import type { Delta } from 'quill'
@@ -300,7 +299,7 @@ import StudentIcon from '@/assets/user_avatars/student-icon.svg?skipsvgo'
 import VolunteerIcon from '@/assets/user_avatars/volunteer-icon.svg?skipsvgo'
 import { EVENTS } from '@/consts'
 import AnalyticsService from '@/services/AnalyticsService'
-import NetworkService from '@/services/NetworkService'
+import NetworkService, { isNetworkError } from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
 import { dayjs } from '@/utils/time-utils'
 import type { ZwibblerContext } from '@/types/zwibbler'
@@ -466,8 +465,8 @@ async function getProgressReportForSession() {
     const response = await NetworkService.getProgressReportForSession(
       session.value.id
     )
-    if (typeof response.data !== 'string' && response.data.id)
-      progressReport.value = response.data
+    if (typeof response !== 'string' && response.id)
+      progressReport.value = response
   } catch (error) {
     LoggerService.noticeError(error)
   }
@@ -595,19 +594,20 @@ async function loadRecap() {
     const response = await NetworkService.getSessionRecap(
       String(route.params.sessionId)
     )
-    session.value = response.data.session
+    session.value = response.session
     isRecapDmsAvailable.value =
-      response.data.isRecapDmsAvailable &&
-      !(await canUseDirectMessagesInstead())
+      response.isRecapDmsAvailable && !(await canUseDirectMessagesInstead())
     if (isStudent.value && isDirectMessagesEnabled.value) {
       markRecapDmsAsSeen()
     }
-    sessionSummary.value = response.data.summary
+    sessionSummary.value = response.summary
     fetchRecapSessionForDms(session.value.id)
 
     if (isStudent.value) await getProgressReportForSession()
   } catch (error) {
-    if (isAxiosError(error) && error.status === 403) router.push('/dashboard')
+    if (isNetworkError(error) && error.status === 403) {
+      router.push('/dashboard')
+    }
   } finally {
     isLoadingRecap.value = false
   }

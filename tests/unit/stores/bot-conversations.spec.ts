@@ -7,7 +7,6 @@ import { useUserStore } from '@/stores/user'
 import { DISPLAY_CONTEXT } from '@/constants/bot-conversations'
 
 vi.mock('@/services/ModerationService')
-vi.mock('@/services/NetworkService')
 vi.mock('@/services/AnalyticsService')
 
 const MODERATION_ERROR =
@@ -76,9 +75,29 @@ describe('sendMessage moderation', () => {
     vi.mocked(ModerationService.checkIfMessageIsClean).mockResolvedValue(
       true as never
     )
-    vi.mocked(NetworkService.createTutorBotSession).mockResolvedValue({
-      data: { conversationId: 'c1', subjectId: 1, messages: [] },
-    } as never)
+    const userMessage = {
+      tutorBotConversationId: 'c1',
+      userId: 'u1',
+      senderUserType: 'student' as const,
+      message: 'hi',
+      createdAt: '2026-03-04T15:30:00.000Z',
+    }
+    vi.spyOn(NetworkService, 'createTutorBotSession').mockResolvedValue({
+      conversationId: 'c1',
+      userId: 'u1',
+      subjectId: 1,
+      messages: [
+        userMessage,
+        {
+          ...userMessage,
+          senderUserType: 'bot' as const,
+          message: 'hello',
+          traceId: 't1',
+          observationId: null,
+          status: 'ok',
+        },
+      ],
+    })
     const store = useBotConversationsStore()
 
     const sent = await store.sendMessage({

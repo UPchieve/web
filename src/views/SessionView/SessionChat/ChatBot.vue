@@ -139,7 +139,7 @@ function launchSessionEndedChatBot() {
         }
       )
       isFetchingIsSessionRecapEligible.value = false
-      if (response.data.isEligible) {
+      if (response.isEligible) {
         emit('recap-eligible')
         addMessage({
           sessionId: props.currentSession.id,

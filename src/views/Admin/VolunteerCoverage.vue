@@ -104,9 +104,9 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { isAxiosError } from 'axios'
 import { storeToRefs } from 'pinia'
 import UserService from '@/services/UserService'
+import { isNetworkError } from '@/services/NetworkService'
 import FormSelect from '@/components/FormInputs/FormSelect.vue'
 import { useSubjectsStore } from '@/stores/subjects'
 import type { AvailabilityAggregation } from '@/types/volunteers'
@@ -146,9 +146,8 @@ function getAvailability(certifiedSubject: string) {
     })
     .catch((err: unknown) => {
       errorMsg.value =
-        (isAxiosError<{ err?: string }>(err)
-          ? err.response?.data?.err
-          : undefined) ?? 'Failed: Please try again.'
+        (isNetworkError(err) ? err.serverMessage : undefined) ??
+        'Failed: Please try again.'
     })
 }
 

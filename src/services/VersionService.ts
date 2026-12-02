@@ -5,7 +5,7 @@ export default {
   async getCurrentServerVersion() {
     try {
       const checkHealthResponse = await NetworkService.checkHealth()
-      return checkHealthResponse.data.version
+      return checkHealthResponse.version
     } catch (err) {
       LoggerService.noticeError(err)
     }

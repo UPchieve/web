@@ -2,10 +2,33 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
+import { POSTHOG_FEATURE_FLAGS } from '@/consts'
+import { useAppModalStore } from '@/stores/app/modal'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useSubjectsStore } from '@/stores/subjects'
 import { useUserStore } from '@/stores/user'
 import NetworkService from '@/services/NetworkService'
+import type { TeacherClassWithStudentsPublic } from '@/types/teachers'
 import TeacherDashboard from '@/views/DashboardView/TeacherDashboard/index.vue'
+import {
+  networkErrorFromServer,
+  networkFailure,
+} from '../../../helpers/network-error'
+
+type NetworkResponse<K extends keyof typeof NetworkService> = Awaited<
+  ReturnType<(typeof NetworkService)[K]>
+>
+
+vi.mock('@/services/AnalyticsService')
+
+const { toastCreate } = vi.hoisted(() => ({
+  toastCreate: vi.fn(async () => ({ present: vi.fn() })),
+}))
+
+vi.mock('@ionic/vue', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@ionic/vue')>()),
+  toastController: { create: toastCreate },
+}))
 
 const topics = [
   {
@@ -120,7 +143,7 @@ const getWrapper = async () => {
 }
 
 describe('Teacher Dashboard', () => {
-  const classes = [
+  const classes: TeacherClassWithStudentsPublic[] = [
     {
       id: 'class-id',
       userId: 'user-id',
@@ -129,30 +152,33 @@ describe('Teacher Dashboard', () => {
       topicId: 1,
       active: true,
       totalStudents: 2,
-      createdAt: new Date(),
-      updatedAt: new Date(),
+      createdAt: '2025-01-01T00:00:00.000Z',
+      students: [],
     },
   ]
 
   beforeEach(async () => {
+    toastCreate.mockClear()
     await router.push(`/dashboard/teacher`)
-    NetworkService.getTopics = vi.fn().mockResolvedValue({ data: { topics } })
+    vi.spyOn(NetworkService, 'getTopics').mockResolvedValue({
+      topics,
+    } as NetworkResponse<'getTopics'>)
   })
 
   describe('Show teacher dash', () => {
     test('with no classes', async () => {
-      NetworkService.getTeacherClasses = vi
-        .fn()
-        .mockResolvedValue({ data: { teacherClasses: [] } })
+      vi.spyOn(NetworkService, 'getTeacherClasses').mockResolvedValue({
+        teacherClasses: [] as TeacherClassWithStudentsPublic[],
+      } as NetworkResponse<'getTeacherClasses'>)
       const wrapper = await getWrapper()
       const noClassesMsg = wrapper.find('[data-testid="empty-classes-msg"]')
       expect(noClassesMsg.exists()).toBe(true)
     })
 
     test('with classes', async () => {
-      NetworkService.getTeacherClasses = vi
-        .fn()
-        .mockResolvedValue({ data: { teacherClasses: classes } })
+      vi.spyOn(NetworkService, 'getTeacherClasses').mockResolvedValue({
+        teacherClasses: classes,
+      } as NetworkResponse<'getTeacherClasses'>)
       const wrapper = await getWrapper()
       const classesContainer = wrapper.find('[data-testid="classes-container"]')
       expect(classesContainer.exists()).toBe(true)
@@ -162,9 +188,9 @@ describe('Teacher Dashboard', () => {
   test('goes to class details page when class is selected', async () => {
     const routerPushSpy = vi.spyOn(router, 'push')
 
-    NetworkService.getTeacherClasses = vi
-      .fn()
-      .mockResolvedValue({ data: { teacherClasses: classes } })
+    vi.spyOn(NetworkService, 'getTeacherClasses').mockResolvedValue({
+      teacherClasses: classes,
+    } as NetworkResponse<'getTeacherClasses'>)
     const wrapper = await getWrapper()
     const classDetailsBtn = wrapper.find(
       `[data-testid="class-details-${classes[0].id}"]`
@@ -176,12 +202,72 @@ describe('Teacher Dashboard', () => {
     )
   })
 
+  describe('when a class request fails', () => {
+    const toastedDanger = (message: string) =>
+      expect(toastCreate).toHaveBeenCalledWith(
+        expect.objectContaining({ color: 'danger', message })
+      )
+
+    test.each([
+      [
+        'the server error',
+        networkErrorFromServer(500, { err: 'Server said no' }),
+        'Server said no',
+      ],
+      [
+        'the generic text without a response',
+        networkFailure(),
+        'Unable to load your classes. Please refresh the page and try again.',
+      ],
+    ])('loading classes toasts %s', async (_name, err, message) => {
+      vi.spyOn(NetworkService, 'getTeacherClasses').mockRejectedValue(err)
+      await getWrapper()
+      toastedDanger(message)
+    })
+
+    test.each([
+      [
+        'the server error',
+        networkErrorFromServer(422, { err: 'Name taken' }),
+        'Name taken',
+      ],
+      [
+        'the generic text without a response',
+        networkFailure(),
+        'Unable to create class.',
+      ],
+    ])('creating a class toasts %s', async (_name, err, message) => {
+      vi.spyOn(NetworkService, 'getTeacherClasses').mockResolvedValue({
+        teacherClasses: [] as TeacherClassWithStudentsPublic[],
+      } as NetworkResponse<'getTeacherClasses'>)
+      const createTeacherClass = vi
+        .spyOn(NetworkService, 'createTeacherClass')
+        .mockRejectedValue(err)
+      useFeatureFlagsStore().toggleFlags[
+        POSTHOG_FEATURE_FLAGS.TEACHER_GUIDANCE_EXPERIMENT
+      ] = true
+      await router.push('/dashboard/teacher?action=assign-tutoring')
+      await getWrapper()
+      toastCreate.mockClear()
+
+      await useAppModalStore().modalTemplateProps.createTeacherClass({
+        className: 'Algebra',
+        topicId: 1,
+      })
+
+      expect(createTeacherClass).toHaveBeenCalledWith('Algebra', 1)
+      toastedDanger(message)
+    })
+  })
+
   describe('breadcrumbs', () => {
     beforeEach(async () => {
-      NetworkService.getTopics = vi.fn().mockResolvedValue({ data: { topics } })
-      NetworkService.getTeacherClasses = vi
-        .fn()
-        .mockResolvedValue({ data: { teacherClasses: [] } })
+      vi.spyOn(NetworkService, 'getTopics').mockResolvedValue({
+        topics,
+      } as NetworkResponse<'getTopics'>)
+      vi.spyOn(NetworkService, 'getTeacherClasses').mockResolvedValue({
+        teacherClasses: [] as TeacherClassWithStudentsPublic[],
+      } as NetworkResponse<'getTeacherClasses'>)
     })
     async function mountAt(path: string) {
       await router.push(path)

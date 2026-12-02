@@ -276,20 +276,6 @@ describe('`session` store', () => {
       expect(noticeError.mock.calls[0][0]).toContain('network down')
     })
 
-    it('unwraps HTTP error responses in the log message', async () => {
-      const noticeError = vi
-        .spyOn(LoggerService, 'noticeError')
-        .mockImplementation(() => {})
-      vi.spyOn(SessionService, 'getLatestSession').mockRejectedValue({
-        status: 500,
-        data: { err: 'Server exploded' },
-      })
-
-      await store.fetchLatestSession()
-
-      expect(noticeError.mock.calls[0][0]).toContain('Server exploded')
-    })
-
     it('starts no cooldown when the request fails', async () => {
       vi.spyOn(LoggerService, 'noticeError').mockImplementation(() => {})
       vi.spyOn(SessionService, 'getLatestSession').mockRejectedValue(

@@ -35,12 +35,12 @@ describe('AdminUsers', () => {
     vi.clearAllMocks()
     adminGetUsers = vi
       .spyOn(NetworkService, 'adminGetUsers')
-      .mockResolvedValue({ data: { users: [], isLastPage: false } } as never)
+      .mockResolvedValue({ users: [], isLastPage: false })
     vi.spyOn(NetworkService, 'adminGetStudentPartners').mockResolvedValue({
-      data: { partnerOrgs: [] },
-    } as never)
+      partnerOrgs: [],
+    })
     vi.spyOn(NetworkService, 'adminGetVolunteerPartners').mockResolvedValue({
-      data: { partnerOrgs: [volunteerOrg] },
+      partnerOrgs: [volunteerOrg],
     } as never)
   })
 

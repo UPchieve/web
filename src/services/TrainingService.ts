@@ -39,7 +39,7 @@ export default {
     this.idCorrectAnswerMap = {}
     this.category = category
     return NetworkService.getQuestions({ category }).then((res) => {
-      this.questions = res.data.questions || []
+      this.questions = res.questions || []
       return this.questions.length
     })
   },
@@ -96,13 +96,13 @@ export default {
       idAnswerMap: this.idAnswerMap,
       category: this.category,
     }).then((res) => {
-      this.idCorrectAnswerMap = res.data.idCorrectAnswerMap
+      this.idCorrectAnswerMap = res.idCorrectAnswerMap
       return {
-        tries: res.data.tries,
-        passed: res.data.passed,
-        score: res.data.score,
+        tries: res.tries,
+        passed: res.passed,
+        score: res.score,
         idUserAnswerMap: this.idAnswerMap,
-        isTrainingSubject: res.data.isTrainingSubject,
+        isTrainingSubject: res.isTrainingSubject,
       }
     })
   },
@@ -132,7 +132,7 @@ export default {
       category: quizCategory,
     })
     const { passed, tries, score, idCorrectAnswerMap, isTrainingSubject } =
-      quizScoreResponse.data
+      quizScoreResponse
     useUserStore().addCertification({
       certificationName: quizCategory,
       certificationInfo: { passed, score, isTrainingSubject, tries },

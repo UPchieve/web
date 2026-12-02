@@ -216,7 +216,7 @@ async function loadForm() {
 
     if (hasVolunteerRole.value && !hasStudentRole.value) {
       const response = await NetworkService.adminGetVolunteerPartners()
-      listedPartnerOrgs.value = response.data.partnerOrgs
+      listedPartnerOrgs.value = response.partnerOrgs
     } else if (hasStudentRole.value) {
       const response = await NetworkService.adminGetStudentPartners()
       const activeSchoolPartnerResponse =
@@ -224,21 +224,21 @@ async function loadForm() {
 
       const orgs: StudentPartnerOrg[] = []
       const schools: StudentPartnerOrg[] = []
-      for (const org of response.data.partnerOrgs) {
+      for (const org of response.partnerOrgs) {
         if (org.isSchool) schools.push(org)
         else orgs.push(org)
       }
       listedPartnerOrgs.value = orgs
       listedPartnerSchools.value = schools
 
-      for (const partner of activeSchoolPartnerResponse.data.activePartners) {
+      for (const partner of activeSchoolPartnerResponse.activePartners) {
         if (partner.schoolId) activeSchoolPartnerName = partner.name
       }
     } else if (isTeacher.value) {
       const response = await NetworkService.adminGetSchool(
         String(props.user.schoolId)
       )
-      school.value = response.data.school
+      school.value = response.school
     }
 
     firstName.value = props.user.firstName

@@ -7,10 +7,16 @@ import AuthService from '@/services/AuthService'
 import AnalyticsService from '@/services/AnalyticsService'
 import NetworkService from '@/services/NetworkService'
 import { vi } from 'vitest'
+import {
+  networkErrorFromServer,
+  networkFailure,
+} from '../../helpers/network-error'
 import MazPhoneNumberInput from 'maz-ui/components/MazPhoneNumberInput'
 import { nextTick } from 'vue'
 import vuetify from '@/plugins/vuetify'
 import { VolunteerOccupations } from '@/services/VolunteerService'
+
+const realSetProfile = UserService.setProfile
 
 describe('ProfileView', () => {
   let DEFAULT_USER
@@ -306,6 +312,95 @@ describe('ProfileView', () => {
       expect(
         wrapper.find('[data-testid="delete-phone-button"]').exists()
       ).toBeFalsy()
+    })
+  })
+
+  describe('Save errors', () => {
+    const SMS_FALLBACK =
+      'Something went wrong while updating your SMS consent. Please refresh the page and try again.'
+    const LANGUAGE_FALLBACK =
+      'Something went wrong while updating your preferred language. Please refresh the page and try again.'
+
+    beforeEach(() => {
+      UserService.setProfile = realSetProfile
+    })
+
+    test.each([
+      [
+        'shows clientMessage on a 4xx',
+        networkErrorFromServer(422, {
+          err: 'internal detail',
+          clientMessage: "Phone number can't be empty if provided",
+        }),
+        "Phone number can't be empty if provided",
+      ],
+      [
+        'shows the fallback on a 500 with no clientMessage',
+        networkErrorFromServer(500, { err: 'asEditProfilePayload: bad key' }),
+        SMS_FALLBACK,
+      ],
+      [
+        'shows the fallback when clientMessage is empty',
+        networkErrorFromServer(422, { err: 'x', clientMessage: '' }),
+        SMS_FALLBACK,
+      ],
+      [
+        'shows the fallback on a 4xx with no clientMessage',
+        networkErrorFromServer(422, { err: 'internal detail' }),
+        SMS_FALLBACK,
+      ],
+      [
+        'keeps the message on a network failure',
+        networkFailure(),
+        'Network Error',
+      ],
+    ])('SMS consent save %s', async (_name, error, expected) => {
+      vi.spyOn(NetworkService, 'setProfile').mockRejectedValue(error)
+      const wrapper = getWrapper({ user: { state: { phone: '+18607889345' } } })
+
+      await wrapper.get('[data-testid="sms-consent-checkbox"]').setValue(true)
+      await flushPromises()
+
+      expect(
+        wrapper
+          .getComponent('[data-testid="profile-error-toast"]')
+          .props('message')
+      ).toBe(expected)
+    })
+
+    test.each([
+      [
+        'shows clientMessage on a 4xx',
+        networkErrorFromServer(422, {
+          err: 'x',
+          clientMessage: 'Bad language',
+        }),
+        'Bad language',
+      ],
+      [
+        'shows the fallback on a 500 with no clientMessage',
+        networkErrorFromServer(500, { err: 'boom' }),
+        LANGUAGE_FALLBACK,
+      ],
+      [
+        'keeps the message on a network failure',
+        networkFailure(),
+        'Network Error',
+      ],
+    ])('preferred language error %s', async (_name, error, expected) => {
+      vi.spyOn(NetworkService, 'setProfile').mockRejectedValue(error)
+      const wrapper = getWrapper()
+
+      wrapper
+        .getComponent('[data-testid="preferred-language-select"]')
+        .setValue('Spanish')
+      await flushPromises()
+
+      expect(
+        wrapper
+          .getComponent('[data-testid="profile-error-toast"]')
+          .props('message')
+      ).toBe(expected)
     })
   })
 

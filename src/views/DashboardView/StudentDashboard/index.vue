@@ -246,9 +246,7 @@ async function maybeTriggerVolunteerPresenceNotification() {
     !hasRecentNotification
   ) {
     try {
-      const {
-        data: { presenceBySubject },
-      } = await NetworkService.getVolunteerPresence()
+      const { presenceBySubject } = await NetworkService.getVolunteerPresence()
       const mostRecentSubject = user.value.latestRequestedSubjects[0]
       const subject = subjects.value[mostRecentSubject]
       const totalOnlineForSubject = presenceBySubject[mostRecentSubject]

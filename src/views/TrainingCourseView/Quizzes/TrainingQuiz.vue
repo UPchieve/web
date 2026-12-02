@@ -58,7 +58,7 @@ onBeforeMount(async () => {
     const questionsResponse = await NetworkService.getQuestions({
       category: props.quizCategory,
     })
-    quizQuestions.value = questionsResponse.data.questions
+    quizQuestions.value = questionsResponse.questions
   } catch (err) {
     emit(
       'error',

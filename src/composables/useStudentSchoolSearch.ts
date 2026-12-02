@@ -28,7 +28,7 @@ export function useStudentSchoolSearch(
       hasStartedSearchingForSchool = true
 
       NetworkService.searchSchool({ query: input })
-        .then((response) => response.data.results)
+        .then((response) => response.results)
         .then((schools) => {
           resolve([...schools, { cantFindSchool: true }])
         })

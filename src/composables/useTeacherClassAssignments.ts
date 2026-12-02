@@ -93,9 +93,8 @@ export function useTeacherClassAssignments(
     try {
       assignments.value = await Promise.all(
         assignments.value.map(async (assignment) => {
-          const {
-            data: { studentAssignments },
-          } = await NetworkService.getStudentAssignmentCompletion(assignment.id)
+          const { studentAssignments } =
+            await NetworkService.getStudentAssignmentCompletion(assignment.id)
           return { ...assignment, studentAssignments }
         })
       )
@@ -110,9 +109,8 @@ export function useTeacherClassAssignments(
 
   async function getAssignments() {
     try {
-      const {
-        data: { assignments: classAssignments },
-      } = await NetworkService.getAssignmentsByClassId(classId.value)
+      const { assignments: classAssignments } =
+        await NetworkService.getAssignmentsByClassId(classId.value)
       assignments.value = classAssignments
     } catch (err) {
       showToast(

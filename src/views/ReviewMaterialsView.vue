@@ -98,7 +98,7 @@ async function getCategoryMaterials() {
     const materials = await backOff(() =>
       NetworkService.getReviewMaterials(category.value)
     )
-    reviewMaterials.value = materials.data
+    reviewMaterials.value = materials
   } catch {
     error.value = true
   } finally {

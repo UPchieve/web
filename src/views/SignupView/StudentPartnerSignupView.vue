@@ -72,7 +72,12 @@
         </p>
       </div>
 
-      <form v-else autocomplete="off" @submit.prevent="registerPartnerStudent">
+      <form
+        v-else
+        autocomplete="off"
+        data-testid="partner-signup-form"
+        @submit.prevent="registerPartnerStudent"
+      >
         <div v-if="requirePartnerSite" class="uc-form-element">
           <label
             for="site"
@@ -303,7 +308,7 @@ export default {
 
     NetworkService.getStudentPartner(partnerKey)
       .then((res) => {
-        const studentPartner = res.data.studentPartner
+        const studentPartner = res.studentPartner
         if (!studentPartner) return next('/sign-up')
         if (studentPartner.deactivated) {
           AnalyticsService.captureEvent(
@@ -340,7 +345,6 @@ import {
   requiredIf,
 } from '@vuelidate/validators'
 import { backOff } from 'exponential-backoff'
-import { isAxiosError } from 'axios'
 import Autocomplete from '@trevoreyre/autocomplete-vue'
 
 import FormPageTemplate from '@/components/FormPageTemplate.vue'
@@ -610,7 +614,7 @@ function autocompleteSchool(input: string) {
     }
 
     NetworkService.searchSchool({ query: input })
-      .then((response) => response.data.results)
+      .then((response) => response.results)
       .then((schools) => {
         resolve([...schools, cantFindSchoolItem])
       })
@@ -666,7 +670,7 @@ async function getSignupSources() {
   isLoadingSignupSource.value = true
   try {
     const res = await backOff(() => NetworkService.getStudentSignupSources())
-    signupSourcesOptions.value = res.data.signupSources
+    signupSourcesOptions.value = res.signupSources
   } catch (err) {
     LoggerService.noticeError(err)
   } finally {
@@ -704,11 +708,11 @@ function registerPartnerStudent() {
     })
     .catch((err: unknown) => {
       isSubmittingForm.value = false
-      const response = isAxiosError<{ err?: string }>(err)
-        ? err.response
-        : undefined
-      errors.value.push(response?.data?.err ?? 'Failed: Please try again.')
-      if (response?.status !== 422) {
+      errors.value.push(
+        (isNetworkError(err) ? err.serverMessage : undefined) ??
+          'Failed: Please try again.'
+      )
+      if (!(isNetworkError(err) && err.status === 422)) {
         LoggerService.noticeError(err)
       }
     })

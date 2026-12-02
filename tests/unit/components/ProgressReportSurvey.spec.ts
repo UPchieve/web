@@ -10,6 +10,7 @@ import CrossIcon from '@/assets/cross.svg'
 import NetworkService from '@/services/NetworkService'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
+import { networkErrorFromServer } from '../helpers/network-error'
 
 vi.mock('@/services/NetworkService')
 vi.mock('@/services/AnalyticsService')
@@ -73,12 +74,12 @@ const submitSurvey = vi.mocked(NetworkService.submitSurvey)
 beforeEach(() => {
   setActivePinia(createPinia())
   vi.mocked(NetworkService.getProgressReportSurveyResponses).mockResolvedValue({
-    data: { survey: [] },
-  } as never)
+    survey: [],
+  })
   vi.mocked(NetworkService.getProgressReportSurvey).mockResolvedValue({
-    data: { survey: surveyDefinition() },
-  } as never)
-  submitSurvey.mockResolvedValue({} as never)
+    survey: surveyDefinition(),
+  })
+  submitSurvey.mockResolvedValue()
 })
 
 type Wrapper = Awaited<ReturnType<typeof mountSurvey>>
@@ -128,8 +129,16 @@ it('submits a Like right away and shows no follow-up form', async () => {
 
 it('shows the earlier rating instead of rating options', async () => {
   vi.mocked(NetworkService.getProgressReportSurveyResponses).mockResolvedValue({
-    data: { survey: [{ response: 'Like' }] },
-  } as never)
+    survey: [
+      {
+        response: 'Like',
+        displayLabel: 'Like',
+        score: 1,
+        displayOrder: 1,
+        questionId: 1,
+      },
+    ],
+  })
   const wrapper = await mountSurvey()
 
   expect(wrapper.find('[alt="Liked"]').exists()).toBe(true)
@@ -180,7 +189,7 @@ it('submits one answer per selected problem plus the free text', async () => {
 })
 
 it('shows an error and stays on the form when submitting fails', async () => {
-  submitSurvey.mockRejectedValue(new Error('network'))
+  submitSurvey.mockRejectedValue(networkErrorFromServer(500, { err: 'boom' }))
   const wrapper = await openProblemForm()
 
   await problemChips(wrapper)[0].trigger('click')

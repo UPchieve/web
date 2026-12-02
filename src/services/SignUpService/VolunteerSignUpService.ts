@@ -140,7 +140,7 @@ async function getLogInDetails(
   const isPartnerSignup = !!partnerKey
   let volunteerPartnerName: string = ''
   if (isPartnerSignup) {
-    const { data } = await NetworkService.getVolunteerPartner(partnerKey)
+    const data = await NetworkService.getVolunteerPartner(partnerKey)
     volunteerPartnerName = data.volunteerPartner.name
   }
 
@@ -219,7 +219,7 @@ export async function createAccount( // exported for testing
           [InputName.SIGNUP_SOURCE_ID]: data.signupSourceId,
         })
     window.localStorage.removeItem('upcReferredByCode')
-    AnalyticsService.registerVolunteer(result.data.user)
+    AnalyticsService.registerVolunteer(result.user)
     return getSubmitResponse(SignUpPage.verify)
   } catch (err) {
     return getSubmitResponse(null, null, err)

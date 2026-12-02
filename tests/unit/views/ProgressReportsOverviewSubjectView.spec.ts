@@ -1,15 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { AxiosError } from 'axios'
 import { flushPromises, shallowMount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import LargeButton from '@/components/LargeButton.vue'
 import CaretIcon from '@/assets/caret.svg'
 import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
+import type {
+  ProgressReportPublic,
+  ProgressReportSessionPublic,
+  ProgressReportSummaryPublic,
+} from '@/types/progress-reports'
 import { useSubjectsStore } from '@/stores/subjects'
 import { useUserStore } from '@/stores/user'
 import ProgressReportsOverviewSubjectView from '@/views/ProgressReportsOverviewSubjectView.vue'
-import { axiosResponse } from '../fixtures/axios-response'
+import {
+  actualNetworkErrorFromServer,
+  actualNetworkFailure,
+  restoreIsNetworkError,
+} from '../helpers/network-error'
 
 vi.mock('exponential-backoff', () => ({
   backOff: (request: () => unknown) => request(),
@@ -37,20 +45,37 @@ function detail(
   return { id: 'detail', content, focusArea, infoType }
 }
 
-const LATEST_REPORT = {
+const CREATED_AT = '2026-10-15T12:00:00Z'
+
+const LATEST_REPORT: ProgressReportPublic = {
   id: 'report-2',
   status: 'complete',
-  summary: { overallGrade: 85, summary: 'Nice work' },
+  createdAt: CREATED_AT,
+  summary: {
+    id: 'summary-2',
+    overallGrade: 85,
+    summary: 'Nice work',
+    details: [],
+    createdAt: CREATED_AT,
+    reportId: 'report-2',
+    sessionCreatedAt: CREATED_AT,
+  },
   concepts: [
     {
       id: 'c1',
       name: 'Fractions',
+      description: '',
+      createdAt: CREATED_AT,
+      reportId: 'report-2',
       grade: 60,
       details: [detail('practiceArea', 'recommendation', 'Review ')],
     },
     {
       id: 'c2',
       name: 'Graphs',
+      description: '',
+      createdAt: CREATED_AT,
+      reportId: 'report-2',
       grade: 70,
       details: [
         detail('practiceArea', 'recommendation', 'Plot more'),
@@ -60,22 +85,31 @@ const LATEST_REPORT = {
     {
       id: 'c3',
       name: 'Factoring',
+      description: '',
+      createdAt: CREATED_AT,
+      reportId: 'report-2',
       grade: 90,
       details: [detail('strength', 'reason', 'a')],
     },
     {
       id: 'c4',
       name: 'Factoring',
+      description: '',
+      createdAt: CREATED_AT,
+      reportId: 'report-2',
       grade: 95,
       details: [detail('strength', 'reason', 'b')],
     },
   ],
 }
 
-const SUMMARIES = [
+const SUMMARIES: ProgressReportSummaryPublic[] = [
   {
     id: 's2',
     overallGrade: 85,
+    summary: '',
+    details: [],
+    createdAt: CREATED_AT,
     sessionCreatedAt: '2026-10-15T12:00:00Z',
     reportId: 'report-2',
     reportReadAt: '2026-10-16T00:00:00Z',
@@ -83,23 +117,28 @@ const SUMMARIES = [
   {
     id: 's1',
     overallGrade: 72,
+    summary: '',
+    details: [],
+    createdAt: CREATED_AT,
     sessionCreatedAt: '2026-09-15T12:00:00Z',
     reportId: 'report-1',
   },
 ]
 
-const SESSIONS = [
+const SESSIONS: ProgressReportSessionPublic[] = [
   {
     id: 'session-1',
     topic: 'math',
     topicIconLink: 'math.svg',
     subject: 'Algebra 1',
+    createdAt: CREATED_AT,
   },
   {
     id: 'session-2',
     topic: 'math',
     topicIconLink: 'math.svg',
     subject: 'Algebra 1',
+    createdAt: CREATED_AT,
   },
 ]
 
@@ -132,17 +171,20 @@ async function getWrapper({
   return { wrapper, push }
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.resetAllMocks()
+  await restoreIsNetworkError()
   mockedNetworkService.getProgressReportSummariesForSubject.mockResolvedValue(
-    axiosResponse(SUMMARIES) as never
+    SUMMARIES
   )
   mockedNetworkService.getLatestProgressReportOverviewForSubject.mockResolvedValue(
-    axiosResponse(LATEST_REPORT) as never
+    LATEST_REPORT
   )
-  mockedNetworkService.getProgressReportsForSubject.mockResolvedValue(
-    axiosResponse({ sessions: SESSIONS, page: 1, isLastPage: false }) as never
-  )
+  mockedNetworkService.getProgressReportsForSubject.mockResolvedValue({
+    sessions: SESSIONS,
+    page: 1,
+    isLastPage: false,
+  })
 })
 
 describe('page states', () => {
@@ -154,16 +196,24 @@ describe('page states', () => {
 
   it('logs the failure when loading the report fails', async () => {
     mockedNetworkService.getProgressReportSummariesForSubject.mockRejectedValue(
-      new Error('boom')
+      await actualNetworkErrorFromServer(500, { err: 'boom' })
     )
     await getWrapper()
 
     expect(LoggerService.noticeError).toHaveBeenCalled()
   })
 
+  it('logs the failure when the first load gets no response', async () => {
+    const failure = await actualNetworkFailure()
+    mockedNetworkService.getProgressReportsForSubject.mockRejectedValue(failure)
+    await getWrapper()
+
+    expect(LoggerService.noticeError).toHaveBeenCalledWith(failure)
+  })
+
   it('shows the not-enough-data state when there are no summaries', async () => {
     mockedNetworkService.getProgressReportSummariesForSubject.mockResolvedValue(
-      axiosResponse([]) as never
+      []
     )
     const { wrapper } = await getWrapper()
 
@@ -221,14 +271,13 @@ describe('session list', () => {
   it('shows a message and stays on the same page when loading sessions fails', async () => {
     const { wrapper } = await getWrapper()
     mockedNetworkService.getProgressReportsForSubject.mockRejectedValue(
-      new AxiosError('bad', '500', undefined, undefined, {
-        data: { err: 'bad' },
-      } as never)
+      await actualNetworkErrorFromServer(500, { err: 'bad' })
     )
 
     await nextPage(wrapper).trigger('click')
     await flushPromises()
 
+    expect(LoggerService.noticeError).toHaveBeenCalledWith('bad')
     expect(wrapper.text()).toContain('unable to load your analyzed sessions')
     expect(wrapper.text()).toMatch(/Previous\s*1\s*Next/)
   })

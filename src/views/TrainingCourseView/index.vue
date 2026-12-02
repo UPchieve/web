@@ -85,7 +85,7 @@ onBeforeMount(async () => {
     const trainingCourseResponse = await NetworkService.getTrainingCourse(
       UpchieveTrainingCourseKeyEnum.CURRENT
     )
-    trainingCourseDefinition.value = trainingCourseResponse.data.course
+    trainingCourseDefinition.value = trainingCourseResponse.course
     completedMaterials.value =
       trainingCourseDefinition.value?.completedMaterials ?? []
     const lastIncompleteStep = navigationSteps.value.findIndex(
@@ -134,7 +134,7 @@ async function recordTrainingProgress() {
       AnalyticsService.captureEvent(EVENTS.TRAINING_COMPLETED_MATERIAL, {
         materialKey: currentMaterialKey.value,
       })
-      completedMaterials.value = response.data.completedMaterialKeys
+      completedMaterials.value = response.completedMaterialKeys
     }
   } catch (err) {
     handleError(
