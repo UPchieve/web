@@ -1,10 +1,9 @@
+import type { AnswerChoice, LetterChoice } from '@/types/training'
 import type {
-  AnswerChoice,
   AnswerMap,
-  LetterChoice,
   TrainingCourseModulePublic,
   TrainingCourseWithUserProgressPublic,
-} from '@/types/training'
+} from '@upchieve/api-contracts/training'
 
 export enum UpchieveTrainingCourseKeyEnum {
   CURRENT = 'upchieveTraining',

@@ -1,6 +1,6 @@
 import VolunteerCoverage from '@/views/Admin/VolunteerCoverage.vue'
 import type { SubjectWithTopicPublic } from '@/types/subjects'
-import type { AvailabilityAggregation } from '@/types/volunteers'
+import type { AvailabilityAggregation } from '@upchieve/api-contracts/volunteers'
 import { useSubjectsStore } from '@/stores/subjects'
 import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h } from 'vue'

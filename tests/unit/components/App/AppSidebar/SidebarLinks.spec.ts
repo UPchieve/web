@@ -131,7 +131,7 @@ const getWrapper = (options: WrapperOptions = {}) => {
     path: '/',
     props: {
       authenticated: false,
-      numberOfStudentClasses: 0,
+      numberOfStudentClasses: '0',
     },
     user: {
       userType: 'student',

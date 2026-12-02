@@ -25,7 +25,7 @@ function surveyDefinition() {
         questionText: 'Tell us more about the issue',
         displayPriority: 3,
         questionType: 'free response',
-        responses: [{ responseId: 30 }],
+        responses: [{ responseId: 30, responseText: '' }],
       },
       {
         questionId: 1,

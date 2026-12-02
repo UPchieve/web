@@ -2,74 +2,78 @@ import config from '@/config'
 import axios from 'axios'
 import type { AxiosRequestConfig } from 'axios'
 import type { ImpactStudyCampaign } from '@/types'
-import type { UserRewardResponse } from '@/contracts/rewards'
+import type { WaitTimeHeatMapResponse } from '@/types/availability'
+import type { UserBanType } from '@/types/users'
+import type { ModerateMessageResponse } from '@upchieve/api-contracts/moderate'
 import type {
-  SaveCalendarResponse,
-  WaitTimeHeatMapResponse,
-} from '@/types/availability'
-import type { SendReferralLinkResponse, UserBanType } from '@/types/users'
+  IsValidSubjectResponse,
+  SubjectsResponse,
+  TopicsResponse,
+  TrainingResponse,
+} from '@upchieve/api-contracts/subjects'
+import type { UserRewardResponse } from '@upchieve/api-contracts/rewards'
+import type { SaveCalendarResponse } from '@upchieve/api-contracts/calendar'
+import type { SendReferralLinkResponse } from '@upchieve/api-contracts/referral'
+import type { ConfirmVerificationResponse } from '@upchieve/api-contracts/verify'
 import type {
-  AggregateAvailabilitiesResponse,
+  AggregateAvailabitiesResponse,
+  GetQueueStatusResponse,
+  JoinQueueResultPublic,
   LastHoursUpdatedResponse,
+  PastStudentsResponse,
   VolunteerPresenceResponse,
-} from '@/types/volunteers'
+  VolunteersToReviewResponse,
+} from '@upchieve/api-contracts/volunteers'
 import type {
   CheckEligibilityPublic,
+  IneligibleStudentsResponse,
   IsEligibleResponse,
   SchoolSearchResponse,
   StudentSignupSourceResponse,
-} from '@/contracts/eligibility'
-import type {
-  ActivePartnerOrgsResponse,
-  SponsorOrgsResponse,
-  StudentPartnerOrgResponse,
-  StudentPartnerOrgsResponse,
-  VolunteerPartnerOrgResponse,
-  VolunteerPartnerOrgsResponse,
-} from '@/contracts/partner-orgs'
+  ZipCodeResponse,
+} from '@upchieve/api-contracts/eligibility'
+import type { ActivePartnerOrgsResponse } from '@/contracts/partner-orgs'
 import type {
   ImpactStudyEnrollmentResponse,
+  ShareInfoModalDismissedResponse,
   UserProductFlagsResponse,
-} from '@/contracts/product-flags'
+} from '@upchieve/api-contracts/product-flags'
 import type {
   NTHSAcceptanceReason,
   NTHSActionName,
-  NTHSCreateActionResponse,
   NTHSGroupAction,
-  NTHSGroupPublicResponse,
-  NTHSGroupsResponse,
-  NTHSInviteCodeResponse,
-  NTHSJoinGroupResponse,
   NTHSMemberUpdate,
-  NTHSNewGroupResponse,
   NTHSRenewalAcceptResponse,
   NTHSRenewalCommitments,
-  NTHSSchoolAffiliationResponse,
   NTHSTitle,
   Role,
 } from './NTHSGroupService'
 import type {
   NTHSChapterImpactResponse,
   NTHSChapterRosterResponse,
+  NTHSCreateActionResponse,
+  NTHSGroupPublicResponse,
+  NTHSGroupsResponse,
   NTHSHomeContent,
+  NTHSNewGroupResponse,
   NTHSResources,
+  NTHSSchoolAffiliationResponse,
 } from '@upchieve/api-contracts/nths-groups'
 import type {
+  NTHSApplicationEligibilityResponse,
   NTHSCandidateApplicationResponse,
-  NTHSUnlistedSchool,
-} from './NTHSApplicationService'
+} from '@upchieve/api-contracts/nths-application'
+import type { NTHSUnlistedSchool } from './NTHSApplicationService'
 import type {
   CalendarRosterPeriod,
   RosterRangeBounds,
 } from './NTHSRosterService'
 import type { AdvisorInfo } from '@/components/NTHS/SchoolAffiliation/school-affiliation-machine'
-import type {
-  CurrentSessionPublic,
-  SessionMeetingResponse,
-} from '@/types/sessions'
+import type { SessionMeetingResponse } from '@/types/sessions'
 import type {
   AdminSessionViewResponse,
   CurrentSessionLookupResponse,
+  CurrentSessionResponse,
   FilteredSessionsResponse,
   FirstSessionDateResponse,
   LatestSessionLookupResponse,
@@ -96,14 +100,14 @@ import type {
   studentReportReasonOptions,
 } from '@/consts'
 import { toQueryString, type QueryParamValue } from '@/utils/to-query-string'
-import type { AnswerMap } from '@/services/TrainingService'
 import type {
+  AnswerMap,
   QuestionsResponse,
   QuizScoreResponse,
   ReviewMaterialPublic,
   TrainingCourseResponse,
   UserTrainingCourseProgressUpdatePublic,
-} from '@/types/training'
+} from '@upchieve/api-contracts/training'
 import type { UpchieveTrainingCourseKeyEnum } from '@/views/TrainingCourseView/types'
 import type { Availability } from '@/types/availability'
 import type {
@@ -124,26 +128,19 @@ import type {
   SurveyQueryResponsePublic,
   VolunteerContextResponsePublic,
 } from '@upchieve/api-contracts/surveys'
-import type { SubjectsResponse, TopicsResponse } from '@/types/subjects'
-import type { TrainingResponse } from '@/types/training'
 import type { CheckMessageRequest } from '@/services/ModerationService'
 import type { InputName } from '@/services/SignUpService/StudentSignUpService'
-import type { DateString, ISODateString, Uuid } from '@/types/shared'
+import type { DateString, Uuid } from '@/types/shared'
 import type {
-  TutorBotAddMessagePayload,
+  ConversationPayload,
   TutorBotAddMessageResponsePublic,
-  TutorBotCreateConvoPayload,
   TutorBotNewConversationPublic,
   TutorBotTranscriptPublic,
-} from '@/types/bot-conversations'
-import type {
-  PastStudentsResponse,
-  VolunteersToReviewResponse,
-} from '@/types/volunteers'
+} from '@upchieve/api-contracts/tutor-bot'
+import type { TutorBotAddMessagePayload } from '@/types/bot-conversations'
 import type {
   ActiveStudentClassesResponse,
   RemovedStudentFromClassResponse,
-  StudentClassResponse,
   StudentsInTeacherClassResponse,
   TeacherClassResponse,
   TeacherClassWithStudentsResponse,
@@ -155,6 +152,8 @@ import type {
   StudentAssignmentCompletionResponse,
   StudentAssignmentResponse,
   StudentAssignmentsResponse,
+} from '@upchieve/api-contracts/assignments'
+import type {
   TeacherAssignmentsResponse,
   TeacherCreateAssignmentsResponse,
   TeacherUpsertAssignmentResponse,
@@ -175,9 +174,8 @@ import type {
   ProgressReportPublic,
   ProgressReportSessionPaginateResponse,
   ProgressReportSummaryPublic,
-} from '@/types/progress-reports'
+} from '@upchieve/api-contracts/progress-reports'
 import type {
-  IneligibleStudentsResponse,
   IsFavoriteVolunteerResponse,
   PastVolunteersResponse,
   RemainingFavoriteAmountResponse,
@@ -197,25 +195,35 @@ import type {
   CleverRosterResponse,
   RosterStudentsResponse,
 } from '@/types/roster'
-import type { ZipCodeResponse } from '@/types/zip-codes'
-import type { FeatureFlagResponse } from '@/contracts/analytics'
+import type {
+  FeatureFlagResponse,
+  NTHSInviteCodeResponse,
+  NTHSJoinGroupResponse,
+  StudentClassResponse,
+  ContactSubmissionResponse,
+} from '@upchieve/api-contracts/api-public'
 import type {
   SessionReportResponse,
   TelecomReportResponse,
   UsageReportResponse,
-} from '@/types/reports'
+} from '@upchieve/api-contracts/reports'
 import type {
   LoginResponse,
+  LogoutResponse,
   AuthStatusResponse,
   CheckCredentialResponse,
-  AuthPayload,
-  ConfirmVerificationResponse,
   ExistingUserResponse,
   NewUserResponse,
   NewVolunteerResponse,
   ResetPasswordResponse,
-  UserByReferralCodeResponse,
-} from '@/contracts/auth'
+  SponsorOrgsResponse,
+  StudentPartnerOrgManuallyApprovedResponse,
+  StudentPartnerOrgsResponse,
+  VolunteerPartnerOrgResponse,
+  VolunteerPartnerOrgsResponse,
+} from '@upchieve/api-contracts/auth'
+import type { UserByReferralCodeResponse } from '@upchieve/api-contracts/users'
+import type { AuthPayload } from '@/contracts/auth'
 import type {
   NTHSChecklistResponse,
   UpdateNTHSChecklistItemProgressRequest,
@@ -470,7 +478,7 @@ export function login(data: AuthPayload) {
 }
 
 export function logout() {
-  return httpGet<void>(`${AUTH_ROOT}/logout`)
+  return httpGet<LogoutResponse>(`${AUTH_ROOT}/logout`)
 }
 
 export function checkRegister(data: AuthPayload) {
@@ -644,7 +652,7 @@ export function acceptNTHSRenewalPresidency(
 }
 
 export function setShareInfoModalDismissed() {
-  return httpPost<{ shareInfoModalDismissedAt: ISODateString }>(
+  return httpPost<ShareInfoModalDismissedResponse>(
     `${API_ROOT}/product-flags/share-info-modal-dismissed`,
     {}
   )
@@ -783,10 +791,6 @@ export type PresessionSurveySubmission = {
   }>
 }
 
-type ModerateMessageResponse =
-  | { isClean: { failures: Record<string, string[]> } }
-  | { err: string }
-
 type VerificationMethod =
   (typeof VERIFICATION_METHOD)[keyof typeof VERIFICATION_METHOD]
 
@@ -815,7 +819,7 @@ export default {
     )
   },
   getStudentPartner(partnerKey: string) {
-    return httpGet<StudentPartnerOrgResponse>(
+    return httpGet<StudentPartnerOrgManuallyApprovedResponse>(
       `${AUTH_ROOT}/partner/student?partnerId=${encodeURIComponent(partnerKey)}`
     )
   },
@@ -905,7 +909,7 @@ export default {
     message: string
     userId?: Uuid
   }) {
-    return httpPost<{ message: string }>(`${CONTACT_API_ROOT}/send`, data)
+    return httpPost<ContactSubmissionResponse>(`${CONTACT_API_ROOT}/send`, data)
   },
   setProfile(data: ProfileUpdate) {
     return httpPut<void>(`${API_ROOT}/user`, data)
@@ -917,7 +921,7 @@ export default {
     return httpDelete<void>(`${API_ROOT}/user`)
   },
   getVolunteersAvailability(data: string) {
-    return httpGet<AggregateAvailabilitiesResponse>(
+    return httpGet<AggregateAvailabitiesResponse>(
       `${API_ROOT}/volunteers/availability/${data}`
     )
   },
@@ -939,34 +943,25 @@ export default {
     requestedVolunteerId?: string
     presessionSurvey?: PresessionSurveySubmission
   }) {
-    return httpPost<{
-      sessionId: Uuid
-      session: CurrentSessionPublic
-      isZwibserveSession: boolean
-    }>(`${API_ROOT}/session/new`, data)
+    return httpPost<CurrentSessionResponse>(`${API_ROOT}/session/new`, data)
   },
   async openSessionToAll(sessionId: string) {
-    return httpPost<{
-      session: CurrentSessionPublic
-    }>(`${API_ROOT}/session/${sessionId}/open-to-all`, {})
+    return httpPost<CurrentSessionResponse>(
+      `${API_ROOT}/session/${sessionId}/open-to-all`,
+      {}
+    )
   },
   joinSession(data: { sessionId: Uuid; joinedFrom?: string }) {
-    return httpPost<{
-      session: CurrentSessionPublic
-      isZwibserveSession: boolean
-    }>(`${API_ROOT}/session/join`, data)
+    return httpPost<CurrentSessionResponse>(`${API_ROOT}/session/join`, data)
   },
   endSession(data: { sessionId: Uuid }) {
-    return httpPost<{
-      sessionId: Uuid
-      session: CurrentSessionPublic
-    }>(`${API_ROOT}/session/end`, data)
+    return httpPost<CurrentSessionResponse>(`${API_ROOT}/session/end`, data)
   },
   currentSession() {
-    return httpPost<{
-      sessionId: Uuid
-      data: CurrentSessionPublic
-    }>(`${API_ROOT}/session/current`, {})
+    return httpPost<CurrentSessionLookupResponse>(
+      `${API_ROOT}/session/current`,
+      {}
+    )
   },
   getRecapSessionForDms(data: { sessionId: Uuid }) {
     return httpPost<CurrentSessionLookupResponse>(
@@ -1370,17 +1365,13 @@ export default {
     }>(`${API_ROOT}/stats/volunteer`)
   },
   joinVolunteerQueue() {
-    return httpPost<void>(`${API_ROOT}/volunteers/queue/join`)
+    return httpPost<JoinQueueResultPublic>(`${API_ROOT}/volunteers/queue/join`)
   },
   leaveVolunteerQueue() {
     return httpPost<void>(`${API_ROOT}/volunteers/queue/leave`)
   },
   getVolunteerQueueStatus() {
-    return httpGet<{
-      isInQueue: boolean
-      // ISO date string: when the coach last joined the queue; null when not in it
-      inQueueSince: string | null
-    }>(`${API_ROOT}/volunteers/queue`)
+    return httpGet<GetQueueStatusResponse>(`${API_ROOT}/volunteers/queue`)
   },
   searchSchool({ query }: { query: string }) {
     return httpGet<SchoolSearchResponse>(
@@ -1543,7 +1534,7 @@ export default {
     return httpGet<SubjectsResponse>(`${API_ROOT}/subjects`)
   },
   getIsSubjectValid(subject: string, topic: string) {
-    return httpGet<{ isValid: boolean }>(
+    return httpGet<IsValidSubjectResponse>(
       `${API_ROOT}/subjects/is-valid?subject=${subject}&topic=${topic}`
     )
   },
@@ -1882,11 +1873,9 @@ export default {
     )
   },
   getNTHSApplicationEligibility() {
-    return httpGet<{
-      eligible: boolean
-      reasons?: string[]
-      currentGradeName?: string
-    }>(`${API_ROOT}/nths-application/eligibility`)
+    return httpGet<NTHSApplicationEligibilityResponse>(
+      `${API_ROOT}/nths-application/eligibility`
+    )
   },
   submitNTHSApplication(data: {
     schoolId?: string
@@ -1899,8 +1888,8 @@ export default {
       data
     )
   },
-  createTutorBotSession(data: TutorBotCreateConvoPayload) {
-    return httpPost<TutorBotNewConversationPublic, TutorBotCreateConvoPayload>(
+  createTutorBotSession(data: ConversationPayload) {
+    return httpPost<TutorBotNewConversationPublic, ConversationPayload>(
       `${API_ROOT}/tutor-bot/conversations`,
       data
     )

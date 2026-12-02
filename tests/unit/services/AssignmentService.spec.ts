@@ -132,6 +132,67 @@ describe('AssignmentService', () => {
       })
     })
 
+    test.each([
+      [
+        'moderationInfractions with a non-string',
+        { moderationInfractions: ['a', 1] },
+      ],
+      [
+        'moderationInfractions with a non-array',
+        { moderationInfractions: 'x' },
+      ],
+      [
+        'imageModerationInfractions as a number',
+        { imageModerationInfractions: 5 },
+      ],
+      [
+        'imageModerationInfractions as null',
+        { imageModerationInfractions: null },
+      ],
+      [
+        'imageModerationInfractions with a non-array value',
+        { imageModerationInfractions: { 'a.png': 'nudity' } },
+      ],
+      [
+        'imageModerationInfractions with one bad value among good',
+        { imageModerationInfractions: { 'a.png': ['nudity'], 'b.png': 'x' } },
+      ],
+      ['assignment as a string', { assignment: 'a1' }],
+      ['assignment as null', { assignment: null }],
+      ['assignment without an id', { assignment: {} }],
+      ['assignment with a numeric id', { assignment: { id: 5 } }],
+    ])('a body with %s gives the generic error', async (_name, bad) => {
+      vi.spyOn(NetworkService, 'upsertAssignment').mockRejectedValue(
+        networkErrorFromServer(400, {
+          moderationInfractions: ['hate_speech'],
+          ...bad,
+        })
+      )
+
+      const result = await createAssignment(assignmentData, [{ id: 'c1' }])
+
+      expect(result).toEqual({
+        savedAssignment: undefined,
+        error: 'Unable to create assignment',
+      })
+    })
+
+    test.each([
+      ['null', null],
+      ['a string', 'Bad Request'],
+    ])('a %s body gives the generic error', async (_name, body) => {
+      vi.spyOn(NetworkService, 'upsertAssignment').mockRejectedValue(
+        networkErrorFromServer(400, body)
+      )
+
+      const result = await createAssignment(assignmentData, [{ id: 'c1' }])
+
+      expect(result).toEqual({
+        savedAssignment: undefined,
+        error: 'Unable to create assignment',
+      })
+    })
+
     test('a failure without a response gives the generic error', async () => {
       vi.spyOn(NetworkService, 'upsertAssignment').mockRejectedValue(
         networkFailure()

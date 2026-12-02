@@ -1,8 +1,8 @@
-import { io } from 'socket.io-client'
+import { io, type Socket } from 'socket.io-client'
 import config from './config'
 import { getClientUUID } from './services/PresenceService'
 
-export const socket = io(config.socketAddress, {
+export const socket: Socket = io(config.socketAddress, {
   autoConnect: false,
   withCredentials: true,
   query: {

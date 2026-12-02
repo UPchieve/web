@@ -1,5 +1,5 @@
 import type { ShareInfoFieldKey } from '@/consts'
-import type { VolunteerPublicProfileInfoShared } from '@/types/sessions'
+import type { VolunteerPublicProfileStatsPublic } from '@upchieve/api-contracts/sessions'
 import type { LegacyUserPublic } from '@/types/users'
 
 export interface ShareableVolunteerData {
@@ -42,8 +42,8 @@ export function isProfileInfoField(
 export function toPublicProfileInfoShared(
   data: ShareableVolunteerData,
   fields: ShareInfoFieldKey[]
-): VolunteerPublicProfileInfoShared {
-  const allInfo: VolunteerPublicProfileInfoShared = {
+): VolunteerPublicProfileStatsPublic {
+  const allInfo: VolunteerPublicProfileStatsPublic = {
     occupation: data.occupations,
     numSessionsTutored: data.numSessionsTutored,
     numStudentsHelped: data.numStudentsTutored,

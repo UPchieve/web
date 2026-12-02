@@ -6,7 +6,10 @@ import FormSelect from '@/components/FormInputs/FormSelect.vue'
 import SchoolList from '@/components/SchoolList.vue'
 import NetworkService from '@/services/NetworkService'
 import exportToCsv from '@/utils/export-to-csv'
-import type { SessionReportPublic, UsageReportPublic } from '@/types/reports'
+import type {
+  SessionReportPublic,
+  UsageReportPublic,
+} from '@upchieve/api-contracts/reports'
 import { networkErrorFromServer } from '../../helpers/network-error'
 
 vi.mock('@/utils/export-to-csv', () => ({ default: vi.fn() }))
@@ -17,7 +20,7 @@ const SCHOOL = {
   id: 'school-1',
   upchieveId: 'school-1',
   name: 'Lincoln High',
-  districtName: null,
+  districtName: undefined,
   city: 'Albany',
   state: 'NY',
 }

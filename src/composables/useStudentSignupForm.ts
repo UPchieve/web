@@ -8,7 +8,7 @@ import {
   required,
   requiredIf,
 } from '@vuelidate/validators'
-import type { SchoolPublic } from '@/contracts/eligibility'
+import type { SchoolPublic } from '@upchieve/api-contracts/eligibility'
 
 const PASSWORD_PATTERN = /(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.{8,})/
 

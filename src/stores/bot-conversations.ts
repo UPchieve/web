@@ -14,9 +14,9 @@ import type {
   TutorBotGeneratedMessagePublic,
   TutorBotHumanSenderType,
   TutorBotMessagePublic,
-  TutorBotSystemMessage,
   TutorBotTranscriptPublic,
-} from '@/types/bot-conversations'
+} from '@upchieve/api-contracts/tutor-bot'
+import type { TutorBotSystemMessage } from '@/types/bot-conversations'
 import { DISPLAY_CONTEXT } from '@/constants/bot-conversations'
 
 type ConversationMessage =
@@ -130,7 +130,7 @@ export const useBotConversationsStore = defineStore('botConversations', () => {
       source,
     })
     // When we have a sessionId, we get more granular moderation
-    if (isClean.failures && Object.keys(isClean.failures).length) {
+    if (typeof isClean === 'object' && Object.keys(isClean.failures).length) {
       setError(
         buildModerationError(isClean.failures, useUserStore().user.isVolunteer)
       )

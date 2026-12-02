@@ -1,10 +1,11 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import { socket } from '@/socket'
+import type { VolunteerStatus } from '@/types/users'
+import type { VolunteerStatusesResponse } from '@/types/students'
 
-export type CoachStatus = 'online' | 'in-session' | 'offline'
+export type CoachStatus = VolunteerStatus
 
-type CoachStatusesResponse = {
-  statuses?: Record<string, CoachStatus>
+type CoachStatusesResponse = Partial<VolunteerStatusesResponse> & {
   error?: string
 }
 

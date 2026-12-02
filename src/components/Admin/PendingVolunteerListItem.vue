@@ -13,7 +13,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { dayjs } from '@/utils/time-utils'
-import type { VolunteerToReviewPublic } from '@/types/volunteers'
+import type { VolunteerToReviewPublic } from '@upchieve/api-contracts/volunteers'
 
 defineOptions({ name: 'PendingVolunteerListItem' })
 

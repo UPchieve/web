@@ -5,7 +5,7 @@ import FormSelect from '@/components/FormInputs/FormSelect.vue'
 import NetworkService from '@/services/NetworkService'
 import exportToCsv from '@/utils/export-to-csv'
 import fileDownload from '@/utils/file-download'
-import type { TelecomReportPublic } from '@/types/reports'
+import type { TelecomReportPublic } from '@upchieve/api-contracts/reports'
 import {
   networkErrorFromServer,
   networkFailure,
@@ -18,7 +18,7 @@ const ROW: TelecomReportPublic = {
   name: 'A',
   email: 'a@x.org',
   eventId: 1,
-  date: '2026-11-01',
+  date: '11-01-2026',
   hours: 1,
 }
 const ORG = { key: 'acme', name: 'Acme' }

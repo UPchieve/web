@@ -1,4 +1,4 @@
-import type { StudentAssignmentPublic } from '@/types/assignments'
+import type { StudentAssignmentPublic } from '@upchieve/api-contracts/assignments'
 
 export type StudentAssignment = Pick<
   StudentAssignmentPublic,

@@ -1,28 +1,15 @@
 import { isEmpty } from 'lodash-es'
 import NetworkService from './NetworkService'
 import { useUserStore } from '@/stores/user'
-import type { AnswerMap, QuestionPublic } from '@/types/training'
-
-export type TrainingMaterial = {
-  name: string
-  isCompleted: boolean
-  materialKey: string
-  type: 'video' | 'document'
-  isRequired: boolean
-  description?: string
-  resourceId?: string
-  linkUrl?: string
-  videoPDF?: string
-  linkLabel?: string
-  links?: {
-    displayName: string
-    url: string
-  }[]
-}
+import type {
+  AnswerMap,
+  QuestionPublic,
+} from '@upchieve/api-contracts/training'
 
 export type QuizQuestion = QuestionPublic & { userAnswer?: string }
 
-export type { AnswerMap, LetterChoice } from '@/types/training'
+export type { AnswerMap }
+export type { LetterChoice } from '@/types/training'
 
 export default {
   idAnswerMap: {} as AnswerMap,

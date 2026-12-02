@@ -2,11 +2,7 @@ import { COUNTRIES, US_COUNTRY } from '@/consts'
 import { isRecord } from '@/utils/is-record'
 import { dayjs } from '@/utils/time-utils'
 import { getAcademicYear } from '@/utils/academic-year'
-import type {
-  NTHSCandidateApplicationStatus,
-  NTHSRenewalCommitmentKey,
-} from '@/services/NTHSGroupService'
-import type { ISODateString, Uuid } from '@/types/shared'
+import type { NTHSRenewalCommitmentKey } from '@/services/NTHSGroupService'
 
 export const HIGH_SCHOOL_GRADES = [
   '9th grade',
@@ -24,25 +20,6 @@ export type NTHSUnlistedSchool = {
   state?: string
   region?: string
   website?: string
-}
-
-export type NTHSUnlistedSchoolPublic = Omit<NTHSUnlistedSchool, 'country'> & {
-  country?: string
-}
-
-export type NTHSCandidateApplicationPublic = {
-  id: number
-  status: NTHSCandidateApplicationStatus
-  schoolId?: Uuid
-  unlistedSchool?: NTHSUnlistedSchoolPublic
-  formVersion: number
-  responses: Record<string, unknown>
-  decidedAt?: ISODateString
-  createdAt: ISODateString
-}
-
-export type NTHSCandidateApplicationResponse = {
-  application: NTHSCandidateApplicationPublic
 }
 
 export type NTHSQuestionType = 'longText' | 'shortText' | 'attestation'

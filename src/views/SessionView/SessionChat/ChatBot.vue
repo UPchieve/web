@@ -54,7 +54,7 @@ import {
   getSessionEndDMsMessage,
   getSessionEndedMessage,
 } from '@/utils/chatbot-utils'
-import type { CurrentSessionPublic } from '@/types/sessions'
+import type { CurrentSessionPublic } from '@upchieve/api-contracts/sessions'
 
 type BotMessage = {
   msg: string

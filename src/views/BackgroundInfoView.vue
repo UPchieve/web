@@ -298,7 +298,7 @@ import FormSelect from '@/components/FormInputs/FormSelect.vue'
 import FormSchoolSearch from '@/components/FormSchoolSearch.vue'
 import FormCheckBox from '@/components/FormCheckBox.vue'
 import FormInput from '@/components/FormInput.vue'
-import type { StudentSignupSourcesPublic } from '@/contracts/eligibility'
+import type { StudentSignupSourcesPublic } from '@upchieve/api-contracts/eligibility'
 
 const router = useRouter()
 const userStore = useUserStore()

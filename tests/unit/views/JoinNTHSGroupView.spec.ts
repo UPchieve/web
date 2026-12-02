@@ -194,6 +194,7 @@ describe('JoinNTHSGroupView', () => {
       networkErrorFromServer(500, { err: 'db exploded' }),
     ],
     ['no response', networkFailure()],
+    ['a non-network error', new Error('boom')],
   ])(
     'shows the generic error when the join fails with %s',
     async (_, failure) => {

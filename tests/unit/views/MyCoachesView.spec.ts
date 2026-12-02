@@ -50,6 +50,7 @@ function pastVolunteer(overrides: Partial<PastVolunteer> = {}): PastVolunteer {
       timeTutored: 45 * 60 * 1000,
     },
     isFavorite: false,
+    isUnavailable: false,
     publicProfileStats: {},
     subjects: [],
     ...overrides,

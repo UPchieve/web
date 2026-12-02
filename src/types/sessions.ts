@@ -1,59 +1,7 @@
-import type { SessionMessagePublic as SessionMessageContract } from '@upchieve/api-contracts/sessions'
+import type { SessionMessagePublic } from '@upchieve/api-contracts/sessions'
 import type { DateString, Uuid } from './shared'
 
 export type SessionMessageType = 'audio-transcription'
-
-export type VolunteerPublicProfileInfoShared = {
-  occupation?: string[]
-  numSessionsTutored?: number
-  numStudentsHelped?: number
-  totalVolunteerHours?: number
-}
-
-export type SessionUserInfoPublic = {
-  // TODO: migrate all uses of `_id` to `id`
-  _id: Uuid
-  id: Uuid
-  // TODO: remove `firstname` in favor of `firstName`. The frontend must be refactored first
-  firstname: string
-  firstName: string
-  gradeLevel?: number
-  // Only populated for the volunteer side of a session - backs the "share
-  // info with students" feature.
-  publicProfileStats?: VolunteerPublicProfileInfoShared
-}
-
-export type SessionMessagePublic = {
-  user: Uuid
-  contents: string
-  createdAt: Date
-}
-
-export type ToolTypes = 'whiteboard' | 'documenteditor'
-
-export type CurrentSessionPublic = {
-  _id: Uuid
-  id: Uuid
-  studentId: Uuid
-  volunteerId?: Uuid
-  student: SessionUserInfoPublic
-  volunteer?: SessionUserInfoPublic
-  volunteerJoinedAt?: Date
-  messages: SessionMessagePublic[]
-  toolType: ToolTypes
-  docEditorVersion?: number
-  studentBannedFromLiveMedia?: boolean
-  volunteerBannedFromLiveMedia?: boolean
-  volunteerLanguages?: string[]
-  // TODO: Rename this property, this refers to a topic's name
-  type: string
-  subTopic: string
-  requestedVolunteerId?: Uuid
-  openedToAllAt?: string
-  createdAt: Date
-  endedAt?: Date
-  endedBy?: Uuid
-}
 
 type Message = {
   sessionId: Uuid
@@ -124,4 +72,4 @@ export type SessionMeetingResponse = {
   partnerAttendee: Attendee | null
 }
 
-export type ChatLogMessage = SessionMessageContract & { type?: string }
+export type ChatLogMessage = SessionMessagePublic & { type?: string }

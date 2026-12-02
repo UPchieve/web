@@ -10,7 +10,7 @@ import {
   getSessionEndedMessage,
 } from '@/utils/chatbot-utils'
 import { dayjs } from '@/utils/time-utils'
-import type { CurrentSessionPublic } from '@/types/sessions'
+import type { CurrentSessionPublic } from '@upchieve/api-contracts/sessions'
 
 describe('ChatBot', () => {
   beforeEach(() => {
@@ -59,7 +59,7 @@ describe('ChatBot', () => {
         .spyOn(useSessionStore(), 'addMessage')
         .mockImplementation(() => {})
       const userId = currentSession.volunteer.id
-      const session = { ...currentSession, endedAt: new Date() }
+      const session = { ...currentSession, endedAt: new Date().toISOString() }
       getWrapper({
         user: {
           id: userId,
@@ -96,7 +96,7 @@ describe('ChatBot', () => {
       const userId = currentSession.student.id
       const session = {
         ...currentSession,
-        endedAt: new Date(),
+        endedAt: new Date().toISOString(),
       }
       getWrapper({
         user: {
@@ -132,8 +132,8 @@ describe('ChatBot', () => {
         .spyOn(useSessionStore(), 'addMessage')
         .mockImplementation(() => {})
       const userId = currentSession.student.id
-      const sessionEndedAt = dayjs().subtract(1, 'hour').toDate()
-      const dmMessageSentAt = dayjs().add(1, 'hour').toDate()
+      const sessionEndedAt = dayjs().subtract(1, 'hour').toISOString()
+      const dmMessageSentAt = dayjs().add(1, 'hour').toISOString()
       const session = {
         ...currentSession,
         endedAt: sessionEndedAt,
@@ -169,7 +169,7 @@ describe('ChatBot', () => {
       student: { id: 'student' },
       volunteer: { id: 'volunteer' },
       messages: [],
-      endedAt: new Date(),
+      endedAt: new Date().toISOString(),
     }
 
     const sessionEndedMessageFor = async ({

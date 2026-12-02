@@ -19,13 +19,7 @@ export default {
       sessionId: data.sessionId,
       source: data.source,
     }).then(
-      (res) => {
-        if ('err' in res) {
-          return errHandler(res.err)
-        } else {
-          return res.isClean
-        }
-      },
+      (res) => res.isClean,
       (err) => {
         return errHandler(err)
       }

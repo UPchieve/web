@@ -69,7 +69,7 @@ import { helpers, requiredIf } from '@vuelidate/validators'
 import { EVENTS } from '@/consts'
 import AnalyticsService from '@/services/AnalyticsService'
 import NetworkService from '@/services/NetworkService'
-import type { SchoolPublic } from '@/contracts/eligibility'
+import type { SchoolPublic } from '@upchieve/api-contracts/eligibility'
 
 type CannotFindSchoolItem = { cannotFindSchool: true }
 type SchoolOption = SchoolPublic | CannotFindSchoolItem

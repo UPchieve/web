@@ -11,13 +11,15 @@ import { useDirectMessagesStore } from '@/stores/direct-messages'
 import { useAmericaCountsVolunteerStore } from '@/stores/america-counts-volunteer'
 import type {
   ChatBotMessage,
-  CurrentSessionPublic,
   SessionMessage,
   PendingMessage,
-  SessionUserInfoPublic,
   UserMessage,
-  VolunteerPublicProfileInfoShared,
 } from '@/types/sessions'
+import type {
+  CurrentSessionPublic,
+  SessionUserInfoPublic,
+  VolunteerPublicProfileStatsPublic,
+} from '@upchieve/api-contracts/sessions'
 
 const SESSION_REQUEST_COOLDOWN_MS = 1000 * 60 * 5 // 5 minutes
 const ONE_MINUTE_IN_MS = 1000 * 60
@@ -296,7 +298,7 @@ export const useSessionStore = defineStore('session', () => {
   }
 
   function setSessionVolunteerSharedInfo(
-    publicProfileStats: VolunteerPublicProfileInfoShared
+    publicProfileStats: VolunteerPublicProfileStatsPublic
   ) {
     if (!('volunteer' in session.value) || !session.value.volunteer) return
     session.value.volunteer = {

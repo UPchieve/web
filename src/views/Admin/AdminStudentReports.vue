@@ -115,7 +115,7 @@ import { dayjs } from '@/utils/time-utils'
 import exportToCsv from '@/utils/export-to-csv'
 import FormDateInput from '@/components/FormInputs/FormDateInput.vue'
 import FormSelect from '@/components/FormInputs/FormSelect.vue'
-import type { SchoolPublic } from '@/contracts/eligibility'
+import type { SchoolPublic } from '@upchieve/api-contracts/eligibility'
 import type {
   SponsorOrgPublic,
   StudentPartnerOrgPublic,

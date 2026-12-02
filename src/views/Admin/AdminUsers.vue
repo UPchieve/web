@@ -91,7 +91,7 @@ import FormSelect from '@/components/FormInputs/FormSelect.vue'
 import type {
   StudentPartnerOrgsResponse,
   VolunteerPartnerOrgsResponse,
-} from '@/contracts/partner-orgs'
+} from '@upchieve/api-contracts/auth'
 import type { UserForAdminPublic } from '@/types/users'
 
 type PartnerOrgOption = (

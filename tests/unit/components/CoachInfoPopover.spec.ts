@@ -1,10 +1,10 @@
 import CoachInfoPopover from '@/components/CoachInfoPopover.vue'
-import type { VolunteerPublicProfileInfoShared } from '@/types/sessions'
+import type { VolunteerPublicProfileStatsPublic } from '@upchieve/api-contracts/sessions'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
 function mountPopover(
-  info: VolunteerPublicProfileInfoShared,
+  info: VolunteerPublicProfileStatsPublic,
   props: { subject?: string; isFavorite?: boolean } = {}
 ) {
   return mount(CoachInfoPopover, {

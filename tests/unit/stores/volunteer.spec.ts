@@ -234,7 +234,6 @@ describe('handleIncomingSessions', () => {
     it('does not alert while the coach is in a session', async () => {
       setReadyCoach({
         createdAt: new Date().toISOString(),
-        endedAt: null,
       })
 
       await useVolunteerStore().handleIncomingSessions({

@@ -35,7 +35,7 @@ import { useRoute, useRouter } from 'vue-router'
 import NetworkService from '@/services/NetworkService'
 import IneligibleStudentListItem from '@/components/Admin/IneligibleStudentListItem.vue'
 import PageControl from '@/components/Admin/PageControl.vue'
-import type { IneligibleStudentsWithSchoolInfoPublic } from '@/types/students'
+import type { IneligibleStudentsWithSchoolInfoPublic } from '@upchieve/api-contracts/eligibility'
 
 const route = useRoute()
 const router = useRouter()

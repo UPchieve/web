@@ -15,7 +15,7 @@ import NetworkService from '@/services/NetworkService'
 import { useSubjectsStore } from '@/stores/subjects'
 import { getResponseError } from '@/utils/error-utils'
 import type { TeacherClassForStudentPublic } from '@/types/teachers'
-import type { AssignmentDocumentPublic } from '@/types/assignments'
+import type { AssignmentDocumentPublic } from '@upchieve/api-contracts/assignments'
 import type { ISODateString } from '@/types/shared'
 import JoinClassModal from '@/views/JoinClassModal.vue'
 

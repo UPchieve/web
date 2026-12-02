@@ -90,6 +90,7 @@ describe('RenewalBanner', () => {
     vi.mocked(NetworkService.acceptNTHSRenewalPresidency).mockResolvedValue({
       renewal: { ...BASE_RENEWAL, prompt: 'none' },
       outcome: 'accepted',
+      groupActions: [],
     })
   })
 

@@ -131,7 +131,7 @@ import NetworkService from '@/services/NetworkService'
 import type {
   StudentPartnerOrgsResponse,
   VolunteerPartnerOrgsResponse,
-} from '@/contracts/partner-orgs'
+} from '@upchieve/api-contracts/auth'
 import type {
   UserBanType,
   UserForAdminDetailWithRoleContextPublic,

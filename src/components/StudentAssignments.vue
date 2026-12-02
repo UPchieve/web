@@ -44,7 +44,7 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { dayjs } from '@/utils/time-utils'
 import AssignmentIcon from '@/assets/AssignmentIcon.svg'
-import type { StudentAssignmentPublic } from '@/types/assignments'
+import type { StudentAssignmentPublic } from '@upchieve/api-contracts/assignments'
 import type { ISODateString } from '@/types/shared'
 import { getIncompleteAssignments } from '@/utils/student-assignments-utils'
 

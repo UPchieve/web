@@ -1,7 +1,7 @@
 import MessagesView from '@/views/MessagesView.vue'
 import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
-import type { PastStudent } from '@/types/volunteers'
+import type { PastStudentPublic } from '@upchieve/api-contracts/volunteers'
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
@@ -38,7 +38,9 @@ vi.mock('@/services/LoggerService', () => ({
 const mockedNetworkService = vi.mocked(NetworkService)
 const mockedLoggerService = vi.mocked(LoggerService)
 
-function pastStudent(overrides: Partial<PastStudent> = {}): PastStudent {
+function pastStudent(
+  overrides: Partial<PastStudentPublic> = {}
+): PastStudentPublic {
   return {
     studentId: 'student-1',
     firstName: 'Jordan',
@@ -75,7 +77,7 @@ function mountView({
   })
 }
 
-function students(count: number): PastStudent[] {
+function students(count: number): PastStudentPublic[] {
   return Array.from({ length: count }, (_, i) =>
     pastStudent({
       studentId: `student-${i + 1}`,

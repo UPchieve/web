@@ -109,7 +109,7 @@ import UserService from '@/services/UserService'
 import { isNetworkError } from '@/services/NetworkService'
 import FormSelect from '@/components/FormInputs/FormSelect.vue'
 import { useSubjectsStore } from '@/stores/subjects'
-import type { AvailabilityAggregation } from '@/types/volunteers'
+import type { AvailabilityAggregation } from '@upchieve/api-contracts/volunteers'
 
 type FlatAvailability = Omit<AvailabilityAggregation, 'table'> & {
   table: number[]

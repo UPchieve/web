@@ -10,7 +10,7 @@ import AnalyticsService from '@/services/AnalyticsService'
 import LoggerService from '@/services/LoggerService'
 import { useStepper } from '@/composables/useStepper'
 import NetworkService from '@/services/NetworkService'
-import type { UserRewardPublic } from '@/contracts/rewards'
+import type { UserRewardPublic } from '@upchieve/api-contracts/rewards'
 
 const userRewards = ref<UserRewardPublic[]>([])
 const totalRewardsCount = ref(0)

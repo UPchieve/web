@@ -103,7 +103,7 @@ import StudentAvatar from '@/assets/user_avatars/student-avatar.svg'
 import VolunteerAvatar from '@/assets/user_avatars/volunteer-avatar.svg'
 import TeacherAvatar from '@/assets/user_avatars/teacher-avatar.svg'
 import { EVENTS } from '@/consts'
-import type { UserByReferralCodePublic } from '@/contracts/auth'
+import type { UserByReferralCodePublic } from '@upchieve/api-contracts/users'
 
 const route = useRoute()
 const router = useRouter()

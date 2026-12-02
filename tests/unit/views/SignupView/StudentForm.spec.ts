@@ -7,7 +7,7 @@ import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import NetworkService from '@/services/NetworkService'
 import AnalyticsService from '@/services/AnalyticsService'
 import config from '@/config'
-import type { SchoolPublic } from '@/contracts/eligibility'
+import type { SchoolPublic } from '@upchieve/api-contracts/eligibility'
 import type { StudentPartnerOrgPublic } from '@/contracts/partner-orgs'
 import vuetify from '@/plugins/vuetify'
 import {
@@ -42,7 +42,7 @@ const ERROR_CAPTION = '[data-testid="text-field-error"]'
 
 const SCHOOL: SchoolPublic = {
   id: 'school-1-id',
-  districtName: null,
+  districtName: undefined,
   upchieveId: 'school-1',
   name: 'Central High',
   city: 'Denver',

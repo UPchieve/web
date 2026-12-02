@@ -10,7 +10,7 @@ import { useUserStore } from '@/stores/user'
 import { useAmericaCountsVolunteerStore } from '@/stores/america-counts-volunteer'
 import LoggerService from './LoggerService'
 import Case from 'case'
-import type { CurrentSessionPublic } from '@/types/sessions'
+import type { CurrentSessionPublic } from '@upchieve/api-contracts/sessions'
 
 export type Session = any
 

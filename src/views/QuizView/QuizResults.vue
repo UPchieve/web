@@ -77,7 +77,7 @@ import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import Case from 'case'
 import LargeButton from '@/components/LargeButton.vue'
-import type { QuizScoreResponse } from '@/types/training'
+import type { QuizScoreResponse } from '@upchieve/api-contracts/training'
 
 type ResultButton = {
   text: string

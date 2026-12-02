@@ -1,7 +1,7 @@
-import type { VolunteerPublicProfileInfoShared } from '@/types/sessions'
+import type { VolunteerPublicProfileStatsPublic } from '@upchieve/api-contracts/sessions'
 
 export type SharedStatKey = Exclude<
-  keyof VolunteerPublicProfileInfoShared,
+  keyof VolunteerPublicProfileStatsPublic,
   'occupation'
 >
 
@@ -35,7 +35,7 @@ export type SharedStat = {
 }
 
 export function getSharedStats(
-  info: VolunteerPublicProfileInfoShared,
+  info: VolunteerPublicProfileStatsPublic,
   labels: SharedStatLabels = LONG_STAT_LABELS
 ): SharedStat[] {
   return SHARED_STAT_KEYS.flatMap((key) => {
@@ -48,7 +48,7 @@ export function getSharedStats(
 }
 
 export function hasSharedInfo(
-  info: VolunteerPublicProfileInfoShared | null | undefined
+  info: VolunteerPublicProfileStatsPublic | null | undefined
 ): boolean {
   if (!info) return false
   if (info.occupation?.length) return true

@@ -271,7 +271,7 @@ const AmbassadorReferralModal = defineAsyncComponent(
 
 const props = defineProps<{
   authenticated?: boolean
-  numberOfStudentClasses?: number
+  numberOfStudentClasses?: string
 }>()
 
 const route = useRoute()

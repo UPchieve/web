@@ -292,10 +292,10 @@ import LoggerService from '@/services/LoggerService'
 import NetworkService, { isNetworkError } from '@/services/NetworkService'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
-import type { StudentPartnerOrgResponse } from '@/contracts/partner-orgs'
+import type { StudentPartnerOrgManuallyApprovedResponse } from '@upchieve/api-contracts/auth'
 
 type ExposedPartner = {
-  studentPartner: StudentPartnerOrgResponse['studentPartner']
+  studentPartner: StudentPartnerOrgManuallyApprovedResponse['studentPartner']
 }
 
 export default {
@@ -365,7 +365,7 @@ import * as signupUtils from '@/utils/signup-utils'
 import type {
   SchoolPublic,
   StudentSignupSourcesPublic,
-} from '@/contracts/eligibility'
+} from '@upchieve/api-contracts/eligibility'
 
 type SchoolResult = SchoolPublic | { cantFindSchool: true }
 
@@ -382,7 +382,7 @@ const useClassLinkSSO = ref(false)
 const useParentGuardianSignUpFlow = ref(false)
 const showParentGuardianConfirmationPage = ref(false)
 const studentPartner = ref<
-  Partial<StudentPartnerOrgResponse['studentPartner']>
+  Partial<StudentPartnerOrgManuallyApprovedResponse['studentPartner']>
 >({
   name: '',
   highSchoolSignup: false,

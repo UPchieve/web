@@ -26,15 +26,15 @@ import ActivityDot from '@/components/ActivityDot.vue'
 import DirectMessagePanel from '@/components/DirectMessagePanel.vue'
 import PersonCard, { type LastSession } from '@/components/PersonCard.vue'
 import { minutesInMs } from '@/utils/time-utils'
-import type { PastStudent } from '@/types/volunteers'
+import type { PastStudentPublic } from '@upchieve/api-contracts/volunteers'
 import MessageIcon from '@/assets/message-circle.svg'
 import { vTooltip } from 'maz-ui'
 
-interface Student extends PastStudent {
+interface Student extends PastStudentPublic {
   lastSession: LastSession
 }
 
-function toLastSession(student: PastStudent): LastSession {
+function toLastSession(student: PastStudentPublic): LastSession {
   return {
     subject: student.subjectDisplayName,
     date: student.createdAt,

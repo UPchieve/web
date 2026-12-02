@@ -2,7 +2,7 @@ import type { Ref } from 'vue'
 import AnalyticsService from '@/services/AnalyticsService'
 import NetworkService from '@/services/NetworkService'
 import { EVENTS } from '@/consts'
-import type { SchoolPublic } from '@/contracts/eligibility'
+import type { SchoolPublic } from '@upchieve/api-contracts/eligibility'
 import type { StudentEligibilityForm } from '@/composables/useStudentSignupForm'
 
 export type SchoolResult = SchoolPublic | { cantFindSchool: true }

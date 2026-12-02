@@ -1,13 +1,13 @@
 <script lang="ts" setup>
 import { computed, onMounted, ref } from 'vue'
 import Chip from '@/components/Chip.vue'
-import type { VolunteerPublicProfileInfoShared } from '@/types/sessions'
+import type { VolunteerPublicProfileStatsPublic } from '@upchieve/api-contracts/sessions'
 import { EVENTS } from '@/consts'
 import AnalyticsService from '@/services/AnalyticsService'
 import { getSharedStats } from '@/utils/volunteer-shared-stats'
 
 const props = defineProps<{
-  info: VolunteerPublicProfileInfoShared
+  info: VolunteerPublicProfileStatsPublic
   viewerRole: 'student' | 'volunteer'
   // Only passed in the student's session view, for analytics
   sessionId?: string

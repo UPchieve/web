@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import StarIconFilled from '@/assets/icons/star_icon_filled.svg'
 import CoachAvatar from '@/components/CoachAvatar.vue'
-import type { VolunteerPublicProfileInfoShared } from '@/types/sessions'
+import type { VolunteerPublicProfileStatsPublic } from '@upchieve/api-contracts/sessions'
 import type { VolunteerStatus } from '@/types/users'
 import {
   getSharedStats,
@@ -11,7 +11,7 @@ import {
 
 const props = defineProps<{
   name: string
-  info: VolunteerPublicProfileInfoShared
+  info: VolunteerPublicProfileStatsPublic
   subject?: string
   status?: VolunteerStatus
   isFavorite?: boolean

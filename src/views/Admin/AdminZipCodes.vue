@@ -46,7 +46,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import NetworkService from '@/services/NetworkService'
-import type { ZipCodePublic } from '@/types/zip-codes'
+import type { ZipCodePublic } from '@upchieve/api-contracts/eligibility'
 
 const query = ref('')
 const zipCode = ref<ZipCodePublic | null>(null)

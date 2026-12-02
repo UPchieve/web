@@ -4,7 +4,7 @@ import { useUserStore } from '@/stores/user'
 import NetworkService, { isNetworkError } from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
 import { minutesInMs } from '@/utils/time-utils'
-import type { ProgressReportOverviewSubjectStatPublic } from '@/types/progress-reports'
+import type { ProgressReportOverviewSubjectStatPublic } from '@upchieve/api-contracts/progress-reports'
 
 function noticeResponseError(error: unknown) {
   if (!isNetworkError(error) || error.status === undefined) {

@@ -32,7 +32,7 @@ describe('fetchNthsData', () => {
         candidateApplicationStatus,
       } as never)
       vi.mocked(NetworkService.getNTHSApplicationEligibility).mockResolvedValue(
-        { eligible: false }
+        { eligible: true, reasons: [] }
       )
       const store = getStore()
       useUserStore().setUser({ id: USER_ID })
@@ -65,6 +65,7 @@ describe('fetchNthsData', () => {
     } as never)
     vi.mocked(NetworkService.getNTHSApplicationEligibility).mockResolvedValue({
       eligible: false,
+      reasons: ['notAVolunteer'],
     })
     vi.mocked(AnalyticsService.setContactCustomData).mockClear()
   }
@@ -136,6 +137,7 @@ describe('fetchNthsData', () => {
     } as never)
     vi.mocked(NetworkService.getNTHSApplicationEligibility).mockResolvedValue({
       eligible: false,
+      reasons: ['notAVolunteer'],
     })
     const store = getStore()
 

@@ -71,7 +71,7 @@ import { quizRoute } from '@/utils/quiz-route'
 import NetworkService from '@/services/NetworkService'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
-import type { ReviewMaterialPublic } from '@/types/training'
+import type { ReviewMaterialPublic } from '@upchieve/api-contracts/training'
 import Loader from '@/components/Loader.vue'
 import LargeButton from '@/components/LargeButton.vue'
 

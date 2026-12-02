@@ -409,7 +409,7 @@ import type {
   ProgressReportPublic,
   ProgressReportSessionPublic,
   ProgressReportSummaryPublic,
-} from '@/types/progress-reports'
+} from '@upchieve/api-contracts/progress-reports'
 import type { SubjectWithTopicPublic } from '@/types/subjects'
 import { dayjs } from '@/utils/time-utils'
 import LargeButton from '@/components/LargeButton.vue'

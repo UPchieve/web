@@ -1,13 +1,23 @@
-import type { ISODateString, Uuid } from '@/types/shared'
+import type {
+  NTHSGroupRoleName,
+  NTHSGroupWithMemberInfoPublic,
+  NTHSRenewalAcceptResponse as ContractsNTHSRenewalAcceptResponse,
+  NTHSSchoolAffiliationStatusName,
+  NTHSTitle,
+} from '@upchieve/api-contracts/nths-groups'
 
-export type Role = 'admin' | 'member'
+export type {
+  NTHSAcceptanceOutcome,
+  NTHSCandidateApplicationStatus,
+  NTHSGroupWithRenewalPublic,
+  NTHSRenewalPrompt,
+  NTHSRenewalPublic,
+} from '@upchieve/api-contracts/nths-groups'
+export type { NTHSGroupWithMemberInfoPublic, NTHSTitle }
+export type Role = NTHSGroupRoleName
+export type AffiliationStatus = NTHSSchoolAffiliationStatusName
 
-// Mirrors server/constants/nths-titles.ts in subway; 'Member' means no title.
-export type NTHSTitle =
-  | 'President'
-  | 'Vice President'
-  | 'Executive Board Member'
-  | 'Member'
+// NTHSTitle 'Member' means no title.
 export const LEADERSHIP_TITLES: readonly NTHSTitle[] = [
   'President',
   'Vice President',
@@ -66,40 +76,9 @@ export type NTHSActionName =
   | 'RECRUITMENT SPRINT'
   | NTHSSchoolAffiliationActionName
 
-export type AffiliationStatus =
-  | 'PENDING_SCHOOL_AFFILIATION'
-  | 'PENDING_UPCHIEVE_VERIFICATION'
-  | 'AFFILIATED'
-  | 'DENIED'
-  | 'OPTED_OUT'
-  | 'UNAFFILIATED'
-
-// Chapter renewal payloads, mirroring server/contracts/nths-group.ts in subway.
-export type NTHSRenewalPrompt =
-  | 'none'
-  | 'handoff-banner'
-  | 'confirm-return'
-  | 'confirm-reminder'
-  | 'president-not-cleared'
-  | 'member-not-cleared'
-  | 'member-countdown'
-  | 'step-up'
-
-// Dates are YYYY-MM-DD, null when the chapter isn't renewing.
-export type NTHSRenewalPublic = {
-  prompt: NTHSRenewalPrompt
-  closesOn: string | null
-  successorConfirmationOn: string | null
-}
-
-export type NTHSRenewalResponse = { renewal: NTHSRenewalPublic }
-
-export type NTHSAcceptanceOutcome = 'accepted' | 'has_president'
-
 export type NTHSGroupAction = { actionName: string }
 
-export type NTHSRenewalAcceptResponse = NTHSRenewalResponse & {
-  outcome: NTHSAcceptanceOutcome
+export type NTHSRenewalAcceptResponse = ContractsNTHSRenewalAcceptResponse & {
   // Optional while frontend and backend releases roll out independently.
   groupActions?: NTHSGroupAction[]
 }
@@ -114,96 +93,3 @@ export type NTHSRenewalCommitmentKey =
 export type NTHSRenewalCommitments = Record<NTHSRenewalCommitmentKey, true>
 
 export type NTHSAcceptanceReason = 'renewal' | 'step-up'
-
-export type NTHSCandidateApplicationStatus = 'applied' | 'approved' | 'denied'
-
-export type NTHSGroupPublic = {
-  id: Uuid
-  name: string
-  key: string
-  inviteCode: string
-  createdAt?: ISODateString
-}
-
-export type NTHSGroupJoinPublic = Omit<NTHSGroupPublic, 'inviteCode'> & {
-  closedAt: ISODateString | null
-}
-
-export type NTHSUserInfoPublic = {
-  title: NTHSTitle
-  joinedAt: ISODateString
-  roleName: Role
-}
-
-export type NTHSGroupWithMemberInfoPublic = {
-  groupInfo: NTHSGroupPublic
-  memberInfo: NTHSUserInfoPublic
-  memberTitle: NTHSTitle
-  joinedAt: ISODateString
-  groupId: Uuid
-  groupName: string
-  groupKey: string
-  inviteCode: string
-  roleName: Role
-  schoolAffiliationStatus: AffiliationStatus | null
-  hasSchoolOnRecord: boolean
-}
-
-export type NTHSGroupWithRenewalPublic = NTHSGroupWithMemberInfoPublic & {
-  renewal: NTHSRenewalPublic
-}
-
-export type NTHSGroupsResponse = {
-  groups: NTHSGroupWithRenewalPublic[]
-  candidateApplicationStatus?: NTHSCandidateApplicationStatus
-  approvalExpiresAt: string | null
-}
-
-export type NTHSInviteCodeResponse = {
-  NTHSGroup: NTHSGroupJoinPublic
-}
-
-export type NTHSJoinGroupResponse =
-  | { NTHSGroup: NTHSGroupWithMemberInfoPublic }
-  | { groups: NTHSGroupWithMemberInfoPublic[] }
-  | { isExistingVolunteer: boolean | null }
-
-export type NTHSNewGroupResponse = {
-  group: NTHSGroupWithMemberInfoPublic
-}
-
-export type NTHSGroupPublicResponse = {
-  group: NTHSGroupPublic
-}
-
-export type NTHSGroupActionPublic = {
-  id: number
-  groupId: Uuid
-  actionId: number
-  actionName: string
-  createdAt: ISODateString
-}
-
-export type NTHSCreateActionResponse = {
-  groupId: Uuid
-  action: NTHSGroupActionPublic
-  schoolAffiliationStatus?: AffiliationStatus
-}
-
-export type AdvisorPublic = {
-  id: Uuid
-  nthsGroupId: Uuid
-  schoolId?: Uuid
-  firstName: string
-  lastName: string
-  email: string
-  title: string
-  phone?: string
-  phoneExtension?: string
-}
-
-export type NTHSSchoolAffiliationResponse = {
-  groupId: string
-  NTHSAdvisor: AdvisorPublic
-  action: Omit<NTHSCreateActionResponse, 'groupId'>
-}

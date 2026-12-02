@@ -32,7 +32,7 @@
 import { useAppModalStore } from '@/stores/app/modal'
 import Modal from '@/components/Modal.vue'
 import Check from '@/assets/check.svg'
-import type { StudentAssignmentSubmissionPublic } from '@/types/assignments'
+import type { StudentAssignmentSubmissionPublic } from '@upchieve/api-contracts/assignments'
 import type { ISODateString } from '@/types/shared'
 import { dayjs } from '@/utils/time-utils'
 

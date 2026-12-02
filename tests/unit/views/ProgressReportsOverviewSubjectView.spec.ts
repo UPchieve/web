@@ -9,7 +9,7 @@ import type {
   ProgressReportPublic,
   ProgressReportSessionPublic,
   ProgressReportSummaryPublic,
-} from '@/types/progress-reports'
+} from '@upchieve/api-contracts/progress-reports'
 import { useSubjectsStore } from '@/stores/subjects'
 import { useUserStore } from '@/stores/user'
 import ProgressReportsOverviewSubjectView from '@/views/ProgressReportsOverviewSubjectView.vue'

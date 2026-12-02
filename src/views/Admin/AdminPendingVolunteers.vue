@@ -32,7 +32,7 @@ import { useRoute, useRouter } from 'vue-router'
 import NetworkService from '@/services/NetworkService'
 import PendingVolunteerListItem from '@/components/Admin/PendingVolunteerListItem.vue'
 import PageControl from '@/components/Admin/PageControl.vue'
-import type { VolunteerToReviewPublic } from '@/types/volunteers'
+import type { VolunteerToReviewPublic } from '@upchieve/api-contracts/volunteers'
 
 const route = useRoute()
 const router = useRouter()

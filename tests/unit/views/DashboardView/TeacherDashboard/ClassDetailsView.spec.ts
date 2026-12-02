@@ -12,10 +12,8 @@ import type {
   TeacherClassPublic,
   TeacherClassWithStudentsPublic,
 } from '@/types/teachers'
-import type {
-  StudentAssignmentSubmissionPublic,
-  TeacherAssignmentPublic,
-} from '@/types/assignments'
+import type { StudentAssignmentSubmissionPublic } from '@upchieve/api-contracts/assignments'
+import type { TeacherAssignmentPublic } from '@/types/assignments'
 import type { SubjectWithTopicPublic } from '@/types/subjects'
 import type { SessionDetailPublic } from '@upchieve/api-contracts/sessions'
 import {

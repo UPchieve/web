@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { useUserStore } from '@/stores/user'
 import StudentAssignments from '@/components/StudentAssignments.vue'
-import type { StudentAssignmentPublic } from '@/types/assignments'
+import type { StudentAssignmentPublic } from '@upchieve/api-contracts/assignments'
 
 function getWrapper(assignments: StudentAssignmentPublic[]) {
   useUserStore().setUser({ userType: 'student' })
@@ -24,7 +24,9 @@ function buildAssignment(
     title: 'Homework 1',
     dueDate: dueDate.toISOString(),
     numberOfSessions: 4,
-    completedSessions: [{}],
+    completedSessions: [
+      { endedAt: new Date().toISOString(), timeTutored: '1800000' },
+    ],
     ...overrides,
   }
 }

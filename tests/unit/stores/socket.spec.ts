@@ -392,7 +392,7 @@ describe('Socket store', () => {
   describe('session events', () => {
     it('session-change forwards session data to useSessionStore updateSession', () => {
       adapter.build()
-      const sessionData = { id: 'session-id', endedAt: null }
+      const sessionData = { id: 'session-id' }
       getHandler('session-change')(sessionData)
       expect(adapter.calls.updateSession).toEqual([[sessionData]])
     })

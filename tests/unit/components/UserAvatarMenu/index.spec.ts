@@ -254,7 +254,9 @@ describe('Navigation', () => {
   })
 
   it('Shows the session status from the session store', async () => {
-    useSessionStore().session = { createdAt: new Date() } as SessionState
+    useSessionStore().session = {
+      createdAt: new Date().toISOString(),
+    } as SessionState
     const { wrapper } = getWrapper({
       isMenuOpen: true,
       user: { firstName: 'Alice', userType: 'student' },

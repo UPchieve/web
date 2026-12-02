@@ -197,7 +197,7 @@ export const useNthsStore = defineStore('nths', () => {
 
     const eligibility = await NetworkService.getNTHSApplicationEligibility()
     setCanApplyForNTHSPresident(eligibility.eligible)
-    setNTHSApplicationIneligibilityReasons(eligibility.reasons ?? [])
+    setNTHSApplicationIneligibilityReasons(eligibility.reasons)
 
     syncNTHSStatusToGleap()
     return groups

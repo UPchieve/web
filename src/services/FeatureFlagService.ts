@@ -5,14 +5,14 @@ import LoggerService from '@/services/LoggerService'
 import { pinia } from '@/stores'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import axios from 'axios'
-import type { AnalyticPersonPropertiesPublic } from '@/types/analytics'
+import type { AnalyticPersonPropertiesPublic } from '@upchieve/api-contracts/analytics'
 
 const FIVE_MINUTES_IN_MS = 1000 * 60 * 5
 
 type FeatureFlagInitOptions = {
   id: string
   featureFlags?: Record<string, boolean | string>
-  featureFlagPayloads?: Record<string, JsonType>
+  featureFlagPayloads?: Record<string, unknown>
   personProperties?: Partial<AnalyticPersonPropertiesPublic>
   isIdentifiedID?: boolean
 }
@@ -47,7 +47,10 @@ class FeatureFlagService {
         bootstrap: {
           distinctID: id,
           featureFlags,
-          featureFlagPayloads,
+          // The contract types payloads as unknown; the values are parsed JSON from GET /api-public/feature-flags.
+          featureFlagPayloads: featureFlagPayloads as
+            | Record<string, JsonType>
+            | undefined,
           isIdentifiedID,
         },
         on_xhr_error: (req) => {

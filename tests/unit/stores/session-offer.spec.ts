@@ -12,6 +12,7 @@ import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
 import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 import { USER_BAN_TYPES } from '@/constants/user'
+import type { JoinQueueResultPublic } from '@upchieve/api-contracts/volunteers'
 
 vi.mock('@/socket', () => ({ socket: { emit: vi.fn() } }))
 vi.mock('@/router', () => ({ default: { push: vi.fn() } }))
@@ -81,7 +82,9 @@ describe('show', () => {
   })
 
   it('does not show while the coach is in a live session', () => {
-    useSessionStore().setSession({ createdAt: new Date() } as SessionState)
+    useSessionStore().setSession({
+      createdAt: new Date().toISOString(),
+    } as SessionState)
 
     useSessionOfferStore().show(buildOffer())
 
@@ -224,7 +227,9 @@ describe('queue', () => {
     it('is joining while the request is in flight, then joined since the time subway sends', async () => {
       let resolveJoin: () => void = () => {}
       vi.spyOn(NetworkService, 'joinVolunteerQueue').mockReturnValue(
-        new Promise<void>((resolve) => (resolveJoin = resolve))
+        new Promise<JoinQueueResultPublic>(
+          (resolve) => (resolveJoin = () => resolve({ joinedAt: null }))
+        )
       )
       vi.spyOn(NetworkService, 'getVolunteerQueueStatus').mockResolvedValue({
         isInQueue: true,
@@ -245,7 +250,9 @@ describe('queue', () => {
       vi.useFakeTimers({ toFake: ['Date'] })
       vi.setSystemTime(new Date('2026-11-13T16:30:00.000Z'))
       try {
-        vi.spyOn(NetworkService, 'joinVolunteerQueue').mockResolvedValue()
+        vi.spyOn(NetworkService, 'joinVolunteerQueue').mockResolvedValue({
+          joinedAt: null,
+        })
         vi.spyOn(NetworkService, 'getVolunteerQueueStatus').mockRejectedValue(
           new Error('network down')
         )
@@ -377,15 +384,17 @@ describe('queue', () => {
     })
 
     it('Returns false if the coach is in a session', () => {
-      useSessionStore().setSession({ createdAt: new Date() } as SessionState)
+      useSessionStore().setSession({
+        createdAt: new Date().toISOString(),
+      } as SessionState)
 
       expect(getStore().isQueueEligible).toBe(false)
     })
 
     it('Is true again once the session has ended', () => {
       useSessionStore().setSession({
-        createdAt: new Date(),
-        endedAt: new Date(),
+        createdAt: new Date().toISOString(),
+        endedAt: new Date().toISOString(),
       } as SessionState)
 
       expect(getStore().isQueueEligible).toBe(true)

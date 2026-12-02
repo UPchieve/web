@@ -386,7 +386,7 @@ describe('`session` store', () => {
       ['a live session clears notifications', {}, 0],
       [
         'an ended session leaves notifications alone',
-        { endedAt: new Date() },
+        { endedAt: new Date().toISOString() },
         1,
       ],
     ])('%s', (_label, extra, expectedCount) => {
@@ -395,7 +395,7 @@ describe('`session` store', () => {
 
       store.updateSession({
         id: 'session-1',
-        createdAt: new Date(),
+        createdAt: new Date().toISOString(),
         ...extra,
       } as SessionState)
 
@@ -407,7 +407,7 @@ describe('`session` store', () => {
     it.each([
       [
         'a live fetched session clears notifications',
-        { id: 'session-1', createdAt: new Date() },
+        { id: 'session-1', createdAt: new Date().toISOString() },
         0,
       ],
       ['no live session leaves notifications alone', {}, 1],
@@ -444,7 +444,7 @@ describe('`session` store', () => {
     })
     const liveSession = {
       id: 'session-1',
-      createdAt: new Date(),
+      createdAt: new Date().toISOString(),
     } as SessionState
 
     const setStatusState = (
@@ -500,7 +500,10 @@ describe('`session` store', () => {
     })
 
     it('Does not report a session once it has ended', () => {
-      setStatusState(student, { ...liveSession, endedAt: new Date() })
+      setStatusState(student, {
+        ...liveSession,
+        endedAt: new Date().toISOString(),
+      })
       expect(store.sessionStatus).toEqual({
         text: 'Ready to chat',
         class: '',

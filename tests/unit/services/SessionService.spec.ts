@@ -7,7 +7,7 @@ import {
   networkErrorFromServer,
   networkFailure,
 } from '../helpers/network-error'
-import type { CurrentSessionPublic } from '@/types/sessions'
+import type { CurrentSessionPublic } from '@upchieve/api-contracts/sessions'
 
 vi.mock('@/router', () => ({
   default: {
@@ -204,7 +204,7 @@ describe('SessionService.createOrJoinSession', () => {
       toolType: 'whiteboard',
       type: 'math',
       subTopic: 'algebraOne',
-      createdAt: new Date(afterJoin),
+      createdAt: new Date(afterJoin).toISOString(),
     }
     const joinSession = vi
       .spyOn(NetworkService, 'joinSession')

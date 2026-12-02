@@ -17,7 +17,7 @@
 <script setup lang="ts">
 import Autocomplete from '@trevoreyre/autocomplete-vue'
 import NetworkService from '@/services/NetworkService'
-import type { SchoolPublic } from '@/contracts/eligibility'
+import type { SchoolPublic } from '@upchieve/api-contracts/eligibility'
 
 const props = defineProps<{
   setHighSchool: (school: SchoolPublic | Event) => void

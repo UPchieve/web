@@ -30,7 +30,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { dayjs } from '@/utils/time-utils'
-import type { IneligibleStudentsWithSchoolInfoPublic } from '@/types/students'
+import type { IneligibleStudentsWithSchoolInfoPublic } from '@upchieve/api-contracts/eligibility'
 
 defineOptions({ name: 'IneligibleStudentListItem' })
 

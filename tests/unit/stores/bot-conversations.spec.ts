@@ -9,6 +9,10 @@ import { DISPLAY_CONTEXT } from '@/constants/bot-conversations'
 vi.mock('@/services/ModerationService')
 vi.mock('@/services/AnalyticsService')
 
+type IsClean = Awaited<
+  ReturnType<typeof ModerationService.checkIfMessageIsClean>
+>
+
 const MODERATION_ERROR =
   'Messages cannot contain personal information, profanity, or links to third party video services'
 
@@ -18,17 +22,22 @@ describe('sendMessage moderation', () => {
     useUserStore().setUser({ id: 'u1', isVolunteer: false })
   })
 
-  it.each([
+  it.each<{
+    who: string
+    isVolunteer: boolean
+    failures: Record<string, string[]>
+    expected: string
+  }>([
     {
       who: 'a student',
       isVolunteer: false,
-      failures: { profanity: 'bad word', pii: 'email' },
+      failures: { profanity: ['bad word'], pii: ['email'] },
       expected: `${MODERATION_ERROR}:  profanity, pii (email)`,
     },
     {
       who: 'a volunteer',
       isVolunteer: true,
-      failures: { profanity: 'bad word' },
+      failures: { profanity: ['bad word'] },
       expected: `${MODERATION_ERROR}:  profanity (bad word)`,
     },
   ])(
@@ -36,9 +45,8 @@ describe('sendMessage moderation', () => {
     async ({ isVolunteer, failures, expected }) => {
       useUserStore().setUser({ id: 'u1', isVolunteer })
       vi.mocked(ModerationService.checkIfMessageIsClean).mockResolvedValue({
-        isClean: false,
         failures,
-      } as never)
+      })
       const store = useBotConversationsStore()
 
       const sent = await store.sendMessage({
@@ -55,9 +63,7 @@ describe('sendMessage moderation', () => {
   )
 
   it('rejects a message flagged unclean without failure details', async () => {
-    vi.mocked(ModerationService.checkIfMessageIsClean).mockResolvedValue(
-      false as never
-    )
+    vi.mocked(ModerationService.checkIfMessageIsClean).mockResolvedValue(false)
     const store = useBotConversationsStore()
 
     const sent = await store.sendMessage({
@@ -71,49 +77,58 @@ describe('sendMessage moderation', () => {
     expect(store.errors).toEqual([MODERATION_ERROR])
   })
 
-  it('moderates a first standalone message with a null sessionId and reports creation success', async () => {
-    vi.mocked(ModerationService.checkIfMessageIsClean).mockResolvedValue(
-      true as never
-    )
-    const userMessage = {
-      tutorBotConversationId: 'c1',
-      userId: 'u1',
-      senderUserType: 'student' as const,
-      message: 'hi',
-      createdAt: '2026-03-04T15:30:00.000Z',
+  it.each<{ result: string; isClean: IsClean }>([
+    { result: 'a boolean true', isClean: true },
+    {
+      result: 'an object with no failures',
+      isClean: { failures: {} },
+    },
+  ])(
+    'creates the conversation after a first standalone message when moderation returns $result',
+    async ({ isClean }) => {
+      vi.mocked(ModerationService.checkIfMessageIsClean).mockResolvedValue(
+        isClean
+      )
+      const userMessage = {
+        tutorBotConversationId: 'c1',
+        userId: 'u1',
+        senderUserType: 'student' as const,
+        message: 'hi',
+        createdAt: '2026-03-04T15:30:00.000Z',
+      }
+      vi.spyOn(NetworkService, 'createTutorBotSession').mockResolvedValue({
+        conversationId: 'c1',
+        userId: 'u1',
+        subjectId: 1,
+        messages: [
+          userMessage,
+          {
+            ...userMessage,
+            senderUserType: 'bot' as const,
+            message: 'hello',
+            traceId: 't1',
+            observationId: null,
+            status: 'ok',
+          },
+        ],
+      })
+      const store = useBotConversationsStore()
+
+      const sent = await store.sendMessage({
+        message: 'hi',
+        displayContext: DISPLAY_CONTEXT.STAND_ALONE,
+        subjectId: 1,
+        source: 'test',
+      })
+
+      expect(ModerationService.checkIfMessageIsClean).toHaveBeenCalledWith({
+        message: 'hi',
+        sessionId: null,
+        source: 'test',
+      })
+      expect(sent).toBe(true)
+      expect(store.currentConversation).toMatchObject({ conversationId: 'c1' })
+      expect(store.messageIsSending).toBe(false)
     }
-    vi.spyOn(NetworkService, 'createTutorBotSession').mockResolvedValue({
-      conversationId: 'c1',
-      userId: 'u1',
-      subjectId: 1,
-      messages: [
-        userMessage,
-        {
-          ...userMessage,
-          senderUserType: 'bot' as const,
-          message: 'hello',
-          traceId: 't1',
-          observationId: null,
-          status: 'ok',
-        },
-      ],
-    })
-    const store = useBotConversationsStore()
-
-    const sent = await store.sendMessage({
-      message: 'hi',
-      displayContext: DISPLAY_CONTEXT.STAND_ALONE,
-      subjectId: 1,
-      source: 'test',
-    })
-
-    expect(ModerationService.checkIfMessageIsClean).toHaveBeenCalledWith({
-      message: 'hi',
-      sessionId: null,
-      source: 'test',
-    })
-    expect(sent).toBe(true)
-    expect(store.currentConversation).toMatchObject({ conversationId: 'c1' })
-    expect(store.messageIsSending).toBe(false)
-  })
+  )
 })

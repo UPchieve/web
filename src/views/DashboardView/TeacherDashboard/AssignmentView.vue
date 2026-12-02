@@ -160,8 +160,8 @@ import type {
   AssignmentDocumentPublic,
   AssignmentPublic,
   StudentAssignmentSubmissionPublic,
-  TeacherAssignmentPublic,
-} from '@/types/assignments'
+} from '@upchieve/api-contracts/assignments'
+import type { TeacherAssignmentPublic } from '@/types/assignments'
 import type { TeacherClassPublic } from '@/types/teachers'
 
 // TODO: Reuse for student assignment view as well.

@@ -6,12 +6,14 @@ import { useUserStore } from '@/stores/user'
 import type {
   SessionOffer,
   SessionOfferClosed,
-  CurrentSessionPublic,
   UserMessage,
-  VolunteerPublicProfileInfoShared,
 } from '@/types/sessions'
+import type {
+  CurrentSessionPublic,
+  VolunteerPublicProfileStatsPublic,
+} from '@upchieve/api-contracts/sessions'
 import type { NewDirectMessageEvent } from '@/types/direct-messages'
-import type { TutorBotMessagePublic } from '@/types/bot-conversations'
+import type { TutorBotMessagePublic } from '@upchieve/api-contracts/tutor-bot'
 import LoggerService from '@/services/LoggerService'
 import {
   IMAGE_UPLOAD_EVENTS,
@@ -275,7 +277,7 @@ export const useSocketStore = defineStore('socket', () => {
 
     socket.on(
       'sessions/partner:public-profile-stats-updated',
-      (publicProfileStats: VolunteerPublicProfileInfoShared) => {
+      (publicProfileStats: VolunteerPublicProfileStatsPublic) => {
         useSessionStore().setSessionVolunteerSharedInfo(publicProfileStats)
       }
     )

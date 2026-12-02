@@ -80,7 +80,7 @@ import ProgressReportSurvey from '@/components/ProgressReportSurvey.vue'
 import type {
   ProgressReportFocusAreas,
   ProgressReportPublic,
-} from '@/types/progress-reports'
+} from '@upchieve/api-contracts/progress-reports'
 
 const props = defineProps<{
   progressReport: ProgressReportPublic
