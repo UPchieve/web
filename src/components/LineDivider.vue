@@ -6,14 +6,10 @@
   </div>
 </template>
 
-<script>
-export default {
-  props: {
-    text: {
-      type: String,
-    },
-  },
-}
+<script setup lang="ts">
+defineProps<{
+  text?: string
+}>()
 </script>
 
 <style lang="scss" scoped>

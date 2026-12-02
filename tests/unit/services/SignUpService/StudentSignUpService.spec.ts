@@ -8,6 +8,7 @@ import router from '@/router'
 import {
   __test__,
   beforeEnter,
+  getSignUpPartner,
 } from '@/services/SignUpService/StudentSignUpService'
 import * as SignUpService from '@/services/SignUpService'
 import NetworkService from '@/services/NetworkService'
@@ -97,29 +98,29 @@ describe('StudentSignUpService', () => {
         )
         expect(grade).toBeDefined()
         const gradeLabel = `Grade in ${getAcademicYear().asString}`
-        expect(grade?.formElement.props.label).toBe(gradeLabel)
-        expect(grade?.formElement.props.placeholder).toBe(gradeLabel)
+        expect(grade?.formElement.props?.label).toBe(gradeLabel)
+        expect(grade?.formElement.props?.placeholder).toBe(gradeLabel)
 
         const zipCode = findElementAndRow(
           pageDetails.rows,
           (e) => e.props?.name === 'zipCode'
         )
         expect(zipCode).toBeDefined()
-        expect(zipCode?.formElement.props.label).toBe('Zip Code')
+        expect(zipCode?.formElement.props?.label).toBe('Zip Code')
 
         const school = findElementAndRow(
           pageDetails.rows,
           (e) => e.element === 'FormSchoolSearch'
         )
         expect(school).toBeDefined()
-        expect(school?.formElement.props.label).toBe('School Name')
+        expect(school?.formElement.props?.label).toBe('School Name')
 
         const signupSource = findElementAndRow(
           pageDetails.rows,
           (e) => e.props?.name === 'signupSourceId'
         )
         expect(signupSource).toBeDefined()
-        expect(signupSource?.formElement.props.label).toBe(
+        expect(signupSource?.formElement.props?.label).toBe(
           'How did you hear about us?'
         )
 
@@ -168,15 +169,15 @@ describe('StudentSignUpService', () => {
         )
         expect(grade).toBeDefined()
         const gradeLabel = `Child's Grade in ${getAcademicYear().asString}`
-        expect(grade?.formElement.props.label).toBe(gradeLabel)
-        expect(grade?.formElement.props.placeholder).toBe(gradeLabel)
+        expect(grade?.formElement.props?.label).toBe(gradeLabel)
+        expect(grade?.formElement.props?.placeholder).toBe(gradeLabel)
 
         const school = findElementAndRow(
           pageDetails.rows,
           (e) => e.element === 'FormSchoolSearch'
         )
         expect(school).toBeDefined()
-        expect(school?.formElement.props.label).toBe("Child's School Name")
+        expect(school?.formElement.props?.label).toBe("Child's School Name")
 
         const zipCode = findElementAndRow(
           pageDetails.rows,
@@ -566,28 +567,28 @@ describe('StudentSignUpService', () => {
           (e) => e.props?.name === 'firstName'
         )
         expect(firstName).toBeDefined()
-        expect(firstName?.formElement.props.label).toBe('First Name')
+        expect(firstName?.formElement.props?.label).toBe('First Name')
 
         const lastName = findElementAndRow(
           pageDetails.rows,
           (e) => e.props?.name === 'lastName'
         )
         expect(lastName).toBeDefined()
-        expect(lastName?.formElement.props.label).toBe('Last Name')
+        expect(lastName?.formElement.props?.label).toBe('Last Name')
 
         const email = findElementAndRow(
           pageDetails.rows,
           (e) => e.props?.name === 'email'
         )
         expect(email).toBeDefined()
-        expect(email?.formElement.props.label).toBe('Email')
+        expect(email?.formElement.props?.label).toBe('Email')
 
         const password = findElementAndRow(
           pageDetails.rows,
           (e) => e.element === 'FormPassword'
         )
         expect(password).toBeDefined()
-        expect(password?.formElement.props.label).toBe('Password')
+        expect(password?.formElement.props?.label).toBe('Password')
 
         const terms = findElementAndRow(
           pageDetails.rows,
@@ -646,21 +647,21 @@ describe('StudentSignUpService', () => {
           (e) => e.props?.name === 'parentGuardianEmail'
         )
         expect(parentEmail).toBeDefined()
-        expect(parentEmail?.formElement.props.label).toBe('Your Email')
+        expect(parentEmail?.formElement.props?.label).toBe('Your Email')
 
         const firstName = findElementAndRow(
           pageDetails.rows,
           (e) => e.props?.name === 'firstName'
         )
         expect(firstName).toBeDefined()
-        expect(firstName?.formElement.props.label).toBe("Child's First Name")
+        expect(firstName?.formElement.props?.label).toBe("Child's First Name")
 
         const lastName = findElementAndRow(
           pageDetails.rows,
           (e) => e.props?.name === 'lastName'
         )
         expect(lastName).toBeDefined()
-        expect(lastName?.formElement.props.label).toBe("Child's Last Name")
+        expect(lastName?.formElement.props?.label).toBe("Child's Last Name")
 
         const googleSsoButton = findElementAndRow(
           pageDetails.rows,
@@ -997,6 +998,9 @@ describe('StudentSignUpService', () => {
       expect(mockedNetworkService.getStudentPartner).toHaveBeenCalledWith(
         'test-partner'
       )
+      expect(getSignUpPartner('test-partner')?.key).toBe('test-partner')
+      expect(getSignUpPartner(undefined)).toBeUndefined()
+      expect(to.params.partner).toBeUndefined()
       expect(to.params.studentPartnerOrgKey).toBe('test-partner')
       expect(to.params.studentPartnerSites).toEqual(['Site 1', 'Site 2'])
       expect(to.params.studentPartnerIsSchool).toBe('false')
@@ -1005,14 +1009,21 @@ describe('StudentSignUpService', () => {
     })
 
     test('handles deactivated partner', async () => {
-      mockedNetworkService.getStudentPartner.mockResolvedValue({
-        data: {
+      mockedNetworkService.getStudentPartner.mockResolvedValue(
+        axiosResponse({
           studentPartner: {
             key: 'deactivated-partner',
+            name: 'Deactivated Partner',
+            collegeSignup: false,
+            highSchoolSignup: true,
+            schoolSignupRequired: false,
+            signupCode: 'deactivated',
+            isSchool: false,
+            isManuallyApproved: false,
             deactivated: true,
           },
-        },
-      })
+        })
+      )
 
       const to = {
         name: 'SignupView',
@@ -1025,6 +1036,7 @@ describe('StudentSignUpService', () => {
       await beforeEnter(to, from, next)
 
       expect(to.query.partner).toBeUndefined()
+      expect(getSignUpPartner('deactivated-partner')).toBeUndefined()
       expect(next).toHaveBeenCalledWith({
         path: '/sign-up/student/eligibility',
         query: {},
@@ -1047,6 +1059,7 @@ describe('StudentSignUpService', () => {
       await beforeEnter(to, from, next)
 
       expect(to.query.partner).toBeUndefined()
+      expect(getSignUpPartner(undefined)).toBeUndefined()
       expect(next).toHaveBeenCalledWith({
         path: '/sign-up/student/eligibility',
         query: {},

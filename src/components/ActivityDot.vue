@@ -8,20 +8,13 @@
   </div>
 </template>
 
-<script>
-export default {
-  name: 'ActivityDot',
-  props: {
-    total: {
-      type: Number,
-      required: false,
-    },
-    label: {
-      type: String,
-      required: false,
-    },
-  },
-}
+<script setup lang="ts">
+defineOptions({ name: 'ActivityDot' })
+
+defineProps<{
+  total?: number
+  label?: string
+}>()
 </script>
 
 <style lang="scss" scoped>

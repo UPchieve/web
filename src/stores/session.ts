@@ -6,6 +6,7 @@ import { useUserStore } from '@/stores/user'
 import LoggerService from '@/services/LoggerService'
 import errorFromHttpResponse from '@/utils/error-from-http-response'
 import SessionService from '@/services/SessionService'
+import type { PresessionSurveySubmission } from '@/services/NetworkService'
 import { useNotificationsStore } from '@/stores/notifications'
 import { useDirectMessagesStore } from '@/stores/direct-messages'
 import { useAmericaCountsVolunteerStore } from '@/stores/america-counts-volunteer'
@@ -63,7 +64,7 @@ export const useSessionStore = defineStore('session', () => {
   // instead of an empty object
   const session = ref<SessionState | Record<string, never>>({})
   const isFirstDashboardVisit = ref(false)
-  const presessionSurvey = ref<Record<string, any>>({})
+  const presessionSurvey = ref<PresessionSurveySubmission | null>(null)
   const unreadChatMessageIndices = ref<number[]>([])
   const chatSessionId = ref<string | null>(null)
   const hadASession = ref(false)
@@ -385,12 +386,12 @@ export const useSessionStore = defineStore('session', () => {
     sessionIsEnding.value = isEnding
   }
 
-  function updatePresessionSurvey(surveyData: Record<string, any> = {}) {
+  function updatePresessionSurvey(surveyData: PresessionSurveySubmission) {
     presessionSurvey.value = surveyData
   }
 
   function clearPresessionSurvey() {
-    presessionSurvey.value = {}
+    presessionSurvey.value = null
   }
 
   function firstDashboardVisit(value: boolean) {

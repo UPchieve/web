@@ -6,7 +6,9 @@
   I couldn't find an `unsetTool` method so this is the best I could do 🤷‍♂️
 */
 export class WhiteboardNullTool {
-  constructor(zwibblerContext) {
+  ctx: unknown
+
+  constructor(zwibblerContext?: unknown) {
     this.ctx = zwibblerContext
   }
 
@@ -14,7 +16,7 @@ export class WhiteboardNullTool {
 
   leave() {}
 
-  getToolName() {
+  getToolName(): string {
     return 'null-tool'
   }
 
@@ -36,7 +38,7 @@ export class WhiteboardNullTool {
 
   onContextMenu() {}
 
-  onGesture() {
+  onGesture(): boolean {
     return false
   }
 
@@ -46,11 +48,11 @@ export class WhiteboardNullTool {
 
   onRedraw() {}
 
-  getToolProperties() {
+  getToolProperties(): Record<string, never> {
     return {}
   }
 
-  getToolNodeTypes() {
+  getToolNodeTypes(): string[] {
     return []
   }
 

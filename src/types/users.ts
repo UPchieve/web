@@ -162,6 +162,7 @@ export type LegacyUserPublic = {
   references?: ReferencePublic[]
   photoIdStatus?: string
   uniqueStudentsHelpedCount?: number
+  numSessionsTutored?: number
   hasCompletedVolunteerTraining?: boolean
   gradeLevel?: GRADES
   schoolName?: string

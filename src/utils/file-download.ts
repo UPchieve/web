@@ -1,4 +1,4 @@
-function fileDownload(data, fileName) {
+function fileDownload(data: BlobPart, fileName: string) {
   const url = window.URL.createObjectURL(new Blob([data]))
   const link = document.createElement('a')
   link.href = url

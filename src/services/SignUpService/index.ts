@@ -1,8 +1,10 @@
+import type { LocationQueryRaw } from 'vue-router'
 import { SignUpPage, UserType } from '@/services/SignUpService/types'
 import { EVENTS } from '@/consts'
 import router from '@/router'
 import AnalyticsService from '@/services/AnalyticsService'
 import LoggerService from '@/services/LoggerService'
+import { isRecord } from '@/utils/is-record'
 import NetworkService from '@/services/NetworkService'
 import { SsoProvider, signInWithSso } from '@/services/SsoService'
 import type {
@@ -51,7 +53,7 @@ export type SubmitActionResponse = [
   {
     params?: { step: string; userType?: UserType }
     path?: string
-    query?: any
+    query?: LocationQueryRaw
   } | null,
   ErrorMessage | null,
 ]
@@ -69,8 +71,8 @@ export type FormElement = {
   element: FormElementType
   classes?: string
   content?: string
-  props?: any // TODO: Make generic for each FormElement.
-  showIf?: (form: any) => boolean
+  props?: Record<string, unknown> // TODO: Make generic for each FormElement.
+  showIf?: (form: Partial<SignUpFormData>) => boolean
 }
 export type SubmitButtonFormElement<T extends SignUpFormData> = FormElement & {
   isDisabledOnInvalid?: boolean
@@ -107,18 +109,28 @@ export function getFilteredPageDetails(
   return pd
 }
 
+function objectProp(value: unknown, key: string): unknown {
+  if (!isRecord(value) || !(key in value)) return
+  return value[key]
+}
+
+function stringProp(value: unknown, key: string): string | undefined {
+  const prop = objectProp(value, key)
+  return typeof prop === 'string' ? prop : undefined
+}
+
 const EMAIL_ALREADY_IN_USE = 'The email address you entered is already in use'
 export function getSubmitResponse(
   nextPage: SignUpPage | null = null,
   data: SignUpFormData | null = null,
-  err: any | null = null
+  err: unknown = null
 ): SubmitActionResponse {
   if (err) {
     const error =
       typeof err === 'string'
         ? err
-        : (err.response?.data?.err ??
-          err?.message ??
+        : (stringProp(objectProp(objectProp(err, 'response'), 'data'), 'err') ??
+          stringProp(err, 'message') ??
           'Failed: Please try again.')
     if (error === EMAIL_ALREADY_IN_USE) {
       router.replace(

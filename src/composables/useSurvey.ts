@@ -53,7 +53,7 @@ export function useSurvey(data: UseSurveyPayload) {
   const impactStudyCampaign = computed(() => {
     const flags = productFlags.value?.impactStudyCampaigns ?? {}
     const campaignId = getImpactStudySurveyPayload?.value?.campaignId
-    return flags[campaignId]
+    return flags[campaignId ?? '']
   })
   const impactStudySurveyRewardAmount = computed(() => {
     return impactStudyCampaign.value?.rewardAmount ?? 0

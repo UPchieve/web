@@ -9,7 +9,7 @@ type NotificationData = {
 }
 
 type AnalyticsMetadata = {
-  [key: string]: any
+  [key: string]: unknown
 }
 
 const sendWebNotification = (

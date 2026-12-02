@@ -7,7 +7,8 @@ import { useNthsStore } from '@/stores/nths'
 import NTHSGroupsView from '@/views/NTHS/NTHSGroupsView.vue'
 import NetworkService from '@/services/NetworkService'
 import { VolunteerOccupations } from '@/services/VolunteerService'
-import type { NTHSRenewalPublic } from '@/services/NTHSGroupService'
+import type { NTHSRenewalPublic, Role } from '@/services/NTHSGroupService'
+import { nthsGroup } from '../../fixtures/nths'
 
 vi.mock('@/services/NetworkService', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/services/NetworkService')>()),
@@ -29,7 +30,7 @@ const CHAPTER = 'Lincoln High NTHS'
 const CLOSES_ON = '2027-09-30'
 
 let serverRenewal: NTHSRenewalPublic
-let serverRole: string
+let serverRole: Role
 
 type Viewer = {
   role: 'admin' | 'member'
@@ -55,12 +56,12 @@ function renewalPayload(
   }
 }
 
-function groupFor(renewal: NTHSRenewalPublic, role: string) {
-  return {
+function groupFor(renewal: NTHSRenewalPublic, role: Role) {
+  return nthsGroup({
     groupInfo: { id: GROUP_ID, name: CHAPTER },
     memberInfo: { roleName: role },
     renewal,
-  }
+  })
 }
 
 function setDate(month: number, day: number, hour = 12, minute = 0) {

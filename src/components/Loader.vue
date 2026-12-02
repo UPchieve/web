@@ -1,21 +1,22 @@
 <template>
   <div :class="overlay && 'overlay'">
-    <spinner :width="width" :height="height" />
+    <Spinner :width="width" :height="height" />
     <div v-if="message" class="message">{{ message }}</div>
   </div>
 </template>
 
-<script>
-import Spinner from './Spinner.vue'
-export default {
-  components: { Spinner },
-  props: {
-    overlay: Boolean,
-    height: { type: Number, default: 64 },
-    width: { type: Number, default: 64 },
-    message: String,
-  },
-}
+<script setup lang="ts">
+import Spinner from '@/components/Spinner.vue'
+
+withDefaults(
+  defineProps<{
+    overlay?: boolean
+    height?: number
+    width?: number
+    message?: string
+  }>(),
+  { height: 64, width: 64 }
+)
 </script>
 
 <style lang="scss" scoped>

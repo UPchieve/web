@@ -1,8 +1,9 @@
 import NetworkService from './NetworkService'
 import { useUserStore } from '@/stores/user'
+import type { Availability } from '@/types/availability'
 
 export default {
-  updateSchedule(availability: any, tz: string) {
+  updateSchedule(availability: Availability, tz: string) {
     const userStore = useUserStore()
     userStore.updateAvailability(availability)
     userStore.updateTimezone(tz)

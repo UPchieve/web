@@ -1,4 +1,4 @@
-import type { AffiliationStatus } from '@/services/NTHSGroupService'
+import type { AffiliationStatus, Role } from '@/services/NTHSGroupService'
 import vuetify from '@/plugins/vuetify'
 import { useNthsStore } from '@/stores/nths'
 import { useUserStore } from '@/stores/user'
@@ -12,7 +12,7 @@ import {
 } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
-import { impact, member, rosterResponse } from '../../fixtures/nths'
+import { impact, member, nthsGroup, rosterResponse } from '../../fixtures/nths'
 
 vi.mock('vue-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-router')>()),
@@ -42,13 +42,13 @@ const IMPACT = impact({
 })
 
 function storeFor(
-  roleName: string,
+  roleName: Role,
   userId: string,
   schoolAffiliationStatus: AffiliationStatus | null
 ) {
   const nths = useNthsStore()
   nths.NTHSGroups = [
-    {
+    nthsGroup({
       groupInfo: {
         id: 'group-123',
         name: 'Test Chapter',
@@ -56,7 +56,7 @@ function storeFor(
       },
       memberInfo: { roleName },
       schoolAffiliationStatus,
-    },
+    }),
   ]
   useUserStore().setUser({ id: userId, referralCode: 'PERSON123' })
 }
@@ -72,7 +72,7 @@ const HomeUnderHeader = defineComponent({
 enableAutoUnmount(afterEach)
 
 async function getWrapper(
-  roleName = 'admin',
+  roleName: Role = 'admin',
   userId = 'user-1',
   schoolAffiliationStatus: AffiliationStatus | null = null
 ) {
@@ -123,7 +123,7 @@ afterEach(() => {
 })
 
 describe('NTHSHomeView', () => {
-  it.each(['admin', 'member'])(
+  it.each<Role>(['admin', 'member'])(
     'shows a chapter %s the impact numbers the endpoint returned',
     async (roleName) => {
       const wrapper = await getWrapper(roleName)
@@ -134,7 +134,7 @@ describe('NTHSHomeView', () => {
     }
   )
 
-  it.each(['admin', 'member'])(
+  it.each<Role>(['admin', 'member'])(
     'shows a chapter %s the top members board built from the roster',
     async (roleName) => {
       const wrapper = await getWrapper(roleName)
@@ -144,8 +144,8 @@ describe('NTHSHomeView', () => {
   )
 
   it.each([
-    { roleName: 'admin', goals: true, contribution: false },
-    { roleName: 'member', goals: false, contribution: true },
+    { roleName: 'admin' as const, goals: true, contribution: false },
+    { roleName: 'member' as const, goals: false, contribution: true },
   ])(
     'shows a $roleName the goals card: $goals and contribution card: $contribution',
     async ({ roleName, goals, contribution }) => {
@@ -174,8 +174,8 @@ describe('NTHSHomeView', () => {
   })
 
   it.each([
-    { roleName: 'admin', shown: true },
-    { roleName: 'member', shown: false },
+    { roleName: 'admin' as const, shown: true },
+    { roleName: 'member' as const, shown: false },
   ])(
     'shows the Right now card to $roleName: $shown',
     async ({ roleName, shown }) => {
@@ -235,7 +235,7 @@ describe('NTHSHomeView', () => {
     }
   )
 
-  it.each(['admin', 'member'])(
+  it.each<Role>(['admin', 'member'])(
     'shows a %s one roster message when the roster fails to load',
     async (roleName) => {
       getNTHSChapterRoster.mockRejectedValue(new Error('boom'))
@@ -252,7 +252,7 @@ describe('NTHSHomeView', () => {
     }
   )
 
-  it.each(['admin', 'member'])(
+  it.each<Role>(['admin', 'member'])(
     'shows a chapter %s the current members table',
     async (roleName) => {
       getNTHSChapterRoster.mockResolvedValue(
@@ -276,7 +276,7 @@ describe('NTHSHomeView', () => {
     expect(wrapper.find(TIP).exists()).toBe(true)
   })
 
-  it.each(['admin', 'member'])(
+  it.each<Role>(['admin', 'member'])(
     'keeps Home and hides both cards when the content fails for a %s',
     async (roleName) => {
       getNTHSHomeContent.mockRejectedValue(new Error('boom'))

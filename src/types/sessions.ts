@@ -1,3 +1,4 @@
+import type { SessionMessagePublic as SessionMessageContract } from '@upchieve/api-contracts/sessions'
 import type { DateString, Uuid } from './shared'
 
 export type SessionMessageType = 'audio-transcription'
@@ -122,3 +123,5 @@ export type SessionMeetingResponse = {
   attendee: Attendee
   partnerAttendee: Attendee | null
 }
+
+export type ChatLogMessage = SessionMessageContract & { type?: string }

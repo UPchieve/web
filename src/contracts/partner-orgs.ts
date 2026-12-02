@@ -22,6 +22,10 @@ export type StudentPartnerOrgPublic = {
   schoolId?: string
 }
 
+export type StudentPartnerOrgResponse = {
+  studentPartner: StudentPartnerOrgPublic & { isManuallyApproved: boolean }
+}
+
 export type SponsorOrgPublic = {
   key: string
   name?: string

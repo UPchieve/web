@@ -4,7 +4,7 @@
       <div
         v-if="!isFirstPage"
         class="page-control__button"
-        @click="previousPage"
+        @click="emit('previousPage')"
       >
         ← Previous
       </div>
@@ -15,43 +15,45 @@
       </div>
     </div>
     <div class="page-control__right">
-      <div v-if="!isLastPage" class="page-control__button" @click="nextPage">
+      <div
+        v-if="!isLastPage"
+        class="page-control__button"
+        @click="emit('nextPage')"
+      >
         Next →
       </div>
     </div>
   </div>
 </template>
 
-<script>
-export default {
-  name: 'PageControl',
+<script setup lang="ts">
+import { computed } from 'vue'
 
-  props: {
-    page: Number,
-    totalCount: Number,
-    perPageLimit: Number,
-    isFirstPage: Boolean,
-    isLastPage: Boolean,
-    showPageNumber: { type: Boolean, default: true },
-  },
-  emits: ['nextPage', 'previousPage'],
-  computed: {
-    total() {
-      if (!this.totalCount) return
-      if (!this.perPageLimit) return ' / ' + this.totalCount + ' total'
-      const totalPages = Math.ceil(this.totalCount / this.perPageLimit)
-      return ' of ' + totalPages
-    },
-  },
-  methods: {
-    nextPage() {
-      this.$emit('nextPage')
-    },
-    previousPage() {
-      this.$emit('previousPage')
-    },
-  },
-}
+defineOptions({ name: 'PageControl' })
+
+const props = withDefaults(
+  defineProps<{
+    page?: number
+    totalCount?: number
+    perPageLimit?: number
+    isFirstPage?: boolean
+    isLastPage?: boolean
+    showPageNumber?: boolean
+  }>(),
+  { showPageNumber: true }
+)
+
+const emit = defineEmits<{
+  nextPage: []
+  previousPage: []
+}>()
+
+const total = computed(() => {
+  if (!props.totalCount) return
+  if (!props.perPageLimit) return ' / ' + props.totalCount + ' total'
+  const totalPages = Math.ceil(props.totalCount / props.perPageLimit)
+  return ' of ' + totalPages
+})
 </script>
 
 <style lang="scss" scoped>

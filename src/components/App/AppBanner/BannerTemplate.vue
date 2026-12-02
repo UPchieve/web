@@ -13,19 +13,16 @@
   </div>
 </template>
 
-<script>
-import { mapState } from 'pinia'
+<script setup lang="ts">
+import { storeToRefs } from 'pinia'
 import { useAppStore } from '@/stores/app'
 import CrossIcon from '@/assets/cross.svg'
 
-export default {
-  name: 'BannerTemplate',
-  components: { CrossIcon },
-  computed: {
-    ...mapState(useAppStore, ['mobileMode']),
-  },
-  emits: ['close'],
-}
+defineOptions({ name: 'BannerTemplate' })
+
+defineEmits<{ close: [] }>()
+
+const { mobileMode } = storeToRefs(useAppStore())
 </script>
 
 <style lang="scss" scoped>

@@ -4,16 +4,12 @@
   </div>
 </template>
 
-<script>
-export default {
-  name: 'Chip',
-  props: {
-    chipContent: {
-      type: String,
-      required: true,
-    },
-  },
-}
+<script setup lang="ts">
+defineOptions({ name: 'Chip' })
+
+defineProps<{
+  chipContent: string
+}>()
 </script>
 
 <style lang="scss" scoped>

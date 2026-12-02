@@ -2,7 +2,7 @@ import NTHSManageView from '@/views/NTHS/Tabs/NTHSManageView.vue'
 import vuetify from '@/plugins/vuetify'
 import LoggerService from '@/services/LoggerService'
 import { titleChoices } from '@/services/NTHSRosterService'
-import { member, rosterResponse } from '../../fixtures/nths'
+import { member, nthsGroup, rosterResponse } from '../../fixtures/nths'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useNthsStore } from '@/stores/nths'
@@ -49,15 +49,19 @@ const MEMBERS = [
 function storeFor(viewerId = 'president') {
   const nths = useNthsStore()
   nths.NTHSGroups = [
-    {
+    nthsGroup({
       groupInfo: {
         id: 'group-123',
         name: 'Test Chapter',
         createdAt: new Date(2025, 8, 2, 15).toISOString(),
       },
       memberInfo: { roleName: 'admin' },
-      renewal: { prompt: 'none' },
-    },
+      renewal: {
+        prompt: 'none',
+        closesOn: null,
+        successorConfirmationOn: null,
+      },
+    }),
   ]
   vi.spyOn(nths, 'refreshNTHSGroups').mockImplementation(() =>
     refreshNTHSGroups()

@@ -2,6 +2,50 @@ import type {
   NTHSChapterImpactPublic,
   NTHSChapterRosterMemberPublic,
 } from '@upchieve/api-contracts/nths-groups'
+import type { useNthsStore } from '@/stores/nths'
+
+export type NTHSGroupInStore = ReturnType<
+  typeof useNthsStore
+>['NTHSGroups'][number]
+
+type NTHSGroupOverrides = Partial<
+  Omit<NTHSGroupInStore, 'groupInfo' | 'memberInfo'>
+> & {
+  groupInfo?: Partial<NTHSGroupInStore['groupInfo']>
+  memberInfo?: Partial<NTHSGroupInStore['memberInfo']>
+}
+
+export function nthsGroup(
+  overrides: NTHSGroupOverrides = {}
+): NTHSGroupInStore {
+  const { groupInfo, memberInfo, ...rest } = overrides
+  const group: NTHSGroupInStore = {
+    groupInfo: {
+      id: 'group-123',
+      name: 'Test Chapter',
+      key: 'test-chapter',
+      inviteCode: 'ABC123',
+      ...groupInfo,
+    },
+    memberInfo: {
+      title: 'Member',
+      joinedAt: '2026-08-01T00:00:00.000Z',
+      roleName: 'member',
+      ...memberInfo,
+    },
+    memberTitle: 'Member',
+    joinedAt: '2026-08-01T00:00:00.000Z',
+    groupId: 'group-123',
+    groupName: 'Test Chapter',
+    groupKey: 'test-chapter',
+    inviteCode: 'ABC123',
+    roleName: 'member',
+    schoolAffiliationStatus: null,
+    hasSchoolOnRecord: false,
+    ...rest,
+  }
+  return group
+}
 
 export const NO_PERIOD_ACTIVITY: NTHSChapterRosterMemberPublic['periodHours'] =
   {

@@ -17,33 +17,27 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { ref, type StyleValue } from 'vue'
 import RightCaret from '@/assets/right-caret.svg'
 
-export default {
-  components: {
-    RightCaret,
-  },
-  emits: ['toggled'],
-  props: {
-    header: { type: String, required: false, default: '' },
-    toggleStyles: {
-      type: Object,
-      default: () => ({}),
-      required: false,
-    },
-  },
-  data() {
-    return {
-      isOpen: false,
-    }
-  },
-  methods: {
-    toggleDropdown() {
-      this.isOpen = !this.isOpen
-      this.$emit('toggled', this.isOpen)
-    },
-  },
+withDefaults(
+  defineProps<{
+    header?: string
+    toggleStyles?: StyleValue
+  }>(),
+  { header: '', toggleStyles: () => ({}) }
+)
+
+const emit = defineEmits<{
+  toggled: [isOpen: boolean]
+}>()
+
+const isOpen = ref(false)
+
+function toggleDropdown() {
+  isOpen.value = !isOpen.value
+  emit('toggled', isOpen.value)
 }
 </script>
 

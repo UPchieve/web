@@ -7,30 +7,27 @@
   </div>
 </template>
 
-<script>
-import { mapState } from 'pinia'
+<script setup lang="ts">
+import { computed } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/stores/user'
 import { DOCS_URL } from '@/consts'
 
-export default {
-  name: 'banned-header',
-  computed: {
-    ...mapState(useUserStore, ['isVolunteer', 'isStudent', 'isTeacher']),
-    linkOut() {
-      if (this.isVolunteer) {
-        return `${DOCS_URL}/coach-community-guidelines.pdf`
-      } else if (this.isStudent) {
-        return `${DOCS_URL}/Student-Community-Guidelines.pdf`
-      } else if (this.isTeacher) {
-        // Add for teachers as well?
-      }
-      return ''
-    },
-    message() {
-      return 'Your account is under review'
-    },
-  },
-}
+defineOptions({ name: 'banned-header' })
+
+const { isVolunteer, isStudent } = storeToRefs(useUserStore())
+
+const message = 'Your account is under review'
+
+const linkOut = computed(() => {
+  if (isVolunteer.value) {
+    return `${DOCS_URL}/coach-community-guidelines.pdf`
+  }
+  if (isStudent.value) {
+    return `${DOCS_URL}/Student-Community-Guidelines.pdf`
+  }
+  return ''
+})
 </script>
 
 <style lang="scss" scoped>

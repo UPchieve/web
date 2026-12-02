@@ -1,5 +1,9 @@
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
-import { DefaultMeetingSession } from 'amazon-chime-sdk-js'
+import {
+  DefaultMeetingSession,
+  type EventName,
+  type TranscriptEvent,
+} from 'amazon-chime-sdk-js'
 import { assign, setup, raise } from 'xstate'
 import {
   fetchChimeMeeting,
@@ -49,6 +53,18 @@ export type Context = {
   isMeetingJoined: boolean
 }
 
+export type MeetingObservers = {
+  transcriptionObserver: (event: TranscriptEvent) => void
+  partnerAddedObserver: (
+    attendeeId: string,
+    _present: boolean,
+    externalUserId?: string
+  ) => void
+  meetingStartedObserver: { eventDidReceive(name: EventName): void }
+  activeSpeakerCallback: (speakerIds: string[]) => void
+  unsubscribeScreenShareHandler: () => void
+}
+
 export type Events =
   | { type: 'audio_ui_loaded'; audioOutputElement: HTMLAudioElement }
   | { type: 'video_ui_loaded'; videoOutputElement: HTMLVideoElement }
@@ -58,10 +74,10 @@ export type Events =
       type: 'set_unsubscribe_all'
       unsubscribeAllFn: (
         context: Partial<Context>,
-        observers: any,
+        observers: MeetingObservers,
         partnerAttendeeId: string | null
       ) => Promise<void>
-      observers: any
+      observers: MeetingObservers
       partnerAttendeeId: string | null
     }
   | { type: 'set_session_id'; sessionId: string }
@@ -131,10 +147,10 @@ export function create() {
         params: {
           unsubscribeAllFn: (
             context: Partial<Context>,
-            observers: any,
+            observers: MeetingObservers,
             partnerAttendeeId: string | null
           ) => Promise<void>
-          observers: any
+          observers: MeetingObservers
           partnerAttendeeId: string | null
         }
       ) => {

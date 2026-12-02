@@ -1,0 +1,35 @@
+import { beforeEach, expect, it } from 'vitest'
+import { RouterLinkStub, shallowMount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import SessionHeader from '@/components/App/AppHeader/SessionHeader.vue'
+import ReportSessionButton from '@/components/ReportSessionButton.vue'
+import { useSessionStore } from '@/stores/session'
+import { useUserStore } from '@/stores/user'
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+})
+
+it.each([
+  { userType: 'student', volunteerJoinedAt: undefined, showsReport: false },
+  { userType: 'student', volunteerJoinedAt: new Date(), showsReport: true },
+  { userType: 'volunteer', volunteerJoinedAt: new Date(), showsReport: true },
+])(
+  'shows Report to a $userType when volunteerJoinedAt is $volunteerJoinedAt: $showsReport',
+  ({ userType, volunteerJoinedAt, showsReport }) => {
+    useUserStore().setUser({ userType })
+    useSessionStore().setSession({
+      id: 'session-1',
+      createdAt: new Date(),
+      volunteerJoinedAt,
+    })
+
+    const wrapper = shallowMount(SessionHeader, {
+      global: { stubs: { RouterLink: RouterLinkStub } },
+    })
+
+    expect(wrapper.findComponent(ReportSessionButton).exists()).toBe(
+      showsReport
+    )
+  }
+)

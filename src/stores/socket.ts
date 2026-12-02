@@ -6,6 +6,8 @@ import { useUserStore } from '@/stores/user'
 import type {
   SessionOffer,
   SessionOfferClosed,
+  CurrentSessionPublic,
+  UserMessage,
   VolunteerPublicProfileInfoShared,
 } from '@/types/sessions'
 import type { NewDirectMessageEvent } from '@/types/direct-messages'
@@ -19,6 +21,8 @@ import AnalyticsService from '@/services/AnalyticsService'
 import { useCelebrationsStore } from '@/stores/celebrations'
 import { useSessionStore } from '@/stores/session'
 import { useLiveMediaStore } from '@/stores/live-media'
+import type { ModerationInfraction } from '@/stores/live-media'
+import type { Session } from '@/services/SessionService'
 import { useBotConversationsStore } from '@/stores/bot-conversations'
 import { useVolunteerStore } from '@/stores/volunteer'
 import { useSessionOfferStore } from '@/stores/session-offer'
@@ -38,14 +42,11 @@ function isExemptSocketError(error: { message: string }) {
 
 type TypingStatus = { sessionId: string; isTyping: boolean }
 
-// TODO: Replace any's with proper types.
-type MessageData = any
-
 export const useSocketStore = defineStore('socket', () => {
   const isConnected = ref(false)
   // The partner going offline resets this to false rather than a TypingStatus.
   const isTyping = ref<TypingStatus | false>(false)
-  const messageData = ref<MessageData>({})
+  const messageData = ref<UserMessage | Record<string, never>>({})
   const socketJoinedRoom = ref(false)
   const partnerImageUploadStatus = ref<string | null>(null)
   const partnerImageUploadError = ref<object | string | null>(null)
@@ -89,7 +90,7 @@ export const useSocketStore = defineStore('socket', () => {
       }
     })
 
-    socket.on('connect_error', (error: any) => {
+    socket.on('connect_error', (error: Error) => {
       isConnected.value = false
       socket.emit('client_connect_error', {
         error,
@@ -102,7 +103,7 @@ export const useSocketStore = defineStore('socket', () => {
       LoggerService.noticeError(error)
     })
 
-    socket.io.on('error', (error: any) => {
+    socket.io.on('error', (error: Error) => {
       isConnected.value = false
       socket.emit('client_error', {
         error,
@@ -115,7 +116,7 @@ export const useSocketStore = defineStore('socket', () => {
       LoggerService.noticeError(error)
     })
 
-    socket.io.on('reconnect_error', (error: any) => {
+    socket.io.on('reconnect_error', (error: Error) => {
       isConnected.value = false
       socket.emit('client_reconnect_error', {
         error,
@@ -145,14 +146,14 @@ export const useSocketStore = defineStore('socket', () => {
     })
 
     // Emitted as unauthorized access.
-    socket.on('redirect', (error: any) => {
+    socket.on('redirect', (error?: Error) => {
       LoggerService.noticeError(
         error ?? `Redirected from ${router.currentRoute} to the dashboard`
       )
       router.push('/')
     })
 
-    socket.on('session-change', (sessionData: any) => {
+    socket.on('session-change', (sessionData: CurrentSessionPublic) => {
       useSessionStore().updateSession(sessionData)
     })
 
@@ -180,7 +181,7 @@ export const useSocketStore = defineStore('socket', () => {
       }
     )
 
-    socket.on('sessions', async (sessions: any[]) => {
+    socket.on('sessions', async (sessions: Session[]) => {
       if (useUserStore().isVolunteer) {
         useVolunteerStore().handleIncomingSessions({
           context: { $router: router },
@@ -204,7 +205,7 @@ export const useSocketStore = defineStore('socket', () => {
       }
     })
 
-    socket.on('messageSend', (data: MessageData) => {
+    socket.on('messageSend', (data: UserMessage) => {
       messageData.value = data
       useSessionStore().addMessage(data)
     })
@@ -254,15 +255,18 @@ export const useSocketStore = defineStore('socket', () => {
       socketJoinedRoom.value = true
     })
 
-    socket.on('sessions/recap:joined-failed', (error: any) => {
+    socket.on('sessions/recap:joined-failed', (error: unknown) => {
       LoggerService.noticeError(error)
       socketJoinedRoom.value = false
     })
 
-    socket.on('progress-report:processed:overview', (data: any) => {
-      if (data.report && data.report.status === 'complete')
-        useProgressReportsStore().getProgressReportOverviewSubjectStats()
-    })
+    socket.on(
+      'progress-report:processed:overview',
+      (data: { report?: { status?: string } }) => {
+        if (data.report && data.report.status === 'complete')
+          useProgressReportsStore().getProgressReportOverviewSubjectStats()
+      }
+    )
 
     socket.on('sessions/partner:in-session', (isOnline: boolean) => {
       useSessionStore().onlineStatusForPartner(isOnline)
@@ -284,11 +288,11 @@ export const useSocketStore = defineStore('socket', () => {
       useLiveMediaStore().bannedFromLiveMedia()
     })
 
-    socket.on('moderation-infraction', (data: any) => {
+    socket.on('moderation-infraction', (data: ModerationInfraction) => {
       useLiveMediaStore().handleModerationInfraction(data)
     })
 
-    socket.on('potentialPartnerModerationInfraction', (data: any) => {
+    socket.on('potentialPartnerModerationInfraction', (data: object) => {
       LoggerService.info(
         'received potentialPartnerModerationInfraction event',
         data
@@ -296,7 +300,7 @@ export const useSocketStore = defineStore('socket', () => {
       useLiveMediaStore().handlePotentialPartnerInfraction(data)
     })
 
-    socket.on('partnerAckLiveMediaBan', (data: any) => {
+    socket.on('partnerAckLiveMediaBan', (data: { isBanned: boolean }) => {
       useLiveMediaStore().handlePartnerAckLiveMediaBan(data)
     })
 

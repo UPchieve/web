@@ -9,31 +9,31 @@
   </div>
 </template>
 
-<script>
-export default {
-  name: 'GradeBars',
-  props: {
-    grade: { type: Number, required: true },
-    minimumGrade: { type: Number, required: false, default: 0 },
-  },
-  methods: {
-    isFilled(index) {
-      return index <= this.numFilledSquares
-    },
-    computeBarFilledClass(num) {
-      if (this.isFilled(num)) {
-        if (this.grade >= 70) return 'bar-filled--primary'
-        else return 'bar-filled--secondary'
-      }
-      return ''
-    },
-  },
-  computed: {
-    numFilledSquares() {
-      if (this.grade < this.minimumGrade) return 0
-      return Math.floor((this.grade - this.minimumGrade) / 10)
-    },
-  },
+<script setup lang="ts">
+import { computed } from 'vue'
+
+defineOptions({ name: 'GradeBars' })
+
+const props = withDefaults(
+  defineProps<{
+    grade: number
+    minimumGrade?: number
+  }>(),
+  { minimumGrade: 0 }
+)
+
+const numFilledSquares = computed(() => {
+  if (props.grade < props.minimumGrade) {
+    return 0
+  }
+  return Math.floor((props.grade - props.minimumGrade) / 10)
+})
+
+function computeBarFilledClass(num: number) {
+  if (num > numFilledSquares.value) {
+    return ''
+  }
+  return props.grade >= 70 ? 'bar-filled--primary' : 'bar-filled--secondary'
 }
 </script>
 

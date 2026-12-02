@@ -22,6 +22,7 @@ import type {
 import type {
   ActivePartnerOrgsResponse,
   SponsorOrgsResponse,
+  StudentPartnerOrgResponse,
   StudentPartnerOrgsResponse,
   VolunteerPartnerOrgResponse,
   VolunteerPartnerOrgsResponse,
@@ -120,6 +121,7 @@ import type {
   GetSimpleSurveyResponse,
   PostsessionSurveyResponsePublic,
   SurveyDefinitionResponse,
+  SurveyQueryResponsePublic,
   VolunteerContextResponsePublic,
 } from '@upchieve/api-contracts/surveys'
 import type { SubjectsResponse, TopicsResponse } from '@/types/subjects'
@@ -335,7 +337,7 @@ export async function httpGetDeprecated<T>(path: string, config?: object) {
 
 // TODO: Use generics instead of Object.
 // TODO: Move NetworkError conversion into these helpers instead of
-// converting it in each method through `_errorHandler` or `_axiosErrorHandler`
+// converting it in each method through `_axiosErrorHandler`
 export async function httpPostDeprecated<T>(
   path: string,
   data?: object,
@@ -706,7 +708,7 @@ type SessionReportReason =
   | (typeof volunteerReportReasonOptions)[number]
   | (typeof studentReportReasonOptions)[number]
 
-type StudentRegistrationData = {
+export type StudentRegistrationData = {
   [K in Exclude<InputName, InputName.SIGNUP_SOURCE_ID>]?: string | null
 } & {
   signupSourceId?: string | number | null
@@ -779,16 +781,24 @@ type BackgroundInfoData = Partial<{
 
 type VolunteerRegistrationData = Omit<VolunteerAccountFormData, 'partnerKey'>
 
+export type PresessionSurveySubmission = {
+  surveyId: number
+  surveyTypeId: number
+  submissions: Array<{
+    questionId: number
+    responseChoiceId: number
+    openResponse: string
+  }>
+}
+
+type ModerateMessageResponse =
+  | { isClean: { failures: Record<string, string[]> } }
+  | { err: string }
+
 type VerificationMethod =
   (typeof VERIFICATION_METHOD)[keyof typeof VERIFICATION_METHOD]
 
 export default {
-  _successHandler(res) {
-    return Promise.resolve(res)
-  },
-  _errorHandler(res: unknown) {
-    return Promise.reject(res)
-  },
   _axiosErrorHandler(res: AxiosError): never {
     const data = res.response?.data as
       | {
@@ -835,9 +845,9 @@ export default {
     )
   },
   getStudentPartner(partnerKey: string) {
-    return httpGetDeprecated(
+    return httpGetDeprecated<StudentPartnerOrgResponse>(
       `${AUTH_ROOT}/partner/student?partnerId=${encodeURIComponent(partnerKey)}`
-    ).then(this._successHandler, this._axiosErrorHandler)
+    ).catch(this._axiosErrorHandler)
   },
   checkHealth() {
     return httpGetDeprecated<{ version: string }>(
@@ -962,15 +972,7 @@ export default {
     docEditorVersion: number
     assignmentId?: string
     requestedVolunteerId?: string
-    presessionSurvey?: {
-      surveyId: number
-      surveyTypeId: number
-      submissions: Array<{
-        questionId: number
-        responseChoiceId: number
-        openResponse: string
-      }>
-    }
+    presessionSurvey?: PresessionSurveySubmission
   }) {
     try {
       return await httpPostDeprecated<{
@@ -1516,9 +1518,9 @@ export default {
     return httpGetDeprecated<void>(`${ELIGIBILITY_API_ROOT}/ip-check`)
   },
   checkIfMessageIsClean(data: CheckMessageRequest) {
-    return httpPostDeprecated(`${API_ROOT}/moderate/message`, data).then(
-      this._successHandler,
-      this._errorHandler
+    return httpPostDeprecated<ModerateMessageResponse>(
+      `${API_ROOT}/moderate/message`,
+      data
     )
   },
   checkIfVideoFrameIsClean(data: FormData) {
@@ -1551,15 +1553,14 @@ export default {
     return httpPostDeprecated<void>(`${API_ROOT}/survey/save`, survey)
   },
   getSurveyById(surveyId: number) {
-    return httpGetDeprecated(`${API_ROOT}/surveys/${surveyId}`).then(
-      this._successHandler,
-      this._errorHandler
+    return httpGetDeprecated<SurveyDefinitionResponse>(
+      `${API_ROOT}/surveys/${surveyId}`
     )
   },
   getPresessionSurvey(subjectName: string) {
-    return httpGetDeprecated(
+    return httpGetDeprecated<SurveyQueryResponsePublic>(
       `${API_ROOT}/survey/presession?subject=${subjectName}`
-    ).then(this._successHandler, this._errorHandler)
+    )
   },
   getPresessionSurveyResponse(sessionId: Uuid) {
     return httpGetDeprecated<VolunteerContextResponsePublic>(
@@ -1571,9 +1572,9 @@ export default {
     sessionId: Uuid,
     role: SessionUserRole
   ) {
-    return httpGetDeprecated(
+    return httpGetDeprecated<SurveyDefinitionResponse>(
       `${API_ROOT}/survey/postsession?subject=${subjectName}&sessionId=${sessionId}&role=${role}`
-    ).then(this._successHandler, this._errorHandler)
+    )
   },
   getPostsessionSurveyResponse(sessionId: Uuid, role: SessionUserRole) {
     return httpGetDeprecated<PostsessionSurveyResponsePublic[]>(
@@ -1581,9 +1582,8 @@ export default {
     )
   },
   getImpactStudySurvey() {
-    return httpGetDeprecated(`${API_ROOT}/survey/impact-study`).then(
-      this._successHandler,
-      this._errorHandler
+    return httpGetDeprecated<SurveyQueryResponsePublic>(
+      `${API_ROOT}/survey/impact-study`
     )
   },
   getUserProductFlags() {
@@ -1951,12 +1951,6 @@ export default {
       {
         clientUUID,
       }
-    )
-  },
-  trackPresenceCheckForInactivity(clientUUID: string) {
-    return httpPostDeprecatedKeepAlive<void>(
-      `${API_ROOT}/user/track-presence/check-for-inactivity`,
-      { clientUUID }
     )
   },
   completeGoogleSsoVolunteerSignup(data: {

@@ -11,7 +11,10 @@ import { nthsDestination } from '@/views/NTHS/nths-route-helpers'
 import type {
   AffiliationStatus,
   NTHSAcceptanceReason,
+  NTHSCandidateApplicationStatus as NTHSCandidateApplicationStatusType,
   NTHSGroupAction,
+  NTHSGroupWithMemberInfoPublic,
+  NTHSGroupWithRenewalPublic,
   NTHSRenewalCommitments,
   NTHSRenewalPublic,
 } from '@/services/NTHSGroupService'
@@ -21,8 +24,12 @@ import type {
   UpdateNTHSChecklistItemProgressResponse,
 } from '@upchieve/api-contracts/nths-checklist'
 
+// Only the groups fetch includes `renewal`; groups set after create or join do not.
+type NTHSGroupInStore = NTHSGroupWithMemberInfoPublic &
+  Partial<Pick<NTHSGroupWithRenewalPublic, 'renewal'>>
+
 export const useNthsStore = defineStore('nths', () => {
-  const NTHSGroups = ref<any[]>([])
+  const NTHSGroups = ref<NTHSGroupInStore[]>([])
   const NTHSGroupActions = ref<
     Record<
       string,
@@ -67,7 +74,9 @@ export const useNthsStore = defineStore('nths', () => {
     setNTHSGroupActions(groupId, [...actions, action])
   }
   const NTHSChecklistData = ref<NTHSChecklistPublic | null>(null)
-  const NTHSCandidateApplicationStatus = ref<any>(undefined)
+  const NTHSCandidateApplicationStatus = ref<
+    NTHSCandidateApplicationStatusType | undefined
+  >(undefined)
   const approvalExpiresAt = ref<string | null>(null)
   const approvalDeadline = computed(() =>
     approvalExpiresAt.value
@@ -75,7 +84,7 @@ export const useNthsStore = defineStore('nths', () => {
       : null
   )
   const canApplyForNTHSPresident = ref(false)
-  const NTHSApplicationIneligibilityReasons = ref<any[]>([])
+  const NTHSApplicationIneligibilityReasons = ref<string[]>([])
 
   // Views like NTHSCreateGroupView set NTHS state without going through
   // fetchNthsData, so the attribute can lag by a page load. Gleap sends each
@@ -100,7 +109,7 @@ export const useNthsStore = defineStore('nths', () => {
     AnalyticsService.setContactCustomData(userId, customData)
   }
 
-  function setNTHSGroups(groups: any[]) {
+  function setNTHSGroups(groups: NTHSGroupInStore[]) {
     NTHSGroups.value = groups
   }
   function setNTHSChecklist(checklist: NTHSChecklistPublic) {
@@ -158,7 +167,9 @@ export const useNthsStore = defineStore('nths', () => {
       group.renewal = renewal
     }
   }
-  function setNTHSCandidateApplicationStatus(status: any) {
+  function setNTHSCandidateApplicationStatus(
+    status: NTHSCandidateApplicationStatusType | undefined
+  ) {
     NTHSCandidateApplicationStatus.value = status
   }
   function setApprovalExpiresAt(expiresAt: string | null) {
@@ -167,7 +178,7 @@ export const useNthsStore = defineStore('nths', () => {
   function setCanApplyForNTHSPresident(isEligible: boolean) {
     canApplyForNTHSPresident.value = isEligible
   }
-  function setNTHSApplicationIneligibilityReasons(reasons: any[]) {
+  function setNTHSApplicationIneligibilityReasons(reasons: string[]) {
     NTHSApplicationIneligibilityReasons.value = reasons
   }
 

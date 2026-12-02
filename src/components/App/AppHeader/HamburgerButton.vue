@@ -8,28 +8,28 @@
   </span>
 </template>
 
-<script>
-import { mapState, mapActions } from 'pinia'
+<script setup lang="ts">
+import { computed } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useAppSidebarStore } from '@/stores/app/sidebar'
 import HambugerIcon from '@/assets/hamburger.svg'
 import CrossIcon from '@/assets/cross.svg'
 
-export default {
-  name: 'HamburgerButton',
-  props: { tabindex: Number },
-  computed: {
-    ...mapState(useAppSidebarStore, ['isCollapsed']),
-    icon() {
-      return this.isCollapsed ? HambugerIcon : CrossIcon
-    },
-  },
-  methods: {
-    ...mapActions(useAppSidebarStore, ['expand', 'collapse']),
-    handleAction() {
-      if (this.isCollapsed) this.expand()
-      else this.collapse()
-    },
-  },
+defineOptions({ name: 'HamburgerButton' })
+
+defineProps<{ tabindex?: number }>()
+
+const sidebarStore = useAppSidebarStore()
+const { isCollapsed } = storeToRefs(sidebarStore)
+
+const icon = computed(() => (isCollapsed.value ? HambugerIcon : CrossIcon))
+
+function handleAction() {
+  if (isCollapsed.value) {
+    sidebarStore.expand()
+  } else {
+    sidebarStore.collapse()
+  }
 }
 </script>
 

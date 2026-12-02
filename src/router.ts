@@ -1277,7 +1277,7 @@ router.afterEach((to, from) => {
   // Use typeof to avoid ReferenceError in Vitest
   if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
     const isAuthenticated = useUserStore().isAuthenticated
-    const gtagDimensions: any = {
+    const gtagDimensions: Record<string, unknown> = {
       page_title: to.name,
       page_location: window.location.href,
       page_path: to.path,

@@ -1,5 +1,6 @@
 import type { ShareInfoFieldKey } from '@/consts'
 import type { VolunteerPublicProfileInfoShared } from '@/types/sessions'
+import type { LegacyUserPublic } from '@/types/users'
 
 export interface ShareableVolunteerData {
   occupations?: string[]
@@ -8,7 +9,18 @@ export interface ShareableVolunteerData {
   totalHoursTutored: number
 }
 
-export function volunteerDataFromUser(user: any): ShareableVolunteerData {
+export function volunteerDataFromUser(
+  user:
+    | Pick<
+        LegacyUserPublic,
+        | 'occupation'
+        | 'numSessionsTutored'
+        | 'uniqueStudentsHelpedCount'
+        | 'hoursTutored'
+      >
+    | null
+    | undefined
+): ShareableVolunteerData {
   return {
     occupations: user?.occupation ?? [],
     numSessionsTutored: user?.numSessionsTutored ?? 0,

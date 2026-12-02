@@ -9,6 +9,7 @@ import NetworkService from '@/services/NetworkService'
 import ModalService from '@/services/ModalService'
 import RenewalBanner from '@/components/NTHS/Renewal/RenewalBanner.vue'
 import { NTHS_COMMITMENTS } from '@/services/NTHSApplicationService'
+import { nthsGroup } from '../../../fixtures/nths'
 import type {
   NTHSRenewalCommitments,
   NTHSRenewalPrompt,
@@ -48,11 +49,11 @@ async function mountBanner(
   useUserStore().setUser({ id: userId })
   const nths = useNthsStore()
   nths.NTHSGroups = [
-    {
+    nthsGroup({
       groupInfo: { id: groupId, name: 'Lincoln High NTHS' },
       memberInfo: { roleName: 'admin' },
       renewal: { ...BASE_RENEWAL, prompt, closesOn },
-    },
+    }),
   ]
   vi.spyOn(nths, 'fetchNthsData').mockImplementation(async () => [])
   vi.spyOn(nths, 'refreshNTHSGroups').mockImplementation(refreshNTHSGroups)

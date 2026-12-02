@@ -7,7 +7,6 @@ import { useNotificationsStore } from '@/stores/notifications'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { socket } from '@/socket'
 import router from '@/router'
-import * as PresenceService from '@/services/PresenceService'
 import sendWebNotification from '@/utils/send-web-notification'
 import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
@@ -69,12 +68,6 @@ describe('show', () => {
     const { duration } = offerNotification()
     expect(duration).toBeGreaterThanOrEqual(29_000)
     expect(duration).toBeLessThanOrEqual(30_000)
-  })
-
-  it('checks whether the coach has gone inactive', () => {
-    useSessionOfferStore().show(buildOffer())
-
-    expect(PresenceService.checkForInactivity).toHaveBeenCalledTimes(1)
   })
 
   it('sends a web notification about who is asking', () => {

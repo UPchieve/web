@@ -10,18 +10,23 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import type {
+  AdminFilteredSessionsPublic,
+  SessionsToReviewPublic,
+} from '@upchieve/api-contracts/sessions'
+import type { PastSessionForAdminPublic } from '@/types/users'
 import SessionListItem from './SessionListItem.vue'
 
-export default {
-  name: 'SessionsList',
+defineOptions({ name: 'SessionsList' })
 
-  props: {
-    sessions: Array[Object],
-  },
-
-  components: { SessionListItem },
-}
+defineProps<{
+  sessions: (
+    | AdminFilteredSessionsPublic
+    | SessionsToReviewPublic
+    | PastSessionForAdminPublic
+  )[]
+}>()
 </script>
 
 <style lang="scss" scoped>

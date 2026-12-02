@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import exportToCsv from '@/utils/export-to-csv'
+import exportToCsv, { type CsvOptions } from '@/utils/export-to-csv'
 
 let blobs: Blob[] = []
 
@@ -13,8 +13,8 @@ beforeEach(() => {
 })
 
 async function csvFrom(
-  rows: Record<string, unknown>[],
-  options?: Record<string, unknown>
+  rows: Parameters<typeof exportToCsv>[1],
+  options?: CsvOptions
 ): Promise<string | undefined> {
   exportToCsv('members.csv', rows, options)
   return blobs.length ? await blobs[blobs.length - 1].text() : undefined
@@ -68,7 +68,7 @@ describe('exportToCsv', () => {
 
   // Blob.text() decodes UTF-8 and drops a leading BOM, so read the bytes.
   it('starts with a UTF-8 BOM only when asked', async () => {
-    const leadingBytes = async (options?: Record<string, unknown>) => {
+    const leadingBytes = async (options?: CsvOptions) => {
       await csvFrom([{ name: 'Zoë' }], options)
       const buffer = await blobs[blobs.length - 1].arrayBuffer()
       return [...new Uint8Array(buffer).slice(0, 3)]

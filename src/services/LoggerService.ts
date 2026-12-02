@@ -7,7 +7,7 @@ export default class LoggerService {
   static init() {
     if (!newrelic) return
 
-    newrelic.setErrorHandler(function (err: any) {
+    newrelic.setErrorHandler(function (err: Error) {
       if (isNavigationFailure(err, NavigationFailureType.cancelled)) {
         return {
           group:

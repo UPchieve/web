@@ -6,6 +6,47 @@ import FeatureFlagService from '@/services/FeatureFlagService'
 // Typed over every flag, so getters aren't `| undefined`.
 type FlagMap<T> = Record<POSTHOG_FEATURE_FLAGS, T>
 
+type UpdateSchoolModalPayload = {
+  id: string
+  startDate: string
+  endDate: string
+  studentAcctCreationThreshold: string
+}
+
+type ImpactStudySurveyPayload = {
+  campaignId?: string
+  surveyId?: string
+  maxViewCount?: number
+  rewardAmount?: number
+  launchedAt?: string
+}
+
+type VolunteerFeedbackForStudentPayload = {
+  heading: string
+  question: string
+  subtext: string
+}
+
+// Payload JSON for each flag that has one. PostHog does not validate shapes.
+type FlagPayloads = {
+  [POSTHOG_FEATURE_FLAGS.DOWNTIME_BANNER]: string
+  [POSTHOG_FEATURE_FLAGS.AUTO_START_COLLEGE_SESSION]: string
+  [POSTHOG_FEATURE_FLAGS.SUBJECT_REQUEST_ROLLOUT]: string[]
+  [POSTHOG_FEATURE_FLAGS.QUIZ_ROLLOUT]: string[]
+  [POSTHOG_FEATURE_FLAGS.TUTOR_BOT_CHAT]: { type: string }
+  [POSTHOG_FEATURE_FLAGS.VIDEO_MODERATION_SAMPLE_INTERVAL]: number
+  [POSTHOG_FEATURE_FLAGS.UPDATE_SCHOOL_MODAL]: UpdateSchoolModalPayload | null
+  [POSTHOG_FEATURE_FLAGS.IMPACT_STUDY_SURVEY]: ImpactStudySurveyPayload
+  [POSTHOG_FEATURE_FLAGS.INCENTIVE_BANNER]: string | null
+  [POSTHOG_FEATURE_FLAGS.VOLUNTEER_FEEDBACK_FOR_STUDENT]: VolunteerFeedbackForStudentPayload | null
+  [POSTHOG_FEATURE_FLAGS.STUDENT_POST_SESSION_SURVEY_VARIANT]: string | null
+  [POSTHOG_FEATURE_FLAGS.VOLUNTEER_RELEVANT_EXPERIENCE_FAKE_DOOR]: {
+    surveyUrl?: string
+  }
+  [POSTHOG_FEATURE_FLAGS.NTHS_APPLICATION_PAGE]: { closesAt?: string }
+  [POSTHOG_FEATURE_FLAGS.AMERICA_COUNTS_AUTO_JOIN_DELAY]: number | string | null
+}
+
 export const useFeatureFlagsStore = defineStore('featureFlags', () => {
   const toggleFlags = ref({
     [POSTHOG_FEATURE_FLAGS.POLL_FLAGS]: false,
@@ -58,7 +99,7 @@ export const useFeatureFlagsStore = defineStore('featureFlags', () => {
     [POSTHOG_FEATURE_FLAGS.VOLUNTEER_MILESTONE_SHARING_STUDY]: '', // completed-first-hour-of-tutoring | tutored-first-three-students
     [POSTHOG_FEATURE_FLAGS.SESSION_OFFERS_COACH]: '', // 'control' | 'test'
   } as FlagMap<boolean | string>)
-  const payloadFlags = ref({
+  const payloadFlags = ref<FlagPayloads>({
     [POSTHOG_FEATURE_FLAGS.DOWNTIME_BANNER]: '',
     [POSTHOG_FEATURE_FLAGS.AUTO_START_COLLEGE_SESSION]: '',
     [POSTHOG_FEATURE_FLAGS.SUBJECT_REQUEST_ROLLOUT]: [],
@@ -73,7 +114,7 @@ export const useFeatureFlagsStore = defineStore('featureFlags', () => {
     [POSTHOG_FEATURE_FLAGS.VOLUNTEER_RELEVANT_EXPERIENCE_FAKE_DOOR]: {},
     [POSTHOG_FEATURE_FLAGS.NTHS_APPLICATION_PAGE]: {},
     [POSTHOG_FEATURE_FLAGS.AMERICA_COUNTS_AUTO_JOIN_DELAY]: 1000 * 60 * 3,
-  } as FlagMap<any>)
+  })
 
   function updateFlags() {
     for (const flag of Object.keys(
@@ -90,12 +131,10 @@ export const useFeatureFlagsStore = defineStore('featureFlags', () => {
         FeatureFlagService.getFeatureFlag(flag) ?? multivariantFlags.value[flag]
     }
 
-    for (const flag of Object.keys(
-      payloadFlags.value
-    ) as POSTHOG_FEATURE_FLAGS[]) {
-      payloadFlags.value[flag] =
-        FeatureFlagService.getFeatureFlagPayload(flag) ??
-        payloadFlags.value[flag]
+    const payloads = payloadFlags.value as Record<string, unknown>
+    for (const flag of Object.keys(payloads)) {
+      payloads[flag] =
+        FeatureFlagService.getFeatureFlagPayload(flag) ?? payloads[flag]
     }
 
     FeatureFlagService.configureFlagPolling()

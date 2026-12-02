@@ -2,24 +2,23 @@
   <textarea
     autocomplete="off"
     class="feedback__textarea"
-    @input="$emit('input', $event.target.value)"
+    @input="onInput"
   ></textarea>
 </template>
 
-<script>
-export default {
-  name: 'FeedbackTextarea',
-  props: {
-    id: {
-      type: String,
-      required: true,
-    },
-  },
-  emits: ['input'],
-  model: {
-    prop: 'value',
-    event: 'input',
-  },
+<script setup lang="ts">
+defineOptions({ name: 'FeedbackTextarea' })
+
+defineProps<{
+  id: string
+}>()
+
+const emit = defineEmits<{
+  input: [value: string]
+}>()
+
+function onInput(event: Event) {
+  emit('input', (event.target as HTMLTextAreaElement).value)
 }
 </script>
 

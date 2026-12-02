@@ -36,6 +36,7 @@ const localStorageKey = computed(() => {
 const userHadASession = computed(() => userStore.user.pastSessions.length >= 1)
 
 const isValidPeriod = computed(() => {
+  if (!updateSchoolConfig.value) return false
   const startDate = dayjs(updateSchoolConfig.value.startDate)
   const endDate = dayjs(updateSchoolConfig.value.endDate)
   const usersCurrentDateTime = dayjs()
@@ -44,6 +45,7 @@ const isValidPeriod = computed(() => {
 })
 
 const didStudentCreateAcctRecently = computed(() => {
+  if (!updateSchoolConfig.value) return false
   const threshold = dayjs(updateSchoolConfig.value.studentAcctCreationThreshold)
   const studentSignUpDate = dayjs(userStore.user.createdAt)
 

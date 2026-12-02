@@ -12,9 +12,9 @@
       autocomplete="off"
       data-testid="dropdown-select"
       class="DropdownList-select"
-      :disabled="disabled ? true : null"
+      :disabled="disabled"
       :value="modelValue"
-      @input="$emit('update:modelValue', $event.target.value)"
+      @input="onInput"
     >
       <option v-if="disabledOption" selected disabled value>
         {{ disabledOption }}
@@ -26,19 +26,25 @@
   </div>
 </template>
 
-<script>
-export default {
-  compatConfig: { COMPONENT_V_MODEL: false },
-  props: {
-    id: String,
-    label: String,
-    modelValue: String,
-    disabled: Boolean,
-    disabledOption: String,
-    options: Array,
-    optionDisplay: Object,
-  },
-  emits: ['update:modelValue'],
+<script setup lang="ts">
+defineOptions({ compatConfig: { COMPONENT_V_MODEL: false } })
+
+defineProps<{
+  id?: string
+  label?: string
+  modelValue?: string
+  disabled?: boolean
+  disabledOption?: string
+  options?: string[]
+  optionDisplay?: Record<string, string>
+}>()
+
+const emit = defineEmits<{
+  'update:modelValue': [value: string]
+}>()
+
+function onInput(event: Event) {
+  emit('update:modelValue', (event.target as HTMLSelectElement).value)
 }
 </script>
 

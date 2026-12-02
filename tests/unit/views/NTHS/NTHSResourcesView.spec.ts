@@ -9,6 +9,7 @@ import {
 } from '@vue/test-utils'
 import { useAppStore } from '@/stores/app'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nthsGroup } from '../../fixtures/nths'
 
 const getNTHSResources = vi.fn()
 vi.mock('@/services/NetworkService', async (importOriginal) => ({
@@ -53,7 +54,7 @@ async function render({ mobileMode = false } = {}) {
 }
 
 beforeEach(() => {
-  useNthsStore().NTHSGroups = [{ groupInfo: { id: 'group-123' } }]
+  useNthsStore().NTHSGroups = [nthsGroup({ groupInfo: { id: 'group-123' } })]
 })
 enableAutoUnmount(afterEach)
 

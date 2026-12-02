@@ -9,13 +9,14 @@ import { h } from 'vue'
 import { useAppModalStore } from '@/stores/app/modal'
 import { useNthsStore } from '@/stores/nths'
 import { useUserStore } from '@/stores/user'
-import { impact } from '../../fixtures/nths'
+import { impact, nthsGroup } from '../../fixtures/nths'
 import { injectChapterImpact } from '@/composables/useChapterImpact'
+import type { NTHSRenewalPrompt, Role } from '@/services/NTHSGroupService'
 
 type UserOverrides = {
   occupation?: string[] | null
   isOnboardedAndApproved?: boolean
-  renewalPrompt?: string
+  renewalPrompt?: NTHSRenewalPrompt
 }
 
 const getImpact = vi.fn()
@@ -30,10 +31,10 @@ vi.mock('@/services/NetworkService', async (importOriginal) => ({
 const fetchNthsData = vi.fn()
 const refreshNTHSGroups = vi.fn()
 
-function storeFor(roleName: string, userOverrides: UserOverrides = {}) {
+function storeFor(roleName: Role, userOverrides: UserOverrides = {}) {
   const nths = useNthsStore()
   nths.NTHSGroups = [
-    {
+    nthsGroup({
       groupInfo: {
         id: 'group-123',
         name: 'Test Chapter',
@@ -47,7 +48,7 @@ function storeFor(roleName: string, userOverrides: UserOverrides = {}) {
             successorConfirmationOn: '2027-08-01',
           }
         : undefined,
-    },
+    }),
   ]
   vi.spyOn(nths, 'fetchNthsData').mockImplementation(fetchNthsData)
   vi.spyOn(nths, 'refreshNTHSGroups').mockImplementation(refreshNTHSGroups)
@@ -81,7 +82,7 @@ function removeCoachFromChapter() {
 
 async function getWrapper(
   initialPath: string,
-  roleName = 'admin',
+  roleName: Role = 'admin',
   userOverrides: UserOverrides = {}
 ) {
   const router = createRouter({
@@ -137,7 +138,7 @@ describe('NTHSGroupsView', () => {
     getImpact.mockReset().mockResolvedValue({ impact: impact() })
   })
 
-  it.each(['member', 'admin'])(
+  it.each<Role>(['member', 'admin'])(
     'shows a %s the standing chip and invite button with the tabs',
     async (role) => {
       const wrapper = await getWrapper('/groups/home', role)
@@ -177,11 +178,11 @@ describe('NTHSGroupsView', () => {
 
   it.each([
     {
-      role: 'member',
+      role: 'member' as const,
       tabs: ['/groups/home', '/groups/resources'],
     },
     {
-      role: 'admin',
+      role: 'admin' as const,
       tabs: [
         '/groups/home',
         '/groups/to-do',
@@ -204,25 +205,25 @@ describe('NTHSGroupsView', () => {
     it.each([
       {
         name: 'a plain member with no high-school occupation',
-        role: 'member',
+        role: 'member' as const,
         overrides: { occupation: [] },
         hidden: true,
       },
       {
         name: 'a plain member who is not ready to tutor',
-        role: 'member',
+        role: 'member' as const,
         overrides: { isOnboardedAndApproved: false },
         hidden: true,
       },
       {
         name: 'an admin with no high-school occupation',
-        role: 'admin',
+        role: 'admin' as const,
         overrides: { occupation: [] },
         hidden: true,
       },
       {
         name: 'an admin with high school who is not ready to tutor',
-        role: 'admin',
+        role: 'admin' as const,
         overrides: { isOnboardedAndApproved: false },
         hidden: false,
       },
@@ -264,8 +265,8 @@ describe('NTHSGroupsView', () => {
     // A plain member is also not ready to tutor here: the high school notice
     // must win over the onboarding one.
     const roles = [
-      { role: 'admin', ready: {} },
-      { role: 'member', ready: { isOnboardedAndApproved: false } },
+      { role: 'admin' as const, ready: {} },
+      { role: 'member' as const, ready: { isOnboardedAndApproved: false } },
     ]
     it.each(
       [

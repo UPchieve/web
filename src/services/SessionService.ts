@@ -3,7 +3,7 @@ import { EVENTS } from '@/consts'
 import router from '@/router'
 import AnalyticsService from './AnalyticsService'
 import NetworkService, { isNetworkError } from './NetworkService'
-import errorFromHttpResponse from '@/utils/error-from-http-response.js'
+import errorFromHttpResponse from '@/utils/error-from-http-response'
 import ModalService from './ModalService'
 import { useAppModalStore } from '@/stores/app/modal'
 import { useSessionStore } from '@/stores/session'
@@ -87,11 +87,7 @@ export default {
       return { session, isZwibserveSession }
     }
 
-    const presessionSurvey = Object.keys(sessionStore.presessionSurvey).length
-      ? (sessionStore.presessionSurvey as NonNullable<
-          Parameters<typeof NetworkService.newSession>[0]['presessionSurvey']
-        >)
-      : undefined
+    const presessionSurvey = sessionStore.presessionSurvey ?? undefined
     const {
       data: { session, isZwibserveSession },
     } = await NetworkService.newSession({

@@ -4,20 +4,10 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
 import CheckIcon from '@/assets/check.svg'
 
-export default {
-  components: {
-    CheckIcon,
-  },
-  props: {
-    checked: {
-      type: Boolean,
-      default: false,
-    },
-  },
-}
+withDefaults(defineProps<{ checked?: boolean }>(), { checked: false })
 </script>
 
 <style lang="scss" scoped>

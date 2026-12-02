@@ -38,7 +38,7 @@ type SendMessagePayload = {
 }
 
 function buildModerationError(
-  failures: Record<string, string>,
+  failures: Record<string, string[]>,
   isVolunteer: boolean
 ) {
   return Object.entries(failures).reduce((message, [key, value], i) => {

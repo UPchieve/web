@@ -266,7 +266,7 @@ import { renewalDotLabel } from '@/services/NTHSRenewalService'
 const AmbassadorReferralModal = defineAsyncComponent(
   () => import('@/views/AmbassadorReferralModal.vue')
 )
-import config from '@/config.js'
+import config from '@/config'
 
 export default {
   components: {

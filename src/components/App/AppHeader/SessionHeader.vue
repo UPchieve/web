@@ -20,35 +20,26 @@
   </div>
 </template>
 
-<script>
-import LogoImageUrl from '@/assets/logos/header-logo-teal.svg?url'
+<script setup lang="ts">
+import { computed } from 'vue'
+import { storeToRefs } from 'pinia'
+import logoUrl from '@/assets/logos/header-logo-teal.svg?url'
 import ReportSessionButton from '@/components/ReportSessionButton.vue'
 import EndSessionButton from '@/components/EndSessionButton.vue'
-import { mapState } from 'pinia'
 import { useUserStore } from '@/stores/user'
 import { useSessionStore } from '@/stores/session'
 
-export default {
-  name: 'session-header',
-  components: { ReportSessionButton, EndSessionButton },
-  data() {
-    return {
-      logoUrl: LogoImageUrl,
-    }
-  },
-  computed: {
-    ...mapState(useUserStore, ['isVolunteer', 'isStudent']),
-    ...mapState(useSessionStore, {
-      sessionId: (store) => store.session?.id,
-    }),
-    canReport() {
-      return (
-        this.isVolunteer ||
-        (this.isStudent && !this.isSessionWaitingForVolunteer)
-      )
-    },
-  },
-}
+defineOptions({ name: 'session-header' })
+
+const { isVolunteer, isStudent } = storeToRefs(useUserStore())
+const { session, isSessionWaitingForVolunteer } = storeToRefs(useSessionStore())
+
+const sessionId = computed(() => session.value?.id)
+const canReport = computed(
+  () =>
+    isVolunteer.value ||
+    (isStudent.value && !isSessionWaitingForVolunteer.value)
+)
 </script>
 
 <style lang="scss" scoped>

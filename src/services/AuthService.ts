@@ -2,7 +2,7 @@ import isEmail from 'validator/lib/isEmail'
 import errorFromHttpResponse from '@/utils/error-from-http-response'
 import AnalyticsService from './AnalyticsService'
 import LoggerService from './LoggerService'
-import NetworkService from './NetworkService'
+import NetworkService, { type StudentRegistrationData } from './NetworkService'
 import { socket } from '@/socket'
 import type { AuthPayload } from '@/contracts/auth'
 import { useUserStore } from '@/stores/user'
@@ -54,7 +54,7 @@ export default {
     return user
   },
 
-  async registerStudent(signupData: any) {
+  async registerStudent(signupData: StudentRegistrationData) {
     try {
       await NetworkService.registerStudent(signupData)
     } catch (e) {
@@ -63,7 +63,7 @@ export default {
   },
 
   async sendReset(
-    context: { msg: any; $router: any },
+    context: { msg: string; $router: Router },
     email: string,
     redirect: string
   ) {
@@ -88,8 +88,8 @@ export default {
   },
 
   async confirmReset(
-    context: { $router: any },
-    credentials: any,
+    context: { $router: Router },
+    credentials: Parameters<typeof NetworkService.confirmReset>[0],
     redirect: string
   ) {
     return NetworkService.confirmReset(credentials)
@@ -105,13 +105,17 @@ export default {
       })
   },
 
-  async initiateVerification(data: any) {
+  async initiateVerification(
+    data: Parameters<typeof NetworkService.sendVerification>[0]
+  ) {
     return NetworkService.sendVerification(data).catch((err) => {
       throw errorFromHttpResponse(err)
     })
   },
 
-  async confirmVerification(data: any) {
+  async confirmVerification(
+    data: Parameters<typeof NetworkService.confirmVerification>[0]
+  ) {
     return NetworkService.confirmVerification(data).catch((err) => {
       throw errorFromHttpResponse(err)
     })

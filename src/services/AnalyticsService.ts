@@ -60,13 +60,13 @@ class AnalyticsService {
       after(() => {
         const keyPrefix = 'ph-ff-'
         const posthogFeatureFlags: Record<string, string | boolean> = {}
-        for (const key in flagsStore.toggleFlags) {
-          posthogFeatureFlags[`${keyPrefix}${key}`] =
-            flagsStore.toggleFlags[key]
+        for (const [key, value] of Object.entries(flagsStore.toggleFlags)) {
+          posthogFeatureFlags[`${keyPrefix}${key}`] = value
         }
-        for (const key in flagsStore.multivariantFlags) {
-          posthogFeatureFlags[`${keyPrefix}${key}`] =
-            flagsStore.multivariantFlags[key]
+        for (const [key, value] of Object.entries(
+          flagsStore.multivariantFlags
+        )) {
+          posthogFeatureFlags[`${keyPrefix}${key}`] = value
         }
         const userId = useUserStore().user.id
         if (Gleap && userId) {

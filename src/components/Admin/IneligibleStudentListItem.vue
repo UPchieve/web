@@ -27,28 +27,24 @@
   </tr>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed } from 'vue'
 import { dayjs } from '@/utils/time-utils'
+import type { IneligibleStudentsWithSchoolInfoPublic } from '@/types/students'
 
-export default {
-  name: 'IneligibleStudentListItem',
+defineOptions({ name: 'IneligibleStudentListItem' })
 
-  props: {
-    student: Object,
-  },
+const props = defineProps<{
+  student: IneligibleStudentsWithSchoolInfoPublic
+}>()
 
-  computed: {
-    createdAt() {
-      return dayjs(this.student.createdAt).format('l, h:mm a')
-    },
-    email() {
-      return this.student.email || '--'
-    },
-    schoolApprovalStatus() {
-      return this.student.isApproved ? 'Approved' : 'Not approved'
-    },
-  },
-}
+const createdAt = computed(() =>
+  dayjs(props.student.createdAt).format('l, h:mm a')
+)
+const email = computed(() => props.student.email || '--')
+const schoolApprovalStatus = computed(() =>
+  props.student.isApproved ? 'Approved' : 'Not approved'
+)
 </script>
 
 <style lang="scss" scoped>

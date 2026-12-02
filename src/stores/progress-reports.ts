@@ -1,13 +1,21 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
+import axios from 'axios'
 import { useUserStore } from '@/stores/user'
 import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
 import { minutesInMs } from '@/utils/time-utils'
 
-type ProgressReportOverviewSubjectStats = {
+function noticeResponseError(error: unknown) {
+  if (!axios.isAxiosError<{ err?: string }>(error) || !error.response)
+    throw error
+  LoggerService.noticeError(error.response.data.err)
+}
+
+export type ProgressReportOverviewSubjectStats = {
   subject: string
   totalUnreadReports: number
+  overallGrade?: number
   [key: string]: unknown
 }
 
@@ -36,8 +44,8 @@ export const useProgressReportsStore = defineStore('progress-reports', () => {
     try {
       const response = await NetworkService.getUnreadProgressReports()
       return response
-    } catch (error: any) {
-      LoggerService.noticeError(error.response.data.err)
+    } catch (error) {
+      noticeResponseError(error)
     }
 
     return null
@@ -82,8 +90,8 @@ export const useProgressReportsStore = defineStore('progress-reports', () => {
             : subjectStats
         )
       )
-    } catch (error: any) {
-      LoggerService.noticeError(error.response.data.err)
+    } catch (error) {
+      noticeResponseError(error)
     }
   }
 

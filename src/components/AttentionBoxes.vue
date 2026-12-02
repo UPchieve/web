@@ -3,7 +3,7 @@
     <div
       v-if="notifications[0]?.modal"
       class="backdrop"
-      @click="$refs.front[0].clickSecondaryCta()"
+      @click="frontBoxes?.[0]?.clickSecondaryCta()"
     />
     <transition-group class="transition-group" name="list" tag="div">
       <attention-box
@@ -23,30 +23,26 @@
   </div>
 </template>
 
-<script>
-import { mapState } from 'pinia'
+<script setup lang="ts">
+import { computed, useTemplateRef } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useNotificationsStore } from '@/stores/notifications'
 import { useVolunteerStore } from '@/stores/volunteer'
-import AttentionBox from './AttentionBox.vue'
-export default {
-  name: 'AttentionBoxes',
-  components: {
-    AttentionBox,
-  },
-  data() {
-    return {
-      MAX_VISIBLE: 3,
-    }
-  },
-  computed: {
-    ...mapState(useNotificationsStore, ['notifications']),
-    ...mapState(useVolunteerStore, ['availableSessions']),
-    othersWaiting() {
-      const frontId = this.notifications[0]?.id
-      return this.availableSessions.filter(({ id }) => id !== frontId).length
-    },
-  },
-}
+import AttentionBox from '@/components/AttentionBox.vue'
+
+defineOptions({ name: 'AttentionBoxes' })
+
+const MAX_VISIBLE = 3
+
+const { notifications } = storeToRefs(useNotificationsStore())
+const { availableSessions } = storeToRefs(useVolunteerStore())
+
+const frontBoxes = useTemplateRef<InstanceType<typeof AttentionBox>[]>('front')
+
+const othersWaiting = computed(() => {
+  const frontId = notifications.value[0]?.id
+  return availableSessions.value.filter(({ id }) => id !== frontId).length
+})
 </script>
 
 <style lang="scss" scoped>

@@ -1,25 +1,26 @@
 <template><span></span></template>
-<script>
-export default {
-  name: 'document-title',
-  props: ['title'],
-  // The immediate title watcher runs before created, so the old title has to
-  // be read earlier.
-  beforeCreate() {
-    this.previousTitle = document.title
+<script setup lang="ts">
+import { onBeforeUnmount, watch } from 'vue'
+
+defineOptions({ name: 'document-title' })
+
+const props = defineProps<{
+  title: string
+}>()
+
+const previousTitle = document.title
+
+watch(
+  () => props.title,
+  (title) => {
+    document.title = title
   },
-  beforeUnmount() {
-    document.title = this.previousTitle
-  },
-  watch: {
-    title: {
-      immediate: true,
-      handler() {
-        document.title = this.title
-      },
-    },
-  },
-}
+  { immediate: true }
+)
+
+onBeforeUnmount(() => {
+  document.title = previousTitle
+})
 </script>
 <style lang="scss" scoped>
 span {

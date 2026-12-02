@@ -1,4 +1,4 @@
-import posthog, { type JsonType } from 'posthog-js'
+import posthog, { type JsonType, type Properties } from 'posthog-js'
 import config from '@/config'
 import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 import LoggerService from '@/services/LoggerService'
@@ -86,11 +86,11 @@ class FeatureFlagService {
     }
   }
 
-  static setPersonPropertiesForFlags(props: any) {
+  static setPersonPropertiesForFlags(props: Properties) {
     posthog.setPersonPropertiesForFlags(props)
   }
 
-  static setPersonProperties(props: any) {
+  static setPersonProperties(props: Properties) {
     posthog.setPersonProperties(props)
   }
 
@@ -158,12 +158,12 @@ class DevFeatureFlagService {
     }
   }
 
-  static setPersonPropertiesForFlags(props: any) {
+  static setPersonPropertiesForFlags(props: Properties) {
     // eslint-disable-next-line no-console
     console.info('FeatureFlagService.setPersonPropertiesForFlags', props)
   }
 
-  static setPersonProperties(props: any) {
+  static setPersonProperties(props: Properties) {
     // eslint-disable-next-line no-console
     console.info('FeatureFlagService.setPersonProperties', props)
   }

@@ -12,7 +12,7 @@ import {
   type TranscriptEvent,
 } from 'amazon-chime-sdk-js'
 import { fromCallback, fromPromise } from 'xstate'
-import type { Context, Events } from './meeting-machine'
+import type { Context, Events, MeetingObservers } from './meeting-machine'
 import type { Attendee } from '@/types/sessions'
 import { moderateScreenShare } from '@/services/LiveShareService/moderation-tools'
 import { useLiveMediaStore } from '@/stores/live-media'
@@ -289,17 +289,7 @@ async function startSessionRecording(sessionId: string) {
 
 async function unsubscribeAll(
   context: Partial<Context>,
-  observers: {
-    transcriptionObserver: (event: any) => void
-    partnerAddedObserver: (
-      attendeeId: string,
-      _present: boolean,
-      externalUserId?: string
-    ) => void
-    meetingStartedObserver: { eventDidReceive(name: EventName): void }
-    activeSpeakerCallback: (speakerIds: string[]) => void
-    unsubscribeScreenShareHandler: () => void
-  },
+  observers: MeetingObservers,
   partnerAttendeeId: string | null
 ): Promise<void> {
   // A function that takes context as input and does all the unsubscribe work.

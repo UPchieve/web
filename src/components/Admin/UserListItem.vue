@@ -8,27 +8,25 @@
   </router-link>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed } from 'vue'
 import { dayjs } from '@/utils/time-utils'
+import type { UserForAdminPublic } from '@/types/users'
 
-export default {
-  name: 'UserListItem',
+defineOptions({ name: 'UserListItem' })
 
-  props: {
-    user: Object,
-  },
+const props = defineProps<{
+  user: UserForAdminPublic
+}>()
 
-  computed: {
-    userType() {
-      const roles = this.user.roles
-      if (!roles?.length) return ''
-      return roles.map((r) => r.charAt(0).toUpperCase() + r.slice(1)).join(', ')
-    },
-    createdAt() {
-      return dayjs(this.user.createdAt).format('l, h:mm a')
-    },
-  },
-}
+const userType = computed(() => {
+  const roles = props.user.roles
+  if (!roles?.length) return ''
+  return roles.map((r) => r.charAt(0).toUpperCase() + r.slice(1)).join(', ')
+})
+const createdAt = computed(() =>
+  dayjs(props.user.createdAt).format('l, h:mm a')
+)
 </script>
 
 <style lang="scss" scoped>

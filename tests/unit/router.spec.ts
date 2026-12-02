@@ -8,6 +8,7 @@ import { useUserStore } from '@/stores/user'
 import FeatureFlagService from '@/services/FeatureFlagService'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { POSTHOG_FEATURE_FLAGS } from '@/consts'
+import { nthsGroup } from './fixtures/nths'
 
 const subjects = {
   apChemistry: {
@@ -40,10 +41,7 @@ const visit = async (path: string) => {
 }
 
 const nthsGroupWithRole = (roleName: 'admin' | 'member') => [
-  {
-    groupInfo: { id: 'nths-group-1' },
-    memberInfo: { roleName },
-  },
+  nthsGroup({ groupInfo: { id: 'nths-group-1' }, memberInfo: { roleName } }),
 ]
 
 beforeEach(() => {

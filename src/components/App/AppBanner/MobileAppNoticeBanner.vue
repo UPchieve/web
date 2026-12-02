@@ -15,41 +15,37 @@
   </div>
 </template>
 
-<script>
-import LogoImageUrl from '@/assets/logos/header-logo-teal.svg?url'
+<script setup lang="ts">
 import getOperatingSystem from '@/utils/get-operating-system'
 import AppStoreLogo from '@/assets/app-store-logo.svg'
 import { GOOGLE_PLAY_STORE_LINK, APP_STORE_LINK } from '@/consts'
 
-export default {
-  name: 'mobile-app-notice-banner',
-  components: { AppStoreLogo },
-  data() {
-    return { logoUrl: LogoImageUrl }
-  },
-  computed: {
-    mobileAppStoreLink() {
-      if (this.mobileAppStore === 'Google Play Store') {
-        return GOOGLE_PLAY_STORE_LINK
-      }
-      if (this.mobileAppStore === 'App Store') {
-        return APP_STORE_LINK
-      }
-      return ''
-    },
-    mobileAppStore() {
-      const device = getOperatingSystem()
+defineOptions({ name: 'mobile-app-notice-banner' })
 
-      if (device === 'Android') {
-        return 'Google Play Store'
-      }
-      if (device === 'iOS') {
-        return 'App Store'
-      }
-      return ''
-    },
-  },
+function getMobileAppStore() {
+  const device = getOperatingSystem()
+
+  if (device === 'Android') {
+    return 'Google Play Store'
+  }
+  if (device === 'iOS') {
+    return 'App Store'
+  }
+  return ''
 }
+
+function getMobileAppStoreLink(store: string) {
+  if (store === 'Google Play Store') {
+    return GOOGLE_PLAY_STORE_LINK
+  }
+  if (store === 'App Store') {
+    return APP_STORE_LINK
+  }
+  return ''
+}
+
+const mobileAppStore = getMobileAppStore()
+const mobileAppStoreLink = getMobileAppStoreLink(mobileAppStore)
 </script>
 
 <style lang="scss" scoped>

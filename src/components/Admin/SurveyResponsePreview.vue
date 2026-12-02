@@ -1,7 +1,7 @@
 <template>
   <div class="survey-responses">
     <div
-      v-for="(question, key, index) in this.responsesGroupedByQuestion"
+      v-for="(question, key, index) in responsesGroupedByQuestion"
       v-bind:key="index"
     >
       <strong>
@@ -30,32 +30,33 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed } from 'vue'
 import { groupBy } from 'lodash-es'
+import type {
+  PostsessionSurveyResponsePublic,
+  SimpleSurveyResponsePublic,
+} from '@upchieve/api-contracts/surveys'
 
-export default {
-  name: 'SurveyResponsePreview',
+defineOptions({ name: 'SurveyResponsePreview' })
 
-  props: {
-    response: Array,
-  },
+const props = defineProps<{
+  response: (SimpleSurveyResponsePublic | PostsessionSurveyResponsePublic)[]
+}>()
 
-  computed: {
-    responsesGroupedByQuestion() {
-      return groupBy(this.response, 'displayLabel')
-    },
-  },
-  methods: {
-    isSessionRating(questionText) {
-      return (
-        questionText.endsWith('achieve your goal?') ||
-        questionText.endsWith('achieve their goal?')
-      )
-    },
-    isFreeResponse(questionText) {
-      return questionText.startsWith('This can be about the web app,')
-    },
-  },
+const responsesGroupedByQuestion = computed(() =>
+  groupBy(props.response, 'displayLabel')
+)
+
+function isSessionRating(questionText: string) {
+  return (
+    questionText.endsWith('achieve your goal?') ||
+    questionText.endsWith('achieve their goal?')
+  )
+}
+
+function isFreeResponse(questionText: string) {
+  return questionText.startsWith('This can be about the web app,')
 }
 </script>
 

@@ -10,24 +10,23 @@
   </tr>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed } from 'vue'
 import { dayjs } from '@/utils/time-utils'
+import type { VolunteerToReviewPublic } from '@/types/volunteers'
 
-export default {
-  name: 'PendingVolunteerListItem',
-  props: {
-    volunteer: { type: Object, required: true },
-  },
-  computed: {
-    readyForReviewAt() {
-      return dayjs(this.volunteer.readyForReviewAt).format('l, h:mm a')
-    },
+defineOptions({ name: 'PendingVolunteerListItem' })
 
-    fullName() {
-      return `${this.volunteer.firstName} ${this.volunteer.lastName}`
-    },
-  },
-}
+const props = defineProps<{
+  volunteer: VolunteerToReviewPublic
+}>()
+
+const readyForReviewAt = computed(() =>
+  dayjs(props.volunteer.readyForReviewAt).format('l, h:mm a')
+)
+const fullName = computed(
+  () => `${props.volunteer.firstName} ${props.volunteer.lastName}`
+)
 </script>
 
 <style lang="scss" scoped>

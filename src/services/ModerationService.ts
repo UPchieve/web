@@ -9,7 +9,7 @@ export type CheckMessageRequest = {
 
 export default {
   async checkIfMessageIsClean(data: CheckMessageRequest) {
-    function errHandler(err: any) {
+    function errHandler(err: unknown): never {
       LoggerService.noticeError('Failed to moderate message', { error: err })
       throw new Error('Failed to moderate message')
     }
@@ -31,7 +31,7 @@ export default {
       }
     )
   },
-  async checkIfVideoFrameIsClean(formData: any) {
+  async checkIfVideoFrameIsClean(formData: FormData) {
     const res = await NetworkService.checkIfVideoFrameIsClean(formData)
     return res.data
   },

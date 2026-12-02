@@ -8,7 +8,16 @@ const FORMULA_INJECTION_LEAD = /^[=+\-@\t\r]/
 // garbles accented names.
 const UTF8_BOM = '\uFEFF'
 
-function quoteCell(text) {
+type CsvValue = string | number | boolean | Date | null | undefined
+type CsvRow = Map<string, CsvValue> | Record<string, CsvValue>
+
+export interface CsvOptions {
+  guardFormulas?: boolean
+  bom?: boolean
+  lineEnding?: string
+}
+
+function quoteCell(text: string): string {
   const escaped = text.replace(/"/g, '""')
   return /("|,|\r|\n)/.test(escaped) ? `"${escaped}"` : escaped
 }
@@ -16,11 +25,11 @@ function quoteCell(text) {
 // The formula guard skips non-string cells, so a number like -3 stays numeric.
 // Admin reports leave it off and write their values unchanged.
 function toCsv(
-  rows,
-  { guardFormulas = false, bom = false, lineEnding = '\n' } = {}
-) {
+  rows: CsvRow[],
+  { guardFormulas = false, bom = false, lineEnding = '\n' }: CsvOptions = {}
+): string {
   const separator = ','
-  let keys
+  let keys: string[]
   if (rows[0] instanceof Map) keys = [...rows[0].keys()]
   else keys = Object.keys(rows[0])
   const csvContent =
@@ -31,7 +40,8 @@ function toCsv(
         return keys
           .map((k) => {
             const value = row instanceof Map ? row.get(k) : row[k]
-            let cell = value === null || value === undefined ? '' : value
+            let cell: Exclude<CsvValue, null | undefined> =
+              value === null || value === undefined ? '' : value
             if (
               guardFormulas &&
               typeof cell === 'string' &&
@@ -48,7 +58,11 @@ function toCsv(
   return bom ? UTF8_BOM + csvContent : csvContent
 }
 
-export default function exportToCsv(filename, rows, options) {
+export default function exportToCsv(
+  filename: string,
+  rows: CsvRow[] | null | undefined,
+  options?: CsvOptions
+): void {
   if (!rows || !rows.length) {
     return
   }

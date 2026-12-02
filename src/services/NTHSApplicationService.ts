@@ -1,4 +1,5 @@
 import { COUNTRIES, US_COUNTRY } from '@/consts'
+import { isRecord } from '@/utils/is-record'
 import { dayjs } from '@/utils/time-utils'
 import { getAcademicYear } from '@/utils/academic-year'
 import type {
@@ -181,34 +182,43 @@ function asString(value: unknown): string {
   return typeof value === 'string' ? value : ''
 }
 
+function asRecord(value: unknown): Record<string, unknown> {
+  return isRecord(value) ? value : {}
+}
+
 // A saved draft can come from an older build or be edited by hand, so only
 // fields with the shape this build expects are kept.
 export function sanitizeNTHSApplicationDraft(
-  saved: any
+  saved: unknown
 ): NTHSApplicationDraft | null {
   if (!saved || typeof saved !== 'object') return null
 
+  const draft = asRecord(saved)
+  const savedResponses = asRecord(draft.responses)
   const responses: NTHSApplicationResponses = {}
   for (const question of NTHS_APPLICATION_QUESTIONS) {
-    const answer = saved.responses?.[question.key]
-    if (question.type === 'attestation' ? answer === true : asString(answer))
-      responses[question.key] = answer
+    const answer = savedResponses[question.key]
+    if (question.type === 'attestation') {
+      if (answer === true) responses[question.key] = answer
+    } else if (asString(answer)) {
+      responses[question.key] = asString(answer)
+    }
   }
 
-  const unlisted = saved.unlistedSchool ?? {}
-  const schoolId = asString(saved.schoolId) || null
+  const unlisted = asRecord(draft.unlistedSchool)
+  const schoolId = asString(draft.schoolId) || null
   const savedState = asString(unlisted.state)
   // A draft with a state and no known country predates the country field, when
   // every unlisted school was in the US.
-  const country = COUNTRIES.includes(unlisted.country)
-    ? unlisted.country
+  const country = COUNTRIES.includes(asString(unlisted.country))
+    ? asString(unlisted.country)
     : savedState
       ? US_COUNTRY
       : ''
   return {
     schoolId,
-    schoolName: schoolId ? asString(saved.schoolName) : '',
-    cannotFindSchool: !schoolId && saved.cannotFindSchool === true,
+    schoolName: schoolId ? asString(draft.schoolName) : '',
+    cannotFindSchool: !schoolId && draft.cannotFindSchool === true,
     unlistedSchool: {
       name: asString(unlisted.name),
       city: asString(unlisted.city),
@@ -217,11 +227,11 @@ export function sanitizeNTHSApplicationDraft(
       region: asString(unlisted.region),
       website: asString(unlisted.website),
     },
-    gradeLevel: HIGH_SCHOOL_GRADES.includes(saved.gradeLevel)
-      ? saved.gradeLevel
+    gradeLevel: HIGH_SCHOOL_GRADES.includes(asString(draft.gradeLevel))
+      ? asString(draft.gradeLevel)
       : '',
-    heardAbout: NTHS_HEARD_ABOUT_OPTIONS.includes(saved.heardAbout)
-      ? saved.heardAbout
+    heardAbout: NTHS_HEARD_ABOUT_OPTIONS.includes(asString(draft.heardAbout))
+      ? asString(draft.heardAbout)
       : '',
     responses,
   }

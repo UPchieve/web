@@ -6,22 +6,21 @@
   </div>
 </template>
 
-<script>
-import { mapState } from 'pinia'
+<script setup lang="ts">
+import { computed } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useAppStore } from '@/stores/app'
 import { useSessionStore } from '@/stores/session'
 
-export default {
-  name: 'waiting-period-header',
-  computed: {
-    ...mapState(useAppStore, ['mobileMode']),
-    ...mapState(useSessionStore, ['cooldownMinutes']),
-    message() {
-      const minuteTextFormat = this.cooldownMinutes === 1 ? 'minute' : 'minutes'
-      return `You must wait at least ${this.cooldownMinutes} ${minuteTextFormat} before requesting a new session.`
-    },
-  },
-}
+defineOptions({ name: 'waiting-period-header' })
+
+const { mobileMode } = storeToRefs(useAppStore())
+const { cooldownMinutes } = storeToRefs(useSessionStore())
+
+const message = computed(() => {
+  const minuteTextFormat = cooldownMinutes.value === 1 ? 'minute' : 'minutes'
+  return `You must wait at least ${cooldownMinutes.value} ${minuteTextFormat} before requesting a new session.`
+})
 </script>
 
 <style lang="scss" scoped>

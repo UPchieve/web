@@ -4,17 +4,18 @@ import { useNthsStore } from '@/stores/nths'
 import NTHSToDoView from '@/views/NTHS/Tabs/NTHSToDoView.vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { nthsGroup } from '../../fixtures/nths'
 
 const GROUP_ID = 'group-123'
 
 function getWrapper() {
   const nths = useNthsStore()
   nths.NTHSGroups = [
-    {
+    nthsGroup({
       groupInfo: { id: GROUP_ID },
       memberInfo: { roleName: 'admin' },
       schoolAffiliationStatus: null,
-    },
+    }),
   ]
   return mount(NTHSToDoView)
 }

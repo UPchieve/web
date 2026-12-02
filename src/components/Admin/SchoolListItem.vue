@@ -1,8 +1,5 @@
 <template>
-  <tr
-    @click="() => this.$router.push(`/admin/school/${school.id}`)"
-    class="list-item"
-  >
+  <tr @click="router.push(`/admin/school/${school.id}`)" class="list-item">
     <td>{{ school.name }}</td>
     <td>
       <div>{{ school.city }}, {{ school.state }}</div>
@@ -14,24 +11,24 @@
   </tr>
 </template>
 
-<script>
-export default {
-  name: 'SchoolListItem',
-  props: {
-    school: Object,
-  },
-  computed: {
-    adminApprovalStatus() {
-      return this.school.isAdminApproved ? 'Yes' : 'No'
-    },
-    approvalStatus() {
-      return this.school.isApproved ? 'Yes' : 'No'
-    },
-    partnerStatus() {
-      return this.school.isPartner ? 'Yes' : 'No'
-    },
-  },
-}
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useRouter } from 'vue-router'
+import type { AdminSchool } from '@/types/schools'
+
+defineOptions({ name: 'SchoolListItem' })
+
+const props = defineProps<{
+  school: AdminSchool
+}>()
+
+const router = useRouter()
+
+const adminApprovalStatus = computed(() =>
+  props.school.isAdminApproved ? 'Yes' : 'No'
+)
+const approvalStatus = computed(() => (props.school.isApproved ? 'Yes' : 'No'))
+const partnerStatus = computed(() => (props.school.isPartner ? 'Yes' : 'No'))
 </script>
 
 <style lang="scss" scoped>

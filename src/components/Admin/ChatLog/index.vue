@@ -20,28 +20,28 @@
             volunteer && message.user === volunteer.id,
         }"
         :studentId="student.id"
-        :volunteerId="volunteer && volunteer.id"
+        :volunteerId="volunteer?.id"
       />
     </div>
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import type { SessionUserInfoPublic } from '@upchieve/api-contracts/sessions'
+import type { ChatLogMessage } from '@/types/sessions'
 import ChatMessage from './ChatMessage.vue'
 import StudentIcon from '@/assets/user_avatars/student-icon.svg'
 import VolunteerIcon from '@/assets/user_avatars/volunteer-icon.svg'
 
-export default {
-  name: 'ChatLog',
+type ChatParticipant = Pick<SessionUserInfoPublic, 'id' | 'firstname'>
 
-  components: { ChatMessage, StudentIcon, VolunteerIcon },
+defineOptions({ name: 'ChatLog' })
 
-  props: {
-    messages: Array[Object],
-    student: Object,
-    volunteer: Object,
-  },
-}
+defineProps<{
+  messages: ChatLogMessage[]
+  student: ChatParticipant
+  volunteer?: ChatParticipant
+}>()
 </script>
 
 <style lang="scss" scoped>

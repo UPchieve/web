@@ -5,12 +5,10 @@
   </div>
 </template>
 
-<script>
-export default {
-  props: {
-    message: { type: String, required: true },
-  },
-}
+<script setup lang="ts">
+defineProps<{
+  message: string
+}>()
 </script>
 
 <style lang="scss" scoped>

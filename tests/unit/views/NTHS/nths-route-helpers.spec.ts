@@ -11,6 +11,8 @@ import LoggerService from '@/services/LoggerService'
 import { useNthsStore } from '@/stores/nths'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { hoursInMs } from '@/utils/time-utils'
+import type { NTHSCandidateApplicationStatus } from '@/services/NTHSGroupService'
+import { nthsGroup, type NTHSGroupInStore } from '../../fixtures/nths'
 
 vi.mock('@/services/LoggerService', () => ({
   default: { noticeError: vi.fn() },
@@ -19,8 +21,8 @@ vi.mock('@/services/LoggerService', () => ({
 vi.mock('@/services/AnalyticsService')
 
 type StoreShape = {
-  groups?: readonly unknown[]
-  status?: string
+  groups?: readonly NTHSGroupInStore[]
+  status?: NTHSCandidateApplicationStatus
   applicationPageOn?: boolean
   canApply?: boolean
   reasons?: string[]
@@ -64,7 +66,7 @@ function resolveFor(
 
 describe('nthsDestination', () => {
   it('sends a chapter member to their chapter', () => {
-    expect(destinationFor({ groups: [{ groupId: 123 }], canApply: true })).toBe(
+    expect(destinationFor({ groups: [nthsGroup()], canApply: true })).toBe(
       'group'
     )
   })
@@ -72,9 +74,9 @@ describe('nthsDestination', () => {
   // Membership outranks everything, otherwise a president who created a chapter
   // would keep being offered the create page.
   it('keeps a chapter member there even with an approved application', () => {
-    expect(
-      destinationFor({ groups: [{ groupId: 123 }], status: 'approved' })
-    ).toBe('group')
+    expect(destinationFor({ groups: [nthsGroup()], status: 'approved' })).toBe(
+      'group'
+    )
   })
 
   it('sends an approved applicant to create a chapter', () => {
@@ -91,7 +93,7 @@ describe('nthsDestination', () => {
   })
 
   const HOUR = hoursInMs(1)
-  it.each([
+  it.each<[NTHSCandidateApplicationStatus, number, string]>([
     ['approved', HOUR, 'create'],
     ['approved', -HOUR, 'expired'],
     ['applied', -HOUR, 'pending'],
@@ -145,7 +147,7 @@ describe('nthsDestination', () => {
     ).toBe('pending')
   })
 
-  it.each(['denied', undefined])(
+  it.each<NTHSCandidateApplicationStatus | undefined>(['denied', undefined])(
     'has no destination while the application page is flagged off (%s)',
     (status) => {
       expect(
@@ -165,7 +167,7 @@ describe('loadNTHSData', () => {
   // Membership is the top destination, so there is nothing a refetch could
   // change about the answer.
   it('skips the fetch once a chapter is in the store', async () => {
-    seedStores({ groups: [{ groupId: 123 }] })
+    seedStores({ groups: [nthsGroup()] })
     await loadNTHSData()
     expect(useNthsStore().fetchNthsData).not.toHaveBeenCalled()
   })
@@ -229,7 +231,7 @@ describe('resolveNthsRoute', () => {
       status: 'approved',
       expiresAt: new Date(Date.now() - 1000).toISOString(),
     },
-    group: { groups: [{ groupId: 123 }] },
+    group: { groups: [nthsGroup()] },
   } as const
 
   it.each(ROUTES)(

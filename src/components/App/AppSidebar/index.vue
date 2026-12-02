@@ -17,32 +17,19 @@
   </nav>
 </template>
 
-<script>
-import { mapState as mapPiniaState } from 'pinia'
+<script setup lang="ts">
+import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import { useAppHeaderStore } from '@/stores/app/header'
 import { useAppSidebarStore } from '@/stores/app/sidebar'
 import SidebarInfo from './SidebarInfo.vue'
 import SidebarLinks from './SidebarLinks.vue'
-import config from '@/config'
 
-export default {
-  components: { SidebarInfo, SidebarLinks },
-  computed: {
-    ...mapPiniaState(useAppStore, ['mobileMode']),
-    ...mapPiniaState(useAppHeaderStore, { showHeader: 'isShown' }),
-    ...mapPiniaState(useAppSidebarStore, {
-      isSidebarCollapsed: 'isCollapsed',
-    }),
-    ...mapPiniaState(useUserStore, ['user', 'isAuthenticated']),
-  },
-  methods: {
-    backToWebsite() {
-      window.location = config.mainWebsiteUrl
-    },
-  },
-}
+const { mobileMode } = storeToRefs(useAppStore())
+const { isShown: showHeader } = storeToRefs(useAppHeaderStore())
+const { isCollapsed: isSidebarCollapsed } = storeToRefs(useAppSidebarStore())
+const { user, isAuthenticated } = storeToRefs(useUserStore())
 </script>
 
 <style lang="scss" scoped>

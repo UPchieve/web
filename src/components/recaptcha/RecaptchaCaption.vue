@@ -3,10 +3,8 @@
   <p class="caption">This site is protected by reCAPTCHA.</p>
 </template>
 
-<script>
-export default {
-  name: 'RecaptchaCaption',
-}
+<script setup lang="ts">
+defineOptions({ name: 'RecaptchaCaption' })
 </script>
 
 <style lang="scss" scoped>

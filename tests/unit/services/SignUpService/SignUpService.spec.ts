@@ -128,7 +128,7 @@ describe('SSO sign-up buttons', () => {
           .flatMap((row) => row?.elements ?? [])
           .find(
             (el: FormElement) =>
-              el.element === 'SsoButton' && el.props.ssoMethod === provider
+              el.element === 'SsoButton' && el.props?.ssoMethod === provider
           ) as SubmitButtonFormElement<any>
         button.submitAction({
           ...roleFormKeys,

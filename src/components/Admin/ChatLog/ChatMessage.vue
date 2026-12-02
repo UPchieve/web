@@ -16,39 +16,29 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { ChatLogMessage } from '@/types/sessions'
+import type { Uuid } from '@/types/shared'
 import { dayjs } from '@/utils/time-utils'
 import getChatAvatar from '@/utils/get-chat-avatar'
 import VoiceMessage from '@/components/VoiceMessaging/VoiceMessage.vue'
 import { renderLatex } from '@/utils/chatbot-utils'
 
-export default {
-  name: 'ChatMessage',
+defineOptions({ name: 'ChatMessage' })
 
-  components: { VoiceMessage },
+const props = defineProps<{
+  message: ChatLogMessage
+  studentId: Uuid
+  volunteerId?: Uuid
+}>()
 
-  props: {
-    message: Object,
-    studentId: String,
-    volunteerId: {
-      type: String,
-      default: '',
-    },
-  },
-
-  computed: {
-    timestamp() {
-      return dayjs(this.message.createdAt).format('h:mm a')
-    },
-    avatar() {
-      return getChatAvatar(this.message.user, this.studentId, this.volunteerId)
-    },
-  },
-
-  methods: {
-    renderLatex,
-  },
-}
+const timestamp = computed(() =>
+  dayjs(props.message.createdAt).format('h:mm a')
+)
+const avatar = computed(() =>
+  getChatAvatar(props.message.user, props.studentId, props.volunteerId)
+)
 </script>
 
 <style lang="scss" scoped>

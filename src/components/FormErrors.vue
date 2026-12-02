@@ -13,13 +13,12 @@
   </div>
 </template>
 
-<script>
-export default {
-  name: 'FormErrors',
-  props: {
-    errors: Array,
-  },
-}
+<script setup lang="ts">
+defineOptions({ name: 'FormErrors' })
+
+defineProps<{
+  errors?: string[]
+}>()
 </script>
 
 <style lang="scss" scoped>

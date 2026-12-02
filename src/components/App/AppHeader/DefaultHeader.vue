@@ -6,15 +6,10 @@
   </div>
 </template>
 
-<script>
-import LogoImageUrl from '@/assets/logos/header-logo-teal.svg?url'
+<script setup lang="ts">
+import logoUrl from '@/assets/logos/header-logo-teal.svg?url'
 
-export default {
-  name: 'default-header',
-  data() {
-    return { logoUrl: LogoImageUrl }
-  },
-}
+defineOptions({ name: 'default-header' })
 </script>
 
 <style lang="scss" scoped>

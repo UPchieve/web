@@ -22,6 +22,7 @@ import {
   getInputElement,
   getSubmitResponse,
 } from '@/services/SignUpService'
+import type { StudentPartnerOrgPublic } from '@/contracts/partner-orgs'
 import type {
   PageDetail,
   FormElement,
@@ -310,6 +311,7 @@ function getEligibilityPageDetails(
               isRequired: isSchoolRequired(),
             },
             showIf: (form) => {
+              if (!('gradeLevel' in form) || !form.gradeLevel) return false
               return [
                 '6th',
                 '7th',
@@ -828,11 +830,18 @@ function getTermsCheckboxElements() {
   ]
 }
 
+let signUpPartner: StudentPartnerOrgPublic | undefined
+
+export function getSignUpPartner(partnerKey: unknown) {
+  return signUpPartner?.key === partnerKey ? signUpPartner : undefined
+}
+
 export async function beforeEnter(
   to: RouteLocationNormalized,
   from: RouteLocationNormalized,
   next: NavigationGuardNext
 ) {
+  signUpPartner = undefined
   if (
     // Students must start from the eligibility page,
     // unless it is an error redirect or we have been redirected to
@@ -884,10 +893,10 @@ export async function beforeEnter(
           params: to.params,
         } as RouteLocationRaw)
       } else {
-        to.params.partner = studentPartner
+        signUpPartner = studentPartner
         to.params.studentPartnerOrgKey = studentPartner.key
         to.params.studentPartnerName = studentPartner.name
-        to.params.studentPartnerSites = studentPartner.sites
+        to.params.studentPartnerSites = studentPartner.sites ?? []
         to.params.studentPartnerIsSchool = studentPartner.isSchool.toString()
         to.params.schoolSignupRequired =
           studentPartner.schoolSignupRequired.toString()

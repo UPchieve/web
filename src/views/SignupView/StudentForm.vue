@@ -554,6 +554,7 @@ import Autocomplete from '@trevoreyre/autocomplete-vue'
 import LoggerService from '@/services/LoggerService'
 import AuthService from '@/services/AuthService'
 import NetworkService from '@/services/NetworkService'
+import { getSignUpPartner } from '@/services/SignUpService/StudentSignUpService'
 import AnalyticsService from '@/services/AnalyticsService'
 import VerificationBadge from '@/assets/verification.svg'
 import ErrorBadge from '@/assets/error_badge.svg'
@@ -695,8 +696,11 @@ export default {
     }
   },
   async mounted() {
-    if (this.$route.params.partner) {
-      this.studentPartner = this.$route.params.partner
+    const signUpPartner = getSignUpPartner(
+      this.$route.params.studentPartnerOrgKey
+    )
+    if (signUpPartner) {
+      this.studentPartner = signUpPartner
       this.partnerKey = this.studentPartner.key
     }
 

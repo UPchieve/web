@@ -4,28 +4,28 @@ import { backOff } from 'exponential-backoff'
 import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
-import type { Subject } from '@/types/subjects'
+import type { SubjectWithTopicPublic, TopicPublic } from '@/types/subjects'
+import type {
+  TrainingItemWithOrderPublic,
+  TrainingPerTopicPublic,
+} from '@/types/training'
 
-type SubjectRecord = Subject & {
-  id: number
-  topicId: number
-  topicIconLink: string
-  topicDashboardOrder?: number
+type StoredSubject = SubjectWithTopicPublic & {
   subtopics?: Record<string, unknown>
-  isComputedUnlock?: boolean
-  unlockQuizName?: string
 }
 
-type Topic = {
-  id: number
-  name: string
-  displayName: string
-  iconLink: string
+// Training cards drop the dashboard order and take `active` from the quiz
+type SubjectRecord = Omit<StoredSubject, 'topicDashboardOrder' | 'active'> & {
+  topicDashboardOrder?: number
+  active?: boolean
 }
 
-type TrainingCertification = { key: string; active: boolean }
-type TrainingEntry = { certifications?: TrainingCertification[] }
-type TrainingState = Record<string, any>
+type Topic = Pick<TopicPublic, 'id' | 'name' | 'displayName' | 'iconLink'>
+
+type TrainingState = Record<
+  string,
+  TrainingPerTopicPublic | TrainingItemWithOrderPublic[]
+>
 
 type TopicCard = {
   topic: string
@@ -36,7 +36,7 @@ type TopicCard = {
   >[]
   subtopics: string[]
   subtopicDisplayNames: Record<string, string>
-  svg: string
+  svg?: string
   order?: number
   isTutoringCard: boolean
 }
@@ -72,9 +72,7 @@ function generateTopicCards(
   }
 
   for (const topicData of Object.values(topicCards)) {
-    topicData.subjects.sort(
-      (a, b) => (a.displayOrder as number) - (b.displayOrder as number)
-    )
+    topicData.subjects.sort((a, b) => a.displayOrder - b.displayOrder)
     for (const subject of topicData.subjects) {
       topicData.subtopics.push(subject.name)
       topicData.subtopicDisplayNames[subject.name] = subject.displayName
@@ -87,7 +85,7 @@ function generateTopicCards(
 }
 
 export const useSubjectsStore = defineStore('subjects', () => {
-  const subjects = ref<Record<string, SubjectRecord>>({})
+  const subjects = ref<Record<string, StoredSubject>>({})
   const topics = ref<Topic[]>([])
   const training = ref<TrainingState>({})
   const isFetchingSubjects = ref(false)
@@ -99,7 +97,7 @@ export const useSubjectsStore = defineStore('subjects', () => {
   async function getSubjects() {
     try {
       isFetchingSubjects.value = true
-      const response: any = await backOff(() => NetworkService.getSubjects())
+      const response = await backOff(() => NetworkService.getSubjects())
       subjects.value = response.data.subjects
     } catch (err) {
       LoggerService.noticeError(err)
@@ -112,7 +110,7 @@ export const useSubjectsStore = defineStore('subjects', () => {
   async function getTopics() {
     try {
       isFetchingTopics.value = true
-      const response: any = await backOff(() => NetworkService.getTopics())
+      const response = await backOff(() => NetworkService.getTopics())
       topics.value = response.data.topics
     } catch (err) {
       LoggerService.noticeError(err)
@@ -139,9 +137,7 @@ export const useSubjectsStore = defineStore('subjects', () => {
   async function getTrainingSubjects() {
     try {
       isFetchingTraining.value = true
-      const response: any = await backOff(() =>
-        NetworkService.getTrainingSubjects()
-      )
+      const response = await backOff(() => NetworkService.getTrainingSubjects())
       training.value = response.data.training
     } catch (err) {
       LoggerService.noticeError(err)
@@ -160,22 +156,18 @@ export const useSubjectsStore = defineStore('subjects', () => {
         subjects: allSubjects
           .filter((s) => s.topicId === t.id)
           // Boolean comparator never returns a negative, so this is not reliably sorted; kept to preserve the existing order
-          .sort(
-            ((a: SubjectRecord, b: SubjectRecord) =>
-              a.displayName > b.displayName) as any
-          ),
+          .sort((a, b) => Number(a.displayName > b.displayName)),
       }
     })
   })
 
   const subjectIconLinksBySubject = computed(() => {
-    return Object.values(subjects.value).reduce<Record<string, string>>(
-      (acc, subject) => {
-        acc[subject.name] = subject.topicIconLink
-        return acc
-      },
-      {}
-    )
+    return Object.values(subjects.value).reduce<
+      Record<string, string | undefined>
+    >((acc, subject) => {
+      acc[subject.name] = subject.topicIconLink
+      return acc
+    }, {})
   })
 
   const sessionRequestableSubjectsByTopics = computed(() => {
@@ -214,7 +206,7 @@ export const useSubjectsStore = defineStore('subjects', () => {
 
   const topicIdToTopic = computed(() => {
     return topics.value.reduce<
-      Record<number, { displayName: string; iconLink: string }>
+      Record<number, { displayName: string; iconLink?: string }>
     >((acc, topic) => {
       acc[topic.id] = {
         displayName: topic.displayName,
@@ -240,18 +232,13 @@ export const useSubjectsStore = defineStore('subjects', () => {
     for (const t of trainings) {
       // `training` has other properties not directly related to certifications
       if (Array.isArray(t) || !t.certifications) continue
-      const certData = t as TrainingEntry
-      const quizzes = certData.certifications as TrainingCertification[]
-      for (const quiz of quizzes) {
+      for (const quiz of t.certifications) {
         const topic = subjects.value[quiz.key]?.topicName
         if (!topic) continue
         formatted[quiz.key] = {
           ...subjects.value[quiz.key],
-          // `topic` is a string, so `.key` is undefined and the order is always undefined; kept to preserve existing behavior
-          topicDashboardOrder: training.value.subjectTypes.find(
-            (item: { key: string; trainingOrder?: number }) =>
-              item.key === (topic as any).key
-          )?.trainingOrder,
+          // Training cards carry no dashboard order
+          topicDashboardOrder: undefined,
           active: quiz.active,
         }
       }
@@ -271,15 +258,15 @@ export const useSubjectsStore = defineStore('subjects', () => {
     const rolledOutQuizzes = useFeatureFlagsStore().quizRollout
     const active: TrainingState = {}
     for (const [key, quizData] of Object.entries(training.value)) {
-      if (quizData.certifications?.length) {
-        const activeQuizzes = (
-          quizData.certifications as TrainingCertification[]
-        ).filter(
+      if (Array.isArray(quizData)) {
+        active[key] = [...quizData]
+      } else if (quizData.certifications?.length) {
+        const activeQuizzes = quizData.certifications.filter(
           (quiz) =>
             quiz.active || (!quiz.active && rolledOutQuizzes.includes(quiz.key))
         )
         active[key] = { ...quizData, certifications: activeQuizzes }
-      } else if (Array.isArray(quizData)) active[key] = [...quizData]
+      }
     }
     return active
   })
@@ -293,7 +280,7 @@ export const useSubjectsStore = defineStore('subjects', () => {
   })
 
   const subjectsById = computed(() => {
-    return Object.values(subjects.value).reduce<Record<number, SubjectRecord>>(
+    return Object.values(subjects.value).reduce<Record<number, StoredSubject>>(
       (acc, subject) => {
         acc[subject.id] = subject
         return acc

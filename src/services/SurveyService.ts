@@ -2,11 +2,15 @@ import type { AxiosResponse } from 'axios'
 import { backOff } from 'exponential-backoff'
 import NetworkService from './NetworkService'
 import type { SessionUserRole } from '@/types/users'
+import type {
+  SurveyDefinitionResponse,
+  SurveyQueryResponsePublic,
+} from '@upchieve/api-contracts/surveys'
 
 export type SurveyResponseDefinition = {
   responseId: number
   responseText: string
-  responseDisplayPriority: number
+  responseDisplayPriority?: number
   responseDisplayImage?: string
 }
 
@@ -72,7 +76,7 @@ export enum SURVEY_TYPES {
  *
  */
 function extractSurveyFromResponse(
-  response: AxiosResponse<SurveyDefinition | { survey: SurveyDefinition }>
+  response: AxiosResponse<SurveyQueryResponsePublic | SurveyDefinitionResponse>
 ): SurveyDefinition {
   const { data } = response
 

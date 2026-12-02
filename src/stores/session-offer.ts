@@ -5,7 +5,6 @@ import SessionService from '@/services/SessionService'
 import { socket } from '@/socket'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
-import * as PresenceService from '@/services/PresenceService'
 import type { SessionOffer } from '@/types/sessions'
 import sendWebNotification from '@/utils/send-web-notification'
 import { useNotificationsStore } from '@/stores/notifications'
@@ -194,7 +193,6 @@ export const useSessionOfferStore = defineStore('sessionOffer', () => {
       { type: 'session-offer', sessionId }
     )
     captureEvent(EVENTS.OFFERS_SAW_SESSION_OFFER_ALERT)
-    PresenceService.checkForInactivity()
   }
 
   function clear(sessionId: string) {

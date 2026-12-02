@@ -1,4 +1,4 @@
-export function gradeLabel(grade) {
+export function gradeLabel(grade: number) {
   if (grade >= 100) return 'Superb'
   if (grade >= 90) return 'Awesome'
   if (grade >= 80) return 'Satisfactory'
@@ -6,7 +6,7 @@ export function gradeLabel(grade) {
   return 'Almost There'
 }
 
-export function gradeDescription(grade) {
+export function gradeDescription(grade: number) {
   if (grade >= 100) return 'Absolutely outstanding!'
   if (grade >= 90) return 'Great job! You are really getting this'
   if (grade >= 80) return 'Keep up the good work!'
