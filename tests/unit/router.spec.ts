@@ -5,6 +5,7 @@ import router from '@/router'
 import { useNthsStore } from '@/stores/nths'
 import NetworkService, { axiosInstance } from '@/services/NetworkService'
 import store from '@/store'
+import FeatureFlagService from '@/services/FeatureFlagService'
 import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 
 const subjects = {
@@ -181,6 +182,39 @@ describe('blocked student-volunteer route guard', () => {
       ] = false
       store.state.user.user = { ...volunteer }
     }
+  })
+})
+
+describe('volunteer hours flag guard', () => {
+  const showPage = (enabled: boolean | undefined) => {
+    vi.spyOn(
+      FeatureFlagService as { isFeatureEnabled: (flag: string) => unknown },
+      'isFeatureEnabled'
+    ).mockImplementation((flag) =>
+      flag === POSTHOG_FEATURE_FLAGS.SHOW_STUDENT_TO_VOLUNTEER_HOURS_PAGE
+        ? enabled
+        : undefined
+    )
+    store.commit('featureFlags/updateFlags')
+  }
+
+  afterEach(() => showPage(undefined))
+
+  // posthog-js drops a falsy bootstrap flag, so an excluded user's flag
+  // arrives as undefined and the store default decides
+  it.each(['/volunteer-hours', '/hour-calculator'])(
+    'redirects to the dashboard from %s when the flag is unset',
+    async (path) => {
+      showPage(undefined)
+
+      expect(await visit(path)).toBe('/dashboard')
+    }
+  )
+
+  it('reaches the page when the flag is on', async () => {
+    showPage(true)
+
+    expect(await visit('/volunteer-hours')).toBe('/volunteer-hours')
   })
 })
 

@@ -14,7 +14,7 @@ import SsoButton from '@/components/SsoButton.vue'
 import Spinner from '@/components/Spinner.vue'
 import { EVENTS } from '@/consts'
 import config from '@/config'
-import { getQueryString } from '@/utils/router-utils'
+import { getQueryString, sameOriginUrl } from '@/utils/router-utils'
 
 const route = useRoute()
 const router = useRouter()
@@ -79,12 +79,19 @@ async function signIn(): Promise<void> {
     return
   }
 
-  const redirect = getQueryString(route.query.redirect) || '/'
+  const redirect = getQueryString(route.query.redirect)
+  if (redirect) {
+    // A full page load bootstraps feature flags for the signed-in user before
+    // any route guard runs; an in-app push would read the signed-out flags
+    window.location.assign(sameOriginUrl(router, redirect))
+    return
+  }
+
   try {
-    await router.push(redirect)
+    await router.push('/')
   } catch {
     // Login worked, so try a full page load if navigation fails
-    window.location.assign(router.resolve(redirect).href)
+    window.location.assign(router.resolve('/').href)
   } finally {
     isLoggingIn.value = false
   }
