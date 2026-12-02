@@ -12,6 +12,7 @@ export type ZwibblerContext = {
   getBoundingRectangle(nodes: number[]): Rectangle
   setViewRectangle(rectangle: Rectangle): void
   usePanTool(): void
+  setPaperSize(width: number, height: number): void
 }
 
 export type ZwibblerGlobal = {

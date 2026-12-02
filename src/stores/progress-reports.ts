@@ -5,6 +5,7 @@ import { useUserStore } from '@/stores/user'
 import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
 import { minutesInMs } from '@/utils/time-utils'
+import type { ProgressReportOverviewSubjectStatPublic } from '@/types/progress-reports'
 
 function noticeResponseError(error: unknown) {
   if (!axios.isAxiosError<{ err?: string }>(error) || !error.response)
@@ -12,12 +13,8 @@ function noticeResponseError(error: unknown) {
   LoggerService.noticeError(error.response.data.err)
 }
 
-export type ProgressReportOverviewSubjectStats = {
-  subject: string
-  totalUnreadReports: number
-  overallGrade?: number
-  [key: string]: unknown
-}
+export type ProgressReportOverviewSubjectStats =
+  ProgressReportOverviewSubjectStatPublic
 
 export const useProgressReportsStore = defineStore('progress-reports', () => {
   const progressReportOverviewSubjectStats = ref<

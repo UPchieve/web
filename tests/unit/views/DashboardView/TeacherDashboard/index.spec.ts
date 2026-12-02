@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { useSubjectsStore } from '@/stores/subjects'
@@ -102,7 +102,7 @@ const router = createRouter({
   ],
 })
 
-const getWrapper = async (overrides = {}) => {
+const getWrapper = async () => {
   useSubjectsStore().topics = topics as never
   useUserStore().setUser({
     id: 'userId',
@@ -114,11 +114,7 @@ const getWrapper = async (overrides = {}) => {
     global: { plugins: [router] },
   })
 
-  wrapper.setData({
-    ...wrapper.vm.$data,
-    isLoading: false,
-    ...overrides,
-  })
+  await flushPromises()
 
   return wrapper
 }
@@ -157,7 +153,7 @@ describe('Teacher Dashboard', () => {
       NetworkService.getTeacherClasses = vi
         .fn()
         .mockResolvedValue({ data: { teacherClasses: classes } })
-      const wrapper = await getWrapper({ classes })
+      const wrapper = await getWrapper()
       const classesContainer = wrapper.find('[data-testid="classes-container"]')
       expect(classesContainer.exists()).toBe(true)
     })
@@ -169,7 +165,7 @@ describe('Teacher Dashboard', () => {
     NetworkService.getTeacherClasses = vi
       .fn()
       .mockResolvedValue({ data: { teacherClasses: classes } })
-    const wrapper = await getWrapper({ classes })
+    const wrapper = await getWrapper()
     const classDetailsBtn = wrapper.find(
       `[data-testid="class-details-${classes[0].id}"]`
     )
@@ -192,8 +188,11 @@ describe('Teacher Dashboard', () => {
       return getWrapper()
     }
 
-    const labels = (wrapper: any) =>
-      wrapper.vm.breadcrumbs.map((crumb: any) => crumb.label)
+    const labels = (wrapper: VueWrapper) =>
+      wrapper
+        .find('[data-testid="breadcrumbs"]')
+        .findAll('[data-testid]')
+        .map((crumb) => crumb.attributes('data-testid'))
 
     test('breadcrumbs do not appear on dashboard page', async () => {
       const wrapper = await mountAt('/dashboard/teacher')

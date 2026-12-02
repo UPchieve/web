@@ -13,7 +13,7 @@
     <VerificationModal
       v-if="showSmsVerificationModal"
       data-testid="sms-verification-modal"
-      :phoneOrEmailToVerify="phoneInputInfo.e164"
+      :phoneOrEmailToVerify="phoneInputInfo.e164 ?? ''"
       :verificationMethod="VERIFICATION_METHOD.SMS"
       :closeModal="toggleShowSmsVerificationModal"
     />
@@ -139,7 +139,7 @@
                 Your phone number has not been verified.<br />
                 <span
                   class="uc-link secondary-btn bold"
-                  @click.prevent="toggleShowSmsVerificationModal"
+                  @click.prevent="toggleShowSmsVerificationModal(true)"
                   >Verify now
                 </span>
               </div>
@@ -159,7 +159,7 @@
               :only-countries="
                 showNationalPhoneNumbersOnly
                   ? NATIONAL_PHONE_COUNTRY_CODES
-                  : null
+                  : undefined
               "
               :no-search="showNationalPhoneNumbersOnly ? true : false"
             />
@@ -223,7 +223,6 @@
             <!-- The prompt above already names the academic year, so keep the field label short. -->
             <GradeLevelSelect
               v-model="selectedGradeLevel"
-              :modelValue="selectedGradeLevel"
               @update:modelValue="saveGradeLevel"
               label="Grade level"
               placeholder="Select your grade"
@@ -319,7 +318,6 @@
             <hr />
             <div class="prompt">Select your preferred language</div>
             <preferred-language-select
-              ref="preferredLanguageSelectRef"
               :userPreferredLanguage="user.preferredLanguage"
               @error="onPreferredLanguageError"
             />
@@ -464,8 +462,10 @@
   </div>
 </template>
 
-<script>
-import { mapActions, mapState as mapPiniaState } from 'pinia'
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useSubjectsStore } from '@/stores/subjects'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
@@ -493,7 +493,9 @@ import TrashIcon from '@/assets/trash.svg'
 import PencilIcon from '@/assets/pencil.svg'
 import ToggleButton from '@/components/ToggleButton.vue'
 import PreferredLanguageSelect from '@/components/PreferredLanguageSelect.vue'
-import MazPhoneNumberInput from 'maz-ui/components/MazPhoneNumberInput'
+import MazPhoneNumberInput, {
+  type Results as PhoneResults,
+} from 'maz-ui/components/MazPhoneNumberInput'
 import SecondaryEmailModal from '@/views/SecondaryEmailModal.vue'
 import LargeButton from '@/components/LargeButton.vue'
 import { IonToast } from '@ionic/vue'
@@ -516,9 +518,14 @@ const ProfileSections = {
   TUTORING_EXPERIENCE: 'tutoringExperience',
   OCCUPATION: 'occupation',
   GRADE_LEVEL: 'gradeLevel',
-}
+} as const
 
-const RoleSections = {
+type ProfileSection = (typeof ProfileSections)[keyof typeof ProfileSections]
+
+const RoleSections: Record<
+  'volunteer' | 'student' | 'teacher',
+  ProfileSection[]
+> = {
   volunteer: [
     ProfileSections.EMAIL,
     ProfileSections.PHONE_INFORMATION,
@@ -549,341 +556,302 @@ const RoleSections = {
   ],
 }
 
-export default {
-  name: 'profile-view',
-  components: {
-    EditBackgroundInfo,
-    TutoringExperienceQuestion,
-    IonToast,
-    SecondaryEmailModal,
-    RemovePhoneConfirmationModal,
-    TutoringLanguagesChecklist,
-    FormCheckBox,
-    DeactivateAccountModal,
-    MazPhoneNumberInput,
-    Loader,
-    VerificationModal,
-    TrashIcon,
-    PencilIcon,
-    CleverLogo,
-    ToggleButton,
-    PreferredLanguageSelect,
-    LargeButton,
-    GradeLevelSelect,
-  },
-  data() {
-    return {
-      ProfileSections,
-      ModalService,
-      activeEdit: false,
-      errors: [],
-      invalidInputs: [],
-      saveFailed: false,
-      phone: '',
-      phoneInputInfo: {},
-      isAccountActive: true,
-      isAllowingNotifications: true,
-      showDeactivateAccountModal: false,
-      showDeletePhoneConfirmationModal: false,
-      showSmsVerificationModal: false,
-      smsConsent: false,
-      newMutedSubjectAlerts: [],
-      showSecondaryEmailModal: false,
-      errorMessage: '',
-      selectedGradeLevel: '',
-    }
-  },
-  async created() {
-    this.isAllowingNotifications = getNotificationPermission() === 'granted'
-    this.isAccountActive = !this.user.isDeactivated
-    if (this.user.phone) {
-      this.phone = this.user.phone
-      this.smsConsent = this.user.smsConsent
-    }
-    if (this.isVolunteer) {
-      this.newMutedSubjectAlerts = [...this.user.mutedSubjectAlerts]
-    }
-    this.selectedGradeLevel = this.user.gradeLevel ?? ''
+type ProfileUpdate = Parameters<typeof UserService.setProfile>[0]
 
-    if (this.$route?.query?.error) {
-      const toast = await toastController.create({
-        message: this.$route.query.error,
-        color: 'danger',
-        duration: 3000,
-        position: 'bottom',
-      })
-      await toast.present()
-    }
-  },
-  computed: {
-    ...mapPiniaState(useSubjectsStore, ['subjects', 'isFetchingSubjects']),
-    ...mapPiniaState(useFeatureFlagsStore, [
-      'isSecondaryEmailOnProfilePageEnabled',
-    ]),
-    ...mapPiniaState(useUserStore, [
-      'user',
-      'userType',
-      'isVolunteer',
-      'isStudent',
-      'isTeacher',
-      'showNationalPhoneNumbersOnly',
-      'hasVolunteerRole',
-    ]),
+const route = useRoute()
+const userStore = useUserStore()
+const {
+  user,
+  isVolunteer,
+  isStudent,
+  isTeacher,
+  showNationalPhoneNumbersOnly,
+  hasVolunteerRole,
+} = storeToRefs(userStore)
+const { addToUser } = userStore
+const { subjects, isFetchingSubjects } = storeToRefs(useSubjectsStore())
+const { isSecondaryEmailOnProfilePageEnabled } = storeToRefs(
+  useFeatureFlagsStore()
+)
 
-    isPartnerTeacher() {
-      return this.isTeacher && this.user.isSchoolPartner
-    },
-    name() {
-      return this.user.firstname || this.userType
-    },
-    VERIFICATION_METHOD() {
-      return VERIFICATION_METHOD
-    },
-    NATIONAL_PHONE_COUNTRY_CODES() {
-      return NATIONAL_PHONE_COUNTRY_CODES
-    },
-    shouldSeeSmsConsentCheckbox() {
-      return !!this.user.phone
-    },
-    editPhoneInformationButtonLabel() {
-      return this.activeEdit ? 'Save' : 'Edit'
-    },
-    userSubjects() {
-      const userSubjects = this.user.activeSubjects
+const activeEdit = ref(false)
+const errors = ref<string[]>([])
+const saveFailed = ref(false)
+const phone = ref('')
+const phoneInputInfo = ref<Partial<PhoneResults>>({})
+const isAccountActive = ref(true)
+const isAllowingNotifications = ref(true)
+const showDeactivateAccountModal = ref(false)
+const showDeletePhoneConfirmationModal = ref(false)
+const showSmsVerificationModal = ref(false)
+const smsConsent = ref(false)
+const newMutedSubjectAlerts = ref<string[]>([])
+const showSecondaryEmailModal = ref(false)
+const errorMessage = ref('')
+const selectedGradeLevel = ref('')
 
-      const subjects = this.subjects
-      if (Object.keys(subjects).length === 0) {
-        return []
-      }
+isAllowingNotifications.value = getNotificationPermission() === 'granted'
+isAccountActive.value = !user.value.isDeactivated
+if (user.value.phone) {
+  phone.value = user.value.phone
+  smsConsent.value = user.value.smsConsent
+}
+if (isVolunteer.value) {
+  newMutedSubjectAlerts.value = [...user.value.mutedSubjectAlerts]
+}
+selectedGradeLevel.value = user.value.gradeLevel ?? ''
 
-      const sortedSubjects = userSubjects
-        .map((subject) => {
-          const displayName = subjects[subject].displayName
-          return {
-            name: subject,
-            value: true,
-            displayName: displayName,
-          }
-        })
-        .sort((a, b) => a.displayName.localeCompare(b.displayName))
+showRouteError()
 
-      return sortedSubjects
-    },
-    isNotificationPermissionGranted() {
-      return 'Notification' in window && Notification.permission === 'granted'
-    },
-    userNeedsToVerifyPhone() {
-      const isAddingForFirstTime = !this.user.phone && this.phoneInputInfo.e164
-      const isUpdating =
-        this.user.phone && this.user.phone !== this.phoneInputInfo.e164
-      return isAddingForFirstTime || isUpdating
-    },
-    userPreferredLanguage() {
-      return this.$refs.preferredLanguageSelectRef?.selectedLanguage
-    },
-  },
-  methods: {
-    ...mapActions(useUserStore, ['addToUser']),
-    getAcademicYear,
-    async saveGradeLevel() {
-      await this.setProfile(
-        this.createUpdateProfileRequestBody({
-          gradeLevel: this.selectedGradeLevel,
-        }),
-        'grade level'
-      )
-    },
-    showSection(sectionName, additionalCriteria = true) {
-      let maybeShowSection = false
-      if (this.isVolunteer)
-        maybeShowSection = RoleSections.volunteer.includes(sectionName)
-      if (this.isStudent)
-        maybeShowSection = RoleSections.student.includes(sectionName)
-      if (this.isTeacher)
-        maybeShowSection = RoleSections.teacher.includes(sectionName)
-      // apply optional additional filters
-      return maybeShowSection && additionalCriteria
-    },
-    onPreferredLanguageError(err) {
-      this.errorMessage =
-        err?.message ??
-        'Something went wrong while updating your preferred language. Please refresh the page and try again.'
-    },
-    resetErrorMessage() {
-      this.errorMessage = ''
-    },
-    async setProfile(data, fieldName, revertFn) {
-      try {
-        await UserService.setProfile(data)
-      } catch (err) {
-        this.errorMessage =
-          err?.message ??
-          `Something went wrong while updating your ${fieldName ?? 'information'}. Please refresh the page and try again.`
-        if (revertFn) {
-          revertFn()
-        }
-      }
-    },
-    async updateSecondaryEmail(email) {
-      this.addToUser({
-        proxyEmail: email,
-      })
-    },
-    toggleSecondaryEmailModal(maybeValue) {
-      if (maybeValue === undefined) {
-        this.showSecondaryEmailModal = !this.showSecondaryEmailModal
-      } else {
-        this.showSecondaryEmailModal = maybeValue
-        if (maybeValue)
-          AnalyticsService.captureEvent(
-            EVENTS.SECONDARY_EMAIL_CLICKED_ADD_EMAIL
-          )
-      }
-    },
-    onPhoneInputUpdate(phoneInputInfo) {
-      this.phoneInputInfo = phoneInputInfo
-    },
-    toggleDeletePhoneConfirmationModal() {
-      this.showDeletePhoneConfirmationModal =
-        !this.showDeletePhoneConfirmationModal
-    },
-    handleDeleteNumber() {
-      this.showDeletePhoneConfirmationModal = false
-      this.smsConsent = false
-    },
+async function showRouteError() {
+  const routeError = route?.query?.error
+  if (routeError) {
+    const toast = await toastController.create({
+      message: String(routeError),
+      color: 'danger',
+      duration: 3000,
+      position: 'bottom',
+    })
+    await toast.present()
+  }
+}
 
-    async onChangeSmsConsent(smsConsent) {
-      this.smsConsent = smsConsent
-      const reqBody = this.createUpdateProfileRequestBody({
-        smsConsent,
-      })
-      await this.setProfile(reqBody, 'SMS consent', () => {
-        this.smsConsent = !smsConsent
-      })
-      AnalyticsService.captureEvent(EVENTS.SMS_CONSENT_CHECKBOX_CHANGED, {
-        event: EVENTS.SMS_CONSENT_CHECKBOX_CHANGED,
-        value: smsConsent ? 'checked' : 'unchecked',
-      })
-    },
+const isPartnerTeacher = computed(
+  () => isTeacher.value && user.value.isSchoolPartner
+)
+const shouldSeeSmsConsentCheckbox = computed(() => !!user.value.phone)
+const editPhoneInformationButtonLabel = computed(() =>
+  activeEdit.value ? 'Save' : 'Edit'
+)
+const userSubjects = computed(() => {
+  const activeSubjects: string[] = user.value.activeSubjects
 
-    async toggleAccountActive({ value }) {
-      if (!value) {
-        this.toggleDeactivatedAccountModal()
-        return
-      }
-      await this.setProfile({ isDeactivated: false }, 'account status', () => {
-        this.setIsAccountActive(false)
-      })
-      this.setIsAccountActive(true)
-    },
+  if (Object.keys(subjects.value).length === 0) {
+    return []
+  }
 
-    toggleDeactivatedAccountModal() {
-      this.showDeactivateAccountModal = !this.showDeactivateAccountModal
-    },
-
-    toggleWebNotifications({ value }) {
-      const permission = value ? 'granted' : 'denied'
-      this.isAllowingNotifications = value
-      setNotificationPermission(permission)
-    },
-
-    async togglemutedSubjectAlerts(subject, isNotMuted) {
-      const previousAlerts = [...this.newMutedSubjectAlerts]
-      if (isNotMuted) {
-        this.newMutedSubjectAlerts.push(subject)
-      } else {
-        this.newMutedSubjectAlerts = this.newMutedSubjectAlerts.filter(
-          (s) => s != subject
-        )
-      }
-
-      // TODO handle failures (i.e. unset non-saved values)
-      // maybe dont' reuse createUpdateProfileRequestBody.
-      // how about a new endpoint?
-      const reqBody = this.createUpdateProfileRequestBody({
-        mutedSubjectAlerts: this.newMutedSubjectAlerts,
-      })
-      await this.setProfile(reqBody, 'tutoring alerts', () => {
-        this.mutedSubjectAlerts = previousAlerts
-      })
-    },
-
-    subjectIsNotMuted(subject) {
-      return !this.newMutedSubjectAlerts.includes(subject)
-    },
-
-    toggleShowSmsVerificationModal(isSuccess) {
-      if (isSuccess) {
-        this.smsConsent = !!this.user.smsConsent
-      } else {
-        this.phone = this.user.phone
-      }
-      this.showSmsVerificationModal = !this.showSmsVerificationModal
-    },
-
-    setIsAccountActive(value) {
-      this.isAccountActive = value
-    },
-
-    syncClever() {
-      signInWithSso({
-        provider: SsoProvider.CLEVER,
-        email: this.user.email,
-        redirect: '/profile',
-        errorRedirect: '/profile',
-      })
-    },
-
-    editPhoneInformation() {
-      // {Case A} Enter the editing state, then early exit
-      if (!this.activeEdit) {
-        this.activeEdit = true
-        return
-      }
-
-      // {Case B} The remainder of this function saves new changes and exits the editing state
-
-      // Start by erasing previous errors
-      this.errors = []
-      this.invalidInputs = []
-      this.saveFailed = false
-
-      // Validate fields
-      if (this.isVolunteer) {
-        // volunteers must provide a phone number, so display error message and
-        // mark field invalid
-        if (
-          this.user.phone &&
-          (!this.phoneInputInfo.isValid || !this.phoneInputInfo.e164)
-        ) {
-          this.errors.push('Please enter a valid phone number.')
-          this.invalidInputs.push('phone')
-        }
-      }
-
-      if (!this.errors.length) {
-        // Phone number verification flow
-        if (this.userNeedsToVerifyPhone) {
-          this.showSmsVerificationModal = true
-        }
-        this.activeEdit = false
-      }
-    },
-
-    /*
-     * @TODO: Get rid of this eventually.
-     * It's only here because the backend requires isDeactivated to be present in the request
-     * or else it will reactivate the user. We don't necessarily want that behavior, so we always
-     * send it up on the client.
-     * We should update subway and then clean this up.
-     */
-    createUpdateProfileRequestBody(data) {
+  return activeSubjects
+    .map((subject) => {
+      const displayName = subjects.value[subject].displayName
       return {
-        isDeactivated: !this.isAccountActive,
-        ...data,
+        name: subject,
+        value: true,
+        displayName: displayName,
       }
-    },
-  },
+    })
+    .sort((a, b) => a.displayName.localeCompare(b.displayName))
+})
+const isNotificationPermissionGranted = computed(
+  () => 'Notification' in window && Notification.permission === 'granted'
+)
+const userNeedsToVerifyPhone = computed(() => {
+  const isAddingForFirstTime = !user.value.phone && phoneInputInfo.value.e164
+  const isUpdating =
+    user.value.phone && user.value.phone !== phoneInputInfo.value.e164
+  return isAddingForFirstTime || isUpdating
+})
+
+async function saveGradeLevel() {
+  await setProfile(
+    createUpdateProfileRequestBody({
+      gradeLevel: selectedGradeLevel.value,
+    }),
+    'grade level'
+  )
+}
+
+function showSection(sectionName: ProfileSection) {
+  let maybeShowSection = false
+  if (isVolunteer.value)
+    maybeShowSection = RoleSections.volunteer.includes(sectionName)
+  if (isStudent.value)
+    maybeShowSection = RoleSections.student.includes(sectionName)
+  if (isTeacher.value)
+    maybeShowSection = RoleSections.teacher.includes(sectionName)
+  return maybeShowSection
+}
+
+function onPreferredLanguageError(err?: { message?: string }) {
+  errorMessage.value =
+    err?.message ??
+    'Something went wrong while updating your preferred language. Please refresh the page and try again.'
+}
+
+function resetErrorMessage() {
+  errorMessage.value = ''
+}
+
+async function setProfile(
+  data: ProfileUpdate,
+  fieldName?: string,
+  revertFn?: () => void
+) {
+  try {
+    await UserService.setProfile(data)
+  } catch (err) {
+    errorMessage.value =
+      (err as { message?: string } | undefined)?.message ??
+      `Something went wrong while updating your ${fieldName ?? 'information'}. Please refresh the page and try again.`
+    if (revertFn) {
+      revertFn()
+    }
+  }
+}
+
+async function updateSecondaryEmail(email: string) {
+  addToUser({
+    proxyEmail: email,
+  })
+}
+
+function toggleSecondaryEmailModal(maybeValue?: boolean) {
+  if (maybeValue === undefined) {
+    showSecondaryEmailModal.value = !showSecondaryEmailModal.value
+  } else {
+    showSecondaryEmailModal.value = maybeValue
+    if (maybeValue)
+      AnalyticsService.captureEvent(EVENTS.SECONDARY_EMAIL_CLICKED_ADD_EMAIL)
+  }
+}
+
+function onPhoneInputUpdate(phoneInputResults: PhoneResults) {
+  phoneInputInfo.value = phoneInputResults
+}
+
+function toggleDeletePhoneConfirmationModal() {
+  showDeletePhoneConfirmationModal.value =
+    !showDeletePhoneConfirmationModal.value
+}
+
+function handleDeleteNumber() {
+  showDeletePhoneConfirmationModal.value = false
+  smsConsent.value = false
+}
+
+async function onChangeSmsConsent(newSmsConsent: boolean) {
+  smsConsent.value = newSmsConsent
+  const reqBody = createUpdateProfileRequestBody({
+    smsConsent: newSmsConsent,
+  })
+  await setProfile(reqBody, 'SMS consent', () => {
+    smsConsent.value = !newSmsConsent
+  })
+  AnalyticsService.captureEvent(EVENTS.SMS_CONSENT_CHECKBOX_CHANGED, {
+    event: EVENTS.SMS_CONSENT_CHECKBOX_CHANGED,
+    value: newSmsConsent ? 'checked' : 'unchecked',
+  })
+}
+
+async function toggleAccountActive({ value }: { value: boolean }) {
+  if (!value) {
+    toggleDeactivatedAccountModal()
+    return
+  }
+  await setProfile({ isDeactivated: false }, 'account status', () => {
+    setIsAccountActive(false)
+  })
+  setIsAccountActive(true)
+}
+
+function toggleDeactivatedAccountModal() {
+  showDeactivateAccountModal.value = !showDeactivateAccountModal.value
+}
+
+function toggleWebNotifications({ value }: { value: boolean }) {
+  const permission = value ? 'granted' : 'denied'
+  isAllowingNotifications.value = value
+  setNotificationPermission(permission)
+}
+
+async function togglemutedSubjectAlerts(subject: string, isNotMuted: boolean) {
+  if (isNotMuted) {
+    newMutedSubjectAlerts.value.push(subject)
+  } else {
+    newMutedSubjectAlerts.value = newMutedSubjectAlerts.value.filter(
+      (s) => s != subject
+    )
+  }
+
+  // TODO handle failures (i.e. unset non-saved values)
+  // maybe dont' reuse createUpdateProfileRequestBody.
+  // how about a new endpoint?
+  const reqBody = createUpdateProfileRequestBody({
+    mutedSubjectAlerts: newMutedSubjectAlerts.value,
+  })
+  await setProfile(reqBody, 'tutoring alerts')
+}
+
+function subjectIsNotMuted(subject: string) {
+  return !newMutedSubjectAlerts.value.includes(subject)
+}
+
+function toggleShowSmsVerificationModal(isSuccess: boolean) {
+  if (isSuccess) {
+    smsConsent.value = !!user.value.smsConsent
+  } else {
+    phone.value = user.value.phone
+  }
+  showSmsVerificationModal.value = !showSmsVerificationModal.value
+}
+
+function setIsAccountActive(value: boolean) {
+  isAccountActive.value = value
+}
+
+function syncClever() {
+  signInWithSso({
+    provider: SsoProvider.CLEVER,
+    email: user.value.email,
+    redirect: '/profile',
+    errorRedirect: '/profile',
+  })
+}
+
+function editPhoneInformation() {
+  // {Case A} Enter the editing state, then early exit
+  if (!activeEdit.value) {
+    activeEdit.value = true
+    return
+  }
+
+  // {Case B} The remainder of this function saves new changes and exits the editing state
+
+  // Start by erasing previous errors
+  errors.value = []
+  saveFailed.value = false
+
+  // Validate fields
+  if (isVolunteer.value) {
+    // volunteers must provide a phone number, so display error message
+    if (
+      user.value.phone &&
+      (!phoneInputInfo.value.isValid || !phoneInputInfo.value.e164)
+    ) {
+      errors.value.push('Please enter a valid phone number.')
+    }
+  }
+
+  if (!errors.value.length) {
+    // Phone number verification flow
+    if (userNeedsToVerifyPhone.value) {
+      showSmsVerificationModal.value = true
+    }
+    activeEdit.value = false
+  }
+}
+
+/*
+ * @TODO: Get rid of this eventually.
+ * It's only here because the backend requires isDeactivated to be present in the request
+ * or else it will reactivate the user. We don't necessarily want that behavior, so we always
+ * send it up on the client.
+ * We should update subway and then clean this up.
+ */
+function createUpdateProfileRequestBody(data: ProfileUpdate): ProfileUpdate {
+  return {
+    isDeactivated: !isAccountActive.value,
+    ...data,
+  }
 }
 </script>
 

@@ -64,7 +64,7 @@
       </div>
     </template>
 
-    <div v-else class="progress-reports__content">
+    <div v-else-if="latestProgressReport" class="progress-reports__content">
       <div
         class="progress-reports__section"
         :class="{
@@ -108,7 +108,7 @@
                   <h2
                     class="progress-reports__overview-content--big progress-reports__overview-grade-label"
                   >
-                    {{ gradeLevelLabel }}
+                    {{ gradeLabel(latestProgressReport.summary.overallGrade) }}
                   </h2>
 
                   <p>
@@ -243,7 +243,7 @@
                 </div>
               </template>
               <ul class="session-list" v-else>
-                <li v-for="(session, index) in sessions" :key="session._id">
+                <li v-for="(session, index) in sessions" :key="session.id">
                   <div
                     class="session-list__session session-list__session--grid-3"
                   >
@@ -313,7 +313,7 @@
                   class="progress-reports__loader"
                 />
                 <ul v-else class="mobile-session-list">
-                  <li v-for="(session, index) in sessions" :key="session._id">
+                  <li v-for="(session, index) in sessions" :key="session.id">
                     <div class="mobile-session-list__session">
                       <div class="mobile-session-list__subject-container">
                         <img
@@ -376,27 +376,48 @@
           'progress-reports__subject-sidebar--dropdown':
             isSmallerViewPortForSubjectSidebar,
         }"
-        :subjectsToDisplay="progressReportOverviewSubjectStats"
+        :subjectsToDisplay="subjectsToDisplay"
         v-if="progressReportOverviewSubjectStats.length > 1"
       />
     </div>
   </div>
 </template>
 
-<script>
-import { mapActions, mapState as mapPiniaState } from 'pinia'
+<script setup lang="ts">
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue'
+import { storeToRefs } from 'pinia'
+import { useRoute, useRouter } from 'vue-router'
+import { isAxiosError } from 'axios'
+import { backOff } from 'exponential-backoff'
+import Chart from 'chart.js/auto'
+import 'chartjs-community-adapter-dayjs'
+import Case from 'case'
 import { useUserStore } from '@/stores/user'
 import { useSubjectsStore } from '@/stores/subjects'
 import { useAppStore } from '@/stores/app'
 import { useProgressReportsStore } from '@/stores/progress-reports'
-import Chart from 'chart.js/auto'
-import 'chartjs-community-adapter-dayjs'
+import type {
+  ProgressReportConceptPublic,
+  ProgressReportFocusAreas,
+  ProgressReportPublic,
+  ProgressReportSessionPublic,
+  ProgressReportSummaryPublic,
+} from '@/types/progress-reports'
+import type { SubjectWithTopicPublic } from '@/types/subjects'
 import { dayjs } from '@/utils/time-utils'
 import LargeButton from '@/components/LargeButton.vue'
 import Separator from '@/components/Separator.vue'
 import Loader from '@/components/Loader.vue'
 import GradeBars from '@/components/GradeBars.vue'
-import { backOff } from 'exponential-backoff'
+import ProgressReportSubjectSidebar from '@/components/ProgressReportSubjectSidebar.vue'
 import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
 import AnalyticsService from '@/services/AnalyticsService'
@@ -406,369 +427,324 @@ import InformationIcon from '@/assets/information.svg'
 import UpdogConstruction from '@/assets/updog-construction.svg'
 import UpbotIcon from '@/assets/upbot.svg'
 import { gradeLabel, gradeDescription } from '@/utils/grades'
-import ProgressReportSubjectSidebar from '@/components/ProgressReportSubjectSidebar.vue'
-import Case from 'case'
 
-export default {
-  name: 'progress-reports-overview-subject',
-  components: {
-    CaretIcon,
-    LargeButton,
-    Loader,
-    Separator,
-    InformationIcon,
-    UpbotIcon,
-    UpdogConstruction,
-    GradeBars,
-    ProgressReportSubjectSidebar,
-  },
-  data() {
-    return {
-      sessions: [],
-      summaries: [],
-      latestProgressReport: {},
-      chart: null,
-      showMoreInfo: false,
-      isLoadingPage: false,
-      isLoadingReportSection: false,
-      isFetchingSessions: false,
-      page: 1,
-      hasNext: false,
-      isLastPage: false,
-      hasPageError: false,
-      error: '',
+const route = useRoute()
+const router = useRouter()
+const { subjects } = storeToRefs(useSubjectsStore())
+const { user } = storeToRefs(useUserStore())
+const { progressReportOverviewSubjectStats } = storeToRefs(
+  useProgressReportsStore()
+)
+const { updateProgressReportsReadStatus } = useProgressReportsStore()
+const { windowWidth, mobileMode } = storeToRefs(useAppStore())
+
+const chartCanvas = useTemplateRef<HTMLCanvasElement>('chart')
+type ScorePoint = { x: string; y: number; label: string }
+let chart: Chart<'line', ScorePoint[], string> | null = null
+
+const sessions = ref<ProgressReportSessionPublic[]>([])
+const summaries = ref<ProgressReportSummaryPublic[]>([])
+const latestProgressReport = ref<ProgressReportPublic | null>(null)
+const showMoreInfo = ref(false)
+const isLoadingPage = ref(false)
+const isLoadingReportSection = ref(false)
+const isFetchingSessions = ref(false)
+const page = ref(1)
+const isLastPage = ref(false)
+const hasPageError = ref(false)
+const error = ref('')
+
+const subjectsToDisplay = computed(
+  () => progressReportOverviewSubjectStats.value
+)
+const isFirstPage = computed(() => page.value === 1)
+const subject = computed(() => Case.camel(String(route.params.subject ?? '')))
+const topConcept = computed(() => filteredConceptsToFocusArea('strength')[0])
+const practiceAreas = computed(() =>
+  filteredConceptsToFocusArea('practiceArea').map((practiceArea) => {
+    let content = ''
+    for (const detail of practiceArea.details) {
+      if (
+        detail.infoType === 'recommendation' &&
+        detail.focusArea === 'practiceArea'
+      )
+        content += detail.content
     }
-  },
-  computed: {
-    ...mapPiniaState(useSubjectsStore, ['subjects']),
-    ...mapPiniaState(useUserStore, ['user']),
-    ...mapPiniaState(useProgressReportsStore, [
-      'progressReportOverviewSubjectStats',
-    ]),
-    ...mapPiniaState(useAppStore, ['windowWidth', 'mobileMode']),
-    isFirstPage() {
-      return this.page === 1
-    },
-    subject() {
-      return Case.camel(this.$route.params.subject)
-    },
-    topConcept() {
-      const strengths = this.filteredConceptsToFocusArea('strength') ?? []
-      return strengths[0]
-    },
-    practiceAreas() {
-      const practiceAreas =
-        this.filteredConceptsToFocusArea('practiceArea') ?? []
-      const endResult = []
-      for (const practiceArea of practiceAreas) {
-        const name = practiceArea.name
-        let content = ''
-        for (const detail of practiceArea.details) {
-          if (
-            detail.infoType === 'recommendation' &&
-            detail.focusArea === 'practiceArea'
-          )
-            content += detail.content
-        }
-        endResult.push({ name, content })
-      }
+    return { name: practiceArea.name, content }
+  })
+)
+const subjectData = computed<Partial<SubjectWithTopicPublic>>(
+  () => subjects.value[subject.value] ?? {}
+)
+const topic = computed(() => subjects.value[subject.value].topicName)
+const firstName = computed(() =>
+  user.value.firstName.endsWith('s')
+    ? `${user.value.firstName}'`
+    : `${user.value.firstName}'s`
+)
+const isSmallerViewPortForSubjectSidebar = computed(() => {
+  const largeScreenBreakpoint = 1200
+  return windowWidth.value <= largeScreenBreakpoint
+})
 
-      return endResult
-    },
-    gradeLevelLabel() {
-      return this.gradeLabel(this.latestProgressReport.summary.overallGrade)
-    },
-    subjectData() {
-      if (!this.subjects[this.subject]) return {}
-      return this.subjects[this.subject]
-    },
-    topic() {
-      return this.subjects[this.subject].topicName
-    },
-    firstName() {
-      return this.user.firstName.endsWith('s')
-        ? `${this.user.firstName}'`
-        : `${this.user.firstName}'s`
-    },
-    isSmallerViewPortForSubjectSidebar() {
-      const largeScreenBreakpoint = 1200
-      return this.windowWidth <= largeScreenBreakpoint
-    },
-  },
-  async mounted() {
+async function getProgressReportsForSubject(newPage: number) {
+  isFetchingSessions.value = true
+  if (newPage > page.value)
     AnalyticsService.captureEvent(
-      EVENTS.PROGRESS_REPORT_OVERVIEW_SUBJECT_OPENED,
-      {
-        subject: this.subject,
-      }
+      EVENTS.PROGRESS_REPORT_OVERVIEW_STUDENT_CLICKED_NEXT_PAGE,
+      { page: newPage }
     )
-    this.isLoadingPage = true
-    await this.generatePage()
-    window.addEventListener('resize', this.handleResize)
-  },
-  beforeUnmount() {
-    this.destroyChart()
-    window.removeEventListener('resize', this.handleResize)
-  },
-  methods: {
-    ...mapActions(useProgressReportsStore, ['updateProgressReportsReadStatus']),
-    async getProgressReportsForSubject(page) {
-      this.isFetchingSessions = true
-      if (page > this.page)
-        AnalyticsService.captureEvent(
-          EVENTS.PROGRESS_REPORT_OVERVIEW_STUDENT_CLICKED_NEXT_PAGE,
-          {
-            page,
-          }
-        )
-      if (page < this.page)
-        AnalyticsService.captureEvent(
-          EVENTS.PROGRESS_REPORT_OVERVIEW_STUDENT_CLICKED_PREVIOUS_PAGE,
-          {
-            page,
-          }
-        )
+  if (newPage < page.value)
+    AnalyticsService.captureEvent(
+      EVENTS.PROGRESS_REPORT_OVERVIEW_STUDENT_CLICKED_PREVIOUS_PAGE,
+      { page: newPage }
+    )
 
-      try {
-        const response = await backOff(() =>
-          NetworkService.getProgressReportsForSubject(this.subject, page)
-        )
-        this.sessions = response.data.sessions
-        this.isLastPage = response.data.isLastPage
-        this.page = page
-      } catch (error) {
-        this.handleError(error)
-      } finally {
-        this.isFetchingSessions = false
-      }
-    },
-    filteredConceptsToFocusArea(focusArea) {
-      const includedConceptNames = new Set()
-      const filteredConcepts = this.latestProgressReport.concepts.filter(
-        (concept) => {
-          if (
-            !includedConceptNames.has(concept.name) &&
-            concept.details.some((detail) => detail.focusArea === focusArea)
-          ) {
-            includedConceptNames.add(concept.name)
-            return true
-          }
-          return false
-        }
-      )
-      filteredConcepts.sort((a, b) => b.grade - a.grade)
-      return filteredConcepts
-    },
-    handleError(error) {
-      LoggerService.noticeError(error.response.data.err)
-      this.error =
-        'We were unable to load your analyzed sessions. Please try again later.'
-    },
-    getSessionTime(sessionCreatedAt) {
-      return dayjs(sessionCreatedAt).format('l @ h:mm A')
-    },
-    getSessionTimeForMobile(sessionCreatedAt) {
-      return dayjs(sessionCreatedAt).format('l h:mm A')
-    },
-    routeToSessionRecap(sessionId) {
-      AnalyticsService.captureEvent(
-        EVENTS.PROGRESS_REPORT_OVERVIEW_STUDENT_CLICKED_RECAP,
-        {
-          sessionId,
-        }
-      )
-      this.$router.push(`/sessions/${sessionId}/recap`)
-    },
-    routeToSessionRequest() {
-      AnalyticsService.captureEvent(
-        EVENTS.PROGRESS_REPORT_OVERVIEW_STUDENT_REQUESTED_SESSION,
-        {
-          subject: this.subject,
-        }
-      )
-      this.$router.push(`/session/${this.topic}/${this.subject}/`)
-    },
-    async sendReadReceiptsToUnreadReports() {
-      const reportIds = this.summaries
-        .filter((summary) => !summary.reportReadAt)
-        .map((summary) => summary.reportId)
-
-      this.updateProgressReportsReadStatus({
-        reportIds,
-        subjectName: this.subject,
-      })
-    },
-    gradeLabel(grade) {
-      return gradeLabel(grade)
-    },
-    gradeDescription(grade) {
-      return gradeDescription(grade)
-    },
-    createChart() {
-      const sortedData = [
-        ...this.summaries.sort(
-          (a, b) => new Date(a.sessionCreatedAt) - new Date(b.sessionCreatedAt)
-        ),
-      ]
-      const currentDate = dayjs()
-
-      // Get the previous three months and the next one month
-      const months = []
-      for (let i = 3; i >= -1; i--) {
-        months.push(
-          currentDate.clone().subtract(i, 'months').format('YYYY-MM-DD')
-        )
-      }
-
-      const labels = months
-      const mobileMode = this.mobileMode
-      const dataset = sortedData.map((entry) => ({
-        x: dayjs.utc(entry.sessionCreatedAt).format('YYYY-MM-DD'),
-        y: entry.overallGrade,
-        label: this.gradeLabel(entry.overallGrade),
-      }))
-
-      const gradeRanges = {
-        60: 'Almost there',
-        70: 'Passing Grade',
-        80: 'Satisfactory',
-        90: 'Awesome',
-        100: 'Superb',
-      }
-
-      const chartRef = this.$refs.chart
-      if (!chartRef) return
-      this.chart = new Chart(chartRef, {
-        type: 'line',
-        data: {
-          labels: labels,
-          datasets: [
-            {
-              label: 'Score',
-              data: dataset,
-              borderColor: 'rgba(0, 123, 255, 1)',
-              borderWidth: 2,
-              tension: 0.4,
-              // Set pointRadius to 5 if there's only one datum in the dataset to ensure visibility.
-              // Hide point radii (set to 0) for multiple data points
-              pointRadius: dataset.length === 1 ? 5 : 0,
-              pointBackgroundColor: '#ffffff',
-            },
-          ],
-        },
-        options: {
-          maintainAspectRatio: !mobileMode,
-          responsive: true,
-          scales: {
-            y: {
-              beginAtZero: false,
-              ticks: {
-                padding: 20,
-                // Show all labels on the Y-axis
-                callback: function (value) {
-                  // Display the label for the range starting at this value
-                  return gradeRanges[value] || ''
-                },
-              },
-              suggestedMin: 50,
-              max: 110,
-
-              border: {
-                display: false,
-              },
-            },
-            x: {
-              type: 'time',
-              min: currentDate
-                .clone()
-                .subtract(3, 'months')
-                .startOf('month')
-                .toDate(),
-              max: currentDate.clone().add(1, 'month').endOf('month').toDate(),
-              time: {
-                unit: 'month',
-                displayFormats: {
-                  month: 'MMMM YYYY',
-                },
-              },
-              grid: {
-                // Removes the x-axis grid lines
-                display: false,
-              },
-              ticks: {
-                minRotation: mobileMode ? 50 : 0,
-              },
-            },
-          },
-          plugins: {
-            title: {
-              display: true,
-              text: 'Score Progress',
-              position: 'top',
-              align: 'center',
-            },
-            legend: {
-              display: false,
-            },
-            customCanvasBackgroundColor: {
-              backgroundColor: 'lightGreen',
-            },
-          },
-        },
-      })
-    },
-    destroyChart() {
-      if (this.chart) {
-        this.chart.destroy()
-        this.chart = null
-      }
-    },
-    async generatePage() {
-      this.destroyChart()
-
-      try {
-        this.isLoadingReportSection = true
-        const responses = await Promise.all([
-          NetworkService.getProgressReportSummariesForSubject(this.subject),
-          NetworkService.getLatestProgressReportOverviewForSubject(
-            this.subject
-          ),
-          this.getProgressReportsForSubject(this.page),
-        ])
-        this.summaries = responses[0].data
-        this.latestProgressReport = responses[1].data
-
-        // We remove the loading page so that the chart can render on the DOM
-        // We must wait for the next tick for the chart to successfully render
-        this.isLoadingReportSection = false
-        this.isLoadingPage = false
-        await this.$nextTick()
-        this.createChart()
-        this.sendReadReceiptsToUnreadReports()
-      } catch (error) {
-        LoggerService.noticeError(error)
-        this.hasPageError = true
-      } finally {
-        this.isLoadingReportSection = false
-      }
-    },
-    handleResize() {
-      if (this.chart) {
-        this.chart.resize()
-      }
-    },
-  },
-  watch: {
-    $route(to, from) {
-      if (to.params.subject !== from.params.subject) this.generatePage()
-    },
-    subjectData(current, prev) {
-      if (current !== prev) {
-        this.generatePage()
-      }
-    },
-  },
+  try {
+    const response = await backOff(() =>
+      NetworkService.getProgressReportsForSubject(subject.value, newPage)
+    )
+    sessions.value = response.data.sessions
+    isLastPage.value = response.data.isLastPage
+    page.value = newPage
+  } catch (err) {
+    handleError(err)
+  } finally {
+    isFetchingSessions.value = false
+  }
 }
+
+function filteredConceptsToFocusArea(focusArea: ProgressReportFocusAreas) {
+  const includedConceptNames = new Set<string>()
+  const filteredConcepts: ProgressReportConceptPublic[] = (
+    latestProgressReport.value?.concepts ?? []
+  ).filter((concept) => {
+    if (
+      !includedConceptNames.has(concept.name) &&
+      concept.details.some((detail) => detail.focusArea === focusArea)
+    ) {
+      includedConceptNames.add(concept.name)
+      return true
+    }
+    return false
+  })
+  filteredConcepts.sort((a, b) => b.grade - a.grade)
+  return filteredConcepts
+}
+
+function handleError(err: unknown) {
+  if (!isAxiosError<{ err?: string }>(err) || !err.response) throw err
+  LoggerService.noticeError(err.response.data.err)
+  error.value =
+    'We were unable to load your analyzed sessions. Please try again later.'
+}
+
+function getSessionTime(sessionCreatedAt: string) {
+  return dayjs(sessionCreatedAt).format('l @ h:mm A')
+}
+
+function getSessionTimeForMobile(sessionCreatedAt: string) {
+  return dayjs(sessionCreatedAt).format('l h:mm A')
+}
+
+function routeToSessionRecap(sessionId: string) {
+  AnalyticsService.captureEvent(
+    EVENTS.PROGRESS_REPORT_OVERVIEW_STUDENT_CLICKED_RECAP,
+    { sessionId }
+  )
+  router.push(`/sessions/${sessionId}/recap`)
+}
+
+function routeToSessionRequest() {
+  AnalyticsService.captureEvent(
+    EVENTS.PROGRESS_REPORT_OVERVIEW_STUDENT_REQUESTED_SESSION,
+    { subject: subject.value }
+  )
+  router.push(`/session/${topic.value}/${subject.value}/`)
+}
+
+function sendReadReceiptsToUnreadReports() {
+  const reportIds = summaries.value
+    .filter((summary) => !summary.reportReadAt)
+    .map((summary) => summary.reportId)
+
+  updateProgressReportsReadStatus({
+    reportIds,
+    subjectName: subject.value,
+  })
+}
+
+function createChart() {
+  const sortedData = [
+    ...summaries.value.sort(
+      (a, b) =>
+        new Date(a.sessionCreatedAt).getTime() -
+        new Date(b.sessionCreatedAt).getTime()
+    ),
+  ]
+  const currentDate = dayjs()
+
+  // Get the previous three months and the next one month
+  const labels: string[] = []
+  for (let i = 3; i >= -1; i--) {
+    labels.push(currentDate.clone().subtract(i, 'months').format('YYYY-MM-DD'))
+  }
+
+  const isMobile = mobileMode.value
+  const dataset: ScorePoint[] = sortedData.map((entry) => ({
+    x: dayjs.utc(entry.sessionCreatedAt).format('YYYY-MM-DD'),
+    y: entry.overallGrade,
+    label: gradeLabel(entry.overallGrade),
+  }))
+
+  const gradeRanges: Record<number, string> = {
+    60: 'Almost there',
+    70: 'Passing Grade',
+    80: 'Satisfactory',
+    90: 'Awesome',
+    100: 'Superb',
+  }
+
+  if (!chartCanvas.value) return
+  chart = new Chart(chartCanvas.value, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Score',
+          data: dataset,
+          borderColor: 'rgba(0, 123, 255, 1)',
+          borderWidth: 2,
+          tension: 0.4,
+          // Set pointRadius to 5 if there's only one datum in the dataset to ensure visibility.
+          // Hide point radii (set to 0) for multiple data points
+          pointRadius: dataset.length === 1 ? 5 : 0,
+          pointBackgroundColor: '#ffffff',
+        },
+      ],
+    },
+    options: {
+      maintainAspectRatio: !isMobile,
+      responsive: true,
+      scales: {
+        y: {
+          beginAtZero: false,
+          ticks: {
+            padding: 20,
+            // Show all labels on the Y-axis
+            callback: function (value) {
+              // Display the label for the range starting at this value
+              return gradeRanges[Number(value)] || ''
+            },
+          },
+          suggestedMin: 50,
+          max: 110,
+
+          border: {
+            display: false,
+          },
+        },
+        x: {
+          type: 'time',
+          min: currentDate
+            .clone()
+            .subtract(3, 'months')
+            .startOf('month')
+            .valueOf(),
+          max: currentDate.clone().add(1, 'month').endOf('month').valueOf(),
+          time: {
+            unit: 'month',
+            displayFormats: {
+              month: 'MMMM YYYY',
+            },
+          },
+          grid: {
+            // Removes the x-axis grid lines
+            display: false,
+          },
+          ticks: {
+            minRotation: isMobile ? 50 : 0,
+          },
+        },
+      },
+      plugins: {
+        title: {
+          display: true,
+          text: 'Score Progress',
+          position: 'top',
+          align: 'center',
+        },
+        legend: {
+          display: false,
+        },
+      },
+    },
+  })
+}
+
+function destroyChart() {
+  if (chart) {
+    chart.destroy()
+    chart = null
+  }
+}
+
+async function generatePage() {
+  destroyChart()
+
+  try {
+    isLoadingReportSection.value = true
+    const responses = await Promise.all([
+      NetworkService.getProgressReportSummariesForSubject(subject.value),
+      NetworkService.getLatestProgressReportOverviewForSubject(subject.value),
+      getProgressReportsForSubject(page.value),
+    ])
+    summaries.value = responses[0].data
+    latestProgressReport.value =
+      responses[1].data === 'OK' ? null : responses[1].data
+
+    // We remove the loading page so that the chart can render on the DOM
+    // We must wait for the next tick for the chart to successfully render
+    isLoadingReportSection.value = false
+    isLoadingPage.value = false
+    await nextTick()
+    createChart()
+    sendReadReceiptsToUnreadReports()
+  } catch (err) {
+    LoggerService.noticeError(err)
+    hasPageError.value = true
+  } finally {
+    isLoadingReportSection.value = false
+  }
+}
+
+function handleResize() {
+  chart?.resize()
+}
+
+watch(
+  () => route.params.subject,
+  () => generatePage()
+)
+watch(subjectData, (current, prev) => {
+  if (current !== prev) generatePage()
+})
+
+onMounted(async () => {
+  AnalyticsService.captureEvent(
+    EVENTS.PROGRESS_REPORT_OVERVIEW_SUBJECT_OPENED,
+    { subject: subject.value }
+  )
+  isLoadingPage.value = true
+  await generatePage()
+  window.addEventListener('resize', handleResize)
+})
+
+onBeforeUnmount(() => {
+  destroyChart()
+  window.removeEventListener('resize', handleResize)
+})
 </script>
 
 <style lang="scss" scoped>

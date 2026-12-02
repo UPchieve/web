@@ -30,7 +30,7 @@
       <div v-if="isSsoSignup">
         <div class="uc-form-element">
           <FormSelect
-            id="grade"
+            name="grade"
             :label="`What is your ${getFormLabelIdentifierPossessive} current grade?`"
             v-model="formData.gradeLevel"
             placeholder="Select your grade"
@@ -44,21 +44,21 @@
         <div class="sso-container">
           <SsoButton
             v-if="useGoogleSSO"
-            @click="signUpWithSso('google')"
+            @click="signUpWithSso(SsoProvider.GOOGLE)"
             class="sso-button"
             buttonText="Google"
             :ssoMethod="SsoProvider.GOOGLE"
           />
           <SsoButton
             v-if="useCleverSSO"
-            @click="signUpWithSso('clever')"
+            @click="signUpWithSso(SsoProvider.CLEVER)"
             class="sso-button"
             buttonText="Clever"
             :ssoMethod="SsoProvider.CLEVER"
           />
           <SsoButton
             v-if="useClassLinkSSO"
-            @click="signUpWithSso('classlink')"
+            @click="signUpWithSso(SsoProvider.CLASSLINK)"
             class="sso-button"
             buttonText="ClassLink"
             :ssoMethod="SsoProvider.CLASSLINK"
@@ -129,7 +129,7 @@
 
         <div class="uc-form-element">
           <FormSelect
-            id="grade"
+            name="grade"
             :label="`What is ${getFormLabelIdentifierPossessive} current grade?`"
             v-model="formData.gradeLevel"
             placeholder="Select your grade"
@@ -228,14 +228,14 @@
 
         <div class="uc-form-element" v-if="requireSignupSource">
           <FormSelect
-            id="signup-source"
+            name="signup-source"
             label="How did you hear about us?"
             v-model="formData.signupSourceId"
             placeholder="Select how you heard about us"
             :options="isLoadingSignupSource ? [] : signupSourcesOptions"
             option-text-field="name"
             :is-required="true"
-            :reduce="(option) => option.id"
+            :reduce="reduceSignupSource"
           />
         </div>
         <FormInput
@@ -249,7 +249,7 @@
         <button
           class="uc-form-button"
           type="submit"
-          :disabled="isSignUpButtonDisabled() ? true : null"
+          :disabled="isSignUpButtonDisabled()"
         >
           Sign Up
         </button>
@@ -267,12 +267,12 @@
         <h1>You're all set!</h1>
         <p>
           An account for
-          <span data-e2e-ignore>{{ this.formData.firstName }}</span> has been
+          <span data-e2e-ignore>{{ formData.firstName }}</span> has been
           created.
         </p>
         <p>
           We have sent an email to
-          <span id="ph-no-capture">{{ this.formData.email }}</span> to set a
+          <span id="ph-no-capture">{{ formData.email }}</span> to set a
           password.
         </p>
       </div>
@@ -280,110 +280,26 @@
   </form-page-template>
 </template>
 
-<script>
-import { useVuelidate } from '@vuelidate/core'
-import { email, helpers, required, requiredIf } from '@vuelidate/validators'
+<script lang="ts">
+import type { ComponentPublicInstance } from 'vue'
+import type { NavigationGuardNext, RouteLocationNormalized } from 'vue-router'
 import LoggerService from '@/services/LoggerService'
-import Autocomplete from '@trevoreyre/autocomplete-vue'
-
-import FormPageTemplate from '@/components/FormPageTemplate.vue'
-import FormCheckBox from '@/components/FormCheckBox.vue'
-import FormEmail from '@/components/FormEmail.vue'
-import FormErrors from '@/components/FormErrors.vue'
-import FormInput from '@/components/FormInput.vue'
-import FormPassword from '@/components/FormPassword.vue'
-import FormSelect from '@/components/FormInputs/FormSelect.vue'
-import SsoButton from '@/components/SsoButton.vue'
-import AuthService from '@/services/AuthService'
-import NetworkService from '@/services/NetworkService'
+import NetworkService, { isNetworkError } from '@/services/NetworkService'
 import AnalyticsService from '@/services/AnalyticsService'
-import { SsoProvider } from '@/services/SsoService'
-import { backOff } from 'exponential-backoff'
-import { EVENTS, GRADES, INELIGIBLE_LOCAL_STORAGE_KEY } from '@/consts'
-import config from '@/config'
-import VerificationBadge from '@/assets/verification.svg'
-import * as signupUtils from '@/utils/signup-utils'
-import LineDivider from '@/components/LineDivider.vue'
+import { EVENTS } from '@/consts'
+import type { StudentPartnerOrgResponse } from '@/contracts/partner-orgs'
+
+type ExposedPartner = {
+  studentPartner: StudentPartnerOrgResponse['studentPartner']
+}
 
 export default {
-  name: 'student-partner-signup-view',
-  components: {
-    FormPageTemplate,
-    FormCheckBox,
-    FormEmail,
-    FormErrors,
-    Autocomplete,
-    VerificationBadge,
-    SsoButton,
-    FormInput,
-    FormPassword,
-    FormSelect,
-    LineDivider,
-  },
-  setup() {
-    return { v$: useVuelidate(), SsoProvider }
-  },
-  validations() {
-    return {
-      formData: {
-        partnerSite: {
-          required: helpers.withMessage(
-            'Required',
-            requiredIf(() => this.requirePartnerSite)
-          ),
-        },
-        firstName: { required: helpers.withMessage('Required', required) },
-        lastName: { required: helpers.withMessage('Required', required) },
-        schoolId: {
-          required: helpers.withMessage(
-            'Required',
-            requiredIf(this.showHighSchoolSelector)
-          ),
-        },
-        college: {
-          required: helpers.withMessage(
-            'Required',
-            requiredIf(this.showCollegeInput)
-          ),
-        },
-        email: {
-          isValidEmail: helpers.withMessage('Not a valid email address', email),
-          required: helpers.withMessage('Required', required),
-        },
-        password: {
-          isPasswordValid: helpers.regex(this.PASSWORD_PATTERN),
-          required: helpers.withMessage(
-            'Required',
-            requiredIf(() => !this.useParentGuardianSignUpFlow)
-          ),
-        },
-        parentGuardianEmail: {
-          isValidEmail: helpers.withMessage('Not a valid email address', email),
-          required: helpers.withMessage(
-            'Required',
-            requiredIf(() => this.useParentGuardianSignUpFlow)
-          ),
-        },
-        signupSourceId: {
-          required: helpers.withMessage(
-            'Required',
-            requiredIf(() => this.requireSignupSource)
-          ),
-        },
-        otherSignupSource: {
-          required: helpers.withMessage(
-            'Required',
-            requiredIf(() => this.shouldShowOtherSignupInput())
-          ),
-        },
-        gradeLevel: {
-          required: helpers.withMessage('Required', required),
-        },
-      },
-    }
-  },
-  beforeRouteEnter(to, from, next) {
-    const partnerKey = to.params.partnerKey
+  beforeRouteEnter(
+    to: RouteLocationNormalized,
+    _from: RouteLocationNormalized,
+    next: NavigationGuardNext
+  ) {
+    const partnerKey = String(to.params.partnerKey)
 
     NetworkService.getStudentPartner(partnerKey)
       .then((res) => {
@@ -396,10 +312,13 @@ export default {
           )
           return next('/sign-up')
         }
-        return next((_this) => (_this.studentPartner = studentPartner))
+        return next((vm: ComponentPublicInstance) => {
+          ;(vm as ComponentPublicInstance & ExposedPartner).studentPartner =
+            studentPartner
+        })
       })
       .catch((err) => {
-        if (err.status !== 404) {
+        if (!isNetworkError(err) || err.status !== 404) {
           // we shouldn't get 422 here, since semantics of GET request are expected
           // to be correct regardless of user input
           LoggerService.noticeError(err)
@@ -407,382 +326,467 @@ export default {
         return next('/sign-up')
       })
   },
-  async mounted() {
-    localStorage.removeItem('isSSOSignUpRedirect')
-    localStorage.removeItem(INELIGIBLE_LOCAL_STORAGE_KEY)
-    const params = this.$route.query
-    if (this.shouldUseGoogleSSO(params)) {
-      this.useGoogleSSO = true
-    }
-    if (this.shouldUseCleverSSO(params)) {
-      this.useCleverSSO = true
-    }
-    if (this.shouldUseClassLinkSSO(params)) {
-      this.useClassLinkSSO = true
-    }
-    if (this.shouldUseParentGuardianSignUpFlow(params)) {
-      this.useParentGuardianSignUpFlow = true
-    }
-    if (this.isFailureRedirect(params)) {
-      this.errors.push(params['error'] || 'Failed to sign up with Google.')
-    }
-  },
-  async created() {
-    await this.getSignupSources()
-  },
-  data() {
-    return {
-      useGoogleSSO: false,
-      useCleverSSO: false,
-      useClassLinkSSO: false,
-      useParentGuardianSignUpFlow: false,
-      showParentGuardianConfirmationPage: false,
-      gradeLevels: GRADES,
-      studentPartner: {
-        name: '',
-        highSchoolSignup: false,
-        collegeSignup: false,
-        schoolSignupRequired: false,
-        sites: [],
-      },
-      isHighSchoolStudent: false,
-      isCollegeStudent: false,
-      formData: {
-        college: '',
-        email: '',
-        firstName: '',
-        lastName: '',
-        otherSignupSource: '',
-        partnerSite: undefined,
-        password: '',
-        parentGuardianEmail: '',
-        schoolId: undefined,
-        signupSourceId: undefined,
-        gradeLevel: '',
-      },
-      errors: [],
-      serverErrorMsg: '',
-      signupSourcesOptions: [],
-      isLoadingSignupSource: false,
-      isSubmittingForm: false,
-    }
-  },
-  computed: {
-    PASSWORD_PATTERN() {
-      return /(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.{8,})/
+}
+</script>
+
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter, type LocationQuery } from 'vue-router'
+import { useVuelidate } from '@vuelidate/core'
+import {
+  email as emailValidator,
+  helpers,
+  required,
+  requiredIf,
+} from '@vuelidate/validators'
+import { backOff } from 'exponential-backoff'
+import { isAxiosError } from 'axios'
+import Autocomplete from '@trevoreyre/autocomplete-vue'
+
+import FormPageTemplate from '@/components/FormPageTemplate.vue'
+import FormCheckBox from '@/components/FormCheckBox.vue'
+import FormEmail from '@/components/FormEmail.vue'
+import FormErrors from '@/components/FormErrors.vue'
+import FormInput from '@/components/FormInput.vue'
+import FormPassword from '@/components/FormPassword.vue'
+import FormSelect from '@/components/FormInputs/FormSelect.vue'
+import SsoButton from '@/components/SsoButton.vue'
+import LineDivider from '@/components/LineDivider.vue'
+import VerificationBadge from '@/assets/verification.svg'
+import AuthService from '@/services/AuthService'
+import { SsoProvider } from '@/services/SsoService'
+import { GRADES, INELIGIBLE_LOCAL_STORAGE_KEY } from '@/consts'
+import config from '@/config'
+import * as signupUtils from '@/utils/signup-utils'
+import type {
+  SchoolPublic,
+  StudentSignupSourcesPublic,
+} from '@/contracts/eligibility'
+
+type SchoolResult = SchoolPublic | { cantFindSchool: true }
+
+const route = useRoute()
+const router = useRouter()
+
+const PASSWORD_PATTERN = /(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.{8,})/
+const CANNOT_FIND_SCHOOL_TEXT = `Can't find your school?`
+const gradeLevels = GRADES
+
+const useGoogleSSO = ref(false)
+const useCleverSSO = ref(false)
+const useClassLinkSSO = ref(false)
+const useParentGuardianSignUpFlow = ref(false)
+const showParentGuardianConfirmationPage = ref(false)
+const studentPartner = ref<
+  Partial<StudentPartnerOrgResponse['studentPartner']>
+>({
+  name: '',
+  highSchoolSignup: false,
+  collegeSignup: false,
+  schoolSignupRequired: false,
+  sites: [],
+})
+const isHighSchoolStudent = ref(false)
+const isCollegeStudent = ref(false)
+const formData = reactive<{
+  college: string
+  email: string
+  firstName: string
+  lastName: string
+  otherSignupSource: string
+  partnerSite: string | undefined
+  password: string
+  parentGuardianEmail: string
+  schoolId: string | undefined
+  signupSourceId: string | number | undefined
+  gradeLevel: string
+}>({
+  college: '',
+  email: '',
+  firstName: '',
+  lastName: '',
+  otherSignupSource: '',
+  partnerSite: undefined,
+  password: '',
+  parentGuardianEmail: '',
+  schoolId: undefined,
+  signupSourceId: undefined,
+  gradeLevel: '',
+})
+const errors = ref<string[]>([])
+const signupSourcesOptions = ref<StudentSignupSourcesPublic[] | undefined>([])
+const isLoadingSignupSource = ref(false)
+const isSubmittingForm = ref(false)
+
+// extracting the first word out of the gradeLevels
+// example: "8th grade" --> "8th"
+const trimGradeLevel = computed(() => formData.gradeLevel.split(' ')[0])
+
+const isSsoSignup = computed(
+  () =>
+    (useGoogleSSO.value || useCleverSSO.value || useClassLinkSSO.value) &&
+    !useParentGuardianSignUpFlow.value
+)
+
+const onlyHighSchoolRequired = computed(
+  () =>
+    studentPartner.value.highSchoolSignup &&
+    !studentPartner.value.collegeSignup &&
+    studentPartner.value.schoolSignupRequired
+)
+
+const onlyCollegeRequired = computed(
+  () =>
+    studentPartner.value.collegeSignup &&
+    !studentPartner.value.highSchoolSignup &&
+    studentPartner.value.schoolSignupRequired
+)
+
+const showHighSchoolCheckbox = computed(() => {
+  // Don't show if high school input is disabled
+  if (!studentPartner.value.highSchoolSignup) return false
+
+  // Don't show if high school input is required
+  if (onlyHighSchoolRequired.value) return false
+
+  // Only show if high school input is enabled but not required, i.e. optional
+  return true
+})
+
+const showHighSchoolSelector = computed(() => {
+  // No high school input
+  if (!studentPartner.value.highSchoolSignup) return false
+
+  // Require high school input
+  if (onlyHighSchoolRequired.value) return true
+
+  // Optional high school input, so show if the checkbox is selected
+  return isHighSchoolStudent.value
+})
+
+const showCollegeCheckbox = computed(() => {
+  // Don't show if high school input is disabled
+  if (!studentPartner.value.collegeSignup) return false
+
+  // Don't show if high school input is required
+  if (onlyCollegeRequired.value) return false
+
+  // Only show if high school input is enabled but not required, i.e. optional
+  return true
+})
+
+const showCollegeInput = computed(() => {
+  // Don't show if college input is disabled
+  if (!studentPartner.value.collegeSignup) return false
+
+  // Show if college input is required
+  if (onlyCollegeRequired.value) return true
+
+  // Only show if high school input is enabled but not required, i.e. optional
+  return isCollegeStudent.value
+})
+
+const requirePartnerSite = computed(() => !!studentPartner.value.sites)
+const requireSignupSource = computed(
+  () => studentPartner.value.isManuallyApproved
+)
+
+const getFormQuestionIdentifier = computed(() =>
+  signupUtils.getFormQuestionIdentifier(useParentGuardianSignUpFlow.value)
+)
+const getFormLabelIdentifierPossessive = computed(() =>
+  signupUtils.getFormLabelIdentifierPossessive(
+    useParentGuardianSignUpFlow.value
+  )
+)
+
+const getSortedPartnerSites = computed(() =>
+  Array.from(studentPartner.value.sites ?? []).sort()
+)
+const isCollegeBoardSearch = computed(
+  () => route.params.partnerKey === 'college-board-search'
+)
+
+function shouldShowOtherSignupInput() {
+  if (isLoadingSignupSource.value || !signupSourcesOptions.value) {
+    return false
+  }
+  const otherOption = signupSourcesOptions.value.find((s) => s.name === 'Other')
+  return !!otherOption && otherOption.id === formData.signupSourceId
+}
+
+const rules = {
+  formData: {
+    partnerSite: {
+      required: helpers.withMessage(
+        'Required',
+        requiredIf(() => requirePartnerSite.value)
+      ),
     },
-    CANNOT_FIND_SCHOOL_TEXT() {
-      return `Can't find your school?`
+    firstName: { required: helpers.withMessage('Required', required) },
+    lastName: { required: helpers.withMessage('Required', required) },
+    schoolId: {
+      required: helpers.withMessage(
+        'Required',
+        requiredIf(() => showHighSchoolSelector.value)
+      ),
     },
-    trimGradeLevel() {
-      // extracting the first word out of the gradeLevels
-      // example: "8th grade" --> "8th"
-      return this.formData.gradeLevel.split(' ')[0]
+    college: {
+      required: helpers.withMessage(
+        'Required',
+        requiredIf(() => showCollegeInput.value)
+      ),
     },
-
-    isSsoSignup() {
-      return (
-        (this.useGoogleSSO || this.useCleverSSO || this.useClassLinkSSO) &&
-        !this.useParentGuardianSignUpFlow
-      )
+    email: {
+      isValidEmail: helpers.withMessage(
+        'Not a valid email address',
+        emailValidator
+      ),
+      required: helpers.withMessage('Required', required),
     },
-
-    showHighSchoolCheckbox() {
-      // Don't show if high school input is disabled
-      if (!this.studentPartner.highSchoolSignup) return false
-
-      // Don't show if high school input is required
-      if (this.onlyHighSchoolRequired) return false
-
-      // Only show if high school input is enabled but not required, i.e. optional
-      return true
+    password: {
+      isPasswordValid: helpers.regex(PASSWORD_PATTERN),
+      required: helpers.withMessage(
+        'Required',
+        requiredIf(() => !useParentGuardianSignUpFlow.value)
+      ),
     },
-
-    showHighSchoolSelector() {
-      // No high school input
-      if (!this.studentPartner.highSchoolSignup) return false
-
-      // Require high school input
-      if (this.onlyHighSchoolRequired) return true
-
-      // Optional high school input, so show if the checkbox is selected
-      return this.isHighSchoolStudent
+    parentGuardianEmail: {
+      isValidEmail: helpers.withMessage(
+        'Not a valid email address',
+        emailValidator
+      ),
+      required: helpers.withMessage(
+        'Required',
+        requiredIf(() => useParentGuardianSignUpFlow.value)
+      ),
     },
-
-    showCollegeCheckbox() {
-      // Don't show if high school input is disabled
-      if (!this.studentPartner.collegeSignup) return false
-
-      // Don't show if high school input is required
-      if (this.onlyCollegeRequired) return false
-
-      // Only show if high school input is enabled but not required, i.e. optional
-      return true
+    signupSourceId: {
+      required: helpers.withMessage(
+        'Required',
+        requiredIf(() => !!requireSignupSource.value)
+      ),
     },
-
-    showCollegeInput() {
-      // Don't show if college input is disabled
-      if (!this.studentPartner.collegeSignup) return false
-
-      // Show if college input is required
-      if (this.onlyCollegeRequired) return true
-
-      // Only show if high school input is enabled but not required, i.e. optional
-      return this.isCollegeStudent
+    otherSignupSource: {
+      required: helpers.withMessage(
+        'Required',
+        requiredIf(() => shouldShowOtherSignupInput())
+      ),
     },
-
-    requirePartnerSite() {
-      return !!this.studentPartner.sites
-    },
-    requireSignupSource() {
-      return this.studentPartner.isManuallyApproved
-    },
-
-    onlyHighSchoolRequired() {
-      return (
-        this.studentPartner.highSchoolSignup &&
-        !this.studentPartner.collegeSignup &&
-        this.studentPartner.schoolSignupRequired
-      )
-    },
-
-    onlyCollegeRequired() {
-      return (
-        this.studentPartner.collegeSignup &&
-        !this.studentPartner.highSchoolSignup &&
-        this.studentPartner.schoolSignupRequired
-      )
-    },
-
-    getFormQuestionIdentifier() {
-      return signupUtils.getFormQuestionIdentifier(
-        this.useParentGuardianSignUpFlow
-      )
-    },
-    getFormLabelIdentifierPossessive() {
-      return signupUtils.getFormLabelIdentifierPossessive(
-        this.useParentGuardianSignUpFlow
-      )
-    },
-
-    getSortedPartnerSites() {
-      return Array.from(this.studentPartner.sites).sort()
-    },
-    partner() {
-      return this.$route.params.partnerKey
-    },
-    isCollegeBoardSearch() {
-      return this.partner === 'college-board-search'
-    },
-  },
-  methods: {
-    isFailureRedirect(params) {
-      return Object.keys(params).includes('error')
-    },
-    shouldUseGoogleSSO(params) {
-      return (
-        params['sso'] === SsoProvider.GOOGLE ||
-        params['provider'] === SsoProvider.GOOGLE
-      )
-    },
-    shouldUseCleverSSO(params) {
-      return (
-        params['sso'] === SsoProvider.CLEVER ||
-        params['provider'] === SsoProvider.CLEVER
-      )
-    },
-    shouldUseClassLinkSSO(params) {
-      return (
-        params['sso'] === SsoProvider.CLASSLINK ||
-        params['provider'] === SsoProvider.CLASSLINK
-      )
-    },
-    shouldUseParentGuardianSignUpFlow(params) {
-      for (const key in params) {
-        if (key.trim() === 'parent') {
-          return true
-        }
-      }
-      return false
-    },
-    autocompleteSchool(input) {
-      this.formData.schoolId = undefined
-
-      return new Promise((resolve) => {
-        if (input.length < 3) {
-          return resolve([])
-        }
-
-        const cantFindSchoolItem = {
-          cantFindSchool: true,
-        }
-
-        NetworkService.searchSchool({ query: input })
-          .then((response) => response.data.results)
-          .then((schools) => {
-            schools.push(cantFindSchoolItem)
-            resolve(schools)
-          })
-      })
-    },
-
-    getSchoolDisplayName(school) {
-      if (school.cantFindSchool) {
-        return this.CANNOT_FIND_SCHOOL_TEXT
-      }
-      return `${school.name} (${school.city}, ${school.state})`
-    },
-
-    handleSelectHighSchool(school) {
-      this.formData.schoolId = school.upchieveId
-    },
-    shouldShowOtherSignupInput() {
-      if (this.isLoadingSignupSource || !this.signupSourcesOptions) {
-        return false
-      }
-      const otherOption = this.signupSourcesOptions.find(
-        (s) => s.name === 'Other'
-      )
-      return otherOption && otherOption.id === this.formData.signupSourceId
-    },
-
-    hasFormErrors() {
-      this.errors = []
-
-      // If school sign up is required and both student and college options are true the student must select one
-      if (
-        this.studentPartner.schoolSignupRequired &&
-        this.studentPartner.highSchoolSignup &&
-        this.studentPartner.collegeSignup &&
-        !this.isHighSchoolStudent &&
-        !this.isCollegeStudent
-      )
-        this.errors.push(
-          "You must select if you're a high school or college student."
-        )
-
-      if (this.isHighSchoolStudent && !this.formData.schoolId) {
-        this.errors.push('You must select your high school.')
-      }
-
-      if (this.isCollegeStudent && !this.formData.college) {
-        this.errors.push('You must enter a college.')
-      }
-
-      if (
-        this.studentPartner.isManuallyApproved &&
-        !this.formData.signupSourceId
-      ) {
-        this.errors.push('Please select an option for how you heard about us.')
-      }
-
-      return !!this.errors.length
-    },
-
-    async getSignupSources() {
-      this.isLoadingSignupSource = true
-      try {
-        const res = await backOff(() =>
-          NetworkService.getStudentSignupSources()
-        )
-        this.signupSourcesOptions = res.data.signupSources
-      } catch (err) {
-        LoggerService.noticeError(err)
-      } finally {
-        this.isLoadingSignupSource = false
-      }
-    },
-
-    registerPartnerStudent() {
-      this.isSubmittingForm = true
-
-      if (this.hasFormErrors()) {
-        return
-      }
-
-      AuthService.registerStudent({
-        college: this.formData.college,
-        email: this.formData.email,
-        firstName: this.formData.firstName,
-        lastName: this.formData.lastName,
-        otherSignupSource: this.formData.otherSignupSource,
-        parentGuardianEmail: this.formData.parentGuardianEmail,
-        password: this.formData.password,
-        schoolId: this.formData.schoolId,
-        signupSourceId: this.formData.signupSourceId,
-        studentPartnerOrgKey: this.$route.params.partnerKey,
-        studentPartnerOrgSiteName: this.formData.partnerSite,
-        gradeLevel: this.trimGradeLevel,
-      })
-        .then(() => {
-          if (this.useParentGuardianSignUpFlow) {
-            this.showParentGuardianConfirmationPage = true
-          } else {
-            this.$router.push('/verify')
-          }
-        })
-        .catch((err) => {
-          this.isSubmittingForm = false
-          this.errors.push(
-            err?.response?.data?.err ?? 'Failed: Please try again.'
-          )
-          if (err?.response?.status !== 422) {
-            LoggerService.noticeError(err)
-          }
-        })
-    },
-
-    signUpWithSso(provider) {
-      this.captureSsoClickEvent(provider)
-
-      // TODO: Early exit if grade isn't selected and add disabled to SSOButton until grade is selected?
-      localStorage.setItem('isSSOSignUpRedirect', true)
-      const data = {
-        errorRedirect: this.$route.path,
-        gradeLevel: this.trimGradeLevel,
-        isLogin: false,
-        provider,
-        studentPartnerOrgKey: this.studentPartner.key,
-      }
-      const params = new URLSearchParams(data).toString()
-      const url = `${config.serverRoot}/auth/sso?${params}`
-      window.location.replace(url)
-    },
-
-    captureSsoClickEvent(provider) {
-      if (provider === SsoProvider.GOOGLE) {
-        AnalyticsService.captureEvent(
-          EVENTS.PARTNER_STUDENT_CLICKED_SIGN_UP_WITH_GOOGLE
-        )
-      }
-      if (provider === SsoProvider.CLEVER) {
-        AnalyticsService.captureEvent(
-          EVENTS.PARTNER_STUDENT_CLICKED_SIGN_UP_WITH_CLEVER
-        )
-      }
-      if (provider === SsoProvider.CLASSLINK) {
-        AnalyticsService.captureEvent(
-          EVENTS.PARTNER_STUDENT_CLICKED_SIGN_UP_WITH_CLASSLINK
-        )
-      }
-    },
-
-    hasFormValidationError(el) {
-      return !!el.$errors.length
-    },
-    getFormValidationError(el) {
-      return el.$errors.map((e) => e.$message).join(', ')
-    },
-
-    isSignUpButtonDisabled() {
-      return (
-        this.v$.formData.$errors.length ||
-        this.v$.formData.$silentErrors.length ||
-        this.isSubmittingForm
-      )
+    gradeLevel: {
+      required: helpers.withMessage('Required', required),
     },
   },
 }
+const v$ = useVuelidate(rules, { formData })
+
+function isFailureRedirect(params: LocationQuery) {
+  return Object.keys(params).includes('error')
+}
+
+function isProvider(params: LocationQuery, provider: SsoProvider) {
+  return params['sso'] === provider || params['provider'] === provider
+}
+
+function shouldUseParentGuardianSignUpFlow(params: LocationQuery) {
+  for (const key in params) {
+    if (key.trim() === 'parent') {
+      return true
+    }
+  }
+  return false
+}
+
+function autocompleteSchool(input: string) {
+  formData.schoolId = undefined
+
+  return new Promise<SchoolResult[]>((resolve) => {
+    if (input.length < 3) {
+      return resolve([])
+    }
+
+    const cantFindSchoolItem: SchoolResult = {
+      cantFindSchool: true,
+    }
+
+    NetworkService.searchSchool({ query: input })
+      .then((response) => response.data.results)
+      .then((schools) => {
+        resolve([...schools, cantFindSchoolItem])
+      })
+  })
+}
+
+function getSchoolDisplayName(school: SchoolResult) {
+  if ('cantFindSchool' in school) {
+    return CANNOT_FIND_SCHOOL_TEXT
+  }
+  return `${school.name} (${school.city}, ${school.state})`
+}
+
+function handleSelectHighSchool(school: SchoolResult) {
+  formData.schoolId = 'upchieveId' in school ? school.upchieveId : undefined
+}
+
+function reduceSignupSource(option: StudentSignupSourcesPublic) {
+  return option.id
+}
+
+function hasFormErrors() {
+  errors.value = []
+
+  // If school sign up is required and both student and college options are true the student must select one
+  if (
+    studentPartner.value.schoolSignupRequired &&
+    studentPartner.value.highSchoolSignup &&
+    studentPartner.value.collegeSignup &&
+    !isHighSchoolStudent.value &&
+    !isCollegeStudent.value
+  )
+    errors.value.push(
+      "You must select if you're a high school or college student."
+    )
+
+  if (isHighSchoolStudent.value && !formData.schoolId) {
+    errors.value.push('You must select your high school.')
+  }
+
+  if (isCollegeStudent.value && !formData.college) {
+    errors.value.push('You must enter a college.')
+  }
+
+  if (studentPartner.value.isManuallyApproved && !formData.signupSourceId) {
+    errors.value.push('Please select an option for how you heard about us.')
+  }
+
+  return !!errors.value.length
+}
+
+async function getSignupSources() {
+  isLoadingSignupSource.value = true
+  try {
+    const res = await backOff(() => NetworkService.getStudentSignupSources())
+    signupSourcesOptions.value = res.data.signupSources
+  } catch (err) {
+    LoggerService.noticeError(err)
+  } finally {
+    isLoadingSignupSource.value = false
+  }
+}
+
+function registerPartnerStudent() {
+  isSubmittingForm.value = true
+
+  if (hasFormErrors()) {
+    return
+  }
+
+  AuthService.registerStudent({
+    college: formData.college,
+    email: formData.email,
+    firstName: formData.firstName,
+    lastName: formData.lastName,
+    otherSignupSource: formData.otherSignupSource,
+    parentGuardianEmail: formData.parentGuardianEmail,
+    password: formData.password,
+    schoolId: formData.schoolId,
+    signupSourceId: formData.signupSourceId,
+    studentPartnerOrgKey: String(route.params.partnerKey),
+    studentPartnerOrgSiteName: formData.partnerSite,
+    gradeLevel: trimGradeLevel.value,
+  })
+    .then(() => {
+      if (useParentGuardianSignUpFlow.value) {
+        showParentGuardianConfirmationPage.value = true
+      } else {
+        router.push('/verify')
+      }
+    })
+    .catch((err: unknown) => {
+      isSubmittingForm.value = false
+      const response = isAxiosError<{ err?: string }>(err)
+        ? err.response
+        : undefined
+      errors.value.push(response?.data?.err ?? 'Failed: Please try again.')
+      if (response?.status !== 422) {
+        LoggerService.noticeError(err)
+      }
+    })
+}
+
+function captureSsoClickEvent(provider: SsoProvider) {
+  if (provider === SsoProvider.GOOGLE) {
+    AnalyticsService.captureEvent(
+      EVENTS.PARTNER_STUDENT_CLICKED_SIGN_UP_WITH_GOOGLE
+    )
+  }
+  if (provider === SsoProvider.CLEVER) {
+    AnalyticsService.captureEvent(
+      EVENTS.PARTNER_STUDENT_CLICKED_SIGN_UP_WITH_CLEVER
+    )
+  }
+  if (provider === SsoProvider.CLASSLINK) {
+    AnalyticsService.captureEvent(
+      EVENTS.PARTNER_STUDENT_CLICKED_SIGN_UP_WITH_CLASSLINK
+    )
+  }
+}
+
+function signUpWithSso(provider: SsoProvider) {
+  captureSsoClickEvent(provider)
+
+  // TODO: Early exit if grade isn't selected and add disabled to SSOButton until grade is selected?
+  localStorage.setItem('isSSOSignUpRedirect', 'true')
+  const data = {
+    errorRedirect: route.path,
+    gradeLevel: trimGradeLevel.value,
+    isLogin: 'false',
+    provider,
+    studentPartnerOrgKey: String(studentPartner.value.key),
+  }
+  const params = new URLSearchParams(data).toString()
+  const url = `${config.serverRoot}/auth/sso?${params}`
+  window.location.replace(url)
+}
+
+function hasFormValidationError(el: { $errors: unknown[] }) {
+  return !!el.$errors.length
+}
+
+function isSignUpButtonDisabled() {
+  return (
+    v$.value.formData.$errors.length > 0 ||
+    v$.value.formData.$silentErrors.length > 0 ||
+    isSubmittingForm.value
+  )
+}
+
+onMounted(() => {
+  localStorage.removeItem('isSSOSignUpRedirect')
+  localStorage.removeItem(INELIGIBLE_LOCAL_STORAGE_KEY)
+  const params = route.query
+  if (isProvider(params, SsoProvider.GOOGLE)) {
+    useGoogleSSO.value = true
+  }
+  if (isProvider(params, SsoProvider.CLEVER)) {
+    useCleverSSO.value = true
+  }
+  if (isProvider(params, SsoProvider.CLASSLINK)) {
+    useClassLinkSSO.value = true
+  }
+  if (shouldUseParentGuardianSignUpFlow(params)) {
+    useParentGuardianSignUpFlow.value = true
+  }
+  if (isFailureRedirect(params)) {
+    errors.value.push(
+      String(params['error'] || 'Failed to sign up with Google.')
+    )
+  }
+})
+
+getSignupSources()
+
+defineExpose({ studentPartner })
 </script>
 
 <style lang="scss" scoped>

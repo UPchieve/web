@@ -69,7 +69,7 @@
     <subject-selection />
 
     <onboarding-modal
-      v-if="this.isFirstDashboardVisit"
+      v-if="isFirstDashboardVisit"
       :pages="onboardingFrames"
       :closeModal="() => firstDashboardVisit(false)"
       nextButtonText="Next"
@@ -78,12 +78,12 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed, defineAsyncComponent, onBeforeMount, ref, watch } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useSessionStore } from '@/stores/session'
-import { mapState as mapPiniaState, mapActions } from 'pinia'
 import { useUserStore } from '@/stores/user'
 import { useSubjectsStore } from '@/stores/subjects'
-import { useAppStore } from '@/stores/app'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useProductFlagsStore } from '@/stores/product-flags'
 import { useAppModalStore } from '@/stores/app/modal'
@@ -114,13 +114,12 @@ import { isEmpty } from 'lodash-es'
 import getNotificationPermission from '@/utils/get-notification-permission'
 import sendWebNotification from '@/utils/send-web-notification'
 import {
-  hasPermanentlyDismissedSecondaryEmailModal,
-  hasTemporarilyDismissedSecondaryEmailModal,
+  hasPermanentlyDismissedSecondaryEmailModal as checkPermanentlyDismissedSecondaryEmailModal,
+  hasTemporarilyDismissedSecondaryEmailModal as checkTemporarilyDismissedSecondaryEmailModal,
   setTemporarilyDismissSecondaryEmailModal,
   setPermanentlyDismissSecondaryEmailModal,
   isTargetEmailDomain,
 } from '@/utils/secondary-email-modal-utils'
-import { defineAsyncComponent } from 'vue'
 import GradeLevelTask from '@/views/GradeLevelTask.vue'
 import VolunteerRelevantExperienceWidget from './VolunteerRelevantExperienceWidget.vue'
 
@@ -128,357 +127,342 @@ const ImpactStudySurveyModal = defineAsyncComponent(
   () => import('./ImpactStudySurveyModal.vue')
 )
 
-export default {
-  name: 'student-dashboard',
-  components: {
-    GradeLevelTask,
-    VolunteerRelevantExperienceWidget,
-    SecondaryEmailModal,
-    DashboardBanner,
-    SubjectSelection,
-    JoinedClassModal,
-    ImpactStudySurveyModal,
-    UpdateSchoolModal,
-    ArrowIcon,
-    LargeButton,
-    StudentAssignments,
-    OnboardingModal,
-  },
-  beforeMount() {
-    if (BrowserStorageService.getGradeLevelTaskFromStorage()) {
-      BrowserStorageService.setGradeLevelTaskInStorage()
-      this.dismissedGradeLevelTask = true
-    }
-  },
-  async created() {
-    this.hasGradeLevel = !!this.user.gradeLevel
+type CachedImpactStudySurvey = {
+  surveyId: number | string
+  rewardAmount?: number
+}
 
-    // TODO: Do this better.
-    // Dashboard page view ends up coming before account created/verified.
-    if (localStorage.getItem('isSSOSignUpRedirect')) {
-      AnalyticsService.captureEvent(EVENTS.ACCOUNT_CREATED)
-      AnalyticsService.captureEvent(EVENTS.ACCOUNT_VERIFIED)
-      AnalyticsService.captureGoogleAnalyticsEvent('student_sign_up')
-      localStorage.removeItem('isSSOSignUpRedirect')
-      this.firstDashboardVisit(true)
-    }
+const productFlagsStore = useProductFlagsStore()
+const { setImpactStudyCampaigns } = productFlagsStore
+const { flags: productFlags } = storeToRefs(productFlagsStore)
+const { show: showAppModal } = useAppModalStore()
+const userStore = useUserStore()
+const { addToUser } = userStore
+const { user, showDashboardRedesign } = storeToRefs(userStore)
+const sessionStore = useSessionStore()
+const { firstDashboardVisit, updateHadASession } = sessionStore
+const {
+  latestSession,
+  hadASession,
+  isFirstDashboardVisit,
+  session: currentSession,
+} = storeToRefs(sessionStore)
+const { subjects } = storeToRefs(useSubjectsStore())
+const {
+  downtimeBannerMessage,
+  isAutoStartCollegeSessionActive,
+  autoStartCollegeSessionTopic,
+  isImpactStudySurveyEnabled,
+  getImpactStudySurveyPayload,
+  isSecondaryEmailOnProfilePageEnabled,
+  volunteerSubjectPresenceVariant,
+  isVolunteerRelevantExperienceFakeDoorEnabled,
+} = storeToRefs(useFeatureFlagsStore())
 
-    const classCode = localStorage.getItem('joinedClassCode')
-    if (classCode) {
-      this.joinedClassCode = classCode
-      localStorage.removeItem('joinedClassCode')
-    }
-    this.onboardingFrames = [
-      {
-        step: 1,
-        heading: 'Welcome to UPchieve!',
-        text: "You're almost ready to get started! We just need to lay down some ground rules.",
-        image: {
-          url: Student_Onboarding_Frame1,
-          type: 'image/avif',
-          fallback: {
-            url: Student_Onboarding_Frame1Fallback,
-            type: 'image/png',
-          },
-        },
-      },
-      {
-        step: 2,
-        heading: 'Rule #1: Play Nice with Your Coach',
-        text: "All UPchieve coaches are unpaid volunteers who want to help you succeed. Make sure to be friendly and respectful, and don't forget to say thank you and goodbye before ending your session!",
-        image: {
-          url: Student_Onboarding_Frame2,
-          type: 'image/avif',
-          fallback: {
-            url: Student_Onboarding_Frame2Fallback,
-            type: 'image/png',
-          },
-        },
-      },
-      {
-        step: 3,
-        heading: 'Rule #2: Engage in Learning',
-        text: "You're on UPchieve to learn! Our coaches are only there to guide you, so be sure to actively participate in your session. Coaches are not allowed to give you the answers or do the work for you.",
-        image: {
-          url: Student_Onboarding_Frame3,
-          type: 'image/avif',
-          fallback: {
-            url: Student_Onboarding_Frame3Fallback,
-            type: 'image/png',
-          },
-        },
-      },
-      {
-        step: 4,
-        heading: 'Rule #3: Stay Safe Out There',
-        text: "You came to UPchieve for homework help, not the tea. Keep conversations on-topic and don't share personal information like your phone number, IG handle, or email. Never connect with a coach offline.",
-        image: {
-          url: Student_Onboarding_Frame4,
-          type: 'image/avif',
-          fallback: {
-            url: Student_Onboarding_Frame4Fallback,
-            type: 'image/png',
-          },
-        },
-      },
-    ]
+const joinedClassCode = ref('')
+const showImpactStudySurveyModal = ref(false)
+const dismissedSecondaryEmailModal = ref(false)
+const impactStudySurveyCampaignId = ref('')
+const hasGradeLevel = !!user.value.gradeLevel
+const dismissedGradeLevelTask = ref(false)
 
-    if (this.volunteerSubjectPresenceVariant)
-      this.scheduleVolunteerPresenceNotification()
+const showGradeLevelSelect = computed(
+  () => !hasGradeLevel && !dismissedGradeLevelTask.value
+)
+const showAssignments = computed(() => user.value.studentAssignments?.length)
+const hasPermanentlyDismissedSecondaryEmailModal = computed(() =>
+  checkPermanentlyDismissedSecondaryEmailModal(user.value.id)
+)
+const hasTemporarilyDismissedSecondaryEmailModal = computed(() =>
+  checkTemporarilyDismissedSecondaryEmailModal(user.value.id)
+)
+const isTargetEmailDomainForSecondaryEmailModal = computed(() =>
+  isTargetEmailDomain(user.value.email)
+)
+const showSecondaryEmailModal = computed(
+  () =>
+    isSecondaryEmailOnProfilePageEnabled.value &&
+    !dismissedSecondaryEmailModal.value &&
+    user.value.pastSessions.length > 0 &&
+    !user.value.proxyEmail &&
+    !hasPermanentlyDismissedSecondaryEmailModal.value &&
+    !hasTemporarilyDismissedSecondaryEmailModal.value &&
+    isTargetEmailDomainForSecondaryEmailModal.value
+)
+const impactStudySurveyCache = computed<CachedImpactStudySurvey | undefined>(
+  () => {
+    const cacheHit = localStorage.getItem(getImpactStudyCacheKey(user.value.id))
+    if (cacheHit && isImpactStudySurveyEnabled.value)
+      return JSON.parse(cacheHit)
+    return undefined
+  }
+)
 
-    if (this.hadASession) {
-      await this.processImpactStudySurvey()
-      // TODO: Replace `hadASession` with a more reliable session check (e.g. comparing session IDs),
-      // since it's currently used more like `justHadASession` to trigger side effects when the user
-      // finishes a session and returns to the dashboard
-      // We have to reset here so that this isn't triggered on every dashboard view
-      this.updateHadASession(false)
-    }
-  },
-  data() {
-    return {
-      joinedClassCode: '',
-      assignments: [],
-      onboardingFrames: [],
-      showImpactStudySurveyModal: false,
-      dismissedSecondaryEmailModal: false,
-      impactStudySurveyCampaignId: '',
-      hasGradeLevel: false,
-      dismissedGradeLevelTask: false,
-    }
-  },
-  computed: {
-    ...mapPiniaState(useAppStore, { isMobileMode: 'mobileMode' }),
-    ...mapPiniaState(useProductFlagsStore, { productFlags: 'flags' }),
-    ...mapPiniaState(useSessionStore, [
-      'latestSession',
-      'hadASession',
-      'prevSessionSubject',
-      'isFirstDashboardVisit',
-      'isSessionAlive',
-    ]),
-    ...mapPiniaState(useSessionStore, { currentSession: 'session' }),
-    ...mapPiniaState(useSubjectsStore, ['subjects']),
-    ...mapPiniaState(useFeatureFlagsStore, [
-      'downtimeBannerMessage',
-      'isAutoStartCollegeSessionActive',
-      'autoStartCollegeSessionTopic',
-      'isImpactStudySurveyEnabled',
-      'getImpactStudySurveyPayload',
-      'isSecondaryEmailOnProfilePageEnabled',
-      'volunteerSubjectPresenceVariant',
-      'isVolunteerRelevantExperienceFakeDoorEnabled',
-    ]),
-    ...mapPiniaState(useUserStore, [
-      'user',
-      'showDashboardRedesign',
-      'isStudent',
-      'hasVolunteerRole',
-    ]),
-    showGradeLevelSelect() {
-      return !this.hasGradeLevel && !this.dismissedGradeLevelTask
-    },
-    showAssignments() {
-      return this.user.studentAssignments?.length
-    },
-    hasPermanentlyDismissedSecondaryEmailModal() {
-      return hasPermanentlyDismissedSecondaryEmailModal(this.user.id)
-    },
-    hasTemporarilyDismissedSecondaryEmailModal() {
-      return hasTemporarilyDismissedSecondaryEmailModal(this.user.id)
-    },
-    isTargetEmailDomainForSecondaryEmailModal() {
-      return isTargetEmailDomain(this.user.email)
-    },
-    showSecondaryEmailModal() {
-      return (
-        this.isSecondaryEmailOnProfilePageEnabled &&
-        !this.dismissedSecondaryEmailModal &&
-        this.user.pastSessions.length > 0 &&
-        !this.user.proxyEmail &&
-        !this.hasPermanentlyDismissedSecondaryEmailModal &&
-        !this.hasTemporarilyDismissedSecondaryEmailModal &&
-        this.isTargetEmailDomainForSecondaryEmailModal
+function setGradeLevelTaskDismissed() {
+  dismissedGradeLevelTask.value = true
+  BrowserStorageService.setGradeLevelTaskInStorage()
+}
+
+function setPermanentlyDismissedSecondaryEmailModal() {
+  setPermanentlyDismissSecondaryEmailModal(user.value.id, new Date())
+}
+
+function onSecondaryEmailDismissed() {
+  dismissedSecondaryEmailModal.value = true
+  setTemporarilyDismissSecondaryEmailModal(user.value.id)
+}
+
+function updateSecondaryEmail(email: string) {
+  addToUser({
+    proxyEmail: email,
+  })
+}
+
+function toggleImpactStudySurveyModal() {
+  showImpactStudySurveyModal.value = !showImpactStudySurveyModal.value
+}
+
+async function maybeTriggerVolunteerPresenceNotification() {
+  const now = Date.now()
+  const presenceKey = 'lastVolunteerPresenceNotificationAt'
+  const lastNotifiedAt = localStorage.getItem(presenceKey)
+  const sixHoursInMs = 1000 * 60 * 60 * 6
+  const fiveMinutesInMs = 1000 * 60 * 5
+  const hasRecentNotification =
+    lastNotifiedAt && now - new Date(lastNotifiedAt).getTime() < sixHoursInMs
+
+  const hasNoCurrentOrRecentSession =
+    isEmpty(currentSession.value) &&
+    latestSession.value?.createdAt &&
+    new Date(latestSession.value.createdAt).getTime() < now - fiveMinutesInMs
+
+  const hasRequestedSubjects = user.value?.latestRequestedSubjects.length > 0
+  const hasPermissionGranted = getNotificationPermission() === 'granted'
+
+  if (
+    hasNoCurrentOrRecentSession &&
+    hasRequestedSubjects &&
+    hasPermissionGranted &&
+    !hasRecentNotification
+  ) {
+    try {
+      const {
+        data: { presenceBySubject },
+      } = await NetworkService.getVolunteerPresence()
+      const mostRecentSubject = user.value.latestRequestedSubjects[0]
+      const subject = subjects.value[mostRecentSubject]
+      const totalOnlineForSubject = presenceBySubject[mostRecentSubject]
+      if (!subject)
+        throw new Error(
+          `No subject ${mostRecentSubject} found in subjects store`
+        )
+      if (!totalOnlineForSubject) return
+
+      const body =
+        volunteerSubjectPresenceVariant.value === 'tutor-count-shown'
+          ? `There ${totalOnlineForSubject === 1 ? 'is' : 'are'} ${totalOnlineForSubject} tutor${totalOnlineForSubject === 1 ? '' : 's'} online for ${subject.displayName} right now!`
+          : `There are tutors online ready to help in ${subject.displayName}!`
+
+      sendWebNotification(
+        `Get help in ${subject.displayName}!`,
+        {
+          body,
+        },
+        {
+          totalVolunteersAvailable: totalOnlineForSubject,
+          pageVisibility: document.visibilityState,
+          subject: subject.name,
+          experiment: POSTHOG_FEATURE_FLAGS.VOLUNTEER_SUBJECT_PRESENCE,
+          type: POSTHOG_FEATURE_FLAGS.VOLUNTEER_SUBJECT_PRESENCE,
+          variant: volunteerSubjectPresenceVariant.value,
+        }
       )
-    },
-    impactStudySurveyCache() {
-      const cacheHit = localStorage.getItem(
-        getImpactStudyCacheKey(this.user.id)
-      )
-      if (cacheHit && this.isImpactStudySurveyEnabled)
-        return JSON.parse(cacheHit)
-      return undefined
-    },
-  },
-  methods: {
-    ...mapActions(useProductFlagsStore, ['setImpactStudyCampaigns']),
-    ...mapActions(useAppModalStore, { showAppModal: 'show' }),
-    ...mapActions(useUserStore, ['addToUser']),
-    ...mapActions(useSessionStore, [
-      'firstDashboardVisit',
-      'updateHadASession',
-    ]),
-    setGradeLevelTaskDismissed() {
-      this.dismissedGradeLevelTask = true
-      BrowserStorageService.setGradeLevelTaskInStorage()
-    },
-    setPermanentlyDismissedSecondaryEmailModal() {
-      setPermanentlyDismissSecondaryEmailModal(this.user.id, new Date())
-    },
-    onSecondaryEmailDismissed() {
-      this.toggleSecondaryEmailModal()
-      setTemporarilyDismissSecondaryEmailModal(this.user.id)
-    },
-    async updateSecondaryEmail(email) {
-      this.addToUser({
-        proxyEmail: email,
-      })
-    },
-    toggleSecondaryEmailModal() {
-      this.dismissedSecondaryEmailModal = true
-    },
-    toggleImpactStudySurveyModal() {
-      this.showImpactStudySurveyModal = !this.showImpactStudySurveyModal
-    },
-    async maybeTriggerVolunteerPresenceNotification() {
-      const now = Date.now()
-      const presenceKey = 'lastVolunteerPresenceNotificationAt'
-      const lastNotifiedAt = localStorage.getItem(presenceKey)
-      const sixHoursInMs = 1000 * 60 * 60 * 6
-      const fiveMinutesInMs = 1000 * 60 * 5
-      const hasRecentNotification =
-        lastNotifiedAt &&
-        now - new Date(lastNotifiedAt).getTime() < sixHoursInMs
+      localStorage.setItem(presenceKey, new Date().toISOString())
+    } catch (error) {
+      LoggerService.noticeError(error)
+    }
+  }
+}
 
-      const hasNoCurrentOrRecentSession =
-        isEmpty(this.currentSession) &&
-        this.latestSession?.createdAt &&
-        new Date(this.latestSession.createdAt).getTime() < now - fiveMinutesInMs
+function scheduleVolunteerPresenceNotification() {
+  // Trigger notification after student has spent some time on the dashboard
+  const twoMinutesInMS = 1000 * 60 * 2
+  setTimeout(() => {
+    maybeTriggerVolunteerPresenceNotification()
+  }, twoMinutesInMS)
+}
 
-      const hasRequestedSubjects = this.user?.latestRequestedSubjects.length > 0
-      const hasPermissionGranted = getNotificationPermission() === 'granted'
+async function processImpactStudySurvey() {
+  try {
+    const payload = getImpactStudySurveyPayload.value
+    if (!payload || !Object.keys(payload).length) return
 
-      if (
-        hasNoCurrentOrRecentSession &&
-        hasRequestedSubjects &&
-        hasPermissionGranted &&
-        !hasRecentNotification
-      ) {
-        try {
-          const {
-            data: { presenceBySubject },
-          } = await NetworkService.getVolunteerPresence()
-          const mostRecentSubject = this.user.latestRequestedSubjects[0]
-          const subject = this.subjects[mostRecentSubject]
-          const totalOnlineForSubject = presenceBySubject[mostRecentSubject]
-          if (!subject)
-            throw new Error(
-              `No subject ${mostRecentSubject} found in subjects store`
-            )
-          if (!totalOnlineForSubject) return
-
-          const body =
-            this.volunteerSubjectPresenceVariant === 'tutor-count-shown'
-              ? `There ${totalOnlineForSubject === 1 ? 'is' : 'are'} ${totalOnlineForSubject} tutor${totalOnlineForSubject === 1 ? '' : 's'} online for ${subject.displayName} right now!`
-              : `There are tutors online ready to help in ${subject.displayName}!`
-
-          sendWebNotification(
-            `Get help in ${subject.displayName}!`,
-            {
-              body,
-            },
-            {
-              totalVolunteersAvailable: totalOnlineForSubject,
-              pageVisibility: document.visibilityState,
-              subject: subject.name,
-              experiment: POSTHOG_FEATURE_FLAGS.VOLUNTEER_SUBJECT_PRESENCE,
-              type: POSTHOG_FEATURE_FLAGS.VOLUNTEER_SUBJECT_PRESENCE,
-              variant: this.volunteerSubjectPresenceVariant,
-            }
-          )
-          localStorage.setItem(presenceKey, new Date().toISOString())
-        } catch (error) {
-          LoggerService.noticeError(error)
-        }
+    const { campaignId, surveyId, maxViewCount, rewardAmount, launchedAt } =
+      payload
+    if (!campaignId) return
+    const campaigns = productFlags.value.impactStudyCampaigns
+    if (!campaigns) {
+      throw new Error('Impact study campaigns are not loaded')
+    }
+    let campaign = campaigns[campaignId]
+    if (!campaign) {
+      localStorage.removeItem(getImpactStudyCacheKey(user.value.id))
+      campaign = {
+        id: campaignId,
+        // The flag payload is unvalidated and its surveyId and maxViewCount can be
+        // a string or absent; the upsert body keeps them as received.
+        surveyId: surveyId as unknown as number,
+        viewCount: 0,
+        maxViewCount: maxViewCount as number,
+        rewardAmount,
+        createdAt: new Date().toISOString(),
+        launchedAt,
       }
-    },
-    scheduleVolunteerPresenceNotification() {
-      // Trigger notification after student has spent some time on the dashboard
-      const twoMinutesInMS = 1000 * 60 * 2
-      setTimeout(() => {
-        this.maybeTriggerVolunteerPresenceNotification()
-      }, twoMinutesInMS)
-    },
-    async processImpactStudySurvey() {
-      try {
-        const payload = this.getImpactStudySurveyPayload
-        if (!payload || !Object.keys(payload).length) return
 
-        const { campaignId, surveyId, maxViewCount, rewardAmount, launchedAt } =
-          payload
-        if (!campaignId) return
-        const campaigns = this.productFlags.impactStudyCampaigns
-        let campaign = campaigns[campaignId]
-        if (!campaign) {
-          localStorage.removeItem(getImpactStudyCacheKey(this.user.id))
-          campaign = {
-            id: campaignId,
-            surveyId,
-            viewCount: 0,
-            maxViewCount,
-            rewardAmount,
-            createdAt: new Date().toISOString(),
-            launchedAt,
-          }
+      await NetworkService.upsertImpactStudyCampaign(campaign)
+      campaigns[campaignId] = campaign
+      setImpactStudyCampaigns(campaigns)
+    }
 
-          await NetworkService.upsertImpactStudyCampaign(campaign)
-          campaigns[campaignId] = campaign
-          this.setImpactStudyCampaigns(campaigns)
-        }
+    if (
+      campaign.submittedAt ||
+      campaign.viewCount >= (maxViewCount ?? Infinity)
+    )
+      return
+    impactStudySurveyCampaignId.value = campaignId
+    showImpactStudySurveyModal.value = true
+  } catch (error) {
+    LoggerService.noticeError(error)
+  }
+}
 
-        if (campaign.submittedAt || campaign.viewCount >= maxViewCount) return
-        this.impactStudySurveyCampaignId = campaignId
-        this.showImpactStudySurveyModal = true
-      } catch (error) {
-        LoggerService.noticeError(error)
-      }
-    },
-  },
-  watch: {
-    isFirstDashboardVisit(currentValue, previousValue) {
-      const hasJustDismissedWelcomeModal = !currentValue && previousValue
-      const sessionTopic = this.autoStartCollegeSessionTopic
+watch(isFirstDashboardVisit, (currentValue, previousValue) => {
+  const hasJustDismissedWelcomeModal = !currentValue && previousValue
+  const sessionTopic = autoStartCollegeSessionTopic.value
 
-      if (
-        hasJustDismissedWelcomeModal &&
-        !this.hadASession &&
-        this.user.pastSessions.length === 0 &&
-        this.isAutoStartCollegeSessionActive &&
-        typeof sessionTopic === 'string' &&
-        sessionTopic.trim()
-      ) {
-        this.showAppModal({
-          component: 'StartCollegeSessionModal',
-          data: {
-            showTemplateButtons: false,
-            sessionTopic: sessionTopic.trim(),
-          },
-        })
-      }
-    },
-    hadASession: {
-      async handler(currentValue, prevValue) {
-        if (currentValue && !prevValue) {
-          await this.processImpactStudySurvey()
-          this.updateHadASession(false)
-        }
+  if (
+    hasJustDismissedWelcomeModal &&
+    !hadASession.value &&
+    user.value.pastSessions.length === 0 &&
+    isAutoStartCollegeSessionActive.value &&
+    typeof sessionTopic === 'string' &&
+    sessionTopic.trim()
+  ) {
+    showAppModal({
+      component: 'StartCollegeSessionModal',
+      data: {
+        showTemplateButtons: false,
+        sessionTopic: sessionTopic.trim(),
+      },
+    })
+  }
+})
+
+async function processImpactStudySurveyAfterSession() {
+  await processImpactStudySurvey()
+  // TODO: Replace `hadASession` with a more reliable session check (e.g. comparing session IDs),
+  // since it's currently used more like `justHadASession` to trigger side effects when the user
+  // finishes a session and returns to the dashboard
+  // We have to reset here so that this isn't triggered on every dashboard view
+  updateHadASession(false)
+}
+
+watch(hadASession, (currentValue, prevValue) => {
+  if (currentValue && !prevValue) {
+    processImpactStudySurveyAfterSession()
+  }
+})
+
+watch(volunteerSubjectPresenceVariant, (currentValue, prevValue) => {
+  if (currentValue && !prevValue) {
+    scheduleVolunteerPresenceNotification()
+  }
+})
+
+onBeforeMount(() => {
+  if (BrowserStorageService.getGradeLevelTaskFromStorage()) {
+    BrowserStorageService.setGradeLevelTaskInStorage()
+    dismissedGradeLevelTask.value = true
+  }
+})
+
+// TODO: Do this better.
+// Dashboard page view ends up coming before account created/verified.
+if (localStorage.getItem('isSSOSignUpRedirect')) {
+  AnalyticsService.captureEvent(EVENTS.ACCOUNT_CREATED)
+  AnalyticsService.captureEvent(EVENTS.ACCOUNT_VERIFIED)
+  AnalyticsService.captureGoogleAnalyticsEvent('student_sign_up')
+  localStorage.removeItem('isSSOSignUpRedirect')
+  firstDashboardVisit(true)
+}
+
+const classCode = localStorage.getItem('joinedClassCode')
+if (classCode) {
+  joinedClassCode.value = classCode
+  localStorage.removeItem('joinedClassCode')
+}
+
+const onboardingFrames = [
+  {
+    step: 1,
+    heading: 'Welcome to UPchieve!',
+    text: "You're almost ready to get started! We just need to lay down some ground rules.",
+    image: {
+      url: Student_Onboarding_Frame1,
+      type: 'image/avif',
+      fallback: {
+        url: Student_Onboarding_Frame1Fallback,
+        type: 'image/png',
       },
     },
-    volunteerSubjectPresenceVariant(currentValue, prevValue) {
-      if (currentValue && !prevValue)
-        this.scheduleVolunteerPresenceNotification()
+  },
+  {
+    step: 2,
+    heading: 'Rule #1: Play Nice with Your Coach',
+    text: "All UPchieve coaches are unpaid volunteers who want to help you succeed. Make sure to be friendly and respectful, and don't forget to say thank you and goodbye before ending your session!",
+    image: {
+      url: Student_Onboarding_Frame2,
+      type: 'image/avif',
+      fallback: {
+        url: Student_Onboarding_Frame2Fallback,
+        type: 'image/png',
+      },
     },
   },
+  {
+    step: 3,
+    heading: 'Rule #2: Engage in Learning',
+    text: "You're on UPchieve to learn! Our coaches are only there to guide you, so be sure to actively participate in your session. Coaches are not allowed to give you the answers or do the work for you.",
+    image: {
+      url: Student_Onboarding_Frame3,
+      type: 'image/avif',
+      fallback: {
+        url: Student_Onboarding_Frame3Fallback,
+        type: 'image/png',
+      },
+    },
+  },
+  {
+    step: 4,
+    heading: 'Rule #3: Stay Safe Out There',
+    text: "You came to UPchieve for homework help, not the tea. Keep conversations on-topic and don't share personal information like your phone number, IG handle, or email. Never connect with a coach offline.",
+    image: {
+      url: Student_Onboarding_Frame4,
+      type: 'image/avif',
+      fallback: {
+        url: Student_Onboarding_Frame4Fallback,
+        type: 'image/png',
+      },
+    },
+  },
+]
+
+if (volunteerSubjectPresenceVariant.value) {
+  scheduleVolunteerPresenceNotification()
+}
+
+if (hadASession.value) {
+  processImpactStudySurveyAfterSession()
 }
 </script>
 

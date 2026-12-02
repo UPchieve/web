@@ -13,7 +13,7 @@ import isEmail from 'validator/lib/isEmail'
 import AnalyticsService from '@/services/AnalyticsService'
 
 const props = defineProps<{
-  showPermanentDismissOption: false
+  showPermanentDismissOption?: boolean
 }>()
 
 const userStore = useUserStore()

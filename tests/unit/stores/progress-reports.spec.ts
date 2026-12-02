@@ -7,8 +7,18 @@ import NetworkService from '@/services/NetworkService'
 vi.mock('@/services/NetworkService')
 
 const STATS = [
-  { subject: 'algebraOne', totalUnreadReports: 2 },
-  { subject: 'biology', totalUnreadReports: 1 },
+  {
+    subject: 'algebraOne',
+    totalUnreadReports: 2,
+    overallGrade: 80,
+    latestReportCreatedAt: '2026-01-01T00:00:00.000Z',
+  },
+  {
+    subject: 'biology',
+    totalUnreadReports: 1,
+    overallGrade: 90,
+    latestReportCreatedAt: '2026-01-01T00:00:00.000Z',
+  },
 ]
 
 describe('progress reports store', () => {

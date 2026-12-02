@@ -4,8 +4,21 @@ import GradeLevelSelect from '@/components/GradeLevelSelect.vue'
 import NetworkService from '@/services/NetworkService'
 import { VolunteerOccupations } from '@/services/VolunteerService'
 import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
+import type { Component } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useUserStore } from '@/stores/user'
+import FormSearchableSelect from '@/components/FormInputs/FormSearchableSelect.vue'
+import FormCheckBox from '@/components/FormCheckBox.vue'
+import FormInput from '@/components/FormInput.vue'
+
+type Form = {
+  occupations?: string[]
+  gradeLevel?: string
+  country?: string
+  state?: string
+  city?: string
+  company?: string
+}
 
 const HIGH_SCHOOLER_IN_US = {
   occupations: [VolunteerOccupations.HIGH_SCHOOL_STUDENT],
@@ -40,6 +53,50 @@ async function getWrapper(
   return wrapper
 }
 
+function field(wrapper: VueWrapper, component: Component, name: string) {
+  return wrapper
+    .findAllComponents(component)
+    .find((c) => (c.props() as { name?: string }).name === name)!
+}
+
+async function setOccupations(wrapper: VueWrapper, occupations: string[]) {
+  for (const occupation of Object.values(VolunteerOccupations))
+    field(wrapper, FormCheckBox, occupation).vm.$emit(
+      'update:modelValue',
+      occupations.includes(occupation)
+    )
+  await flushPromises()
+}
+
+async function fillForm(wrapper: VueWrapper, form: Form) {
+  if (form.country !== undefined) {
+    field(wrapper, FormSearchableSelect, 'country-select').vm.$emit(
+      'update:modelValue',
+      form.country
+    )
+    await flushPromises()
+  }
+  if (form.state !== undefined) {
+    field(wrapper, FormSearchableSelect, 'state-select').vm.$emit(
+      'update:modelValue',
+      form.state
+    )
+  }
+  if (form.city !== undefined)
+    field(wrapper, FormInput, 'city').vm.$emit('update:modelValue', form.city)
+  if (form.occupations) await setOccupations(wrapper, form.occupations)
+  if (form.company !== undefined)
+    field(wrapper, FormInput, 'company').vm.$emit(
+      'update:modelValue',
+      form.company
+    )
+  if (form.gradeLevel !== undefined)
+    wrapper
+      .findComponent(GradeLevelSelect)
+      .vm.$emit('update:modelValue', form.gradeLevel)
+  await flushPromises()
+}
+
 function submitButton(wrapper: VueWrapper) {
   return wrapper.find('[data-testid="submit-bg-info"]')
 }
@@ -57,14 +114,14 @@ describe('BackgroundInfoView', () => {
 
   it('blocks submitting while a US high schooler has no school', async () => {
     const wrapper = await getWrapper()
-    await wrapper.setData(HIGH_SCHOOLER_IN_US)
+    await fillForm(wrapper, HIGH_SCHOOLER_IN_US)
 
     expect(submitButton(wrapper).attributes('disabled')).toBeDefined()
   })
 
   it('allows submitting once the high schooler picks a school', async () => {
     const wrapper = await getWrapper()
-    await wrapper.setData(HIGH_SCHOOLER_IN_US)
+    await fillForm(wrapper, HIGH_SCHOOLER_IN_US)
 
     await wrapper
       .findComponent(FormSchoolSearch)
@@ -75,7 +132,7 @@ describe('BackgroundInfoView', () => {
 
   it('allows submitting once the high schooler says they cannot find their school', async () => {
     const wrapper = await getWrapper()
-    await wrapper.setData(HIGH_SCHOOLER_IN_US)
+    await fillForm(wrapper, HIGH_SCHOOLER_IN_US)
 
     await wrapper
       .findComponent(FormSchoolSearch)
@@ -86,7 +143,7 @@ describe('BackgroundInfoView', () => {
 
   it('submits without a school when the high schooler cannot find theirs', async () => {
     const wrapper = await getWrapper()
-    await wrapper.setData(HIGH_SCHOOLER_IN_US)
+    await fillForm(wrapper, HIGH_SCHOOLER_IN_US)
 
     await wrapper
       .findComponent(FormSchoolSearch)
@@ -101,7 +158,7 @@ describe('BackgroundInfoView', () => {
 
   it('resets the cannot-find flag when the school field is hidden and reshown', async () => {
     const wrapper = await getWrapper()
-    await wrapper.setData(HIGH_SCHOOLER_IN_US)
+    await fillForm(wrapper, HIGH_SCHOOLER_IN_US)
 
     await wrapper
       .findComponent(FormSchoolSearch)
@@ -111,15 +168,15 @@ describe('BackgroundInfoView', () => {
     // unchecking "A high school student" unmounts FormSchoolSearch, losing
     // its own state - the parent's flag has to follow or a stale "can't
     // find my school" survives re-checking the occupation
-    await wrapper.setData({ occupations: [] })
-    await wrapper.setData({ occupations: HIGH_SCHOOLER_IN_US.occupations })
+    await setOccupations(wrapper, [])
+    await setOccupations(wrapper, HIGH_SCHOOLER_IN_US.occupations)
 
     expect(submitButton(wrapper).attributes('disabled')).toBeDefined()
   })
 
   it('offers the cannot-find-school option instead of the form link', async () => {
     const wrapper = await getWrapper()
-    await wrapper.setData(HIGH_SCHOOLER_IN_US)
+    await fillForm(wrapper, HIGH_SCHOOLER_IN_US)
 
     expect(
       wrapper.findComponent(FormSchoolSearch).props('allowCannotFindSchool')
@@ -128,7 +185,7 @@ describe('BackgroundInfoView', () => {
 
   it('hides the school field and does not block submitting when the account already has a student school', async () => {
     const wrapper = await getWrapper({ hasExistingStudentSchool: true })
-    await wrapper.setData(HIGH_SCHOOLER_IN_US)
+    await fillForm(wrapper, HIGH_SCHOOLER_IN_US)
 
     expect(wrapper.findComponent(FormSchoolSearch).exists()).toBe(false)
     expect(
@@ -139,7 +196,7 @@ describe('BackgroundInfoView', () => {
 
   it('leaves highSchoolId out of the payload when the account already has a student school', async () => {
     const wrapper = await getWrapper({ hasExistingStudentSchool: true })
-    await wrapper.setData(HIGH_SCHOOLER_IN_US)
+    await fillForm(wrapper, HIGH_SCHOOLER_IN_US)
 
     await wrapper.find('form').trigger('submit')
     await flushPromises()
@@ -163,7 +220,7 @@ describe('BackgroundInfoView', () => {
 
     it('starts from the stored occupations, grade and school', async () => {
       const wrapper = await getWrapper({ user })
-      await wrapper.setData({ country: 'United States of America' })
+      await fillForm(wrapper, { country: 'United States of America' })
 
       for (const occupation of user.occupation)
         expect(wrapper.find(`[id="${occupation}"]`).element).toHaveProperty(
@@ -180,7 +237,7 @@ describe('BackgroundInfoView', () => {
 
     it('saves every prefilled occupation and the stored school', async () => {
       const wrapper = await getWrapper({ user })
-      await wrapper.setData({
+      await fillForm(wrapper, {
         country: 'United States of America',
         state: 'CO',
         city: 'Denver',
@@ -201,7 +258,7 @@ describe('BackgroundInfoView', () => {
 
     it('puts the stored school back when the school field is hidden and reshown', async () => {
       const wrapper = await getWrapper({ user })
-      await wrapper.setData({
+      await fillForm(wrapper, {
         country: 'United States of America',
         state: 'CO',
         city: 'Denver',
@@ -213,8 +270,8 @@ describe('BackgroundInfoView', () => {
       expect(submitButton(wrapper).attributes('disabled')).toBeDefined()
 
       // the search box remounts showing the stored school
-      await wrapper.setData({ occupations: [] })
-      await wrapper.setData({ occupations: user.occupation })
+      await setOccupations(wrapper, [])
+      await setOccupations(wrapper, user.occupation)
 
       expect(submitButton(wrapper).attributes('disabled')).toBeUndefined()
     })
@@ -222,7 +279,7 @@ describe('BackgroundInfoView', () => {
 
   it('starts blank for a coach with nothing on file', async () => {
     const wrapper = await getWrapper()
-    await wrapper.setData({
+    await fillForm(wrapper, {
       country: 'United States of America',
       occupations: [VolunteerOccupations.HIGH_SCHOOL_STUDENT],
     })

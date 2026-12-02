@@ -24,7 +24,7 @@
           :src="response.responseDisplayImage"
           class="progress-survey__responses-image--selected"
           :alt="
-            previousSurveyResponse.response === 'Like' ? 'Liked' : 'Disliked'
+            previousSurveyResponse?.response === 'Like' ? 'Liked' : 'Disliked'
           "
         />
         <survey-image
@@ -33,7 +33,7 @@
           "
           class="progress-survey__responses-image"
           :key="`${response.responseId}-image`"
-          :src="response.responseDisplayImage"
+          :src="response.responseDisplayImage ?? ''"
           :questionId="ratingQuestion.questionId"
           :responseId="response.responseId"
           :isSelected="
@@ -59,9 +59,9 @@
             :questionId="whatProblemsQuestion.questionId"
             :responseId="response.responseId"
             :isSelected="
-              userResponse[whatProblemsQuestion.questionId].responseId &&
-              !!userResponse[whatProblemsQuestion.questionId].responseId.find(
-                (r) => r === response.responseId
+              isChipSelected(
+                whatProblemsQuestion.questionId,
+                response.responseId
               )
             "
             @chip-click="updateUserResponseMultiselect"
@@ -126,313 +126,327 @@
   </div>
 </template>
 
-<script>
-import { mapState } from 'pinia'
-import { useUserStore } from '@/stores/user'
+<script setup lang="ts">
+import { computed, onBeforeMount, ref } from 'vue'
+import { orderBy, remove } from 'lodash-es'
+import type {
+  SimpleSurveyResponsePublic,
+  SurveyQuestionDefinitionPublic,
+  SurveyQueryResponsePublic,
+  SurveyResponseDefinitionPublic,
+} from '@upchieve/api-contracts/surveys'
 import NetworkService from '@/services/NetworkService'
+import type { SurveyQuestionSubmission } from '@/services/SurveyService'
 import AnalyticsService from '@/services/AnalyticsService'
 import LargeButton from '@/components/LargeButton.vue'
 import FeedbackTextarea from '@/components/FeedbackTextarea.vue'
 import Loader from '@/components/Loader.vue'
 import SurveyImage from '@/components/Surveys/SurveyImage.vue'
 import SurveyChipOption from '@/components/Surveys/SurveyChipOption.vue'
-import { map, remove, orderBy, find, forEach } from 'lodash-es'
 import Modal from '@/components/Modal.vue'
 import CrossIcon from '@/assets/cross.svg'
 import InformationIcon from '@/assets/information-question-icon.svg'
 import UpdogHooray from '@/assets/updog-hooray.svg'
 import { EVENTS } from '@/consts'
 
-export default {
-  name: 'ProgressReportSurvey',
-  components: {
-    LargeButton,
-    Loader,
-    SurveyImage,
-    SurveyChipOption,
-    FeedbackTextarea,
-    Modal,
-    CrossIcon,
-    InformationIcon,
-    UpdogHooray,
-  },
-  props: {
-    progressReportId: {
-      type: String,
-      required: true,
-    },
-  },
-  data() {
-    return {
-      isLoading: true,
-      isSubmittingFeedback: false,
-      allQuestions: [],
-      error: '',
-      userResponse: {},
-      previousSurveyResponse: {},
-      showModal: false,
-      step: 1,
-      showMoreInfo: false,
+type SurveyResponse = SurveyResponseDefinitionPublic & {
+  responseId: number
+  disabled?: boolean
+}
+type SurveyQuestion = Omit<SurveyQuestionDefinitionPublic, 'responses'> & {
+  responses: SurveyResponse[]
+}
+type QuestionInfo = {
+  questionId: number
+  question: SurveyQuestion
+  isVisible: boolean
+  questionType: string
+}
+type UserResponse = {
+  // an array for the multiselect "what was the problem" question
+  responseId: number | number[] | null
+  openResponse: string
+}
+
+const props = defineProps<{
+  progressReportId: string
+}>()
+
+const isLoading = ref(true)
+const isSubmittingFeedback = ref(false)
+const allQuestions = ref<QuestionInfo[]>([])
+const error = ref('')
+const userResponse = ref<Record<number, UserResponse>>({})
+const previousSurveyResponse = ref<SimpleSurveyResponsePublic>()
+const showModal = ref(false)
+const step = ref(1)
+const showMoreInfo = ref(false)
+let surveyDefinition: SurveyQueryResponsePublic | undefined
+
+const filteredQuestions = computed(() =>
+  allQuestions.value.filter((q) => q.isVisible)
+)
+const getSelectedRatingImageUrl = computed(() =>
+  previousSurveyResponse.value?.response === 'Like'
+    ? 'https://cdn.upchieve.org/site-images/thumbs-up-selected.svg'
+    : 'https://cdn.upchieve.org/site-images/thumbs-down-selected.svg'
+)
+const ratingQuestion = computed(() => filteredQuestions.value[0])
+const whatProblemsQuestion = computed(() => filteredQuestions.value[1])
+const tellUsMoreTextQuestion = computed(() => filteredQuestions.value[2])
+
+onBeforeMount(generateSurvey)
+
+function getQuestionDisplayType(question: SurveyQuestionDefinitionPublic) {
+  if (question.questionType === 'multiple choice') {
+    if (isRatingReviewQuestion(question)) {
+      return 'rating'
+    } else if (isWhatProblemsQuestion(question)) {
+      return 'chip'
     }
-  },
-  computed: {
-    ...mapState(useUserStore, ['user']),
-    questions() {
-      return this.allQuestions.map((q) => q.question)
-    },
-    filteredQuestions() {
-      return this.allQuestions.filter((q) => q.isVisible)
-    },
-    getSelectedRatingImageUrl() {
-      if (this.previousSurveyResponse.response === 'Like')
-        return 'https://cdn.upchieve.org/site-images/thumbs-up-selected.svg'
-      return 'https://cdn.upchieve.org/site-images/thumbs-down-selected.svg'
-    },
-    ratingQuestion() {
-      return this.filteredQuestions[0]
-    },
-    whatProblemsQuestion() {
-      return this.filteredQuestions[1]
-    },
-    tellUsMoreTextQuestion() {
-      return this.filteredQuestions[2]
-    },
-  },
-  async beforeMount() {
-    this.generateSurvey()
-  },
+  }
+  return question.questionType
+}
 
-  methods: {
-    getQuestionDisplayType(question) {
-      if (question.questionType === 'multiple choice') {
-        if (this.isRatingReviewQuestion(question)) {
-          return 'rating'
-        } else if (this.isWhatProblemsQuestion(question)) {
-          return 'chip'
-        }
-      }
-      return question.questionType
-    },
-    isRatingReviewQuestion(question) {
-      return question.questionText.startsWith('Rate your')
-    },
-    isWhatProblemsQuestion(question) {
-      return question.questionText.startsWith('What was the problem')
-    },
-    isTellUsMoreQuestion(question) {
-      return question.questionText.startsWith('Tell us more about the issue')
-    },
-    isLowRatingResponse(responseText) {
-      return responseText === 'Dislike'
-    },
-    hasAnsweredAtLeastOneQuestion() {
-      return (
-        this.userResponse[this.whatProblemsQuestion.questionId]?.responseId
-          ?.length ||
-        this.userResponse[this.tellUsMoreTextQuestion.questionId]?.openResponse
-      )
-    },
-    async submitFeedback() {
-      if (this.isSubmittingFeedback) return
-      this.isSubmittingFeedback = true
-      this.error = ''
-      const submissions = []
+function isRatingReviewQuestion(question: { questionText: string }) {
+  return question.questionText.startsWith('Rate your')
+}
 
-      for (const questionInfo of this.filteredQuestions) {
-        const question = questionInfo.question
-        const response = this.userResponse[question.questionId]
-        if (this.isWhatProblemsQuestion(question) && response.responseId) {
-          // the answers to what was the problem are multiselect; convert to several single-response answers for saving
-          response.responseId.forEach((resp) => {
-            submissions.push({
-              questionId: Number(question.questionId),
-              responseChoiceId: resp,
-              openResponse: response.openResponse,
-            })
-          })
-        } else {
-          if (response.responseId) {
-            submissions.push({
-              questionId: Number(question.questionId),
-              responseChoiceId: response.responseId,
-              openResponse: response.openResponse,
-            })
-          }
-        }
-      }
+function isWhatProblemsQuestion(question: { questionText: string }) {
+  return question.questionText.startsWith('What was the problem')
+}
 
-      try {
-        const surveyResponse = {
-          surveyId: this.surveyDefinition.surveyId,
-          surveyTypeId: this.surveyDefinition.surveyTypeId,
-          progressReportId: this.progressReportId,
-          submissions,
-        }
-        await NetworkService.submitSurvey(surveyResponse)
-        if (this.showModal && this.step === 1) this.step = 2
-        this.generateSurvey()
-        AnalyticsService.captureEvent(EVENTS.PROGRESS_REPORT_SURVEY_SUBMITTED)
-      } catch (error) {
-        this.error = 'There was an error sending your feedback'
-        if (error.status === 422) {
-          this.error = error.body.statusText
-        }
-      }
+function isTellUsMoreQuestion(question: { questionText: string }) {
+  return question.questionText.startsWith('Tell us more about the issue')
+}
 
-      this.isSubmittingFeedback = false
-    },
-    // builds a default user response to be stored in state that maps a survey question ID to a response map
-    buildUserResponse() {
-      const userResponse = Object.assign({}, this.userResponse)
-      for (const question of this.surveyDefinition.survey) {
-        const questionResponse = {
-          responseId: null,
-          openResponse: '',
-        }
-        userResponse[question.questionId] = questionResponse
-      }
+function isLowRatingResponse(responseText: string | undefined) {
+  return responseText === 'Dislike'
+}
 
-      this.userResponse = userResponse
-    },
-    updateUserResponseMultiselect(questionId, responseId) {
-      let currentSelected = this.userResponse[questionId].responseId
-      if (!currentSelected) {
-        // list is currently empty, create it
-        currentSelected = [responseId]
-      } else if (currentSelected.find((r) => r === responseId)) {
-        // clicked item is already in list; deselect it
-        remove(currentSelected, (r) => r === responseId)
-      } else {
-        // clicked item is not in list yet; select it
-        currentSelected.push(responseId)
-      }
+function hasAnsweredAtLeastOneQuestion() {
+  const problems =
+    userResponse.value[whatProblemsQuestion.value.questionId]?.responseId
+  return (
+    (Array.isArray(problems) && problems.length > 0) ||
+    !!userResponse.value[tellUsMoreTextQuestion.value.questionId]?.openResponse
+  )
+}
 
-      const responseAnswer = {
-        [questionId]: Object.assign({}, this.userResponse[questionId], {
-          responseId: currentSelected,
-        }),
-      }
-      this.userResponse = Object.assign({}, this.userResponse, responseAnswer)
-    },
+function isChipSelected(questionId: number, responseId: number) {
+  const selected = userResponse.value[questionId].responseId
+  return Array.isArray(selected) && selected.includes(responseId)
+}
 
-    // if question changed is ratings question, show/hide conditional questions that depend on it
-    processShouldShowLowRatingQuestions(questionId, responseId) {
-      const ratingQuestion = find(this.questions, (q) =>
-        this.isRatingReviewQuestion(q)
-      )
-      if (ratingQuestion && questionId === ratingQuestion.questionId) {
-        const ratingResponse = find(
-          ratingQuestion.responses,
-          (r) => r.responseId === responseId
-        )
+async function submitFeedback() {
+  if (isSubmittingFeedback.value) return
+  isSubmittingFeedback.value = true
+  error.value = ''
+  const submissions: SurveyQuestionSubmission[] = []
 
-        const showLowRatingQuestion = this.isLowRatingResponse(
-          ratingResponse.responseText
-        )
-        map(this.allQuestions, (q) => {
-          if (this.isWhatProblemsQuestion(q.question)) {
-            q.isVisible = showLowRatingQuestion
-            return q
-          }
-          if (this.isTellUsMoreQuestion(q.question)) {
-            q.isVisible = showLowRatingQuestion
-            return q
-          }
+  for (const questionInfo of filteredQuestions.value) {
+    const question = questionInfo.question
+    const response = userResponse.value[question.questionId]
+    if (
+      isWhatProblemsQuestion(question) &&
+      Array.isArray(response.responseId)
+    ) {
+      // the answers to what was the problem are multiselect; convert to several single-response answers for saving
+      response.responseId.forEach((resp) => {
+        submissions.push({
+          questionId: Number(question.questionId),
+          responseChoiceId: resp,
+          openResponse: response.openResponse,
         })
-      }
-    },
-
-    async updateUserResponse(questionId, responseId, openResponseText = '') {
-      this.processShouldShowLowRatingQuestions(questionId, responseId)
-
-      // clear out responses for all hidden questions so we don't save junk data (change to actually-selected answer will handle re-render)
-      const questionIdsToClear = this.allQuestions
-        .filter((item) => !item.isVisible)
-        .map((item) => item.question.questionId)
-      forEach(questionIdsToClear, (q) => {
-        this.userResponse[q] = { responseId: null, openResponse: '' }
       })
-
-      const responseAnswer = {
-        [questionId]: Object.assign({}, this.userResponse[questionId], {
-          responseId,
-          openResponse: openResponseText,
-        }),
-      }
-
-      this.userResponse = Object.assign({}, this.userResponse, responseAnswer)
-
-      for (const questionInfo of this.filteredQuestions) {
-        const question = questionInfo.question
-        if (this.isRatingReviewQuestion(question)) {
-          const response = question.responses.find(
-            (response) => response.responseId === responseId
-          )
-          if (!response) return
-
-          if (response.responseText === 'Like') await this.submitFeedback()
-          else if (response.responseText === 'Dislike')
-            this.showModal = !this.showModal
-        }
-      }
-    },
-    async generateSurvey() {
-      const replied = await NetworkService.getProgressReportSurveyResponses(
-        this.progressReportId
-      )
-      this.previousSurveyResponse = replied.data.survey.find(
-        (survey) => survey.response === 'Like' || survey.response === 'Dislike'
-      )
-
-      const response = await NetworkService.getProgressReportSurvey(
-        this.user.id
-      )
-      this.survey = response.data.survey.survey
-
-      this.surveyDefinition = response.data.survey
-      this.allQuestions = map(this.surveyDefinition.survey, (q) => {
-        const isHiddenOnStart =
-          this.isWhatProblemsQuestion(q) || this.isTellUsMoreQuestion(q)
-
-        if (
-          this.isRatingReviewQuestion(q) &&
-          this.previousSurveyResponse &&
-          this.previousSurveyResponse.response
-        ) {
-          q.responses = q.responses.map((response) => {
-            if (response.responseText === this.previousSurveyResponse.response)
-              return {
-                ...response,
-                responseDisplayImage: this.getSelectedRatingImageUrl,
-                disabled: true,
-              }
-            else return response
-          })
-        }
-
-        q.responses = orderBy(q.responses, (r) => r.displayPriority)
-
-        return {
-          questionId: q.questionId,
-          question: q,
-          isVisible: !isHiddenOnStart,
-          questionType: this.getQuestionDisplayType(q),
-        }
+    } else if (response.responseId && !Array.isArray(response.responseId)) {
+      submissions.push({
+        questionId: Number(question.questionId),
+        responseChoiceId: response.responseId,
+        openResponse: response.openResponse,
       })
-      this.allQuestions = orderBy(
-        this.allQuestions,
-        (q) => q.question.displayPriority
+    }
+  }
+
+  try {
+    if (!surveyDefinition) throw new Error('The survey has not loaded')
+    await NetworkService.submitSurvey({
+      surveyId: surveyDefinition.surveyId,
+      surveyTypeId: surveyDefinition.surveyTypeId,
+      progressReportId: props.progressReportId,
+      submissions,
+    })
+    if (showModal.value && step.value === 1) step.value = 2
+    generateSurvey()
+    AnalyticsService.captureEvent(EVENTS.PROGRESS_REPORT_SURVEY_SUBMITTED)
+  } catch (e) {
+    error.value = 'There was an error sending your feedback'
+    const failure = e as { status?: number; body?: { statusText: string } }
+    if (failure.status === 422) {
+      error.value = failure.body!.statusText
+    }
+  }
+
+  isSubmittingFeedback.value = false
+}
+
+// builds a default user response to be stored in state that maps a survey question ID to a response map
+function buildUserResponse() {
+  const response = Object.assign({}, userResponse.value)
+  for (const { questionId } of allQuestions.value) {
+    response[questionId] = { responseId: null, openResponse: '' }
+  }
+
+  userResponse.value = response
+}
+
+function updateUserResponseMultiselect(questionId: number, responseId: number) {
+  const current = userResponse.value[questionId].responseId
+  let currentSelected: number[]
+  if (!Array.isArray(current)) {
+    // list is currently empty, create it
+    currentSelected = [responseId]
+  } else if (current.includes(responseId)) {
+    // clicked item is already in list; deselect it
+    remove(current, (r) => r === responseId)
+    currentSelected = current
+  } else {
+    // clicked item is not in list yet; select it
+    current.push(responseId)
+    currentSelected = current
+  }
+
+  const responseAnswer = {
+    [questionId]: Object.assign({}, userResponse.value[questionId], {
+      responseId: currentSelected,
+    }),
+  }
+  userResponse.value = Object.assign({}, userResponse.value, responseAnswer)
+}
+
+// if question changed is ratings question, show/hide conditional questions that depend on it
+function processShouldShowLowRatingQuestions(
+  questionId: number,
+  responseId: number
+) {
+  const ratingQuestionDefinition = allQuestions.value
+    .map((q) => q.question)
+    .find((q) => isRatingReviewQuestion(q))
+  if (
+    ratingQuestionDefinition &&
+    questionId === ratingQuestionDefinition.questionId
+  ) {
+    const ratingResponse = ratingQuestionDefinition.responses.find(
+      (r) => r.responseId === responseId
+    )
+
+    const showLowRatingQuestion = isLowRatingResponse(
+      ratingResponse?.responseText
+    )
+    allQuestions.value.forEach((q) => {
+      if (
+        isWhatProblemsQuestion(q.question) ||
+        isTellUsMoreQuestion(q.question)
+      ) {
+        q.isVisible = showLowRatingQuestion
+      }
+    })
+  }
+}
+
+async function updateUserResponse(
+  questionId: number,
+  responseId: number,
+  openResponseText = ''
+) {
+  processShouldShowLowRatingQuestions(questionId, responseId)
+
+  // clear out responses for all hidden questions so we don't save junk data (change to actually-selected answer will handle re-render)
+  allQuestions.value
+    .filter((item) => !item.isVisible)
+    .forEach((item) => {
+      userResponse.value[item.question.questionId] = {
+        responseId: null,
+        openResponse: '',
+      }
+    })
+
+  const responseAnswer = {
+    [questionId]: Object.assign({}, userResponse.value[questionId], {
+      responseId,
+      openResponse: openResponseText,
+    }),
+  }
+
+  userResponse.value = Object.assign({}, userResponse.value, responseAnswer)
+
+  for (const questionInfo of filteredQuestions.value) {
+    const question = questionInfo.question
+    if (isRatingReviewQuestion(question)) {
+      const response = question.responses.find(
+        (response) => response.responseId === responseId
       )
-      this.buildUserResponse()
-      this.isLoading = false
-    },
-    handleCloseModal() {
-      // Reset responses when closed
-      this.buildUserResponse()
-      this.showModal = false
-      this.step = 1
-    },
-  },
+      if (!response) return
+
+      if (response.responseText === 'Like') await submitFeedback()
+      else if (response.responseText === 'Dislike')
+        showModal.value = !showModal.value
+    }
+  }
+}
+
+async function generateSurvey() {
+  const replied = await NetworkService.getProgressReportSurveyResponses(
+    props.progressReportId
+  )
+  previousSurveyResponse.value = replied.data.survey.find(
+    (survey) => survey.response === 'Like' || survey.response === 'Dislike'
+  )
+
+  const response = await NetworkService.getProgressReportSurvey()
+  const definition = response.data.survey
+  if (!definition) throw new Error('Progress report survey definition missing')
+  surveyDefinition = definition
+
+  const questions = definition.survey.map((q): QuestionInfo => {
+    const isHiddenOnStart = isWhatProblemsQuestion(q) || isTellUsMoreQuestion(q)
+
+    // the survey endpoint always sends response ids; the contract marks them optional
+    let responses = q.responses as SurveyResponse[]
+    if (
+      isRatingReviewQuestion(q) &&
+      previousSurveyResponse.value &&
+      previousSurveyResponse.value.response
+    ) {
+      const previousResponse = previousSurveyResponse.value.response
+      responses = responses.map((response) => {
+        if (response.responseText === previousResponse)
+          return {
+            ...response,
+            responseDisplayImage: getSelectedRatingImageUrl.value,
+            disabled: true,
+          }
+        else return response
+      })
+    }
+
+    return {
+      questionId: q.questionId,
+      question: { ...q, responses },
+      isVisible: !isHiddenOnStart,
+      questionType: getQuestionDisplayType(q),
+    }
+  })
+  allQuestions.value = orderBy(questions, (q) => q.question.displayPriority)
+  buildUserResponse()
+  isLoading.value = false
+}
+
+function handleCloseModal() {
+  // Reset responses when closed
+  buildUserResponse()
+  showModal.value = false
+  step.value = 1
 }
 </script>
 

@@ -45,7 +45,7 @@
               :options="signupSourcesOptions"
               option-text-field="name"
               :is-required="true"
-              :reduce="(option) => option.id"
+              :reduce="(option: StudentSignupSourcesPublic) => option.id"
             />
             <FormInput
               v-if="shouldShowOtherSignupInput"
@@ -75,9 +75,9 @@
               name="country-select"
               class="location-input"
               v-model="country"
-              :options="countries"
+              :options="COUNTRIES"
               data-testid="location-input"
-              isRequired="true"
+              :is-required="true"
             />
             <template v-if="isUnitedStatesSelected">
               <label class="uc-form-label location-label"
@@ -90,10 +90,10 @@
                 name="state-select"
                 id="state"
                 v-model="state"
-                :options="states"
+                :options="STATES"
                 :searchable="true"
                 data-testid="state-select"
-                isRequired="true"
+                :is-required="true"
               />
             </template>
             <template v-if="country">
@@ -127,7 +127,7 @@
               Please fill out this field.
             </p>
             <FormCheckBox
-              v-for="option in options.occupations"
+              v-for="option in VolunteerOccupations"
               :key="option"
               :name="option"
               :label="option"
@@ -147,7 +147,11 @@
                   >*</span
                 >
               </p>
-              <GradeLevelSelect v-model="gradeLevel" :label="'Grade level'" />
+              <GradeLevelSelect
+                v-model="gradeLevel"
+                placeholder="Grade level"
+                :label="'Grade level'"
+              />
             </template>
             <template v-if="shouldShowSchoolField">
               <label class="uc-form-label occupations-label" for="school">
@@ -157,7 +161,7 @@
                 >
               </label>
               <FormSchoolSearch
-                :isRequired="true"
+                :is-required="true"
                 :allowCannotFindSchool="true"
                 startSearchEvent=""
                 cannotFindSchoolEvent=""
@@ -255,7 +259,7 @@
         <button
           class="uc-form-button submit-btn"
           type="submit"
-          :disabled="invalidForm() ? true : null"
+          :disabled="invalidForm()"
           data-testid="submit-bg-info"
         >
           Submit
@@ -265,8 +269,10 @@
   </div>
 </template>
 
-<script>
-import { mapActions, mapState as mapPiniaState } from 'pinia'
+<script setup lang="ts">
+import { computed, onBeforeMount, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/stores/user'
 import NetworkService from '@/services/NetworkService'
 import AnalyticsService from '@/services/AnalyticsService'
@@ -274,7 +280,9 @@ import { COUNTRIES, STATES, EVENTS } from '@/consts'
 import LoggerService from '@/services/LoggerService'
 import LargeButton from '@/components/LargeButton.vue'
 import { backOff } from 'exponential-backoff'
-import MazPhoneNumberInput from 'maz-ui/components/MazPhoneNumberInput'
+import MazPhoneNumberInput, {
+  type Results,
+} from 'maz-ui/components/MazPhoneNumberInput'
 import { isEmpty } from 'lodash-es'
 import { VolunteerOccupations } from '@/services/VolunteerService'
 import FormSearchableSelect from '@/components/FormInputs/FormSearchableSelect.vue'
@@ -284,258 +292,220 @@ import FormSelect from '@/components/FormInputs/FormSelect.vue'
 import FormSchoolSearch from '@/components/FormSchoolSearch.vue'
 import FormCheckBox from '@/components/FormCheckBox.vue'
 import FormInput from '@/components/FormInput.vue'
+import type { StudentSignupSourcesPublic } from '@/contracts/eligibility'
 
-export default {
-  name: 'background-info-view',
-  components: {
-    FormSchoolSearch,
-    GradeLevelSelect,
-    FormSearchableSelect,
-    LargeButton,
-    MazPhoneNumberInput,
-    FormSelect,
-    FormCheckBox,
-    FormInput,
-  },
-  data() {
-    const { occupation, gradeLevel, schoolId } = useUserStore().user
-    return {
-      options: {
-        occupations: VolunteerOccupations,
-      },
-      showInputErrors: false,
-      formError: '',
-      occupations: [...(occupation ?? [])],
-      linkedInUrl: '',
-      wasSubmitted: false,
-      country: '',
-      state: '',
-      city: '',
-      college: '',
-      company: '',
-      highSchoolId: schoolId ?? null,
-      cannotFindHighSchool: false,
-      signupSourceId: '',
-      signupSourcesOptions: [],
-      otherSignupSource: '',
-      isLoadingSignupSources: false,
-      invalidInputs: [],
-      phoneInputData: {},
-      phoneNumber: '',
-      gradeLevel: gradeLevel ?? '',
-    }
-  },
-  async beforeMount() {
-    await this.getSignupSources()
-  },
-  computed: {
-    isInHighSchool() {
-      return this.occupations.includes(VolunteerOccupations.HIGH_SCHOOL_STUDENT)
-    },
-    ...mapPiniaState(useUserStore, [
-      'user',
-      'isStudentVolunteer',
-      'hasExistingStudentSchool',
-    ]),
-    hasCompletedBackgroundInfo() {
-      return (
-        Object.hasOwn(this.user, 'occupation') &&
-        this.user.occupation.length > 0 &&
-        Object.hasOwn(this.user, 'country') &&
-        this.user.country.length > 0
+const router = useRouter()
+const userStore = useUserStore()
+const { user, isStudentVolunteer, hasExistingStudentSchool } =
+  storeToRefs(userStore)
+const { addToUser } = userStore
+
+const {
+  occupation: storedOccupation,
+  gradeLevel: storedGradeLevel,
+  schoolId,
+} = user.value
+
+const showInputErrors = ref(false)
+const formError = ref('')
+const occupations = ref<string[]>([...(storedOccupation ?? [])])
+const linkedInUrl = ref('')
+const wasSubmitted = ref(false)
+const country = ref('')
+const state = ref('')
+const city = ref('')
+const college = ref('')
+const company = ref('')
+const highSchoolId = ref<string | null>(schoolId ?? null)
+const cannotFindHighSchool = ref(false)
+const signupSourceId = ref<number | string>('')
+const signupSourcesOptions = ref<StudentSignupSourcesPublic[]>([])
+const otherSignupSource = ref('')
+const isLoadingSignupSources = ref(false)
+const phoneInputData = ref<Results | null>(null)
+const phoneNumber = ref('')
+const gradeLevel = ref<string>(storedGradeLevel ?? '')
+
+onBeforeMount(getSignupSources)
+
+const isInHighSchool = computed(() =>
+  occupations.value.includes(VolunteerOccupations.HIGH_SCHOOL_STUDENT)
+)
+const hasCompletedBackgroundInfo = computed(
+  () =>
+    Object.hasOwn(user.value, 'occupation') &&
+    user.value.occupation.length > 0 &&
+    Object.hasOwn(user.value, 'country') &&
+    user.value.country.length > 0
+)
+const isUnitedStatesSelected = computed(
+  () => country.value === 'United States of America'
+)
+const isUsHighSchooler = computed(
+  () => isInHighSchool.value && isUnitedStatesSelected.value
+)
+const shouldShowSchoolField = computed(
+  () => isUsHighSchooler.value && !hasExistingStudentSchool.value
+)
+const shouldShowStudentSchoolNote = computed(
+  () => isUsHighSchooler.value && hasExistingStudentSchool.value
+)
+const linkedInUrlPattern = /https?:\/\/(www\.)?linkedin\.com.*\/in\/.{1,}$/
+const isValidLinkedInUrl = computed(() => {
+  if (!linkedInUrl.value) return true
+  return linkedInUrlPattern.test(linkedInUrl.value)
+})
+const isCollegeEducated = computed(
+  () =>
+    occupations.value.includes('An undergraduate student') ||
+    occupations.value.includes('A graduate student')
+)
+const isWorking = computed(
+  () =>
+    (occupations.value.includes(VolunteerOccupations.WORKING_FULL_TIME) ||
+      occupations.value.includes(VolunteerOccupations.WORKING_PART_TIME)) &&
+    !user.value.volunteerPartnerOrg
+)
+const shouldShowOtherSignupInput = computed(() => {
+  if (isLoadingSignupSources.value || !signupSourcesOptions.value) {
+    return false
+  }
+  const otherOption = signupSourcesOptions.value.find((s) => s.name === 'Other')
+  return otherOption?.id === signupSourceId.value
+})
+const profileSchoolName = computed<string>(() => user.value.schoolName ?? '')
+const signedUpWithGoogle = computed(() => !isEmpty(user.value.issuers))
+
+// v-if unmounts the school field, so the values it drives are reset here to
+// match what the search box shows when it mounts again
+watch(shouldShowSchoolField, (shows) => {
+  if (!shows) {
+    highSchoolId.value = user.value.schoolId ?? null
+    cannotFindHighSchool.value = false
+  }
+})
+
+function isOccupationSelected(occupation: string) {
+  return occupations.value.includes(occupation)
+}
+
+function updateOccupation(occupation: string, selected: boolean) {
+  occupations.value = selected
+    ? [...occupations.value, occupation]
+    : occupations.value.filter(
+        (selectedOccupation) => selectedOccupation !== occupation
       )
-    },
-    countries() {
-      return COUNTRIES
-    },
-    states() {
-      return STATES
-    },
-    isUnitedStatesSelected() {
-      return this.country === 'United States of America'
-    },
-    isUsHighSchooler() {
-      return this.isInHighSchool && this.isUnitedStatesSelected
-    },
-    shouldShowSchoolField() {
-      return this.isUsHighSchooler && !this.hasExistingStudentSchool
-    },
-    shouldShowStudentSchoolNote() {
-      return this.isUsHighSchooler && this.hasExistingStudentSchool
-    },
-    linkedInUrlPattern() {
-      return /https?:\/\/(www\.)?linkedin\.com.*\/in\/.{1,}$/
-    },
-    isValidLinkedInUrl() {
-      if (!this.linkedInUrl) return true
-      return this.linkedInUrlPattern.test(this.linkedInUrl)
-    },
-    isCollegeEducated() {
-      return (
-        this.occupations.includes('An undergraduate student') ||
-        this.occupations.includes('A graduate student')
-      )
-    },
-    isWorking() {
-      return (
-        (this.occupations.includes(VolunteerOccupations.WORKING_FULL_TIME) ||
-          this.occupations.includes(VolunteerOccupations.WORKING_PART_TIME)) &&
-        !this.user.volunteerPartnerOrg
-      )
-    },
-    shouldShowOtherSignupInput() {
-      if (this.isLoadingSignupSources || !this.signupSourcesOptions) {
-        return false
-      }
-      const otherOption = this.signupSourcesOptions.find(
-        (s) => s.name === 'Other'
-      )
-      return otherOption && otherOption.id === this.signupSourceId
-    },
-    profileSchoolName() {
-      return this.user.schoolName ?? ''
-    },
-    signedUpWithGoogle() {
-      return !isEmpty(this.user.issuers)
-    },
-  },
-  watch: {
-    // v-if unmounts the school field, so the values it drives are reset here to
-    // match what the search box shows when it mounts again
-    shouldShowSchoolField(shows) {
-      if (!shows) {
-        this.highSchoolId = this.user.schoolId ?? null
-        this.cannotFindHighSchool = false
-      }
-    },
-  },
-  methods: {
-    ...mapActions(useUserStore, ['addToUser']),
-    getAcademicYear,
-    isOccupationSelected(occupation) {
-      return this.occupations.includes(occupation)
-    },
-    updateOccupation(occupation, selected) {
-      this.occupations = selected
-        ? [...this.occupations, occupation]
-        : this.occupations.filter(
-            (selectedOccupation) => selectedOccupation !== occupation
-          )
-    },
-    goToDashboard() {
-      this.$router.push('/dashboard')
-    },
-    onPhoneInputUpdate(newData) {
-      this.phoneInputData = newData
-    },
-    async getSignupSources() {
-      this.isLoadingSignupSources = true
-      try {
-        const response = await backOff(() =>
-          NetworkService.getStudentSignupSources()
-        )
-        let allSources = response.data.signupSources
+}
 
-        // volunteer sources drop School/Teacher and replace Friend/Classmate with Friend
-        allSources = allSources
-          .filter((source) => source.name !== 'School / Teacher')
-          .map((source) => {
-            if (source.name === 'Friend / Classmate') {
-              source.name = 'Friend'
-            }
-            return source
-          })
+function goToDashboard() {
+  router.push('/dashboard')
+}
 
-        this.signupSourcesOptions = allSources
-      } catch (err) {
-        LoggerService.noticeError(err)
-      } finally {
-        this.isLoadingSignupSources = false
-      }
-    },
+function onPhoneInputUpdate(newData: Results) {
+  phoneInputData.value = newData
+}
 
-    async submitForm(event) {
-      event.preventDefault()
+async function getSignupSources() {
+  isLoadingSignupSources.value = true
+  try {
+    const response = await backOff(() =>
+      NetworkService.getStudentSignupSources()
+    )
+    let allSources = response.data.signupSources
+    if (!allSources) throw new TypeError('signupSources missing from response')
 
-      this.showInputErrors = false
-      this.formError = ''
-
-      if (this.wasSubmitted) return
-      if (this.invalidForm()) {
-        this.showInputErrors = true
-        this.formError = 'Please answer the required fields above.'
-        return
-      }
-      this.wasSubmitted = true
-
-      const data = {
-        occupation: this.occupations,
-        linkedInUrl: this.linkedInUrl,
-        country: this.country,
-        state: this.isUnitedStatesSelected ? this.state : '',
-        city: this.city,
-        college: this.college,
-        company: this.company,
-        phoneNumber: this.phoneNumber,
-        signupSourceId: this.signupSourceId,
-        otherSignupSource: this.otherSignupSource,
-        gradeLevel: this.isInHighSchool ? this.gradeLevel : undefined, // only send up if HS occupation remains selected
-        highSchoolId: this.shouldShowSchoolField
-          ? this.highSchoolId
-          : undefined,
-      }
-
-      try {
-        await NetworkService.addBackgroundInfo(data)
-        AnalyticsService.captureEvent(EVENTS.BACKGROUND_INFORMATION_COMPLETED, {
-          event: EVENTS.BACKGROUND_INFORMATION_COMPLETED,
-        })
-        if (this.isStudentVolunteer)
-          AnalyticsService.captureEvent(
-            EVENTS.ROLE_SWITCHING_USER_COMPLETED_BACKGROUND_INFO_FORM
-          )
-
-        if (this.user.volunteerPartnerOrg)
-          AnalyticsService.captureEvent(EVENTS.ACCOUNT_APPROVED, {
-            event: EVENTS.ACCOUNT_APPROVED,
-          })
-
-        // mandatory fields: occupation, country / state / city
-        // update is a subset of mandatory fields
-        const update = {
-          occupation: data.occupation,
-          country: data.country,
-          gradeLevel: data.gradeLevel ?? this.user.gradeLevel ?? '',
+    // volunteer sources drop School/Teacher and replace Friend/Classmate with Friend
+    allSources = allSources
+      .filter((source) => source.name !== 'School / Teacher')
+      .map((source) => {
+        if (source.name === 'Friend / Classmate') {
+          source.name = 'Friend'
         }
-        this.addToUser(update)
-      } catch (error) {
-        LoggerService.noticeError(error)
-        AnalyticsService.captureEvent(EVENTS.BACKGROUND_INFORMATION_ERROR, {
-          error: error?.message,
-        })
-        this.formError = 'Sorry, we had some trouble saving your information.'
-        this.wasSubmitted = false
-      }
-    },
-    invalidForm() {
-      return (
-        this.occupations.length === 0 ||
-        (this.signedUpWithGoogle &&
-          (!this.phoneInputData.isValid || !this.signupSourceId)) ||
-        !this.country ||
-        !this.city ||
-        (this.isUnitedStatesSelected && !this.state) ||
-        !this.isValidLinkedInUrl ||
-        (this.isCollegeEducated && !this.college) ||
-        (this.isWorking && !this.company) ||
-        (this.isInHighSchool && !this.gradeLevel) ||
-        (this.shouldShowOtherSignupInput && !this.otherSignupSource) ||
-        (this.shouldShowSchoolField &&
-          !this.highSchoolId &&
-          !this.cannotFindHighSchool)
+        return source
+      })
+
+    signupSourcesOptions.value = allSources
+  } catch (err) {
+    LoggerService.noticeError(err)
+  } finally {
+    isLoadingSignupSources.value = false
+  }
+}
+
+async function submitForm(event: Event) {
+  event.preventDefault()
+
+  showInputErrors.value = false
+  formError.value = ''
+
+  if (wasSubmitted.value) return
+  if (invalidForm()) {
+    showInputErrors.value = true
+    formError.value = 'Please answer the required fields above.'
+    return
+  }
+  wasSubmitted.value = true
+
+  const data = {
+    occupation: occupations.value,
+    linkedInUrl: linkedInUrl.value,
+    country: country.value,
+    state: isUnitedStatesSelected.value ? state.value : '',
+    city: city.value,
+    college: college.value,
+    company: company.value,
+    phoneNumber: phoneNumber.value,
+    signupSourceId: signupSourceId.value,
+    otherSignupSource: otherSignupSource.value,
+    gradeLevel: isInHighSchool.value ? gradeLevel.value : undefined, // only send up if HS occupation remains selected
+    highSchoolId: shouldShowSchoolField.value ? highSchoolId.value : undefined,
+  }
+
+  try {
+    await NetworkService.addBackgroundInfo(data)
+    AnalyticsService.captureEvent(EVENTS.BACKGROUND_INFORMATION_COMPLETED, {
+      event: EVENTS.BACKGROUND_INFORMATION_COMPLETED,
+    })
+    if (isStudentVolunteer.value)
+      AnalyticsService.captureEvent(
+        EVENTS.ROLE_SWITCHING_USER_COMPLETED_BACKGROUND_INFO_FORM
       )
-    },
-  },
+
+    // mandatory fields: occupation, country / state / city
+    // update is a subset of mandatory fields
+    const update = {
+      occupation: data.occupation,
+      country: data.country,
+      gradeLevel: data.gradeLevel ?? user.value.gradeLevel ?? '',
+    }
+    addToUser(update)
+  } catch (error) {
+    LoggerService.noticeError(error)
+    AnalyticsService.captureEvent(EVENTS.BACKGROUND_INFORMATION_ERROR, {
+      error: error instanceof Error ? error.message : undefined,
+    })
+    formError.value = 'Sorry, we had some trouble saving your information.'
+    wasSubmitted.value = false
+  }
+}
+
+function invalidForm() {
+  return (
+    occupations.value.length === 0 ||
+    (signedUpWithGoogle.value &&
+      (!phoneInputData.value?.isValid || !signupSourceId.value)) ||
+    !country.value ||
+    !city.value ||
+    (isUnitedStatesSelected.value && !state.value) ||
+    !isValidLinkedInUrl.value ||
+    (isCollegeEducated.value && !college.value) ||
+    (isWorking.value && !company.value) ||
+    (isInHighSchool.value && !gradeLevel.value) ||
+    (shouldShowOtherSignupInput.value && !otherSignupSource.value) ||
+    (shouldShowSchoolField.value &&
+      !highSchoolId.value &&
+      !cannotFindHighSchool.value)
+  )
 }
 </script>
 

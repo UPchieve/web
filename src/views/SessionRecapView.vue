@@ -20,7 +20,7 @@
           <header class="recap-card__header recap-card__header-start-session">
             <h2 class="card-title">Session Recap</h2>
             <large-button
-              v-if="progressReport.id"
+              v-if="progressReport?.id"
               class="recap-card__button"
               @click="handleSessionRequest"
               :showArrow="false"
@@ -136,7 +136,7 @@
           <chat-log
             v-if="!isRecapDmsAvailable"
             class="chat"
-            :messages="session.messages"
+            :messages="session.messages as ChatLogMessage[]"
             :studentId="session.studentId"
             :volunteerId="session.volunteerId"
           />
@@ -186,7 +186,7 @@
               <separator class="separator" />
               <progress-report-session
                 class="progress-report-session"
-                v-if="progressReport.id"
+                v-if="progressReport?.id"
                 :progressReport="progressReport"
                 :subjectDisplayName="session.subject"
               />
@@ -196,7 +196,7 @@
         <div v-if="session.quillDoc" class="document">
           <h2 class="document__title">Doc Editor</h2>
           <div class="document__container">
-            <div class="quill-container"></div>
+            <div ref="quillContainer" class="quill-container"></div>
           </div>
         </div>
         <div v-if="session.hasWhiteboardDoc" class="document">
@@ -219,7 +219,7 @@
       <template v-if="!mobileMode">
         <chat-log
           v-if="!isRecapDmsAvailable"
-          :messages="session.messages"
+          :messages="session.messages as ChatLogMessage[]"
           :studentId="session.studentId"
           :volunteerId="session.volunteerId"
         />
@@ -260,13 +260,32 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { storeToRefs } from 'pinia'
+import { isAxiosError } from 'axios'
+import Quill from 'quill'
+import Case from 'case'
+import type { Delta } from 'quill'
+import type { SessionForSessionRecapPublic } from '@upchieve/api-contracts/sessions'
+import type { ProgressReportPublic } from '@/types/progress-reports'
+import type { ChatLogMessage } from '@/types/sessions'
 import { useSessionStore } from '@/stores/session'
-import { mapActions, mapState as mapPiniaState } from 'pinia'
 import { useUserStore } from '@/stores/user'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useDirectMessagesStore } from '@/stores/direct-messages'
 import { useAppModalStore } from '@/stores/app/modal'
+import { useAppStore } from '@/stores/app'
+import { useVolunteerStore } from '@/stores/volunteer'
+import { useSocketStore } from '@/stores/socket'
 import ChatLog from '@/components/ChatLog.vue'
 import FavoritingToggle from '@/components/FavoritingToggle.vue'
 import Loader from '@/components/Loader.vue'
@@ -276,282 +295,261 @@ import Dropdown from '@/components/Dropdown.vue'
 import Separator from '@/components/Separator.vue'
 import LargeButton from '@/components/LargeButton.vue'
 import RequestCoachButton from '@/components/RequestCoachButton.vue'
-import Case from 'case'
+import SessionChat from '@/views/SessionView/SessionChat/index.vue'
+import StudentIcon from '@/assets/user_avatars/student-icon.svg?skipsvgo'
+import VolunteerIcon from '@/assets/user_avatars/volunteer-icon.svg?skipsvgo'
 import { EVENTS } from '@/consts'
 import AnalyticsService from '@/services/AnalyticsService'
 import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
-import SessionChat from '@/views/SessionView/SessionChat/index.vue'
-import StudentIcon from '@/assets/user_avatars/student-icon.svg?skipsvgo'
-import VolunteerIcon from '@/assets/user_avatars/volunteer-icon.svg?skipsvgo'
 import { dayjs } from '@/utils/time-utils'
-import Quill from 'quill'
-import { useAppStore } from '@/stores/app'
-import { useVolunteerStore } from '@/stores/volunteer'
-import { useSocketStore } from '@/stores/socket'
+import type { ZwibblerContext } from '@/types/zwibbler'
 import config from '@/config'
 import { loadZwibblerScript } from '@/utils/third-party-loader'
 import { socket } from '@/socket'
-import { markRaw } from 'vue'
 
-function camelCaseToQuestion(str) {
+const WHITEBOARD_DIMENSIONS = { width: 1000, height: 2800 }
+
+function camelCaseToQuestion(str: string) {
   const allLowerCaseSentenceWithSpaces = str
     .replace(/([A-Z])/g, ' $1')
     .toLowerCase()
   return `${allLowerCaseSentenceWithSpaces.charAt(0).toUpperCase()}${allLowerCaseSentenceWithSpaces.slice(1)}?`
 }
 
-export default {
-  components: {
-    ChatLog,
-    FavoritingToggle,
-    LoadingMessage,
-    Loader,
-    SessionChat,
-    ProgressReportSession,
-    Dropdown,
-    Separator,
-    LargeButton,
-    RequestCoachButton,
-    StudentIcon,
-    VolunteerIcon,
-  },
-  computed: {
-    ...mapPiniaState(useAppStore, ['mobileMode']),
-    ...mapPiniaState(useSocketStore, ['socketJoinedRoom', 'isConnected']),
-    ...mapPiniaState(useDirectMessagesStore, ['recapSession']),
-    ...mapPiniaState(useFeatureFlagsStore, [
-      'isSessionSummaryEnabled',
-      'isDirectMessagesEnabled',
-      'isStudentRequestSpecificVolunteerSessionsEnabled',
-    ]),
-    ...mapPiniaState(useUserStore, ['user', 'isVolunteer', 'isStudent']),
-    ...mapPiniaState(useSessionStore, {
-      hasCooldown: 'hasCooldown',
-      currentSession: 'session',
-    }),
-    ...mapPiniaState(useVolunteerStore, ['exclusiveSessions']),
-    canRequestSessionWithSameTutor() {
-      return (
-        this.isStudent &&
-        this.isStudentRequestSpecificVolunteerSessionsEnabled &&
-        !!this.session?.volunteerId &&
-        !this.currentSession?.id &&
-        !this.hasCooldown
-      )
-    },
-    whiteboardDimensions() {
-      return {
-        width: 1000,
-        height: 2800,
-      }
-    },
-    studentAvatar() {
-      return StudentIcon
-    },
-    volunteerAvatar() {
-      return VolunteerIcon
-    },
-    isRecapSessionLoaded() {
-      return !!this.session?.id && this.recapSession?.id === this.session.id
-    },
-    isJoinedSessionSocketReadyToEmit() {
-      return [this.isConnected, this.session?.id]
-    },
-    feedbackStarQuestionAnswers() {
-      return Object.entries(this.session.feedbackFromStudent ?? {}).map(
-        ([key, value]) => [camelCaseToQuestion(key), value]
-      )
-    },
-    showFeedbackFromStudent() {
-      return this.feedbackStarQuestionAnswers.length > 0
-    },
-    exclusiveRequest() {
-      return (
-        this.exclusiveSessions.find(
-          (session) =>
-            session.student.id === this.session.studentId &&
-            session.requestedVolunteerId === this.user.id
-        ) ?? null
-      )
-    },
-  },
-  data() {
-    return {
-      session: {},
-      quillEditor: null,
-      loadingWhiteboardError: '',
-      zwibblerCtx: null,
-      isConnectedToWhiteboard: false,
-      isLoadingRecap: true,
-      // Session is considered alive when in recap mode
-      isSessionAlive: true,
-      isRecapDmsAvailable: false,
-      reportSubmitted: false,
-      progressReport: {},
-      sessionSummary: '',
-      isSummaryShown: false,
-    }
-  },
-  async created() {
-    try {
-      this.isLoadingRecap = true
-      const response = await NetworkService.getSessionRecap(
-        this.$route.params.sessionId
-      )
-      this.session = response.data.session
-      this.isRecapDmsAvailable =
-        response.data.isRecapDmsAvailable &&
-        !(await this.canUseDirectMessagesInstead())
-      if (this.isStudent && this.isDirectMessagesEnabled) {
-        this.markRecapDmsAsSeen()
-      }
-      this.sessionSummary = response.data.summary
-      this.fetchRecapSessionForDms(this.session.id)
+const route = useRoute()
+const router = useRouter()
+const { mobileMode } = storeToRefs(useAppStore())
+const { socketJoinedRoom, isConnected } = storeToRefs(useSocketStore())
+const directMessagesStore = useDirectMessagesStore()
+const { recapSession } = storeToRefs(directMessagesStore)
+const { fetchRecapSessionForDms, fetchUnreadDMs, setRecapSession } =
+  directMessagesStore
+const {
+  isSessionSummaryEnabled,
+  isDirectMessagesEnabled,
+  isStudentRequestSpecificVolunteerSessionsEnabled,
+} = storeToRefs(useFeatureFlagsStore())
+const { user, isVolunteer, isStudent } = storeToRefs(useUserStore())
+const { hasCooldown, session: currentSession } = storeToRefs(useSessionStore())
+const { exclusiveSessions } = storeToRefs(useVolunteerStore())
+const { show: showAppModal } = useAppModalStore()
 
-      if (this.isStudent) await this.getProgressReportForSession()
-    } catch (error) {
-      if (error.status === 403) this.$router.push('/dashboard')
-    } finally {
-      this.isLoadingRecap = false
-    }
+const quillContainer = useTemplateRef<HTMLElement>('quillContainer')
+const zwibblerContainer = useTemplateRef<HTMLElement>('zwibblerContainer')
 
-    if (
-      this.isJoinedSessionSocketReadyToEmit[0] &&
-      this.isJoinedSessionSocketReadyToEmit[1] &&
-      this.isRecapDmsAvailable
+// Empty until the recap loads, and stays empty when the load fails.
+const session = ref({} as SessionForSessionRecapPublic)
+const loadingWhiteboardError = ref('')
+const isConnectedToWhiteboard = ref(false)
+const isLoadingRecap = ref(true)
+// Session is considered alive when in recap mode
+const isSessionAlive = true
+const isRecapDmsAvailable = ref(false)
+const reportSubmitted = ref(false)
+const progressReport = ref<ProgressReportPublic | null>(null)
+const sessionSummary = ref('')
+const isSummaryShown = ref(false)
+const hasSeenNewMessage = ref(false)
+let zwibblerCtx: ZwibblerContext | null = null
+
+const studentAvatar = StudentIcon
+const volunteerAvatar = VolunteerIcon
+
+const canRequestSessionWithSameTutor = computed(
+  () =>
+    isStudent.value &&
+    isStudentRequestSpecificVolunteerSessionsEnabled.value &&
+    !!session.value?.volunteerId &&
+    !currentSession.value?.id &&
+    !hasCooldown.value
+)
+const isRecapSessionLoaded = computed(
+  () => !!session.value?.id && recapSession.value?.id === session.value.id
+)
+const feedbackStarQuestionAnswers = computed(() =>
+  Object.entries(session.value.feedbackFromStudent ?? {}).map(
+    ([key, value]) => [camelCaseToQuestion(key), value] as const
+  )
+)
+const showFeedbackFromStudent = computed(
+  () => feedbackStarQuestionAnswers.value.length > 0
+)
+const exclusiveRequest = computed(
+  () =>
+    exclusiveSessions.value.find(
+      (exclusiveSession) =>
+        exclusiveSession.student.id === session.value.studentId &&
+        exclusiveSession.requestedVolunteerId === user.value.id
+    ) ?? null
+)
+
+// Students with direct messages enabled only get the read-only chat log,
+// which doesn't mark recap DMs from before the switch as seen. Opening
+// the recap counts as reading them so their unread indicators clear.
+async function markRecapDmsAsSeen() {
+  try {
+    if (!session.value?.id || !user.value?.id) {
+      return
+    }
+    await NetworkService.updateSessionLastSeen(session.value.id, user.value.id)
+    fetchUnreadDMs()
+  } catch (error) {
+    LoggerService.noticeError(error)
+  }
+}
+
+// Recap DMs are only for pairs who can't use direct messages yet
+// because the student's direct-messages FF is off
+async function canUseDirectMessagesInstead() {
+  if (!isDirectMessagesEnabled.value) {
+    return false
+  }
+  if (isStudent.value) {
+    return true
+  }
+
+  try {
+    const { pastStudents } = await NetworkService.getPastStudents()
+    const student = pastStudents.find(
+      (pastStudent) => pastStudent.studentId === session.value.studentId
     )
-      this.joinSocketToRoom()
+    return !!student?.canDirectMessage
+  } catch (err) {
+    LoggerService.noticeError(err)
+    return false
+  }
+}
 
-    // The divs that contain the editors are not loaded onto the DOM immediately because they
-    // have conditions that must consult the `this.session`. $nextTick allows us to execute
-    // code on the related DOM elements on the next DOM update cycle
-    // TODO: Clean this up so that the whiteboard doesn't rely on nextTick
-    this.$nextTick(async () => {
-      if (this.session.quillDoc) {
-        const container = document.querySelector('.quill-container')
-        this.quillEditor = new Quill(container)
-        this.quillEditor.enable(false)
+function joinExclusiveRequest() {
+  if (!exclusiveRequest.value) return
+  const { id, type, subTopic } = exclusiveRequest.value
+  const path = `/session/${Case.kebab(type)}/${Case.kebab(subTopic)}/${id}`
+  router.push(path)
+}
 
-        let delta = this.session.quillDoc
-        // If it's a string, parse once
-        if (typeof delta === 'string') delta = JSON.parse(delta)
-        // If it was double-encoded, parse again
-        if (typeof delta === 'string') delta = JSON.parse(delta)
-        this.quillEditor.setContents(delta)
-      }
+function getSessionTime(sessionCreatedAt: string) {
+  return dayjs(sessionCreatedAt).format('l, h:mm A')
+}
 
-      if (this.session.hasWhiteboardDoc) {
-        try {
-          await loadZwibblerScript()
-        } catch {
-          this.failedLoadingWhiteboard()
-          return
-        }
-        if (!this.$refs.zwibblerContainer) return
-        this.zwibblerCtx = markRaw(
-          window.Zwibbler.create('zwibbler-container', {
-            showToolbar: false,
-            showColourPanel: false,
-            collaborationServer: `${config.websocketRoot}/whiteboard/recap/${this.session.id}`,
-            readOnly: true,
-          })
-        )
+function failedLoadingWhiteboard() {
+  loadingWhiteboardError.value =
+    'Failed to load the whiteboard. Please try refreshing the page.'
+}
 
-        // Allow 20 seconds for Zwibbler to retry to get the document from the server otherwise,
-        // leave the shared session to have Zwibbler stop connection retries
-        setTimeout(() => {
-          if (!this.isConnectedToWhiteboard) {
-            this.failedLoadingWhiteboard()
-            this.zwibblerCtx.leaveSharedSession()
-          }
-        }, 1000 * 20)
+function setHasSeenNewMessage(value: boolean) {
+  hasSeenNewMessage.value = value
+}
 
-        try {
-          await this.zwibblerCtx.joinSharedSession(this.session.id, false)
-        } catch {
-          this.failedLoadingWhiteboard()
-        }
+function toggleReportSubmitted() {
+  reportSubmitted.value = true
+}
 
-        this.zwibblerCtx.on('connected', () => {
-          if (this.zwibblerCtx.getDocumentProperty('useInfiniteWhiteboard')) {
-            this.zwibblerCtx.setZoom('page')
-            this.zwibblerCtx.setConfig('allowZoom', true)
-          } else {
-            this.zwibblerCtx.setPaperSize(
-              this.whiteboardDimensions.width,
-              this.whiteboardDimensions.height
-            )
-            this.resizeViewRectangle()
-          }
-          this.zwibblerCtx.usePanTool()
-          this.isConnectedToWhiteboard = true
-        })
-      }
-    })
-  },
-  async beforeUnmount() {
-    socket.emit('sessions/recap:leave', { sessionId: this.session.id })
-    this.setRecapSession({})
-    await this.zwibblerCtx?.leaveSharedSession()
-    this.zwibblerCtx?.destroy()
-  },
-  methods: {
-    // Students with direct messages enabled only get the read-only chat log,
-    // which doesn't mark recap DMs from before the switch as seen. Opening
-    // the recap counts as reading them so their unread indicators clear.
-    async markRecapDmsAsSeen() {
-      try {
-        if (!this.session?.id || !this.user?.id) {
-          return
-        }
-        await NetworkService.updateSessionLastSeen(
-          this.session.id,
-          this.user.id
-        )
-        this.fetchUnreadDMs()
-      } catch (error) {
-        LoggerService.noticeError(error)
-      }
+function reportSession() {
+  showAppModal({
+    component: 'ReportSessionModal',
+    data: {
+      showTemplateButtons: false,
+      currentSession: recapSession.value,
+      source: 'recap',
+      toggleReportSubmitted,
     },
-    // Recap DMs are only for pairs who can't use direct messages yet
-    // because the student's direct-messages FF is off
-    async canUseDirectMessagesInstead() {
-      if (!this.isDirectMessagesEnabled) {
-        return false
-      }
-      if (this.isStudent) {
-        return true
-      }
+  })
+}
 
-      try {
-        const { pastStudents } = await NetworkService.getPastStudents()
-        const student = pastStudents.find(
-          (pastStudent) => pastStudent.studentId === this.session.studentId
-        )
-        return !!student?.canDirectMessage
-      } catch (err) {
-        LoggerService.noticeError(err)
-        return false
+function joinSocketToRoom() {
+  socket.emit('sessions/recap:join', { sessionId: session.value.id })
+}
+
+async function getProgressReportForSession() {
+  try {
+    const response = await NetworkService.getProgressReportForSession(
+      session.value.id
+    )
+    if (typeof response.data !== 'string' && response.data.id)
+      progressReport.value = response.data
+  } catch (error) {
+    LoggerService.noticeError(error)
+  }
+}
+
+function handleSessionRequest() {
+  AnalyticsService.captureEvent(
+    EVENTS.PROGRESS_REPORT_SESSION_RECAP_STUDENT_REQUESTED_HELP
+  )
+  router.push('/session/readingWriting/reading/')
+}
+
+function handleProgressReportToggle(isOpen: boolean) {
+  if (isOpen)
+    AnalyticsService.captureEvent(
+      EVENTS.PROGRESS_REPORT_SESSION_RECAP_STUDENT_CLICKED_REPORT,
+      {
+        sessionId: session.value.id,
       }
-    },
-    ...mapActions(useAppModalStore, { showAppModal: 'show' }),
-    ...mapActions(useDirectMessagesStore, [
-      'fetchRecapSessionForDms',
-      'fetchUnreadDMs',
-      'setRecapSession',
-    ]),
-    joinExclusiveRequest() {
-      if (!this.exclusiveRequest) return
-      const { id, type, subTopic } = this.exclusiveRequest
-      const path = `/session/${Case.kebab(type)}/${Case.kebab(subTopic)}/${id}`
-      this.$router.push(path)
-    },
-    getSessionTime(sessionCreatedAt) {
-      return dayjs(sessionCreatedAt).format('l, h:mm A')
-    },
-    resizeViewRectangle() {
-      this.zwibblerCtx.setViewRectangle({
+    )
+}
+
+function handleShowSummary() {
+  isSummaryShown.value = true
+  AnalyticsService.captureEvent(EVENTS.STUDENT_CLICKED_SHOW_SESSION_SUMMARY, {
+    sessionId: session.value.id,
+  })
+}
+
+function setUpQuill(container: HTMLElement, quillDoc: string) {
+  const quillEditor = new Quill(container)
+  quillEditor.enable(false)
+
+  let delta: unknown = quillDoc
+  // If it's a string, parse once
+  if (typeof delta === 'string') delta = JSON.parse(delta)
+  // If it was double-encoded, parse again
+  if (typeof delta === 'string') delta = JSON.parse(delta)
+  quillEditor.setContents(delta as Delta)
+}
+
+async function setUpWhiteboard(sessionId: string) {
+  try {
+    await loadZwibblerScript()
+  } catch {
+    failedLoadingWhiteboard()
+    return
+  }
+  if (!window.Zwibbler || !zwibblerContainer.value) return
+  const ctx = window.Zwibbler.create('zwibbler-container', {
+    showToolbar: false,
+    showColourPanel: false,
+    collaborationServer: `${config.websocketRoot}/whiteboard/recap/${sessionId}`,
+    readOnly: true,
+  })
+  zwibblerCtx = ctx
+
+  // Allow 20 seconds for Zwibbler to retry to get the document from the server otherwise,
+  // leave the shared session to have Zwibbler stop connection retries
+  setTimeout(() => {
+    if (!isConnectedToWhiteboard.value) {
+      failedLoadingWhiteboard()
+      ctx.leaveSharedSession()
+    }
+  }, 1000 * 20)
+
+  try {
+    await ctx.joinSharedSession(sessionId, false)
+  } catch {
+    failedLoadingWhiteboard()
+  }
+
+  ctx.on('connected', () => {
+    if (ctx.getDocumentProperty('useInfiniteWhiteboard')) {
+      ctx.setZoom('page')
+      ctx.setConfig('allowZoom', true)
+    } else {
+      ctx.setPaperSize(
+        WHITEBOARD_DIMENSIONS.width,
+        WHITEBOARD_DIMENSIONS.height
+      )
+      ctx.setViewRectangle({
         x: 0,
         y: 0,
         // this is the width that is set in Whiteboard.vue for when a user is in a session
@@ -559,85 +557,80 @@ export default {
         // height needs to be non-zero. setViewRectangle seems to properly scale the whiteboard if a width is set
         height: 1,
       })
-    },
-    failedLoadingWhiteboard() {
-      this.loadingWhiteboardError =
-        'Failed to load the whiteboard. Please try refreshing the page.'
-    },
-    setHasSeenNewMessage(value) {
-      this.hasSeenNewMessage = value
-    },
-    toggleReportSubmitted() {
-      this.reportSubmitted = true
-    },
-    reportSession() {
-      this.showAppModal({
-        component: 'ReportSessionModal',
-        data: {
-          showTemplateButtons: false,
-          currentSession: this.recapSession,
-          source: 'recap',
-          toggleReportSubmitted: this.toggleReportSubmitted,
-        },
-      })
-    },
-    joinSocketToRoom() {
-      socket.emit('sessions/recap:join', { sessionId: this.session.id })
-    },
-    async getProgressReportForSession() {
-      try {
-        const response = await NetworkService.getProgressReportForSession(
-          this.session.id
-        )
-        if (response.data.id) this.progressReport = response.data
-      } catch (error) {
-        LoggerService.noticeError(error)
-      }
-    },
-    handleSessionRequest() {
-      AnalyticsService.captureEvent(
-        EVENTS.PROGRESS_REPORT_SESSION_RECAP_STUDENT_REQUESTED_HELP
-      )
-      this.$router.push('/session/readingWriting/reading/')
-    },
-    handleProgressReportToggle(isOpen) {
-      if (isOpen)
-        AnalyticsService.captureEvent(
-          EVENTS.PROGRESS_REPORT_SESSION_RECAP_STUDENT_CLICKED_REPORT,
-          {
-            sessionId: this.session.id,
-          }
-        )
-    },
-    handleShowSummary() {
-      this.isSummaryShown = true
-      AnalyticsService.captureEvent(
-        EVENTS.STUDENT_CLICKED_SHOW_SESSION_SUMMARY,
-        {
-          sessionId: this.session.id,
-        }
-      )
-    },
-  },
-  watch: {
-    socketJoinedRoom(val) {
-      if (!val) {
-        setTimeout(() => this.joinSocketToRoom(), 3000)
-      }
-    },
-    isJoinedSessionSocketReadyToEmit(currentValue, prevValue) {
-      const [isConnected, sessionId] = currentValue
-      const [prevIsConnected, prevSessionId] = prevValue
-      if (
-        isConnected &&
-        sessionId &&
-        this.isRecapDmsAvailable &&
-        (!prevIsConnected || !prevSessionId || !this.isRecapDmsAvailable)
-      )
-        this.joinSocketToRoom()
-    },
-  },
+    }
+    ctx.usePanTool()
+    isConnectedToWhiteboard.value = true
+  })
 }
+
+watch(socketJoinedRoom, (val) => {
+  if (!val) {
+    setTimeout(() => joinSocketToRoom(), 3000)
+  }
+})
+
+watch(
+  [isConnected, () => session.value?.id] as const,
+  ([connected, sessionId], [prevConnected, prevSessionId]) => {
+    if (
+      connected &&
+      sessionId &&
+      isRecapDmsAvailable.value &&
+      (!prevConnected || !prevSessionId || !isRecapDmsAvailable.value)
+    )
+      joinSocketToRoom()
+  }
+)
+
+onBeforeUnmount(async () => {
+  socket.emit('sessions/recap:leave', { sessionId: session.value.id })
+  setRecapSession({})
+  await zwibblerCtx?.leaveSharedSession()
+  zwibblerCtx?.destroy()
+})
+
+async function loadRecap() {
+  try {
+    isLoadingRecap.value = true
+    const response = await NetworkService.getSessionRecap(
+      String(route.params.sessionId)
+    )
+    session.value = response.data.session
+    isRecapDmsAvailable.value =
+      response.data.isRecapDmsAvailable &&
+      !(await canUseDirectMessagesInstead())
+    if (isStudent.value && isDirectMessagesEnabled.value) {
+      markRecapDmsAsSeen()
+    }
+    sessionSummary.value = response.data.summary
+    fetchRecapSessionForDms(session.value.id)
+
+    if (isStudent.value) await getProgressReportForSession()
+  } catch (error) {
+    if (isAxiosError(error) && error.status === 403) router.push('/dashboard')
+  } finally {
+    isLoadingRecap.value = false
+  }
+
+  if (isConnected.value && session.value?.id && isRecapDmsAvailable.value)
+    joinSocketToRoom()
+
+  // The divs that contain the editors are not loaded onto the DOM immediately because they
+  // have conditions that must consult the `session`. nextTick allows us to execute
+  // code on the related DOM elements on the next DOM update cycle
+  // TODO: Clean this up so that the whiteboard doesn't rely on nextTick
+  nextTick(async () => {
+    if (session.value.quillDoc && quillContainer.value) {
+      setUpQuill(quillContainer.value, session.value.quillDoc)
+    }
+
+    if (session.value.hasWhiteboardDoc) {
+      await setUpWhiteboard(session.value.id)
+    }
+  })
+}
+
+loadRecap()
 </script>
 
 <style lang="scss" scoped>

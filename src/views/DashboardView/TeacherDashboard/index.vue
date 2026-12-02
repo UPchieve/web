@@ -1,6 +1,6 @@
 <template>
   <div class="teacher-dashboard">
-    <template v-if="$route.name !== 'TeacherDashboard'">
+    <template v-if="route.name !== 'TeacherDashboard'">
       <nav
         v-if="breadcrumbs.length"
         class="breadcrumbs"
@@ -107,7 +107,6 @@
               <img
                 v-if="teacherClass.topicId"
                 :src="topicIdToTopic[teacherClass.topicId]?.iconLink"
-                :alt="altImageText"
                 class="subject-icon relative"
                 aria-hidden
               />
@@ -156,8 +155,11 @@
   </div>
 </template>
 
-<script>
-import { mapActions, mapState as mapPiniaState } from 'pinia'
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useRoute, useRouter } from 'vue-router'
+import type { AxiosError } from 'axios'
 import { useUserStore } from '@/stores/user'
 import { useSubjectsStore } from '@/stores/subjects'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
@@ -185,257 +187,255 @@ import TeacherOnboarding_Frame4 from '@/assets/teacher_onboarding_frames/Teacher
 import TeacherOnboarding_Frame4Fallback from '@/assets/teacher_onboarding_frames/TeacherOnboarding_Frame4.png?url'
 import { toastController } from '@ionic/vue'
 import { EVENTS } from '@/consts'
+import type {
+  TeacherClassPublic,
+  TeacherClassWithStudentsPublic,
+} from '@/types/teachers'
 
-export default {
-  name: 'teacher-dashboard',
-  components: {
-    Loader,
-    Checklist,
-    CleverLogo,
-    ExternalPage,
-    TaskBadge,
-    OnboardingModal,
-    ArrowIcon,
-  },
+// Classes created from this page come back without their students.
+type DashboardClass = TeacherClassPublic &
+  Partial<Pick<TeacherClassWithStudentsPublic, 'students'>>
 
-  computed: {
-    breadcrumbs() {
-      return this.$route.matched
-        .filter((route) => !!route.meta.breadcrumb)
-        .map((route) => {
-          return {
-            label: route.meta.breadcrumb,
-            to: { name: route.name, params: this.$route.params },
-          }
-        })
-    },
-    ...mapPiniaState(useSubjectsStore, [
-      'subjects',
-      'topics',
-      'topicIdToTopic',
-    ]),
-    ...mapPiniaState(useUserStore, ['user']),
-    ...mapPiniaState(useSessionStore, ['isFirstDashboardVisit']),
-    ...mapPiniaState(useFeatureFlagsStore, [
-      'downtimeBannerMessage',
-      'isTeacherGuidanceExperimentActive',
-    ]),
-  },
+type CreateAssignmentSubmission = {
+  assignmentData: Parameters<typeof AssignmentService.createAssignment>[0]
+  selectedClasses: Parameters<typeof AssignmentService.createAssignment>[1]
+  studentsToAdd: Parameters<typeof AssignmentService.createAssignment>[2]
+  files: Parameters<typeof AssignmentService.createAssignment>[3]
+  currentClass: TeacherClassPublic
+}
 
-  data() {
-    return {
-      classes: [],
-      isLoading: true,
-      showOnboardingModal: false,
-      pages: [],
-      ClassImgPreferred,
-      ClassImgFallback,
-    }
-  },
+const route = useRoute()
+const router = useRouter()
 
-  async created() {
-    this.pages = [
-      {
-        step: 1,
-        heading:
-          'Give your students unlimited access to live tutors & college counselors',
-        text: 'Caring human beings are standing by, ready to help your students 24/7—especially when they need it most: late at night and in their homes',
-        image: {
-          url: TeacherOnboarding_Frame1,
-          type: 'image/avif',
-          fallback: {
-            url: TeacherOnboarding_Frame1Fallback,
-            type: 'image/png',
-          },
-        },
+const { topics, topicIdToTopic } = storeToRefs(useSubjectsStore())
+const { user } = storeToRefs(useUserStore())
+const { isFirstDashboardVisit } = storeToRefs(useSessionStore())
+const { firstDashboardVisit } = useSessionStore()
+const { downtimeBannerMessage, isTeacherGuidanceExperimentActive } =
+  storeToRefs(useFeatureFlagsStore())
+const { hide: hideAppModal, show: showAppModal } = useAppModalStore()
+
+const classes = ref<DashboardClass[]>([])
+const isLoading = ref(true)
+
+const breadcrumbs = computed(() =>
+  route.matched
+    .filter((matchedRoute) => !!matchedRoute.meta.breadcrumb)
+    .map((matchedRoute) => ({
+      label: matchedRoute.meta.breadcrumb,
+      to: { name: matchedRoute.name, params: route.params },
+    }))
+)
+
+const pages = [
+  {
+    step: 1,
+    heading:
+      'Give your students unlimited access to live tutors & college counselors',
+    text: 'Caring human beings are standing by, ready to help your students 24/7—especially when they need it most: late at night and in their homes',
+    image: {
+      url: TeacherOnboarding_Frame1,
+      type: 'image/avif',
+      fallback: {
+        url: TeacherOnboarding_Frame1Fallback,
+        type: 'image/png',
       },
-      {
-        step: 2,
-        heading: 'Academic help in 30+ subjects',
-        text: 'In under 5-10 mins your students get expert help completing assignments, filling learning gaps, and building confidence',
-        image: {
-          url: TeacherOnboarding_Frame2,
-          type: 'image/avif',
-          fallback: {
-            url: TeacherOnboarding_Frame2Fallback,
-            type: 'image/png',
-          },
-        },
-      },
-      {
-        step: 3,
-        heading: 'Connect tutoring to classwork',
-        text: 'Assign tutoring sessions, complete with links and instructions, to tell students (and their tutors) exactly what to get help with',
-        image: {
-          url: TeacherOnboarding_Frame3,
-          type: 'image/avif',
-          fallback: {
-            url: TeacherOnboarding_Frame3Fallback,
-            type: 'image/png',
-          },
-        },
-      },
-      {
-        step: 4,
-        heading: 'Track & report on student usage',
-        text: `See how your students are using the platform with "Class Details" and "Student Details"`,
-        image: {
-          url: TeacherOnboarding_Frame4,
-          type: 'image/avif',
-          fallback: {
-            url: TeacherOnboarding_Frame4Fallback,
-            type: 'image/png',
-          },
-        },
-      },
-    ]
-    await this.getTeacherClasses()
-
-    if (
-      this.$route.query.action === 'assign-tutoring' &&
-      this.isTeacherGuidanceExperimentActive
-    ) {
-      if (!this.classes.length) {
-        this.openCreateTeacherClassModal()
-        AnalyticsService.captureEvent(
-          EVENTS.TEACHER_SHOWN_CLASS_MODAL_FROM_GUIDE_PAGE
-        )
-      } else {
-        // Always open the first class and let the teacher decide what class to assign
-        // if they'd like to assign a different class
-        this.openCreateAssignmentModal(this.classes[0])
-        AnalyticsService.captureEvent(
-          EVENTS.TEACHER_SHOWN_ASSIGNMENT_MODAL_FROM_GUIDE_PAGE
-        )
-      }
-    }
+    },
   },
-
-  methods: {
-    ...mapActions(useSessionStore, ['firstDashboardVisit']),
-    ...mapActions(useAppModalStore, {
-      hideAppModal: 'hide',
-      showAppModal: 'show',
-    }),
-    async showToast(message, isError) {
-      const toast = await toastController.create({
-        message,
-        color: isError ? 'danger' : 'dark',
-        duration: 2000,
-        position: 'bottom',
-      })
-      await toast.present()
+  {
+    step: 2,
+    heading: 'Academic help in 30+ subjects',
+    text: 'In under 5-10 mins your students get expert help completing assignments, filling learning gaps, and building confidence',
+    image: {
+      url: TeacherOnboarding_Frame2,
+      type: 'image/avif',
+      fallback: {
+        url: TeacherOnboarding_Frame2Fallback,
+        type: 'image/png',
+      },
     },
-
-    async getTeacherClasses() {
-      this.isLoading = true
-      try {
-        const {
-          data: { teacherClasses },
-        } = await NetworkService.getTeacherClasses()
-        // TODO: Filter by active vs. not active; Have a tab to switch between the two.
-        this.classes = teacherClasses.filter((c) => !c.deactivatedOn)
-      } catch (err) {
-        const error =
-          err?.response?.data?.err ??
-          'Unable to load your classes. Please refresh the page and try again.'
-        this.showToast(error, true)
-      } finally {
-        this.isLoading = false
-      }
+  },
+  {
+    step: 3,
+    heading: 'Connect tutoring to classwork',
+    text: 'Assign tutoring sessions, complete with links and instructions, to tell students (and their tutors) exactly what to get help with',
+    image: {
+      url: TeacherOnboarding_Frame3,
+      type: 'image/avif',
+      fallback: {
+        url: TeacherOnboarding_Frame3Fallback,
+        type: 'image/png',
+      },
     },
-
-    async createTeacherClass({ className, topicId }) {
-      this.isLoading = true
-      try {
-        const {
-          data: { teacherClass },
-        } = await NetworkService.createTeacherClass(className, topicId)
-        this.classes.push({ ...teacherClass })
-      } catch (err) {
-        const error = err?.response?.data?.err ?? 'Unable to create class.'
-        this.showToast(error, true)
-      } finally {
-        this.isLoading = false
-      }
+  },
+  {
+    step: 4,
+    heading: 'Track & report on student usage',
+    text: `See how your students are using the platform with "Class Details" and "Student Details"`,
+    image: {
+      url: TeacherOnboarding_Frame4,
+      type: 'image/avif',
+      fallback: {
+        url: TeacherOnboarding_Frame4Fallback,
+        type: 'image/png',
+      },
     },
+  },
+]
 
-    openCreateTeacherClassModal() {
-      this.showAppModal({
-        component: 'CreateTeacherClassModal',
-        data: {
-          createTeacherClass: this.createTeacherClass,
-        },
-      })
-      AnalyticsService.captureEvent(EVENTS.TEACHER_OPENED_CREATE_CLASS_MODAL)
+function getResponseError(err: unknown): string | undefined {
+  return (err as AxiosError<{ err?: string }> | undefined)?.response?.data?.err
+}
+
+async function showToast(message: string, isError?: boolean) {
+  const toast = await toastController.create({
+    message,
+    color: isError ? 'danger' : 'dark',
+    duration: 2000,
+    position: 'bottom',
+  })
+  await toast.present()
+}
+
+async function getTeacherClasses() {
+  isLoading.value = true
+  try {
+    const {
+      data: { teacherClasses },
+    } = await NetworkService.getTeacherClasses()
+    // TODO: Filter by active vs. not active; Have a tab to switch between the two.
+    classes.value = teacherClasses.filter((c) => !c.deactivatedOn)
+  } catch (err) {
+    const error =
+      getResponseError(err) ??
+      'Unable to load your classes. Please refresh the page and try again.'
+    showToast(error, true)
+  } finally {
+    isLoading.value = false
+  }
+}
+
+async function createTeacherClass({
+  className,
+  topicId,
+}: {
+  className: string
+  topicId: number | null
+}) {
+  isLoading.value = true
+  try {
+    const {
+      data: { teacherClass },
+    } = await NetworkService.createTeacherClass(className, topicId)
+    classes.value.push({ ...teacherClass } as DashboardClass)
+  } catch (err) {
+    const error = getResponseError(err) ?? 'Unable to create class.'
+    showToast(error, true)
+  } finally {
+    isLoading.value = false
+  }
+}
+
+function openCreateTeacherClassModal() {
+  showAppModal({
+    component: 'CreateTeacherClassModal',
+    data: {
+      createTeacherClass,
     },
+  })
+  AnalyticsService.captureEvent(EVENTS.TEACHER_OPENED_CREATE_CLASS_MODAL)
+}
 
-    openTeacherCodeModal(code) {
-      this.showAppModal({
-        component: 'TeacherClassCodeModal',
-        data: {
-          code,
-        },
-      })
+function openTeacherCodeModal(code: string) {
+  showAppModal({
+    component: 'TeacherClassCodeModal',
+    data: {
+      code,
     },
+  })
+}
 
-    openCreateAssignmentModal(teacherClass) {
-      AnalyticsService.captureEvent(EVENTS.ASSIGNMENT_OPEN_CREATE_MODAL)
-      this.showAppModal({
-        component: 'CreateAndEditAssignmentModal',
-        data: {
-          onAssignmentCreated: this.handleCreateAssignment,
-          classes: this.classes,
-          currentClass: teacherClass,
-          classStudents: teacherClass.students,
-          topics: this.topics,
-        },
-      })
+function openCreateAssignmentModal(teacherClass: DashboardClass) {
+  AnalyticsService.captureEvent(EVENTS.ASSIGNMENT_OPEN_CREATE_MODAL)
+  showAppModal({
+    component: 'CreateAndEditAssignmentModal',
+    data: {
+      onAssignmentCreated: handleCreateAssignment,
+      classes: classes.value,
+      currentClass: teacherClass,
+      classStudents: teacherClass.students,
+      topics: topics.value,
     },
+  })
+}
 
-    async handleCreateAssignment({
+async function handleCreateAssignment({
+  assignmentData,
+  selectedClasses,
+  studentsToAdd,
+  files,
+  currentClass,
+}: CreateAssignmentSubmission) {
+  try {
+    const result = await AssignmentService.createAssignment(
       assignmentData,
       selectedClasses,
       studentsToAdd,
-      files,
-      currentClass,
-    }) {
-      try {
-        const result = await AssignmentService.createAssignment(
-          assignmentData,
-          selectedClasses,
-          studentsToAdd,
-          files
-        )
+      files
+    )
 
-        if (result.error) {
-          this.showToast(result.error, true)
-          // Let the modal stay open and retry against the assignment that was
-          // already saved, if any.
-          return { savedAssignment: result.savedAssignment }
-        }
+    if (result.error) {
+      showToast(result.error, true)
+      // Let the modal stay open and retry against the assignment that was
+      // already saved, if any.
+      return { savedAssignment: result.savedAssignment }
+    }
 
-        this.showToast('Assignment created.')
+    showToast('Assignment created.')
 
-        const classId = currentClass.id
-        this.$router.push(`/dashboard/teacher/class/${classId}/assignments`)
-        this.hideAppModal()
-      } catch (err) {
-        const error = err?.response?.data?.err ?? 'Unable to create assignment.'
-        this.showToast(error, true)
-      }
-    },
-
-    viewDetails(teacherClass) {
-      AnalyticsService.captureEvent(EVENTS.TEACHER_CLICKED_CLASS_ON_DASH)
-      this.$router.push(`/dashboard/teacher/class/${teacherClass.id}`)
-    },
-    handleTeacherGuidanceClick() {
-      AnalyticsService.captureEvent(EVENTS.TEACHER_CLICKED_GUIDANCE_GUIDE)
-      window.open('https://upchieve.org/teacher-guide', '_blank')
-    },
-  },
+    const classId = currentClass.id
+    router.push(`/dashboard/teacher/class/${classId}/assignments`)
+    hideAppModal()
+  } catch (err) {
+    const error = getResponseError(err) ?? 'Unable to create assignment.'
+    showToast(error, true)
+  }
 }
+
+function viewDetails(teacherClass: DashboardClass) {
+  AnalyticsService.captureEvent(EVENTS.TEACHER_CLICKED_CLASS_ON_DASH)
+  router.push(`/dashboard/teacher/class/${teacherClass.id}`)
+}
+
+function handleTeacherGuidanceClick() {
+  AnalyticsService.captureEvent(EVENTS.TEACHER_CLICKED_GUIDANCE_GUIDE)
+  window.open('https://upchieve.org/teacher-guide', '_blank')
+}
+
+async function loadClasses() {
+  await getTeacherClasses()
+
+  if (
+    route.query.action === 'assign-tutoring' &&
+    isTeacherGuidanceExperimentActive.value
+  ) {
+    if (!classes.value.length) {
+      openCreateTeacherClassModal()
+      AnalyticsService.captureEvent(
+        EVENTS.TEACHER_SHOWN_CLASS_MODAL_FROM_GUIDE_PAGE
+      )
+    } else {
+      // Always open the first class and let the teacher decide what class to assign
+      // if they'd like to assign a different class
+      openCreateAssignmentModal(classes.value[0])
+      AnalyticsService.captureEvent(
+        EVENTS.TEACHER_SHOWN_ASSIGNMENT_MODAL_FROM_GUIDE_PAGE
+      )
+    }
+  }
+}
+
+loadClasses()
 </script>
 
 <style lang="scss" scoped>
