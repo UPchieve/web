@@ -227,11 +227,9 @@ export const joinMeeting = fromCallback(
         }
       }
     }
-    if (!store.getters['featureFlags/isNewSpeechToTextEnabled']) {
-      meetingSession!.audioVideo.transcriptionController?.subscribeToTranscriptEvent(
-        transcriptionObserver
-      )
-    }
+    meetingSession!.audioVideo.transcriptionController?.subscribeToTranscriptEvent(
+      transcriptionObserver
+    )
 
     const observers = {
       transcriptionObserver,

@@ -30,9 +30,11 @@
 </template>
 
 <script>
-import { mapActions } from 'pinia'
+import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useSubjectsStore } from '@/stores/subjects'
 import { useAppModalStore } from '@/stores/app/modal'
 import { mapState, mapGetters } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import TopicChip from '@/components/TopicChip.vue'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS, VERIFICATION_METHOD } from '@/consts'
@@ -44,7 +46,7 @@ export default {
   },
   async beforeMount() {
     if (Object.entries(this.training).length === 0)
-      await this.$store.dispatch('subjects/getTrainingSubjects')
+      await this.getTrainingSubjects()
   },
   created() {
     if (localStorage.getItem('isSSOSignUpRedirect')) {
@@ -62,14 +64,16 @@ export default {
     }
   },
   computed: {
+    ...mapPiniaState(useAppStore, ['mobileMode']),
+    ...mapPiniaState(useSubjectsStore, {
+      subjects: 'subjects',
+      training: 'training',
+      topicCards: 'quizTopicCards',
+    }),
     ...mapState({
       user: (state) => state.user.user,
-      subjects: (state) => state.subjects.subjects,
-      training: (state) => state.subjects.training,
     }),
     ...mapGetters({
-      mobileMode: 'app/mobileMode',
-      topicCards: 'subjects/quizTopicCards',
       hasCertification: 'user/hasASubjectCertification',
       isStudentVolunteer: 'user/isStudentVolunteer',
     }),
@@ -77,6 +81,7 @@ export default {
 
   methods: {
     ...mapActions(useAppModalStore, { showAppModal: 'show' }),
+    ...mapActions(useSubjectsStore, ['getTrainingSubjects']),
     handleTopicClick(topicName) {
       if (this.isStudentVolunteer)
         AnalyticsService.captureEvent(

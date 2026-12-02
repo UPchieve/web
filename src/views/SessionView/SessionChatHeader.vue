@@ -64,6 +64,7 @@ import { useSessionStore } from '@/stores/session'
 import { mapState as mapPiniaState } from 'pinia'
 // TODO: This file needs to be refactored to remove session logic from this component
 import { mapState, mapGetters } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import StudentIcon from '@/assets/user_avatars/student-icon.svg'
 import VolunteerIcon from '@/assets/user_avatars/volunteer-icon.svg'
 import ChatBotIcon from '@/assets/chat-bot-icon.svg'
@@ -118,6 +119,7 @@ export default {
     socket.emit('sessions/partner:online', false)
   },
   computed: {
+    ...mapPiniaState(useAppStore, ['mobileMode']),
     ...mapState({
       user: (state) => state.user.user,
       session: (state) => state.user.session,
@@ -132,7 +134,6 @@ export default {
       isSessionEnding: 'user/isSessionEnding',
       isSessionInProgress: 'user/isSessionInProgress',
       isSessionOver: 'user/isSessionOver',
-      mobileMode: 'app/mobileMode',
     }),
 
     canReport() {

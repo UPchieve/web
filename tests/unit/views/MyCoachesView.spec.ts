@@ -5,6 +5,8 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { createStore } from 'vuex'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 
 const { mockedRoute, mockedRouter } = vi.hoisted(() => ({
   mockedRoute: { query: {} as Record<string, string> },
@@ -59,29 +61,22 @@ async function mountView({
   unreadDirectMessageSenderIds = [] as string[],
   banType = null as string | null,
 } = {}) {
+  Object.assign(useFeatureFlagsStore().toggleFlags, {
+    [POSTHOG_FEATURE_FLAGS.DIRECT_MESSAGES]: isDirectMessagesEnabled,
+    [POSTHOG_FEATURE_FLAGS.SHOW_VOLUNTEER_OPT_IN_TO_SHARE_INFO]:
+      isShowInfoOptInEnabled,
+  })
   const wrapper = mount(MyCoachesView, {
     global: {
       plugins: [
         createStore({
           modules: {
-            app: {
-              namespaced: true,
-              getters: { mobileMode: () => false },
-            },
             user: {
               namespaced: true,
               getters: {
                 unreadDirectMessageSenderIds: () =>
                   unreadDirectMessageSenderIds,
                 banType: () => banType,
-              },
-            },
-            featureFlags: {
-              namespaced: true,
-              getters: {
-                isDirectMessagesEnabled: () => isDirectMessagesEnabled,
-                isShowCoachStatusEnabled: () => false,
-                isShowInfoOptInEnabled: () => isShowInfoOptInEnabled,
               },
             },
           },

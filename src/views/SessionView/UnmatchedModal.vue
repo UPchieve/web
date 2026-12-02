@@ -24,7 +24,8 @@
 </template>
 
 <script>
-import { mapGetters } from 'vuex'
+import { mapState } from 'pinia'
+import { useAppStore } from '@/stores/app'
 import NetworkService from '@/services/NetworkService'
 import AnalyticsService from '@/services/AnalyticsService'
 import SessionService from '@/services/SessionService'
@@ -40,7 +41,7 @@ export default {
     sessionId: { type: String, required: true },
   },
   computed: {
-    ...mapGetters({ mobileMode: 'app/mobileMode' }),
+    ...mapState(useAppStore, ['mobileMode']),
   },
   mounted() {
     // Session toggle buttons are rendered on a higher stacking context

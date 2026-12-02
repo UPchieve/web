@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import vuexStore from '@/store'
 import { useSessionOfferStore } from '@/stores/session-offer'
 import { useNotificationsStore } from '@/stores/notifications'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { socket } from '@/socket'
 import router from '@/router'
 import * as PresenceService from '@/services/PresenceService'
@@ -11,7 +12,6 @@ import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
 import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 import { USER_BAN_TYPES } from '@/constants/user'
-import type { FeatureFlagState } from '@/store/modules/feature-flags'
 
 vi.mock('@/socket', () => ({ socket: { emit: vi.fn() } }))
 vi.mock('@/router', () => ({ default: { push: vi.fn() } }))
@@ -340,11 +340,7 @@ describe('queue', () => {
     }
 
     const setSessionOffersFlag = (value: string) => {
-      // RootState doesn't type the featureFlags module
-      const state = vuexStore.state as typeof vuexStore.state & {
-        featureFlags: FeatureFlagState
-      }
-      state.featureFlags.multivariantFlags[
+      useFeatureFlagsStore().multivariantFlags[
         POSTHOG_FEATURE_FLAGS.SESSION_OFFERS_COACH
       ] = value
     }

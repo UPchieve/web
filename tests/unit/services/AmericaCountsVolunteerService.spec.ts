@@ -7,6 +7,7 @@ import router from '@/router'
 import AnalyticsService from '@/services/AnalyticsService'
 import { maybeAutoJoinOldestSession } from '@/services/AmericaCountsVolunteerService'
 import { EVENTS } from '@/consts'
+import { useAmericaCountsVolunteerStore } from '@/stores/america-counts-volunteer'
 
 vi.mock('@/router', async () => {
   const { createMemoryHistory, createRouter } = await import('vue-router')
@@ -207,7 +208,7 @@ describe('maybeAutoJoinOldestSession', () => {
     store.commit('volunteer/setAllOpenSessions', [
       makeSession({ id: 's1', minutesAgo: 5 }),
     ])
-    await store.dispatch('americaCountsVolunteer/startCooldown', ONE_MINUTE)
+    useAmericaCountsVolunteerStore().startCooldown(ONE_MINUTE)
 
     await checkForAutoJoin()
     await vi.advanceTimersByTimeAsync(ONE_MINUTE - 1)

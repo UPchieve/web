@@ -1,5 +1,4 @@
 import { enableAutoUnmount, mount } from '@vue/test-utils'
-import { createStore } from 'vuex'
 import { page, userEvent } from '@vitest/browser/context'
 import PresessionSurvey from '@/views/DashboardView/StudentDashboard/SubjectSelection/PresessionSurvey.vue'
 import {
@@ -12,11 +11,6 @@ describe('PresessionSurvey', () => {
   enableAutoUnmount(afterEach)
 
   const mountSurvey = () => {
-    const store = createStore({
-      modules: {
-        app: { namespaced: true, getters: { mobileMode: () => false } },
-      },
-    })
     mount(PresessionSurvey, {
       attachTo: document.body,
       props: {
@@ -27,7 +21,6 @@ describe('PresessionSurvey', () => {
           surveyTypeId: 1,
         },
       },
-      global: { plugins: [store] },
     })
   }
 

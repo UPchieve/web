@@ -297,6 +297,9 @@
 <script>
 import { dayjs } from '@/utils/time-utils'
 import { mapGetters, mapState } from 'vuex'
+import { mapState as mapPiniaState } from 'pinia'
+import { useSubjectsStore } from '@/stores/subjects'
+import { useAppStore } from '@/stores/app'
 import { EVENTS } from '@/consts'
 import CaretIcon from '@/assets/caret.svg'
 import AnalyticsService from '@/services/AnalyticsService'
@@ -344,12 +347,12 @@ export default {
     }
   },
   computed: {
+    ...mapPiniaState(useAppStore, ['mobileMode']),
+    ...mapPiniaState(useSubjectsStore, ['subjectsByTopics']),
     ...mapGetters({
-      mobileMode: 'app/mobileMode',
       isVolunteer: 'user/isVolunteer',
       isStudent: 'user/isStudent',
       sessionPartner: 'user/sessionPartner',
-      subjectsByTopics: 'subjects/subjectsByTopics',
       sessionsWithUnreadDMs: 'user/sessionsWithUnreadDMs',
     }),
     ...mapState({

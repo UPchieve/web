@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useSessionStore } from '@/stores/session'
 import { useAppModalStore } from '@/stores/app/modal'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { useStore } from 'vuex'
 import { EVENTS } from '@/consts'
 import AnalyticsService from '@/services/AnalyticsService'
 import LargeButton from '@/components/LargeButton.vue'
@@ -29,12 +29,11 @@ type Journey = {
 }
 
 const $router = useRouter()
-const store = useStore()
 const sessionStore = useSessionStore()
 const modalStore = useAppModalStore()
 const selectedJourney = ref<Journey | undefined>(undefined)
 const isAsyncEssayReviewEnabled = computed(
-  () => store.getters['featureFlags/isAsyncEssayReviewEnabled']
+  () => useFeatureFlagsStore().isAsyncEssayReviewEnabled
 )
 
 const journeys = computed(() => [

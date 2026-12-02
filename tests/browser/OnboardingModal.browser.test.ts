@@ -1,15 +1,7 @@
 import { render } from 'vitest-browser-vue'
 import { expect, test } from 'vitest'
 import { page } from '@vitest/browser/context'
-import { createStore } from 'vuex'
 import OnboardingModal from '@/components/OnboardingModal.vue'
-
-const createMockStore = () =>
-  createStore({
-    modules: {
-      app: { namespaced: true, getters: { mobileMode: () => false } },
-    },
-  })
 
 const emptyImage = { url: '', type: '', fallback: { url: '', type: '' } }
 
@@ -42,7 +34,6 @@ const renderModal = () =>
       nextButtonText: 'Next',
       acceptButtonText: 'Get started!',
     },
-    global: { plugins: [createMockStore()] },
   })
 
 // `tsconfig.vitest.json` builds without the DOM lib, so the element type is

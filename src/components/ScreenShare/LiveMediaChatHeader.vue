@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { computed, onMounted, ref } from 'vue'
 import PartnerInfo from './PartnerInfo.vue'
 import TalkButton from './TalkButton.vue'
 import { useStore } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
 import SpeakerButton from './SpeakerButton.vue'
@@ -33,6 +35,7 @@ const props = defineProps<{
 }>()
 
 const store = useStore()
+const appStore = useAppStore()
 const userType = computed(
   () => store.getters['user/userType'] as 'student' | 'volunteer'
 )
@@ -53,9 +56,9 @@ const toggleMuteMic = async () => {
 
 const hasConnectedToMediaRoom = computed(() => !props.unableToJoinMediaRoom)
 const allowAudioCall = computed<boolean>(
-  () => !store.getters['featureFlags/blockAudioCall']
+  () => !useFeatureFlagsStore().blockAudioCall
 )
-const mobileMode = computed(() => store.getters['app/mobileMode'])
+const mobileMode = computed(() => appStore.mobileMode)
 </script>
 
 <template>

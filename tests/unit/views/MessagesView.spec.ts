@@ -6,6 +6,8 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
 import { createStore } from 'vuex'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 
 const router = vi.hoisted(() => ({
   route: { query: {} as Record<string, unknown> },
@@ -54,27 +56,19 @@ function mountView({
   isDirectMessagesEnabled = true,
   banType = null as string | null,
 } = {}) {
+  useFeatureFlagsStore().toggleFlags[POSTHOG_FEATURE_FLAGS.DIRECT_MESSAGES] =
+    isDirectMessagesEnabled
   return mount(MessagesView, {
     global: {
       plugins: [
         createStore({
           modules: {
-            app: {
-              namespaced: true,
-              getters: { mobileMode: () => false },
-            },
             user: {
               namespaced: true,
               getters: {
                 unreadDirectMessageSenderIds: () =>
                   unreadDirectMessageSenderIds,
                 banType: () => banType,
-              },
-            },
-            featureFlags: {
-              namespaced: true,
-              getters: {
-                isDirectMessagesEnabled: () => isDirectMessagesEnabled,
               },
             },
           },

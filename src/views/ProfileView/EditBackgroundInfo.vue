@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { computed, ref } from 'vue'
 import { useStore } from 'vuex'
 import {
@@ -101,7 +102,7 @@ const shouldShowSchoolField = computed(
 )
 
 const isShowInfoOptInEnabled = computed(
-  () => store.getters['featureFlags/isShowInfoOptInEnabled']
+  () => useFeatureFlagsStore().isShowInfoOptInEnabled
 )
 const shareInfoVolunteerData = computed(() => volunteerDataFromUser(user.value))
 const sharedInfoPreview = computed(() =>

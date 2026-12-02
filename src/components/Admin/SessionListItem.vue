@@ -30,7 +30,8 @@
 <script>
 import { dayjs } from '@/utils/time-utils'
 import SessionFlags from './SessionFlags.vue'
-import { mapState } from 'vuex'
+import { mapState as mapPiniaState } from 'pinia'
+import { useSubjectsStore } from '@/stores/subjects'
 
 const pluralize = (num) => {
   return num === 1 ? '' : 's'
@@ -46,9 +47,7 @@ export default {
   },
 
   computed: {
-    ...mapState({
-      subjects: (state) => state.subjects.subjects,
-    }),
+    ...mapPiniaState(useSubjectsStore, ['subjects']),
 
     createdAt() {
       return dayjs(this.session.createdAt).format('l, h:mm a')

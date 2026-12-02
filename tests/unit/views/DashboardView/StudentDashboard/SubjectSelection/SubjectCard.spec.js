@@ -1,18 +1,15 @@
 import { mount } from '@vue/test-utils'
-import { merge } from 'lodash-es'
 import { createStore } from 'vuex'
 import { storeOptions } from '@/store'
+import { useAppStore } from '@/stores/app'
 import SubjectCard from '@/views/DashboardView/StudentDashboard/SubjectSelection/SubjectCard.vue'
 import HyperlinkButton from '@/components/HyperlinkButton.vue'
 import LargeButton from '@/components/LargeButton.vue'
 // import TestIcon from "@/assets/sidebar_icons/house.svg";
 
 const getWrapper = (mobileMode = false, props) => {
-  const store = createStore(
-    merge({}, storeOptions, {
-      modules: { app: { getters: { mobileMode: () => mobileMode } } },
-    })
-  )
+  useAppStore().mobileMode = mobileMode
+  const store = createStore(storeOptions)
 
   return mount(SubjectCard, {
     attachTo: window.document.body,

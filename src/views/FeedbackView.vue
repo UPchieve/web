@@ -250,7 +250,9 @@
 
 <script>
 import { mapGetters, mapState } from 'vuex'
-import { mapActions } from 'pinia'
+import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useSubjectsStore } from '@/stores/subjects'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useAppSidebarStore } from '@/stores/app/sidebar'
 import NetworkService from '@/services/NetworkService'
 import LargeButton from '@/components/LargeButton.vue'
@@ -294,17 +296,17 @@ export default {
     }
   },
   computed: {
+    ...mapPiniaState(useFeatureFlagsStore, [
+      'volunteerFeedbackForStudentFlag',
+      'getStudentPostSessionSurveyNameVariant',
+    ]),
     ...mapGetters({
       userType: 'user/userType',
       isVolunteer: 'user/isVolunteer',
       isStudent: 'user/isStudent',
-      volunteerFeedbackForStudentFlag:
-        'featureFlags/volunteerFeedbackForStudentFlag',
-      getStudentPostSessionSurveyNameVariant:
-        'featureFlags/getStudentPostSessionSurveyNameVariant',
     }),
+    ...mapPiniaState(useSubjectsStore, ['subjects']),
     ...mapState({
-      subjects: (state) => state.subjects.subjects,
       userId: (state) => state.user.user.id,
     }),
     isSessionVolunteer() {

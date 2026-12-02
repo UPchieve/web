@@ -23,9 +23,6 @@ vi.mock('@/store', () => ({
         },
       },
     },
-    getters: {
-      'featureFlags/videoModerationSampleInterval': 100,
-    },
   },
 }))
 

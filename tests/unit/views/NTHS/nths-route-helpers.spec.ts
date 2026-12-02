@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import AnalyticsService from '@/services/AnalyticsService'
-import { EVENTS } from '@/consts'
+import { EVENTS, POSTHOG_FEATURE_FLAGS } from '@/consts'
 import {
   resolveNthsRoute,
   loadNTHSData,
@@ -9,6 +9,7 @@ import {
 } from '@/views/NTHS/nths-route-helpers'
 import LoggerService from '@/services/LoggerService'
 import { useNthsStore } from '@/stores/nths'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { hoursInMs } from '@/utils/time-utils'
 
 vi.mock('@/services/LoggerService', () => ({
@@ -26,9 +27,9 @@ type StoreShape = {
   expiresAt?: string | null
 }
 
-// Only the fields nthsDestination reads, so a change to any of them is visible
-// here.
-function fakeStore({
+// Seeds only the fields nthsDestination reads, so a change to any of them is
+// visible here.
+function seedStores({
   groups = [],
   status,
   applicationPageOn = true,
@@ -43,30 +44,41 @@ function fakeStore({
   nths.approvalExpiresAt = expiresAt
   nths.NTHSApplicationIneligibilityReasons = reasons
   vi.spyOn(nths, 'fetchNthsData').mockResolvedValue([])
-  return {
-    getters: { 'featureFlags/isNTHSApplicationPageEnabled': applicationPageOn },
-  } as never
+  useFeatureFlagsStore().toggleFlags[
+    POSTHOG_FEATURE_FLAGS.NTHS_APPLICATION_PAGE
+  ] = applicationPageOn
+}
+
+function destinationFor(shape: StoreShape) {
+  seedStores(shape)
+  return nthsDestination()
+}
+
+function resolveFor(
+  shape: StoreShape,
+  ...args: Parameters<typeof resolveNthsRoute>
+) {
+  seedStores(shape)
+  return resolveNthsRoute(...args)
 }
 
 describe('nthsDestination', () => {
   it('sends a chapter member to their chapter', () => {
-    expect(
-      nthsDestination(fakeStore({ groups: [{ groupId: 123 }], canApply: true }))
-    ).toBe('group')
+    expect(destinationFor({ groups: [{ groupId: 123 }], canApply: true })).toBe(
+      'group'
+    )
   })
 
   // Membership outranks everything, otherwise a president who created a chapter
   // would keep being offered the create page.
   it('keeps a chapter member there even with an approved application', () => {
     expect(
-      nthsDestination(
-        fakeStore({ groups: [{ groupId: 123 }], status: 'approved' })
-      )
+      destinationFor({ groups: [{ groupId: 123 }], status: 'approved' })
     ).toBe('group')
   })
 
   it('sends an approved applicant to create a chapter', () => {
-    expect(nthsDestination(fakeStore({ status: 'approved' }))).toBe('create')
+    expect(destinationFor({ status: 'approved' })).toBe('create')
   })
 
   // POST /nths-groups/new allows an approved application regardless of the
@@ -74,9 +86,7 @@ describe('nthsDestination', () => {
   // already told they were approved.
   it('sends an approved applicant to create even with the page flagged off', () => {
     expect(
-      nthsDestination(
-        fakeStore({ status: 'approved', applicationPageOn: false })
-      )
+      destinationFor({ status: 'approved', applicationPageOn: false })
     ).toBe('create')
   })
 
@@ -89,12 +99,12 @@ describe('nthsDestination', () => {
     'routes %s with an expiry %ims from now to %s',
     (status, offset, expected) => {
       const expiresAt = new Date(Date.now() + offset).toISOString()
-      expect(nthsDestination(fakeStore({ status, expiresAt }))).toBe(expected)
+      expect(destinationFor({ status, expiresAt })).toBe(expected)
     }
   )
 
   it('sends someone under review to the pending page', () => {
-    expect(nthsDestination(fakeStore({ status: 'applied' }))).toBe('pending')
+    expect(destinationFor({ status: 'applied' })).toBe('pending')
   })
 
   // Eligibility is the server's call and the frontend does not re-derive it from
@@ -102,28 +112,28 @@ describe('nthsDestination', () => {
   // reopen the door by hand, so a status the store still holds cannot be allowed
   // to override the answer.
   it('takes the server answer as final rather than reading the status', () => {
-    expect(nthsDestination(fakeStore({ status: 'denied' }))).toBe('apply')
+    expect(destinationFor({ status: 'denied' })).toBe('apply')
   })
 
   it('sends a first-time eligible coach to apply', () => {
-    expect(nthsDestination(fakeStore({ status: undefined }))).toBe('apply')
+    expect(destinationFor({ status: undefined })).toBe('apply')
   })
 
   // fetchNthsData writes the status and the eligibility in two separate
   // requests, so the store can briefly hold a fresh 'applied' and a stale
   // eligible. Status wins, or the sidebar would offer apply and pending at once.
   it('prefers the application status over a stale eligibility', () => {
-    expect(
-      nthsDestination(fakeStore({ status: 'applied', canApply: true }))
-    ).toBe('pending')
-    expect(
-      nthsDestination(fakeStore({ status: 'approved', canApply: true }))
-    ).toBe('create')
+    expect(destinationFor({ status: 'applied', canApply: true })).toBe(
+      'pending'
+    )
+    expect(destinationFor({ status: 'approved', canApply: true })).toBe(
+      'create'
+    )
   })
 
   it('has no destination for a coach the server says is ineligible', () => {
     expect(
-      nthsDestination(fakeStore({ status: undefined, canApply: false }))
+      destinationFor({ status: undefined, canApply: false })
     ).toBeUndefined()
   })
 
@@ -131,9 +141,7 @@ describe('nthsDestination', () => {
   // would drop an applicant's only link to their application status.
   it('sends someone under review to the pending page with the page flagged off', () => {
     expect(
-      nthsDestination(
-        fakeStore({ status: 'applied', applicationPageOn: false })
-      )
+      destinationFor({ status: 'applied', applicationPageOn: false })
     ).toBe('pending')
   })
 
@@ -141,7 +149,7 @@ describe('nthsDestination', () => {
     'has no destination while the application page is flagged off (%s)',
     (status) => {
       expect(
-        nthsDestination(fakeStore({ status, applicationPageOn: false }))
+        destinationFor({ status, applicationPageOn: false })
       ).toBeUndefined()
     }
   )
@@ -149,7 +157,7 @@ describe('nthsDestination', () => {
 
 describe('loadNTHSData', () => {
   it('fetches when the store holds no chapter', async () => {
-    fakeStore({ groups: [] })
+    seedStores({ groups: [] })
     await loadNTHSData()
     expect(useNthsStore().fetchNthsData).toHaveBeenCalled()
   })
@@ -157,7 +165,7 @@ describe('loadNTHSData', () => {
   // Membership is the top destination, so there is nothing a refetch could
   // change about the answer.
   it('skips the fetch once a chapter is in the store', async () => {
-    fakeStore({ groups: [{ groupId: 123 }] })
+    seedStores({ groups: [{ groupId: 123 }] })
     await loadNTHSData()
     expect(useNthsStore().fetchNthsData).not.toHaveBeenCalled()
   })
@@ -165,7 +173,7 @@ describe('loadNTHSData', () => {
   // Rejecting here would reject the route guard and cancel the navigation, so
   // a sick eligibility endpoint would make every NTHS route unreachable.
   it('reports a failed fetch instead of rejecting the guard', async () => {
-    fakeStore({ groups: [] })
+    seedStores({ groups: [] })
     const boom = new Error('network down')
     vi.mocked(useNthsStore().fetchNthsData).mockRejectedValue(boom)
 
@@ -183,7 +191,7 @@ describe('redirectBlockedApplicant', () => {
   })
 
   it('reports the server reasons and the route that was refused', () => {
-    fakeStore({ canApply: false, reasons: ['banned'] })
+    seedStores({ canApply: false, reasons: ['banned'] })
     const redirect = redirectBlockedApplicant('/groups/apply')
 
     expect(AnalyticsService.captureEvent).toHaveBeenCalledWith(
@@ -228,11 +236,7 @@ describe('resolveNthsRoute', () => {
     'lets %s through for someone who belongs there',
     async (path, destination) => {
       await expect(
-        resolveNthsRoute(
-          fakeStore(STORE_FOR[destination]),
-          destination,
-          attempted(path)
-        )
+        resolveFor(STORE_FOR[destination], destination, attempted(path))
       ).resolves.toBeUndefined()
     }
   )
@@ -242,11 +246,7 @@ describe('resolveNthsRoute', () => {
     async (path, destination) => {
       const elsewhere = destination === 'apply' ? 'pending' : 'apply'
       await expect(
-        resolveNthsRoute(
-          fakeStore(STORE_FOR[elsewhere]),
-          destination,
-          attempted(path)
-        )
+        resolveFor(STORE_FOR[elsewhere], destination, attempted(path))
       ).resolves.toBe(
         elsewhere === 'apply' ? '/groups/apply' : '/groups/application-pending'
       )
@@ -255,8 +255,8 @@ describe('resolveNthsRoute', () => {
 
   it('lets the pending route through with the application page flagged off', async () => {
     await expect(
-      resolveNthsRoute(
-        fakeStore({ status: 'applied', applicationPageOn: false }),
+      resolveFor(
+        { status: 'applied', applicationPageOn: false },
         'pending',
         attempted('/groups/application-pending')
       )
@@ -265,8 +265,8 @@ describe('resolveNthsRoute', () => {
 
   it('sends a coach with no NTHS destination to the dashboard', async () => {
     await expect(
-      resolveNthsRoute(
-        fakeStore({ canApply: false, reasons: ['banned'] }),
+      resolveFor(
+        { canApply: false, reasons: ['banned'] },
         'apply',
         attempted('/groups/apply')
       )
@@ -280,10 +280,10 @@ describe('resolveNthsRoute', () => {
   // A failed load leaves the store at its defaults, which read exactly like an
   // ineligible coach. Capturing that would put outage traffic in the funnel.
   it('does not report a failed load as a business-rule block', async () => {
-    const store = fakeStore({ canApply: false, reasons: [] })
+    seedStores({ canApply: false, reasons: [] })
     vi.mocked(useNthsStore().fetchNthsData).mockRejectedValue(new Error('down'))
 
-    await resolveNthsRoute(store, 'apply', attempted('/groups/apply'))
+    await resolveNthsRoute('apply', attempted('/groups/apply'))
     expect(AnalyticsService.captureEvent).not.toHaveBeenCalledWith(
       EVENTS.NTHS_APPLICATION_BLOCKED,
       expect.anything()
@@ -291,11 +291,11 @@ describe('resolveNthsRoute', () => {
   })
 
   it('keeps a coach on the page they asked for when the load fails', async () => {
-    const store = fakeStore({ canApply: false })
+    seedStores({ canApply: false })
     vi.mocked(useNthsStore().fetchNthsData).mockRejectedValue(new Error('down'))
 
     await expect(
-      resolveNthsRoute(store, 'apply', {
+      resolveNthsRoute('apply', {
         path: '/groups/apply/form%20x',
         query: { x: '1' },
         hash: '#top',
@@ -309,13 +309,13 @@ describe('resolveNthsRoute', () => {
   })
 
   it('loads before deciding, so a cold store does not send everyone away', async () => {
-    const store = fakeStore({ canApply: false })
+    seedStores({ canApply: false })
     vi.mocked(useNthsStore().fetchNthsData).mockImplementation(async () => {
       useNthsStore().canApplyForNTHSPresident = true
       return []
     })
     await expect(
-      resolveNthsRoute(store, 'apply', attempted('/groups/apply'))
+      resolveNthsRoute('apply', attempted('/groups/apply'))
     ).resolves.toBeUndefined()
   })
 })

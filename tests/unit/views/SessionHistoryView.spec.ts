@@ -5,7 +5,6 @@ import NetworkService from '@/services/NetworkService'
 import { createStore } from 'vuex'
 import { nextTick } from 'vue'
 import { axiosResponse } from '../fixtures/axios-response'
-import subjectsModule from '@/store/modules/subjects'
 
 vi.mock('@/services/NetworkService')
 
@@ -35,9 +34,6 @@ function getWrapper(
       plugins: [
         createStore({
           modules: {
-            subjects: {
-              ...subjectsModule,
-            },
             user: {
               namespaced: true,
               getters: {

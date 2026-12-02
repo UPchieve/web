@@ -263,6 +263,7 @@
 <script>
 import { useSessionStore } from '@/stores/session'
 import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useAppModalStore } from '@/stores/app/modal'
 import ChatLog from '@/components/ChatLog.vue'
 import FavoritingToggle from '@/components/FavoritingToggle.vue'
@@ -284,6 +285,7 @@ import VolunteerIcon from '@/assets/user_avatars/volunteer-icon.svg?skipsvgo'
 import { dayjs } from '@/utils/time-utils'
 import Quill from 'quill'
 import { mapGetters, mapState } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import config from '@/config'
 import { loadZwibblerScript } from '@/utils/third-party-loader'
 import { socket } from '@/socket'
@@ -312,6 +314,7 @@ export default {
     VolunteerIcon,
   },
   computed: {
+    ...mapPiniaState(useAppStore, ['mobileMode']),
     ...mapState({
       user: (state) => state.user.user,
       recapSession: (state) => state.user.recapSession,
@@ -319,15 +322,15 @@ export default {
       isConnected: (state) => state.socket.isConnected,
       currentSession: (state) => state.user.session,
     }),
+    ...mapPiniaState(useFeatureFlagsStore, [
+      'isSessionSummaryEnabled',
+      'isDirectMessagesEnabled',
+      'isStudentRequestSpecificVolunteerSessionsEnabled',
+    ]),
     ...mapGetters({
       isVolunteer: 'user/isVolunteer',
       isStudent: 'user/isStudent',
-      mobileMode: 'app/mobileMode',
       exclusiveSessions: 'volunteer/exclusiveSessions',
-      isSessionSummaryEnabled: 'featureFlags/isSessionSummaryEnabled',
-      isDirectMessagesEnabled: 'featureFlags/isDirectMessagesEnabled',
-      isStudentRequestSpecificVolunteerSessionsEnabled:
-        'featureFlags/isStudentRequestSpecificVolunteerSessionsEnabled',
     }),
     ...mapPiniaState(useSessionStore, ['hasCooldown']),
     canRequestSessionWithSameTutor() {

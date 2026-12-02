@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useStore } from 'vuex'
 import { useRouter } from 'vue-router'
+import { useAppStore } from '@/stores/app'
 import FormPageTemplate from '@/components/FormPageTemplate.vue'
 import LargeButton from '@/components/LargeButton.vue'
 import RecaptchaCaption from '@/components/recaptcha/RecaptchaCaption.vue'
@@ -17,6 +18,7 @@ type VerificationInputs = {
 }
 
 const store = useStore()
+const appStore = useAppStore()
 const router = useRouter()
 
 const user = computed(() => store.state.user.user)
@@ -42,7 +44,7 @@ const isSendCodeDisabled = computed(
 )
 
 onMounted(() => {
-  store.dispatch('app/hideNavigation')
+  appStore.hideNavigation()
 })
 
 function chooseMethod() {

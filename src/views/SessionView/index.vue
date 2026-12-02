@@ -331,6 +331,8 @@ import { useSessionStore } from '@/stores/session'
 import { ref, markRaw, onBeforeUnmount } from 'vue'
 import { mapState, mapGetters } from 'vuex'
 import { mapState as mapPiniaState } from 'pinia'
+import { useAppStore } from '@/stores/app'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import AnalyticsService from '@/services/AnalyticsService'
 import ModalService from '@/services/ModalService'
 import NetworkService from '@/services/NetworkService'
@@ -598,6 +600,7 @@ export default {
     }
   },
   computed: {
+    ...mapPiniaState(useAppStore, ['mobileMode', 'isMobileLandscape']),
     isWaitingForRequestedVolunteer() {
       return (
         !!this.session?.requestedVolunteerId &&
@@ -624,17 +627,17 @@ export default {
       everShownDisplayCallStatus: (state) =>
         state.liveMedia.audio.everShownDisplayCallStatus,
     }),
+    ...mapPiniaState(useFeatureFlagsStore, [
+      'isTutorBotChatEnabled',
+      'isShowInfoOptInEnabled',
+    ]),
     ...mapGetters({
-      mobileMode: 'app/mobileMode',
-      isMobileLandscape: 'app/isMobileLandscape',
       isAuthenticated: 'user/isAuthenticated',
       isVolunteer: 'user/isVolunteer',
       isStudent: 'user/isStudent',
       isStudentVolunteer: 'user/isStudentVolunteer',
       isSessionOver: 'user/isSessionOver',
       isSessionAlive: 'user/isSessionAlive',
-      isTutorBotChatEnabled: 'featureFlags/isTutorBotChatEnabled',
-      isShowInfoOptInEnabled: 'featureFlags/isShowInfoOptInEnabled',
       currentTutorBotConversation: 'botConversations/currentConversation',
       isSessionInProgress: 'user/isSessionInProgress',
       sessionPartner: 'user/sessionPartner',

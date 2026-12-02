@@ -5,19 +5,14 @@ import router from '@/router'
 import { storeOptions } from '@/store'
 import vuetify from '@/plugins/vuetify'
 
+import { useAppStore } from '@/stores/app'
 import SidebarInfo from '@/components/App/AppSidebar/SidebarInfo.vue'
 
 const getWrapper = (options) => {
+  useAppStore().mobileMode = options.mobileMode
   const store = createStore({
     modules: {
       ...storeOptions.modules,
-      app: {
-        ...storeOptions.modules.app,
-        getters: {
-          ...storeOptions.modules.app.getters,
-          mobileMode: () => options.mobileMode,
-        },
-      },
       user: {
         ...storeOptions.modules.user,
         getters: {
@@ -51,16 +46,10 @@ describe('user menu', () => {
   })
 
   const getMountedWrapper = async () => {
+    useAppStore().mobileMode = false
     const store = createStore({
       modules: {
         ...storeOptions.modules,
-        app: {
-          ...storeOptions.modules.app,
-          getters: {
-            ...storeOptions.modules.app.getters,
-            mobileMode: () => false,
-          },
-        },
         user: {
           ...storeOptions.modules.user,
           getters: {

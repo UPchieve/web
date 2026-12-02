@@ -7,7 +7,7 @@ import {
   mount,
   RouterLinkStub,
 } from '@vue/test-utils'
-import { createStore } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const getNTHSResources = vi.fn()
@@ -42,19 +42,10 @@ const RESPONSE: NTHSResources = {
 }
 
 async function render({ mobileMode = false } = {}) {
+  useAppStore().mobileMode = mobileMode
   const wrapper = mount(NTHSResourcesView, {
     global: {
       stubs: { RouterLink: RouterLinkStub },
-      plugins: [
-        createStore({
-          modules: {
-            app: {
-              namespaced: true,
-              getters: { mobileMode: () => mobileMode },
-            },
-          },
-        }),
-      ],
     },
   })
   await flushPromises()

@@ -2,15 +2,15 @@
 import ToggleButton from '@/components/ToggleButton.vue'
 import InformationIcon from '@/assets/information.svg'
 import { vTooltip } from 'maz-ui'
-import { useStore } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import { computed } from 'vue'
 
-const store = useStore()
+const appStore = useAppStore()
 const props = defineProps<{
   showLockedSessions: boolean
 }>()
 const emit = defineEmits(['toggleShowLockedSessions'])
-const mobileMode = computed(() => store.getters['app/mobileMode'])
+const mobileMode = computed(() => appStore.mobileMode)
 const tooltipText = "See sessions in subjects you haven't unlocked yet"
 </script>
 

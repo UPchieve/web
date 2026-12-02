@@ -22,7 +22,8 @@
 </template>
 
 <script>
-import { mapActions } from 'pinia'
+import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useSubjectsStore } from '@/stores/subjects'
 import { useAppModalStore } from '@/stores/app/modal'
 import { mapState } from 'vuex'
 import RecentSubjectCard from './RecentSubjectCard.vue'
@@ -48,8 +49,8 @@ export default {
     }
   },
   computed: {
+    ...mapPiniaState(useSubjectsStore, ['subjects']),
     ...mapState({
-      subjects: (state) => state.subjects.subjects,
       user: (state) => state.user.user,
     }),
   },

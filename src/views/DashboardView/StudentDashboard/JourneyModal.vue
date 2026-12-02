@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
-import { useStore } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import { useRouter } from 'vue-router'
 import { EVENTS } from '@/consts'
 import CrossIcon from '@/assets/cross.svg'
@@ -15,9 +15,9 @@ const props = defineProps({
     required: true,
   },
 })
-const store = useStore()
+const appStore = useAppStore()
 const $router = useRouter()
-const mobileMode = computed(() => store.getters['app/mobileMode'])
+const mobileMode = computed(() => appStore.mobileMode)
 
 function handleClose() {
   AnalyticsService.captureEvent(EVENTS.GUIDED_JOURNEY_MODAL_CLOSED)

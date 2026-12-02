@@ -2,7 +2,7 @@ import { faker } from '@faker-js/faker'
 import { StudentDashboard } from './page-object-models/student-dashboard'
 import { Login } from './page-object-models/login'
 import { Pool, type PoolClient } from 'pg'
-import type { Browser, Page } from '@playwright/test'
+import { expect, type Browser, type Page } from '@playwright/test'
 import { post } from './utils/network'
 import type { AuthPayload } from '@/contracts/auth'
 
@@ -155,6 +155,14 @@ export const endSessionsFor = async (dbClient: Pool, userId: string) => {
   )
 }
 
+export const getSessionRow = async (dbClient: DbClient, sessionId: string) => {
+  const { rows } = await dbClient.query(
+    'SELECT student_id, ended_at FROM sessions WHERE id = $1',
+    [sessionId]
+  )
+  return rows[0] as { student_id: string; ended_at: Date | null }
+}
+
 export const loginAs = async (
   page: Page,
   user: AuthPayload,
@@ -218,4 +226,15 @@ export const setFeatureFlags = async (page: Page, featureFlags: any) => {
     }
     await route.fulfill({ json })
   })
+}
+
+export async function control(
+  page: Page,
+  testId: string,
+  role: Parameters<Page['getByRole']>[0]
+) {
+  const el = page.getByTestId(testId)
+  await expect(el).toHaveRole(role)
+  await expect(el).toHaveAccessibleName(/\S/)
+  return el
 }

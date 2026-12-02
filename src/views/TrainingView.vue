@@ -165,6 +165,8 @@
 </template>
 
 <script>
+import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useSubjectsStore } from '@/stores/subjects'
 import { mapState, mapGetters } from 'vuex'
 import AccordionItem from '@/components/AccordionItem.vue'
 import TrainingDropDown from '@/components/TrainingDropDown.vue'
@@ -208,7 +210,7 @@ export default {
 
   async created() {
     if (Object.entries(this.training).length === 0)
-      await this.$store.dispatch('subjects/getTrainingSubjects')
+      await this.getTrainingSubjects()
     else this.setInitialTopic()
   },
 
@@ -224,15 +226,17 @@ export default {
     await this.getFirstSessionDate()
   },
   computed: {
+    ...mapPiniaState(useSubjectsStore, {
+      isFetchingTraining: 'isFetchingTraining',
+      training: 'activeTraining',
+    }),
     ...mapGetters({
       isVolunteer: 'user/isVolunteer',
-      training: 'subjects/activeTraining',
       hasCompletedVolunteerTraining: 'user/hasCompletedVolunteerTraining',
       hasASubjectCertification: 'user/hasASubjectCertification',
     }),
     ...mapState({
       user: (state) => state.user.user,
-      isFetchingTraining: (state) => state.subjects.isFetchingTraining,
     }),
     currentSectionRef() {
       if (this.openToSubject && this.currentSubject) {
@@ -315,6 +319,7 @@ export default {
     },
   },
   methods: {
+    ...mapActions(useSubjectsStore, ['getTrainingSubjects']),
     async getTrainingCourseData() {
       const trainingCourseResponse = await NetworkService.getTrainingCourse(
         UpchieveTrainingCourseKeyEnum.CURRENT

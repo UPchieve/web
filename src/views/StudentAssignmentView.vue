@@ -2,7 +2,6 @@
 import type { AxiosError } from 'axios'
 import { dayjs } from '@/utils/time-utils'
 import { computed, onMounted, ref } from 'vue'
-import { useStore } from 'vuex'
 
 import type { Assignment } from './StudentClassesView.vue'
 import ArrowIcon from '@/assets/arrow.svg'
@@ -11,9 +10,10 @@ import TaskBadge from '@/assets/task-badge.svg'
 import UpdogCrying from '@/assets/updog-crying.svg'
 import Loader from '@/components/Loader.vue'
 import NetworkService from '@/services/NetworkService'
+import { useSubjectsStore } from '@/stores/subjects'
 import type { ISODateString } from '@/types/shared'
 
-const $store = useStore()
+const subjectsStore = useSubjectsStore()
 
 const props = defineProps({
   assignmentId: { type: String, required: true },
@@ -29,7 +29,7 @@ const errorMessage = ref<string | undefined>()
 const currentAssignment = ref<Assignment | undefined>(
   props.assignment as Assignment
 )
-const subjects = computed(() => $store.state.subjects.subjects)
+const subjects = computed(() => subjectsStore.subjects)
 
 onMounted(async () => {
   if (!props.assignment) {

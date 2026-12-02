@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { useStore } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import ArrowIcon from '@/assets/arrow.svg'
 import { computed, onMounted, onUnmounted } from 'vue'
 
@@ -13,7 +13,7 @@ const props = defineProps({
   sidePanel: { type: Boolean, default: false, required: false },
 })
 
-const store = useStore()
+const appStore = useAppStore()
 
 onMounted(() => {
   const body = document.querySelector('body')
@@ -25,7 +25,7 @@ onUnmounted(() => {
   body?.classList.remove('disable-scroll')
 })
 
-const mobileMode = computed(() => store.getters['app/mobileMode'])
+const mobileMode = computed(() => appStore.mobileMode)
 
 //TODO: Allow modal to hide itself of parent's v-if.
 //The closeModal func prop should be an trigger after the dialog closes/hides/destroys itself

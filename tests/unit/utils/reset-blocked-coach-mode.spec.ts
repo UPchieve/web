@@ -1,23 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { createStore } from 'vuex'
 import { storeOptions } from '@/store'
+import { POSTHOG_FEATURE_FLAGS } from '@/consts'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 
 describe('user/shouldForceStudentMode', () => {
   it('returns true for a blocked dual-role user in volunteer mode', () => {
+    useFeatureFlagsStore().toggleFlags[
+      POSTHOG_FEATURE_FLAGS.BLOCK_STUDENT_COACH_MODE
+    ] = true
     const store = createStore({
       ...storeOptions,
       modules: {
         ...storeOptions.modules,
-        featureFlags: {
-          ...storeOptions.modules.featureFlags,
-          state: {
-            ...storeOptions.modules.featureFlags.state,
-            toggleFlags: {
-              ...storeOptions.modules.featureFlags.state.toggleFlags,
-              'block-student-coach-mode': true,
-            },
-          },
-        },
         user: {
           ...storeOptions.modules.user,
           state: {

@@ -14,9 +14,10 @@
 </template>
 
 <script>
-import { mapActions } from 'pinia'
+import { mapActions, mapState } from 'pinia'
 import { useAppModalStore } from '@/stores/app/modal'
 import { mapGetters } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import * as sessionUtils from '@/utils/session'
 import SessionService from '@/services/SessionService'
 import LargeButton from '@/components/LargeButton.vue'
@@ -24,8 +25,8 @@ import LargeButton from '@/components/LargeButton.vue'
 export default {
   components: { LargeButton },
   computed: {
+    ...mapState(useAppStore, ['mobileMode']),
     ...mapGetters({
-      mobileMode: 'app/mobileMode',
       sessionPath: 'user/sessionPath',
       userType: 'user/userType',
       roleInCurrentSession: 'user/roleInCurrentSession',

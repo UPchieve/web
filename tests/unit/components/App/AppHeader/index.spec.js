@@ -1,8 +1,11 @@
 import { shallowMount } from '@vue/test-utils'
 import { createStore } from 'vuex'
 import { storeOptions } from '@/store'
+import { useAppStore } from '@/stores/app'
 import { useAppHeaderStore } from '@/stores/app/header'
 import { useSessionStore } from '@/stores/session'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 import AppHeader from '@/components/App/AppHeader/index.vue'
 import BannedHeader from '@/components/App/AppHeader/BannedHeader.vue'
 import DefaultHeader from '@/components/App/AppHeader/DefaultHeader.vue'
@@ -24,19 +27,14 @@ const getWrapper = (params) => {
     ...params,
   }
 
+  useFeatureFlagsStore().toggleFlags[POSTHOG_FEATURE_FLAGS.INCENTIVE_BANNER] =
+    options.isIncentiveBannerEnabled
   useSessionStore().cooldownMinutes = options.hasCooldown ? 1 : 0
+
+  useAppStore().mobileMode = options.mobileMode
 
   const store = createStore({
     modules: {
-      app: {
-        ...storeOptions.modules.app,
-        state: {
-          showHeader: true,
-        },
-        getters: {
-          mobileMode: () => options.mobileMode,
-        },
-      },
       user: {
         ...storeOptions.modules.user,
         state: {
@@ -48,12 +46,6 @@ const getWrapper = (params) => {
         getters: {
           isSessionAlive: () => options.isSessionAlive,
           isStudent: () => true,
-        },
-      },
-      featureFlags: {
-        ...storeOptions.modules.featureFlags,
-        getters: {
-          isIncentiveBannerEnabled: () => options.isIncentiveBannerEnabled,
         },
       },
     },

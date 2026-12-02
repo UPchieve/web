@@ -4,6 +4,7 @@ import { vi } from 'vitest'
 import RemovePhoneConfirmationModal from '@/views/ProfileView/RemovePhoneConfirmationModal.vue'
 import NetworkService from '@/services/NetworkService'
 import { storeOptions } from '@/store'
+import { useAppStore } from '@/stores/app'
 
 vi.mock('@/services/NetworkService')
 describe('RemovePhoneConfirmationModal', () => {
@@ -12,6 +13,7 @@ describe('RemovePhoneConfirmationModal', () => {
   const mockAccept = vi.fn()
 
   const getWrapper = (mobileMode = false, userType = 'student') => {
+    useAppStore().mobileMode = mobileMode
     const store = createStore({
       modules: {
         ...storeOptions.modules,
@@ -28,13 +30,6 @@ describe('RemovePhoneConfirmationModal', () => {
             isVolunteer: () => userType === 'volunteer',
             isStudent: () => userType === 'student',
             getUserPropsForAnalytics: vi.fn(() => () => {}),
-          },
-        },
-        app: {
-          ...storeOptions.modules.app,
-          getters: {
-            ...storeOptions.modules.app.getters,
-            mobileMode: () => mobileMode,
           },
         },
       },

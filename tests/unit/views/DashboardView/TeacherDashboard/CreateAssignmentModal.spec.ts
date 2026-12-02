@@ -1,6 +1,4 @@
-import { createStore } from 'vuex'
-import featureFlagsModule from '@/store/modules/feature-flags'
-import subjectsModule from '@/store/modules/subjects'
+import { useSubjectsStore } from '@/stores/subjects'
 import { mount } from '@vue/test-utils'
 import CreateAndEditAssignmentModal from '@/components/CreateAndEditAssignmentModal.vue'
 import { describe, expect, test, vi } from 'vitest'
@@ -97,36 +95,26 @@ const topics = [
 ]
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 const getWrapper = async (data: {}) => {
-  const store = createStore({
-    modules: {
-      featureFlags: featureFlagsModule,
-      subjects: {
-        state: {
-          ...subjectsModule,
-          subjects: {
-            algebraOne: {
-              id: 2,
-              name: 'algebraOne',
-              displayName: 'Algebra 1',
-              topicId: 1,
-            },
-            biology: {
-              id: 10,
-              name: 'biology',
-              displayName: 'Biology',
-              topicId: 2,
-            },
-          },
-        },
-      },
+  useSubjectsStore().subjects = {
+    algebraOne: {
+      id: 2,
+      name: 'algebraOne',
+      displayName: 'Algebra 1',
+      topicId: 1,
     },
-  })
+    biology: {
+      id: 10,
+      name: 'biology',
+      displayName: 'Biology',
+      topicId: 2,
+    },
+  } as never
 
   const onAssignmentCreatedMock = vi.fn()
 
   const wrapper = mount(CreateAndEditAssignmentModal, {
     global: {
-      plugins: [store, router],
+      plugins: [router],
     },
     props: {
       modalData: {

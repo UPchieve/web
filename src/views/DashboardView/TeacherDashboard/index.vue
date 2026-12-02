@@ -157,7 +157,9 @@
 </template>
 
 <script>
-import { mapActions } from 'pinia'
+import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useSubjectsStore } from '@/stores/subjects'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useAppModalStore } from '@/stores/app/modal'
 import Loader from '@/components/Loader.vue'
 import NetworkService from '@/services/NetworkService'
@@ -179,7 +181,7 @@ import TeacherOnboarding_Frame3 from '@/assets/teacher_onboarding_frames/Teacher
 import TeacherOnboarding_Frame3Fallback from '@/assets/teacher_onboarding_frames/TeacherOnboarding_Frame3.png?url'
 import TeacherOnboarding_Frame4 from '@/assets/teacher_onboarding_frames/TeacherOnboarding_Frame4.avif?url'
 import TeacherOnboarding_Frame4Fallback from '@/assets/teacher_onboarding_frames/TeacherOnboarding_Frame4.png?url'
-import { mapState, mapGetters } from 'vuex'
+import { mapState } from 'vuex'
 import { toastController } from '@ionic/vue'
 import { EVENTS } from '@/consts'
 
@@ -206,18 +208,19 @@ export default {
           }
         })
     },
+    ...mapPiniaState(useSubjectsStore, [
+      'subjects',
+      'topics',
+      'topicIdToTopic',
+    ]),
     ...mapState({
       user: (state) => state.user,
-      subjects: (state) => state.subjects.subjects,
-      topics: (state) => state.subjects.topics,
       isFirstDashboardVisit: (state) => state.user.isFirstDashboardVisit,
     }),
-    ...mapGetters({
-      topicIdToTopic: 'subjects/topicIdToTopic',
-      downtimeBannerMessage: 'featureFlags/downtimeBannerMessage',
-      isTeacherGuidanceExperimentActive:
-        'featureFlags/isTeacherGuidanceExperimentActive',
-    }),
+    ...mapPiniaState(useFeatureFlagsStore, [
+      'downtimeBannerMessage',
+      'isTeacherGuidanceExperimentActive',
+    ]),
   },
 
   data() {

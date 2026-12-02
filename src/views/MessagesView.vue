@@ -1,7 +1,9 @@
 <script lang="ts" setup>
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { reactive, ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useStore } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import { debounce } from 'lodash-es'
 import UnreadFilterChip from '@/components/UnreadFilterChip.vue'
 import SearchInput from '@/components/SearchInput.vue'
@@ -42,10 +44,11 @@ function toLastSession(student: PastStudent): LastSession {
 const $route = useRoute()
 const $router = useRouter()
 const store = useStore()
+const appStore = useAppStore()
 
-const mobileMode = computed(() => store.getters['app/mobileMode'])
+const mobileMode = computed(() => appStore.mobileMode)
 const isDirectMessagesEnabled = computed(
-  () => store.getters['featureFlags/isDirectMessagesEnabled']
+  () => useFeatureFlagsStore().isDirectMessagesEnabled
 )
 const unreadDirectMessageSenderIds = computed<string[]>(
   () => store.getters['user/unreadDirectMessageSenderIds']

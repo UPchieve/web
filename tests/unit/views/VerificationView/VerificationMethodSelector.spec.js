@@ -1,21 +1,18 @@
 import { mount } from '@vue/test-utils'
 import VerificationMethodSelector from '@/views/VerificationView/VerificationMethodSelector.vue'
-import { createStore } from 'vuex'
-import store, { storeOptions } from '@/store'
-import { VERIFICATION_METHOD } from '@/consts'
+import store from '@/store'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import { POSTHOG_FEATURE_FLAGS, VERIFICATION_METHOD } from '@/consts'
 
 describe('VerificationMethodSelector', () => {
   beforeEach(() => {
     vi.resetAllMocks()
   })
 
-  const getWrapper = (
-    email = 'testEmail@gmail.com',
-    { phone = '', plugin = store } = {}
-  ) => {
+  const getWrapper = (email = 'testEmail@gmail.com', { phone = '' } = {}) => {
     return mount(VerificationMethodSelector, {
       global: {
-        plugins: [plugin],
+        plugins: [store],
       },
       props: {
         email,
@@ -59,21 +56,10 @@ describe('VerificationMethodSelector', () => {
   })
 
   test('should select SMS when SMS verification is forced', async () => {
-    const forcedSmsStore = createStore({
-      modules: {
-        ...storeOptions.modules,
-        featureFlags: {
-          ...storeOptions.modules.featureFlags,
-          getters: {
-            ...storeOptions.modules.featureFlags.getters,
-            isForceSmsVerificationEnabled: () => true,
-          },
-        },
-      },
-    })
-    const wrapper = getWrapper('testEmail@gmail.com', {
-      plugin: forcedSmsStore,
-    })
+    useFeatureFlagsStore().toggleFlags[
+      POSTHOG_FEATURE_FLAGS.FORCE_SMS_VERIFICATION
+    ] = true
+    const wrapper = getWrapper()
     await wrapper.vm.$nextTick()
 
     expect(

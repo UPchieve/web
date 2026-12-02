@@ -1,14 +1,9 @@
 import DirectMessagePanel from '@/components/DirectMessagePanel.vue'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createStore } from 'vuex'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 import { avatarColor, AVATAR_TEXT_COLOR } from '@/components/NTHS/member-avatar'
-
-vi.mock('@/store', () => ({
-  default: {
-    getters: { 'featureFlags/isShowCoachStatusEnabled': true },
-  },
-}))
 
 function mountPanel({
   props = {},
@@ -17,6 +12,8 @@ function mountPanel({
   props?: Record<string, unknown>
   slots?: Record<string, string>
 } = {}) {
+  useFeatureFlagsStore().toggleFlags[POSTHOG_FEATURE_FLAGS.SHOW_COACH_STATUS] =
+    true
   return mount(DirectMessagePanel, {
     attachTo: document.body,
     props: {
@@ -27,16 +24,6 @@ function mountPanel({
     },
     slots,
     global: {
-      plugins: [
-        createStore({
-          modules: {
-            app: {
-              namespaced: true,
-              getters: { mobileMode: () => false },
-            },
-          },
-        }),
-      ],
       // Use the real Transition so the close is emitted after the panel
       // slides out
       stubs: {

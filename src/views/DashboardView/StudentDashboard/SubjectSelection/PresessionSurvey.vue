@@ -115,9 +115,9 @@
 </template>
 
 <script>
-import { mapActions } from 'pinia'
+import { mapActions, mapState } from 'pinia'
 import { useAppModalStore } from '@/stores/app/modal'
-import { mapGetters } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import LargeButton from '@/components/LargeButton.vue'
 import Stepper from '@/components/Stepper.vue'
 import NetworkService from '@/services/NetworkService'
@@ -175,9 +175,7 @@ export default {
   },
 
   computed: {
-    ...mapGetters({
-      mobileMode: 'app/mobileMode',
-    }),
+    ...mapState(useAppStore, ['mobileMode']),
     isSurveyComplete() {
       for (const question of this.survey) {
         const questionId = question.questionId

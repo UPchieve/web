@@ -6,6 +6,7 @@ import { useNthsStore } from '@/stores/nths'
 import NetworkService, { axiosInstance } from '@/services/NetworkService'
 import store from '@/store'
 import FeatureFlagService from '@/services/FeatureFlagService'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 
 const subjects = {
@@ -51,9 +52,6 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  store.state.featureFlags.toggleFlags[
-    POSTHOG_FEATURE_FLAGS.BLOCK_STUDENT_COACH_MODE
-  ] = false
   store.state.user.user = { ...volunteer }
 })
 
@@ -170,16 +168,13 @@ describe('blocked student-volunteer route guard', () => {
     store.state.user.user.autoFlow = false
     store.state.user.user.isOnboarded = true
     store.state.user.user.roleContext = { roles: ['student', 'volunteer'] }
-    store.state.featureFlags.toggleFlags[
+    useFeatureFlagsStore().toggleFlags[
       POSTHOG_FEATURE_FLAGS.BLOCK_STUDENT_COACH_MODE
     ] = true
 
     try {
       expect(await visit('/training')).toBe('/dashboard')
     } finally {
-      store.state.featureFlags.toggleFlags[
-        POSTHOG_FEATURE_FLAGS.BLOCK_STUDENT_COACH_MODE
-      ] = false
       store.state.user.user = { ...volunteer }
     }
   })
@@ -195,7 +190,7 @@ describe('volunteer hours flag guard', () => {
         ? enabled
         : undefined
     )
-    store.commit('featureFlags/updateFlags')
+    useFeatureFlagsStore().updateFlags()
   }
 
   afterEach(() => showPage(undefined))
@@ -220,9 +215,6 @@ describe('volunteer hours flag guard', () => {
 
 describe('legacy NTHS tab redirects', () => {
   beforeEach(() => {
-    store.state.featureFlags.toggleFlags[
-      POSTHOG_FEATURE_FLAGS.BLOCK_STUDENT_COACH_MODE
-    ] = false
     // Any NTHS group satisfies the parent /groups route guard
     // (nthsRouteGuard('group')) so these redirects can land at all; an admin
     // also passes the Manage tab's own guard.

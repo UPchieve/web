@@ -159,10 +159,11 @@
 </template>
 
 <script>
-import { mapActions } from 'pinia'
+import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useSubjectsStore } from '@/stores/subjects'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useAppModalStore } from '@/stores/app/modal'
 import { dayjs } from '@/utils/time-utils'
-import { mapGetters, mapState } from 'vuex'
 import FormInput from '@/components/FormInput.vue'
 import FormDateInput from './FormInputs/FormDateInput.vue'
 import FormSelect from '@/components/FormInputs/FormSelect.vue'
@@ -194,12 +195,8 @@ export default {
   },
 
   computed: {
-    ...mapGetters({
-      subjectRequestRollout: 'featureFlags/subjectRequestRollout',
-    }),
-    ...mapState({
-      subjects: (state) => state.subjects.subjects,
-    }),
+    ...mapPiniaState(useFeatureFlagsStore, ['subjectRequestRollout']),
+    ...mapPiniaState(useSubjectsStore, ['subjects']),
     isFormValid() {
       return (
         this.assignmentName &&

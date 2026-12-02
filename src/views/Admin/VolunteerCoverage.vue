@@ -102,7 +102,8 @@
 import UserService from '@/services/UserService'
 import FormSelect from '@/components/FormInputs/FormSelect.vue'
 
-import { mapGetters } from 'vuex'
+import { mapState as mapPiniaState } from 'pinia'
+import { useSubjectsStore } from '@/stores/subjects'
 
 export default {
   components: { FormSelect },
@@ -129,8 +130,8 @@ export default {
   },
 
   computed: {
-    ...mapGetters({
-      allSubjectNames: 'subjects/allSubtopicNames',
+    ...mapPiniaState(useSubjectsStore, {
+      allSubjectNames: 'allSubtopicNames',
     }),
   },
 

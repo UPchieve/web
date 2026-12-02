@@ -26,7 +26,8 @@
 </template>
 
 <script>
-import { mapGetters } from 'vuex'
+import { mapState } from 'pinia'
+import { useAppStore } from '@/stores/app'
 import { EVENTS } from '@/consts'
 import Modal from '@/components/Modal.vue'
 import Separator from '@/components/Separator.vue'
@@ -43,7 +44,7 @@ export default {
     closeModal: { type: Function, required: true },
   },
   computed: {
-    ...mapGetters({ mobileMode: 'app/mobileMode' }),
+    ...mapState(useAppStore, ['mobileMode']),
   },
   mounted() {
     // Session toggle buttons are rendered on a higher stacking context

@@ -2,6 +2,8 @@ import posthog, { type JsonType } from 'posthog-js'
 import config from '@/config'
 import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 import LoggerService from '@/services/LoggerService'
+import { pinia } from '@/stores'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import axios from 'axios'
 import type { AnalyticPersonPropertiesPublic } from '@/types/analytics'
 
@@ -62,10 +64,10 @@ class FeatureFlagService {
     })
   }
 
-  static async listenForFlagReload() {
-    const { default: store } = await import('@/store')
+  static listenForFlagReload() {
+    // posthog can fire this before main.ts calls app.use(pinia), so no active Pinia exists yet
     posthog.onFeatureFlags(() => {
-      store.commit('featureFlags/updateFlags')
+      useFeatureFlagsStore(pinia).updateFlags()
     })
   }
 
@@ -166,13 +168,12 @@ class DevFeatureFlagService {
     console.info('FeatureFlagService.setPersonProperties', props)
   }
 
-  static isFeatureEnabled(featureFlagKey: string) {
+  static isFeatureEnabled(featureFlagKey: string): undefined {
     // eslint-disable-next-line no-console
     console.info('FeatureFlagService.isFeatureEnabled', featureFlagKey)
   }
 
   static async isFeatureEnabledForUser(featureFlagKey: string, userId: string) {
-    const { default: store } = await import('@/store')
     // eslint-disable-next-line no-console
     console.info(
       'FeatureFlagService.isFeatureEnabledForUser',
@@ -180,30 +181,31 @@ class DevFeatureFlagService {
       userId
     )
 
-    const toggleFlags = store.state.featureFlags.toggleFlags
-    const multivariantFlags = store.state.featureFlags.multivariantFlags
-    const flag = Object.hasOwn(toggleFlags, featureFlagKey)
-      ? toggleFlags[featureFlagKey]
-      : multivariantFlags[featureFlagKey]
+    const { toggleFlags, multivariantFlags } = useFeatureFlagsStore()
+    const key = featureFlagKey as POSTHOG_FEATURE_FLAGS
+    const flag = Object.hasOwn(toggleFlags, key)
+      ? toggleFlags[key]
+      : multivariantFlags[key]
     return {
       isEnabled: flag,
     }
   }
 
-  static getFeatureFlag(featureFlagKey: string) {
+  static getFeatureFlag(featureFlagKey: string): undefined {
     // eslint-disable-next-line no-console
     console.info('FeatureFlagService.getFeatureFlag', featureFlagKey)
   }
 
-  static getFeatureFlagPayload(featureFlagKey: string) {
+  static getFeatureFlagPayload(featureFlagKey: string): undefined {
     // eslint-disable-next-line no-console
     console.info('FeatureFlagService.getFeatureFlagPayload', featureFlagKey)
   }
 }
 
-function getFeatureFlagService():
-  | typeof DevFeatureFlagService
-  | typeof FeatureFlagService {
+function getFeatureFlagService(): Omit<
+  typeof FeatureFlagService,
+  'listenForFlagReload'
+> {
   switch (config.nodeEnv) {
     case 'development':
     case 'test':

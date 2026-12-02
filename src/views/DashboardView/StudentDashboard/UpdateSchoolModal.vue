@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useStore } from 'vuex'
 import { computed, onMounted, ref } from 'vue'
 import { IonToast, toastController } from '@ionic/vue'
@@ -22,7 +23,7 @@ const toastMsTimeout = 7000
 const schoolId = ref<string | null>(null)
 
 const updateSchoolConfig = computed(
-  () => store.getters['featureFlags/getUpdateSchoolConfig']
+  () => useFeatureFlagsStore().getUpdateSchoolConfig
 )
 
 const localStorageKey = computed(() => {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { computed, markRaw, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useStore } from 'vuex'
 import Quill from 'quill'
@@ -115,7 +116,7 @@ const isStudent = computed<boolean>(() => store.getters['user/isStudent'])
 const isBanned = computed(() => store.getters['user/banType'])
 const userType = computed(() => store.getters['user/userType'])
 const blockSessionImageUpload = computed<boolean>(
-  () => store.getters['featureFlags/blockSessionImageUpload']
+  () => useFeatureFlagsStore().blockSessionImageUpload
 )
 const allowSessionImageUpload = computed(() => !blockSessionImageUpload.value)
 const allowScreenshare = computed<boolean>(

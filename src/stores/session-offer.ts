@@ -1,3 +1,4 @@
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { computed, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
 import store from '@/store'
@@ -55,7 +56,7 @@ export const useSessionOfferStore = defineStore('sessionOffer', () => {
     return (
       store.getters['volunteer/isReadyToTutor'] &&
       !store.getters['user/isSessionAlive'] &&
-      store.getters['featureFlags/isSessionOffersEnabledForCoach']
+      useFeatureFlagsStore().isSessionOffersEnabledForCoach
     )
   })
 

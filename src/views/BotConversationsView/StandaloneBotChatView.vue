@@ -2,6 +2,8 @@
 import { computed, onBeforeMount, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useStore } from 'vuex'
+import { useAppStore } from '@/stores/app'
+import { useSubjectsStore } from '@/stores/subjects'
 import ChatBotIcon from '@/assets/chat-bot-icon.svg'
 import BotChat from './BotChat.vue'
 import TransferToSessionView from '@/views/BotConversationsView/TransferToSessionView/index.vue'
@@ -11,6 +13,8 @@ import { DISPLAY_CONTEXT } from '@/constants/bot-conversations'
 import type { SubjectWithTopic, TopicWithSubjects } from '@/types/subjects'
 
 const store = useStore<RootState>()
+const appStore = useAppStore()
+const subjectsStore = useSubjectsStore()
 const route = useRoute()
 const router = useRouter()
 
@@ -24,14 +28,14 @@ const conversation = computed(
   () => store.getters['botConversations/currentConversation']
 )
 const errors = computed(() => store.state.botConversations.errors ?? [])
-const isMobileMode = computed(() => store.getters['app/mobileMode'])
+const isMobileMode = computed(() => appStore.mobileMode)
 
 const topics = computed<TopicWithSubjects[]>(
-  () => store.getters['subjects/sessionRequestableSubjectsByTopics'] ?? []
+  () => subjectsStore.sessionRequestableSubjectsByTopics
 )
 
 const subjectsById = computed<Record<number, SubjectWithTopic>>(
-  () => store.getters['subjects/subjectsById'] ?? {}
+  () => subjectsStore.subjectsById
 )
 
 const currentConversationId = computed(() => conversation.value?.conversationId)
@@ -96,12 +100,12 @@ const introMessage = computed(() => {
 })
 
 async function ensureSubjectsLoaded() {
-  if (!Object.keys(store.state.subjects.subjects ?? {}).length) {
-    await store.dispatch('subjects/getSubjects')
+  if (!Object.keys(subjectsStore.subjects).length) {
+    await subjectsStore.getSubjects()
   }
 
-  if (!(store.state.subjects.topics?.length ?? 0)) {
-    await store.dispatch('subjects/getTopics')
+  if (!subjectsStore.topics.length) {
+    await subjectsStore.getTopics()
   }
 }
 

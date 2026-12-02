@@ -3,6 +3,7 @@ import BotChat from '@/views/BotConversationsView/BotChat.vue'
 import { DISPLAY_CONTEXT } from '@/constants/bot-conversations'
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useStore } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import Errors from '@/views/BotConversationsView/Errors.vue'
 import ChatBotIcon from '@/assets/chat-bot-icon.svg'
 import { EVENTS } from '@/consts'
@@ -14,7 +15,8 @@ const emit = defineEmits<{
   (e: 'resizing', v: boolean): void
 }>()
 const store = useStore()
-const isMobileMode = computed(() => store.getters['app/mobileMode'])
+const appStore = useAppStore()
+const isMobileMode = computed(() => appStore.mobileMode)
 const isVolunteer = computed(() => store.getters['user/isVolunteer'])
 
 const MIN_DIMENSIONS = {

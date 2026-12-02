@@ -19,7 +19,12 @@ onMounted(() => {
     <div v-if="isLogout" class="uc-form">
       <h1 class="title">You're logged out!</h1>
 
-      <router-link to="/login" class="uc-form-button" tag="button">
+      <router-link
+        to="/login"
+        class="uc-form-button"
+        tag="button"
+        data-testid="logout-login-link"
+      >
         Login
       </router-link>
     </div>

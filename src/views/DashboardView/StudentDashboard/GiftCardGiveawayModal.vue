@@ -61,7 +61,9 @@
 </template>
 
 <script>
-import { mapState, mapGetters } from 'vuex'
+import { mapState } from 'vuex'
+import { mapState as mapPiniaState } from 'pinia'
+import { useAppStore } from '@/stores/app'
 import Modal from '@/components/Modal.vue'
 import LargeButton from '@/components/LargeButton.vue'
 import HeavyCrossIcon from '@/assets/heavy-cross.svg'
@@ -76,7 +78,7 @@ export default {
     ...mapState({
       user: (state) => state.user.user,
     }),
-    ...mapGetters({ mobileMode: 'app/mobileMode' }),
+    ...mapPiniaState(useAppStore, ['mobileMode']),
   },
 }
 </script>

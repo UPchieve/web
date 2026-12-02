@@ -1,6 +1,7 @@
 import { storeOptions } from '@/store'
 import router from '@/router'
 import { createStore } from 'vuex'
+import { useSubjectsStore } from '@/stores/subjects'
 import { mount, VueWrapper } from '@vue/test-utils'
 import ListSessions from '@/views/DashboardView/VolunteerDashboard/ListSessions/ListSessions.vue'
 import { dayjs } from '@/utils/time-utils'
@@ -67,20 +68,26 @@ type Overrides = {
     state?: { user?: Record<string, unknown> }
     getters?: Record<string, () => unknown>
   }
-  subjects?: { getters?: Record<string, () => unknown> }
+  subjects?: Record<string, unknown>
   sessions?: unknown[]
   props?: Record<string, unknown>
 }
 
 const getWrapper = async (overrides: Overrides = {}) => {
+  useSubjectsStore().subjects = Object.fromEntries(
+    [
+      'prealgebra',
+      'algebraOne',
+      'algebraTwo',
+      'calculusBc',
+      'biology',
+      'integratedMathOne',
+    ].map((name) => [name, { name, isComputedUnlock: false }])
+  ) as never
+  Object.assign(useSubjectsStore().subjects, overrides.subjects ?? {})
   const store = createStore(
     merge({}, storeOptions, {
       modules: {
-        app: {
-          getters: {
-            mobileMode: () => false,
-          },
-        },
         user: {
           state: {
             user: {
@@ -101,12 +108,6 @@ const getWrapper = async (overrides: Overrides = {}) => {
         volunteer: {
           getters: {
             isReadyToTutor: () => true,
-          },
-        },
-        subjects: {
-          getters: {
-            isComputedUnlockSubject: () => () => false,
-            ...(overrides.subjects?.getters ?? {}),
           },
         },
       },
@@ -491,8 +492,9 @@ describe('Locked sessions', () => {
         },
       ],
       subjects: {
-        getters: {
-          isComputedUnlockSubject: () => () => true,
+        integratedMathOne: {
+          name: 'integratedMathOne',
+          isComputedUnlock: true,
         },
       },
     })

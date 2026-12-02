@@ -3,7 +3,6 @@ import type { AxiosError } from 'axios'
 import { dayjs } from '@/utils/time-utils'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { useStore } from 'vuex'
 
 import ArrowIcon from '@/assets/arrow.svg'
 import BinderIcon from '@/assets/binder-icon.svg'
@@ -14,12 +13,13 @@ import UpdogCrying from '@/assets/updog-crying.svg'
 import ActivityDot from '@/components/ActivityDot.vue'
 import Loader from '@/components/Loader.vue'
 import NetworkService from '@/services/NetworkService'
+import { useSubjectsStore } from '@/stores/subjects'
 import type { TeacherClassForStudentPublic } from '@/types/teachers'
 import type { AssignmentDocumentPublic } from '@/types/assignments'
 import type { ISODateString } from '@/types/shared'
 import JoinClassModal from '@/views/JoinClassModal.vue'
 
-const $store = useStore()
+const subjectsStore = useSubjectsStore()
 const $route = useRoute()
 const $router = useRouter()
 
@@ -67,7 +67,7 @@ const selectedAssignment = ref<Assignment | undefined>()
 const showJoinClassModal = ref<boolean>(false)
 
 const showStudentClassesView = computed(() => !props.assignmentId)
-const subjects = computed(() => $store.state.subjects.subjects)
+const subjects = computed(() => subjectsStore.subjects)
 
 onMounted(async () => {
   isLoading.value = true

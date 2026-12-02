@@ -86,9 +86,10 @@
 </template>
 
 <script>
-import { mapActions } from 'pinia'
+import { mapActions, mapState } from 'pinia'
 import { useAppModalStore } from '@/stores/app/modal'
 import { mapGetters } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import DropdownList from '@/components/DropdownList.vue'
 import HyperlinkButton from '@/components/HyperlinkButton.vue'
 import LargeButton from '@/components/LargeButton.vue'
@@ -130,8 +131,8 @@ export default {
     isDisabled: Boolean,
   },
   computed: {
+    ...mapState(useAppStore, ['mobileMode']),
     ...mapGetters({
-      mobileMode: 'app/mobileMode',
       showDashboardRedesign: 'user/showDashboardRedesign',
     }),
     metadata() {

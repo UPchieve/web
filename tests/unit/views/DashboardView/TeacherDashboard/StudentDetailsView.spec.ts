@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import { createStore } from 'vuex'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import subjectsModule from '@/store/modules/subjects'
+import { useSubjectsStore } from '@/stores/subjects'
 import { dayjs } from '@/utils/time-utils'
 import StudentDetailsView from '@/views/DashboardView/TeacherDashboard/StudentDetailsView.vue'
 import NetworkService from '@/services/NetworkService'
@@ -108,52 +107,38 @@ const router = createRouter({
 })
 
 const getWrapper = async ({ data = {}, classInfo = algebraClassInfo }) => {
-  const store = createStore({
-    modules: {
-      subjects: {
-        ...subjectsModule,
-        actions: {
-          awaitTopics: () => {
-            return
-          },
-        },
-        state: {
-          subjects: {
-            algebraOne: {
-              id: 2,
-              name: 'algebraOne',
-              displayName: 'Algebra 1',
-              topicId: 1,
-              topicName: 'math',
-            },
-            biology: {
-              id: 10,
-              name: 'biology',
-              displayName: 'Biology',
-              topicId: 2,
-              topicName: 'science',
-            },
-          },
-          topics: [
-            {
-              id: 1,
-              name: 'math',
-              displayName: 'Math',
-            },
-            {
-              id: 2,
-              name: 'science',
-              displayName: 'Science',
-            },
-          ],
-        },
-      },
+  useSubjectsStore().subjects = {
+    algebraOne: {
+      id: 2,
+      name: 'algebraOne',
+      displayName: 'Algebra 1',
+      topicId: 1,
+      topicName: 'math',
     },
-  })
+    biology: {
+      id: 10,
+      name: 'biology',
+      displayName: 'Biology',
+      topicId: 2,
+      topicName: 'science',
+    },
+  } as never
+  useSubjectsStore().topics = [
+    {
+      id: 1,
+      name: 'math',
+      displayName: 'Math',
+    },
+    {
+      id: 2,
+      name: 'science',
+      displayName: 'Science',
+    },
+  ] as never
 
   const wrapper = mount(StudentDetailsView, {
     global: {
-      plugins: [store, router],
+      plugins: [router],
       provide: {
         classData: classInfo,
       },

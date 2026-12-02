@@ -1,5 +1,7 @@
 import NetworkService from '@/services/NetworkService'
 import { useSessionStore } from '@/stores/session'
+import { useSubjectsStore } from '@/stores/subjects'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import LoggerService from '@/services/LoggerService'
 import ModerationService from '@/services/ModerationService'
 import { EVENTS } from '@/consts'
@@ -220,7 +222,7 @@ export default {
 
         const toolType = rootState.user.session?.toolType
         const isUpbotSessionEditorContextEnabled =
-          rootGetters['featureFlags/isUpbotSessionEditorContextEnabled']
+          useFeatureFlagsStore().isUpbotSessionEditorContextEnabled
         let snapshotBlob
 
         if (
@@ -242,9 +244,7 @@ export default {
         const senderUserType = rootGetters['user/userType']
         const conversationId = state.currentConversation.conversationId
         const subject =
-          rootGetters['subjects/subjectsById'][
-            state.currentConversation.subjectId
-          ]
+          useSubjectsStore().subjectsById[state.currentConversation.subjectId]
         const subjectName = rootState.user.session?.subTopic ?? subject?.name
 
         if (isStandAloneBotConversation) {

@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import UpdogInvestigating from '@/assets/updog-investigate.svg'
 import LargeButton from '@/components/LargeButton.vue'
-import { useStore } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import { computed } from 'vue'
 import Modal from '@/components/Modal.vue'
 
@@ -14,9 +14,9 @@ const emit = defineEmits<{
   (e: 'accept'): void
 }>()
 
-const store = useStore()
-const mobileMode = computed(() => store.getters['app/mobileMode'])
-const isMobileLandscape = computed(() => store.getters['app/isMobileLandscape'])
+const appStore = useAppStore()
+const mobileMode = computed(() => appStore.mobileMode)
+const isMobileLandscape = computed(() => appStore.isMobileLandscape)
 </script>
 
 <template>

@@ -1,6 +1,7 @@
 import CoachAvatar from '@/components/CoachAvatar.vue'
 import PresenceDot from '@/components/PresenceDot.vue'
-import store from '@/store'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 import type { VolunteerStatus } from '@/types/users'
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -13,9 +14,8 @@ function mountAvatar(
 }
 
 function mockCoachStatusFlag(isEnabled: boolean) {
-  vi.spyOn(store, 'getters', 'get').mockReturnValue({
-    'featureFlags/isShowCoachStatusEnabled': isEnabled,
-  })
+  useFeatureFlagsStore().toggleFlags[POSTHOG_FEATURE_FLAGS.SHOW_COACH_STATUS] =
+    isEnabled
 }
 
 describe('CoachAvatar', () => {

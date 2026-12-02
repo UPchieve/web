@@ -4,7 +4,7 @@ import type {
   NavigationGuardNext,
 } from 'vue-router'
 import { EVENTS } from '@/consts'
-import store from '@/store'
+import { useAppStore } from '@/stores/app'
 import AnalyticsService from '@/services/AnalyticsService'
 import LoggerService from '@/services/LoggerService'
 import NetworkService from '@/services/NetworkService'
@@ -372,7 +372,7 @@ export async function beforeEnter(
 }
 
 function getSsoSectionElements(): FormRow[] {
-  const isMobileMode = store.getters['app/mobileMode']
+  const isMobileMode = useAppStore().mobileMode
   const cleverButton = getSsoButton(
     createAccountWithClever,
     'Clever',

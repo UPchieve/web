@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import StudyImgFallback from '@/assets/study.png?url'
 import StudyImg from '@/assets/study.avif?url'
 import NthsLogo from '@/assets/nths/nths-upchieve-logo.png?url'
@@ -20,7 +21,7 @@ const user = computed(() => store.state.user.user)
 const hasVolunteerRole = computed(() => store.getters['user/hasVolunteerRole'])
 const isHonorSocietyVariant = computed(
   () =>
-    store.getters['featureFlags/studentToVolunteerHoursPageVariant'] ===
+    useFeatureFlagsStore().studentToVolunteerHoursPageVariant ===
     'honor-society'
 )
 const needsNthsGradeLevel = computed(

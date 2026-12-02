@@ -82,6 +82,9 @@
 import { useSessionStore } from '@/stores/session'
 import { mapGetters, mapState } from 'vuex'
 import { mapState as mapPiniaState, mapActions } from 'pinia'
+import { useSubjectsStore } from '@/stores/subjects'
+import { useAppStore } from '@/stores/app'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useProductFlagsStore } from '@/stores/product-flags'
 import { useAppModalStore } from '@/stores/app/modal'
 import DashboardBanner from '@/views/DashboardView/DashboardBanner.vue'
@@ -245,32 +248,30 @@ export default {
     }
   },
   computed: {
+    ...mapPiniaState(useAppStore, { isMobileMode: 'mobileMode' }),
     ...mapPiniaState(useProductFlagsStore, { productFlags: 'flags' }),
     ...mapPiniaState(useSessionStore, ['latestSession']),
+    ...mapPiniaState(useSubjectsStore, ['subjects']),
     ...mapState({
       user: (state) => state.user.user,
       hadASession: (state) => state.user.hadASession,
       prevSessionSubject: (state) => state.user.prevSessionSubject,
       isFirstDashboardVisit: (state) => state.user.isFirstDashboardVisit,
       currentSession: (state) => state.user.session,
-      subjects: (state) => state.subjects.subjects,
     }),
+    ...mapPiniaState(useFeatureFlagsStore, [
+      'downtimeBannerMessage',
+      'isAutoStartCollegeSessionActive',
+      'autoStartCollegeSessionTopic',
+      'isImpactStudySurveyEnabled',
+      'getImpactStudySurveyPayload',
+      'isSecondaryEmailOnProfilePageEnabled',
+      'volunteerSubjectPresenceVariant',
+      'isVolunteerRelevantExperienceFakeDoorEnabled',
+    ]),
     ...mapGetters({
       isSessionAlive: 'user/isSessionAlive',
-      downtimeBannerMessage: 'featureFlags/downtimeBannerMessage',
       showDashboardRedesign: 'user/showDashboardRedesign',
-      isAutoStartCollegeSessionActive:
-        'featureFlags/isAutoStartCollegeSessionActive',
-      autoStartCollegeSessionTopic: 'featureFlags/autoStartCollegeSessionTopic',
-      isImpactStudySurveyEnabled: 'featureFlags/isImpactStudySurveyEnabled',
-      getImpactStudySurveyPayload: 'featureFlags/getImpactStudySurveyPayload',
-      isMobileMode: 'app/mobileMode',
-      isSecondaryEmailOnProfilePageEnabled:
-        'featureFlags/isSecondaryEmailOnProfilePageEnabled',
-      volunteerSubjectPresenceVariant:
-        'featureFlags/volunteerSubjectPresenceVariant',
-      isVolunteerRelevantExperienceFakeDoorEnabled:
-        'featureFlags/isVolunteerRelevantExperienceFakeDoorEnabled',
       isStudent: 'user/isStudent',
       hasVolunteerRole: 'user/hasVolunteerRole',
     }),

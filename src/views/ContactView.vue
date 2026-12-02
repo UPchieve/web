@@ -91,6 +91,8 @@
 
 <script>
 import { mapGetters } from 'vuex'
+import { mapActions } from 'pinia'
+import { useAppStore } from '@/stores/app'
 import NetworkService from '@/services/NetworkService'
 import LargeButton from '@/components/LargeButton.vue'
 import FormSelect from '@/components/FormInputs/FormSelect.vue'
@@ -107,7 +109,7 @@ export default {
   components: { LargeButton, FormSelect },
   created() {
     if (!this.isAuthenticated || !this.isVerified) {
-      this.$store.dispatch('app/hideNavigation')
+      this.hideNavigation()
     }
   },
   data() {
@@ -151,13 +153,14 @@ export default {
   watch: {
     isAuthenticated(isAuthed) {
       if (isAuthed) {
-        this.$store.dispatch('app/showNavigation')
+        this.showNavigation()
       } else {
-        this.$store.dispatch('app/hideNavigation')
+        this.hideNavigation()
       }
     },
   },
   methods: {
+    ...mapActions(useAppStore, ['showNavigation', 'hideNavigation']),
     async submitContactUs() {
       if (
         !this.isAuthenticated &&

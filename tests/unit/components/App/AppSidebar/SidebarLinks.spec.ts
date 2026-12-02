@@ -1,16 +1,18 @@
 import { config, shallowMount, type VueWrapper } from '@vue/test-utils'
-import { h, nextTick, ref, type Component, type Ref } from 'vue'
+import { h, nextTick, type Component } from 'vue'
 import { vi, type MockInstance } from 'vitest'
 import { createStore } from 'vuex'
 import { storeOptions } from '@/store'
+import { useAppStore } from '@/stores/app'
 import { useAppSidebarStore } from '@/stores/app/sidebar'
 import { useNthsStore } from '@/stores/nths'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import SidebarLink from '@/components/App/AppSidebar/SidebarLink.vue'
 import SidebarLinks from '@/components/App/AppSidebar/SidebarLinks.vue'
 import ActivityDot from '@/components/ActivityDot.vue'
 import AnalyticsService from '@/services/AnalyticsService'
 import NetworkService from '@/services/NetworkService'
-import { EVENTS } from '@/consts'
+import { EVENTS, POSTHOG_FEATURE_FLAGS } from '@/consts'
 
 // General links
 const CONTACT_LINK = { to: '/contact', text: 'Contact us' }
@@ -120,7 +122,7 @@ type WrapperOptions = {
     getters?: Record<string, () => unknown>
     state?: Record<string, unknown>
   }
-  featureFlags?: { getters?: Record<string, () => unknown> }
+  featureFlags?: Partial<Record<POSTHOG_FEATURE_FLAGS, boolean>>
   nths?: { state?: Record<string, unknown> }
 }
 
@@ -169,14 +171,9 @@ const getWrapper = (options: WrapperOptions = {}) => {
           ...(options.user?.getters ?? {}),
         },
       },
-      featureFlags: {
-        ...storeOptions.modules.featureFlags,
-        getters: {
-          ...(options.featureFlags?.getters ?? {}),
-        },
-      },
     },
   })
+  Object.assign(useFeatureFlagsStore().toggleFlags, options.featureFlags)
   const nths = useNthsStore()
   Object.assign(nths, {
     ...DEFAULTS.nths.state,
@@ -276,9 +273,8 @@ describe('SidebarLinks', () => {
             },
           },
           featureFlags: {
-            getters: {
-              isMessagesForCoachesEnabled: () => isMessagesForCoachesEnabled,
-            },
+            [POSTHOG_FEATURE_FLAGS.TURN_MESSAGES_ON_FOR_COACHES]:
+              isMessagesForCoachesEnabled,
           },
         })
         const messagesLink = wrapper
@@ -392,12 +388,7 @@ describe('SidebarLinks', () => {
               isTeacher: () => false,
             },
           },
-          featureFlags: {
-            getters: {
-              userIsApprovedNTHSPresident: () => false,
-              isNTHSApplicationPageEnabled: () => true,
-            },
-          },
+          featureFlags: { [POSTHOG_FEATURE_FLAGS.NTHS_APPLICATION_PAGE]: true },
           nths: {
             state: {
               NTHSGroups: [],
@@ -433,7 +424,7 @@ describe('SidebarLinks', () => {
               },
             },
             featureFlags: {
-              getters: { isNTHSApplicationPageEnabled: () => true },
+              [POSTHOG_FEATURE_FLAGS.NTHS_APPLICATION_PAGE]: true,
             },
             nths: {
               state: { NTHSGroups: [], canApplyForNTHSPresident: true },
@@ -460,9 +451,8 @@ describe('SidebarLinks', () => {
           nthsState: Record<string, unknown>,
           windowWidth: number
         ) => {
-          storeOptions.modules.app.state.windowWidth = windowWidth
-          storeOptions.modules.app.state.isMobileMode =
-            windowWidth === PHONE_WIDTH
+          useAppStore().windowWidth = windowWidth
+          useAppStore().mobileMode = windowWidth === PHONE_WIDTH
           return getWrapper({
             props: { authenticated: true },
             user: {
@@ -475,16 +465,11 @@ describe('SidebarLinks', () => {
               },
             },
             featureFlags: {
-              getters: { isNTHSApplicationPageEnabled: () => true },
+              [POSTHOG_FEATURE_FLAGS.NTHS_APPLICATION_PAGE]: true,
             },
             nths: { state: { NTHSGroups: [], ...nthsState } },
           })
         }
-
-        afterEach(() => {
-          storeOptions.modules.app.state.windowWidth = 0
-          storeOptions.modules.app.state.isMobileMode = false
-        })
 
         it.each([
           {
@@ -535,12 +520,7 @@ describe('SidebarLinks', () => {
               isTeacher: () => false,
             },
           },
-          featureFlags: {
-            getters: {
-              userIsApprovedNTHSPresident: () => false,
-              isNTHSApplicationPageEnabled: () => true,
-            },
-          },
+          featureFlags: { [POSTHOG_FEATURE_FLAGS.NTHS_APPLICATION_PAGE]: true },
           nths: {
             state: {
               NTHSGroups: [{ groupId: 123, memberInfo: { roleName: 'admin' } }],
@@ -576,11 +556,7 @@ describe('SidebarLinks', () => {
               isTeacher: () => false,
             },
           },
-          featureFlags: {
-            getters: {
-              isNTHSApplicationPageEnabled: () => true,
-            },
-          },
+          featureFlags: { [POSTHOG_FEATURE_FLAGS.NTHS_APPLICATION_PAGE]: true },
           nths: {
             state: {
               NTHSGroups: [],
@@ -611,11 +587,7 @@ describe('SidebarLinks', () => {
               isTeacher: () => false,
             },
           },
-          featureFlags: {
-            getters: {
-              isNTHSApplicationPageEnabled: () => true,
-            },
-          },
+          featureFlags: { [POSTHOG_FEATURE_FLAGS.NTHS_APPLICATION_PAGE]: true },
           nths: {
             state: {
               NTHSGroups: [],
@@ -652,9 +624,7 @@ describe('SidebarLinks', () => {
             },
           },
           featureFlags: {
-            getters: {
-              isNTHSApplicationPageEnabled: () => false,
-            },
+            [POSTHOG_FEATURE_FLAGS.NTHS_APPLICATION_PAGE]: false,
           },
           nths: {
             state: {
@@ -689,11 +659,7 @@ describe('SidebarLinks', () => {
               isTeacher: () => false,
             },
           },
-          featureFlags: {
-            getters: {
-              isNTHSApplicationPageEnabled: () => true,
-            },
-          },
+          featureFlags: { [POSTHOG_FEATURE_FLAGS.NTHS_APPLICATION_PAGE]: true },
           nths: {
             state: {
               NTHSGroups: [],
@@ -723,9 +689,7 @@ describe('SidebarLinks', () => {
             },
           },
           featureFlags: {
-            getters: {
-              isNTHSApplicationPageEnabled: () => false,
-            },
+            [POSTHOG_FEATURE_FLAGS.NTHS_APPLICATION_PAGE]: false,
           },
           nths: {
             state: {
@@ -763,7 +727,7 @@ describe('SidebarLinks', () => {
               },
             },
             featureFlags: {
-              getters: { isNTHSApplicationPageEnabled: () => true },
+              [POSTHOG_FEATURE_FLAGS.NTHS_APPLICATION_PAGE]: true,
             },
             user: {
               getters: {
@@ -828,9 +792,7 @@ describe('SidebarLinks', () => {
             },
           },
           featureFlags: {
-            getters: {
-              isNTHSApplicationPageEnabled: () => false,
-            },
+            [POSTHOG_FEATURE_FLAGS.NTHS_APPLICATION_PAGE]: false,
           },
         })
         const sidebarLinks = wrapper.findAllComponents(SidebarLink)
@@ -842,49 +804,41 @@ describe('SidebarLinks', () => {
         expect(isTargetLinkPresent).toEqual(false)
       })
 
-      it.each([true, false])(
-        'Renders the "My Team" link if the user is in a group, whether or not (%s) they are an approved president',
-        async (isApprovedPresident) => {
-          const wrapper = getWrapper({
-            props: {
-              authenticated: true,
+      it('Renders the "My Team" link if the user is in a group', async () => {
+        const wrapper = getWrapper({
+          props: {
+            authenticated: true,
+          },
+          user: {
+            getters: {
+              isStudent: () => false,
+              isVolunteer: () => true,
+              hasVolunteerRole: () => true,
+              isTeacher: () => false,
             },
-            user: {
-              getters: {
-                isStudent: () => false,
-                isVolunteer: () => true,
-                hasVolunteerRole: () => true,
-                isTeacher: () => false,
-              },
+          },
+          featureFlags: {
+            [POSTHOG_FEATURE_FLAGS.NTHS_APPLICATION_PAGE]: false,
+          },
+          nths: {
+            state: {
+              NTHSGroups: [{ groupId: 123, memberInfo: { roleName: 'admin' } }],
             },
-            featureFlags: {
-              getters: {
-                userIsApprovedNTHSPresident: () => isApprovedPresident,
-                isNTHSApplicationPageEnabled: () => false,
-              },
-            },
-            nths: {
-              state: {
-                NTHSGroups: [
-                  { groupId: 123, memberInfo: { roleName: 'admin' } },
-                ],
-              },
-            },
-          })
-          const sidebarLinks = wrapper.findAllComponents(SidebarLink)
-          expect(sidebarLinks.length).toBeGreaterThanOrEqual(
-            links.default.volunteer.length
+          },
+        })
+        const sidebarLinks = wrapper.findAllComponents(SidebarLink)
+        expect(sidebarLinks.length).toBeGreaterThanOrEqual(
+          links.default.volunteer.length
+        )
+        const isTargetLinkPresent = sidebarLinks.some((link) => {
+          return (
+            link.props('to') === NTHS_TEAM_LINK.to &&
+            link.props('text') === NTHS_TEAM_LINK.text
           )
-          const isTargetLinkPresent = sidebarLinks.some((link) => {
-            return (
-              link.props('to') === NTHS_TEAM_LINK.to &&
-              link.props('text') === NTHS_TEAM_LINK.text
-            )
-          })
-          expect(isTargetLinkPresent).toEqual(true)
-          expect(wrapper.vm.shouldShowNthsChapterCreationDot).toEqual(false)
-        }
-      )
+        })
+        expect(isTargetLinkPresent).toEqual(true)
+        expect(wrapper.vm.shouldShowNthsChapterCreationDot).toEqual(false)
+      })
     })
   })
 
@@ -904,37 +858,36 @@ describe('SidebarLinks', () => {
     })
 
     const getDirectMessagesWrapper = (
-      isDirectMessagesEnabled: Ref<boolean>,
+      isDirectMessagesEnabled: boolean,
       authenticated = true
     ) =>
       getWrapper({
         props: { authenticated },
         featureFlags: {
-          getters: {
-            isDirectMessagesEnabled: () => isDirectMessagesEnabled.value,
-          },
+          [POSTHOG_FEATURE_FLAGS.DIRECT_MESSAGES]: isDirectMessagesEnabled,
         },
       })
 
     it('fetches them on mount when the direct messages flag is on', () => {
-      getDirectMessagesWrapper(ref(true))
+      getDirectMessagesWrapper(true)
 
       expect(getUnreadDirectMessages).toHaveBeenCalledTimes(1)
     })
 
     it('fetches them once the direct messages flag turns on', async () => {
-      const isDirectMessagesEnabled = ref(false)
-      getDirectMessagesWrapper(isDirectMessagesEnabled)
+      getDirectMessagesWrapper(false)
       expect(getUnreadDirectMessages).not.toHaveBeenCalled()
 
-      isDirectMessagesEnabled.value = true
+      useFeatureFlagsStore().toggleFlags[
+        POSTHOG_FEATURE_FLAGS.DIRECT_MESSAGES
+      ] = true
       await nextTick()
 
       expect(getUnreadDirectMessages).toHaveBeenCalledTimes(1)
     })
 
     it('does not fetch them when the user is logged out', () => {
-      getDirectMessagesWrapper(ref(true), false)
+      getDirectMessagesWrapper(true, false)
 
       expect(getUnreadDirectMessages).not.toHaveBeenCalled()
     })
@@ -990,7 +943,7 @@ describe('SidebarLinks', () => {
               },
             },
             featureFlags: {
-              getters: { isMessagesForCoachesEnabled: () => true },
+              [POSTHOG_FEATURE_FLAGS.TURN_MESSAGES_ON_FOR_COACHES]: true,
             },
           })
 

@@ -539,7 +539,8 @@
 </template>
 
 <script>
-import { mapGetters } from 'vuex'
+import { mapState as mapPiniaState } from 'pinia'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useVuelidate } from '@vuelidate/core'
 import {
   email,
@@ -779,11 +780,10 @@ export default {
     }
   },
   computed: {
-    ...mapGetters({
-      eligibilityEmail: 'featureFlags/eligibilityEmail',
-      isBigFutureEmailFirstFlowActive:
-        'featureFlags/isBigFutureEmailFirstFlowActive',
-    }),
+    ...mapPiniaState(useFeatureFlagsStore, [
+      'eligibilityEmail',
+      'isBigFutureEmailFirstFlowActive',
+    ]),
     bigFutureIntroCopy() {
       return BIG_FUTURE_INTRO_COPY
     },

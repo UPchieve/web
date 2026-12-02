@@ -1,24 +1,14 @@
-import appModule from '@/store/modules/app'
+import { useAppStore } from '@/stores/app'
 import { useSessionStore } from '@/stores/session'
 import SubjectSelection from '@/views/DashboardView/StudentDashboard/SubjectSelection/index.vue'
 import SubjectCard from '@/views/DashboardView/StudentDashboard/SubjectSelection/SubjectCard.vue'
 import { shallowMount } from '@vue/test-utils'
-import { createStore } from 'vuex'
 
 const getWrapper = (mobileMode = false) => {
   useSessionStore().latestSession = {}
-  const store = createStore({
-    modules: {
-      app: {
-        ...appModule,
-        getters: {
-          mobileMode: () => mobileMode,
-        },
-      },
-    },
-  })
+  useAppStore().mobileMode = mobileMode
 
-  return shallowMount(SubjectSelection, { global: { plugins: [store] } })
+  return shallowMount(SubjectSelection)
 }
 
 // TODO: create a mock file for subjects we move from using topics.js

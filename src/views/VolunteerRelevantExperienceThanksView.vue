@@ -1,17 +1,14 @@
 <script lang="ts" setup>
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { useStore } from 'vuex'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS, POSTHOG_FEATURE_FLAGS } from '@/consts'
 
-const store = useStore()
 const route = useRoute()
 
 const payload = computed(
-  () =>
-    store.getters['featureFlags/volunteerRelevantExperienceFakeDoorPayload'] ??
-    {}
+  () => useFeatureFlagsStore().volunteerRelevantExperienceFakeDoorPayload ?? {}
 )
 const surveyUrl = computed(() => payload.value.surveyUrl ?? '')
 const interestType = Array.isArray(route.query.interestType)

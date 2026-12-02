@@ -67,7 +67,9 @@ const emit = defineEmits(['dismissed'])
       </div>
       <button
         class="dismiss-button"
+        data-testid="grade-level-dismiss-button"
         type="button"
+        aria-label="Dismiss"
         @click="() => emit('dismissed')"
       >
         <CrossIcon class="cross-icon" />

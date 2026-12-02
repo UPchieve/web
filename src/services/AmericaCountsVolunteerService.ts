@@ -1,4 +1,6 @@
 import store from '@/store'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import { useAmericaCountsVolunteerStore } from '@/stores/america-counts-volunteer'
 import router from '@/router'
 import SessionService, { type Session } from '@/services/SessionService'
 import Case from 'case'
@@ -7,7 +9,6 @@ import { EVENTS } from '@/consts'
 
 const THREE_MINUTES = 1000 * 60 * 3
 export const MINIMUM_TIME_BETWEEN_SESSIONS = THREE_MINUTES
-const AUTO_JOIN_DELAY_FLAG = 'featureFlags/americaCountsAutoJoinDelayPayload'
 export const DEFAULT_AUTO_JOIN_DELAY = THREE_MINUTES
 const MINIMUM_RECHECK_DELAY = 1000
 
@@ -89,12 +90,12 @@ function scheduleRecheck(delayInMs: number) {
     : MINIMUM_RECHECK_DELAY
   recheckTimeoutId = setTimeout(() => {
     recheckTimeoutId = null
-    store.dispatch('americaCountsVolunteer/maybeJoin')
+    useAmericaCountsVolunteerStore().maybeJoin()
   }, delay)
 }
 
 function getAutoJoinDelayInMs() {
-  const payload = store.getters[AUTO_JOIN_DELAY_FLAG]
+  const payload = useFeatureFlagsStore().americaCountsAutoJoinDelayPayload
 
   if (payload === null || payload === undefined || payload === '') {
     return DEFAULT_AUTO_JOIN_DELAY
@@ -107,15 +108,7 @@ function getAutoJoinDelayInMs() {
 }
 
 function getCooldownId() {
-  const americaCountsVolunteer = (
-    store.state as unknown as {
-      americaCountsVolunteer?: {
-        cooldownId: ReturnType<typeof setTimeout> | null
-      }
-    }
-  ).americaCountsVolunteer
-
-  return americaCountsVolunteer?.cooldownId ?? null
+  return useAmericaCountsVolunteerStore().cooldownId
 }
 
 /*
@@ -133,7 +126,7 @@ function getCooldownId() {
         in volunteer/handleIncomingSessions method since we also don't want
         to display them on the dashboard
     6. the student has been waiting for at least the auto-join delay
-        (featureFlags/americaCountsAutoJoinDelayPayload, which falls back to
+        (the americaCountsAutoJoinDelayPayload flag, which falls back to
         DEFAULT_AUTO_JOIN_DELAY)
 
     If all of these conditions are met, we can automatically join the session.
@@ -185,8 +178,7 @@ async function shouldAutoJoin() {
       now.getTime() - latestSessionCreatedAt.getTime()
 
     if (timeSinceLatestSession < MINIMUM_TIME_BETWEEN_SESSIONS) {
-      store.dispatch(
-        'americaCountsVolunteer/startCooldown',
+      useAmericaCountsVolunteerStore().startCooldown(
         MINIMUM_TIME_BETWEEN_SESSIONS - timeSinceLatestSession
       )
       return false
@@ -196,7 +188,7 @@ async function shouldAutoJoin() {
   return (
     !isOnAutoJoinDisabledPage() &&
     store.getters['volunteer/isReadyToTutor'] &&
-    store.getters['americaCountsVolunteer/isAmericaCountsVolunteer'] &&
+    useAmericaCountsVolunteerStore().isAmericaCountsVolunteer &&
     getCooldownId() === null
   )
 }

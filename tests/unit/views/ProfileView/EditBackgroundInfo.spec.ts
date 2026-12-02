@@ -12,19 +12,18 @@ import { it, describe, expect, vi, beforeEach } from 'vitest'
 import { mount, VueWrapper, flushPromises } from '@vue/test-utils'
 import { createStore } from 'vuex'
 import { AxiosHeaders, type AxiosResponse } from 'axios'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 
 function getWrapper(
   user = {},
   { hasExistingStudentSchool = false, isShowInfoOptInEnabled = true } = {}
 ) {
+  useFeatureFlagsStore().toggleFlags[
+    POSTHOG_FEATURE_FLAGS.SHOW_VOLUNTEER_OPT_IN_TO_SHARE_INFO
+  ] = isShowInfoOptInEnabled
   const store = createStore({
     modules: {
-      featureFlags: {
-        namespaced: true,
-        getters: {
-          isShowInfoOptInEnabled: () => isShowInfoOptInEnabled,
-        },
-      },
       user: {
         namespaced: true,
         state: { user },

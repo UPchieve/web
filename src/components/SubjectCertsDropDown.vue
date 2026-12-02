@@ -80,6 +80,8 @@
 
 <script>
 import { mapState } from 'vuex'
+import { mapState as mapPiniaState } from 'pinia'
+import { useAppStore } from '@/stores/app'
 import Case from 'case'
 import { quizRoute } from '@/utils/quiz-route'
 import CheckMark from '@/components/CheckMark.vue'
@@ -109,9 +111,9 @@ export default {
   },
 
   computed: {
+    ...mapPiniaState(useAppStore, ['windowWidth']),
     ...mapState({
       user: (state) => state.user.user,
-      windowWidth: (state) => state.app.windowWidth,
     }),
     isLargeDevice() {
       const largeScreenBreakpoint = 992

@@ -60,7 +60,9 @@
 </template>
 
 <script>
-import { mapState, mapGetters } from 'vuex'
+import { mapState as mapPiniaState } from 'pinia'
+import { useSubjectsStore } from '@/stores/subjects'
+import { mapState } from 'vuex'
 import Case from 'case'
 import { quizRoute } from '@/utils/quiz-route'
 import NetworkService from '@/services/NetworkService'
@@ -118,12 +120,9 @@ export default {
     },
   },
   computed: {
+    ...mapPiniaState(useSubjectsStore, ['subjects', 'allSubtopics']),
     ...mapState({
-      subjects: (state) => state.subjects.subjects,
       user: (state) => state.user.user,
-    }),
-    ...mapGetters({
-      allSubtopics: 'subjects/allSubtopics',
     }),
     categoryDisplayName() {
       const subtopics = this.subjects

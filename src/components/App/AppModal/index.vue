@@ -34,9 +34,7 @@ import { useAppModalStore } from '@/stores/app/modal'
 import ModalTemplate from './ModalTemplate.vue'
 import RejoinSessionModal from './RejoinSessionModal.vue'
 import ConfirmModal from './ConfirmModal.vue'
-import UpgradeAppModal from './UpgradeAppModal.vue'
 import SubjectSelectionModal from '@/views/DashboardView/StudentDashboard/SubjectSelection/SubjectSelectionModal.vue'
-import NotificationsModal from '@/views/DashboardView/StudentDashboard/SubjectSelection/NotificationsModal.vue'
 import ReferralModal from '@/views/DashboardView/ReferralModal.vue'
 import VolunteerOnboardingModal from '@/views/DashboardView/VolunteerDashboard/VolunteerOnboardingModal.vue'
 import ReportSessionModal from '@/views/SessionView/ReportSessionModal.vue'
@@ -60,10 +58,8 @@ export default {
     RejoinSessionModal,
     ConfirmModal,
     SubjectSelectionModal,
-    NotificationsModal,
     ReferralModal,
     VolunteerOnboardingModal,
-    UpgradeAppModal,
     ReportSessionModal,
     CreateTeacherClassModal,
     TeacherClassCodeModal,

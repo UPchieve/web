@@ -5,7 +5,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 import '@/store'
 import userModule from '@/store/modules/user'
-import subjectsModule from '@/store/modules/subjects'
+import { useSubjectsStore } from '@/stores/subjects'
 import NetworkService from '@/services/NetworkService'
 import TeacherDashboard from '@/views/DashboardView/TeacherDashboard/index.vue'
 
@@ -105,6 +105,7 @@ const router = createRouter({
 })
 
 const getWrapper = async (overrides = {}) => {
+  useSubjectsStore().topics = topics as never
   const store = createStore({
     modules: {
       user: {
@@ -116,12 +117,6 @@ const getWrapper = async (overrides = {}) => {
             firstName: 'Teacher',
             userType: 'teacher',
           },
-        },
-      },
-      subjects: {
-        ...subjectsModule,
-        state: {
-          topics,
         },
       },
     },

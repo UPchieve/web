@@ -1,17 +1,12 @@
 import { RouterLinkStub, shallowMount } from '@vue/test-utils'
-import { createStore } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import DefaultHeader from '@/components/App/AppHeader/DefaultHeader.vue'
 
 const getWrapper = (mobileMode = false) => {
-  const store = createStore({
-    modules: {
-      app: { getters: { mobileMode: () => mobileMode } },
-    },
-  })
+  useAppStore().mobileMode = mobileMode
 
   return shallowMount(DefaultHeader, {
     global: {
-      plugins: [store],
       stubs: {
         RouterLink: RouterLinkStub,
       },

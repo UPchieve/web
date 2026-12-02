@@ -396,6 +396,9 @@
 import { useSessionStore } from '@/stores/session'
 import { socket } from '@/socket'
 import { mapGetters } from 'vuex'
+import { mapState as mapPiniaState } from 'pinia'
+import { useAppStore } from '@/stores/app'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { markRaw } from 'vue'
 import { backOff } from 'exponential-backoff'
 import { toastController } from '@ionic/vue'
@@ -593,8 +596,9 @@ export default {
     },
   },
   computed: {
+    ...mapPiniaState(useAppStore, ['mobileMode']),
+    ...mapPiniaState(useFeatureFlagsStore, ['blockSessionImageUpload']),
     ...mapGetters({
-      mobileMode: 'app/mobileMode',
       userType: 'user/userType',
       isStudent: 'user/isStudent',
       isVolunteer: 'user/isVolunteer',
@@ -603,7 +607,6 @@ export default {
       partnerImageUploadError: 'socket/partnerImageUploadError',
       partnerImageUploadStatus: 'socket/partnerImageUploadStatus',
       roleInCurrentSession: 'user/roleInCurrentSession',
-      blockSessionImageUpload: 'featureFlags/blockSessionImageUpload',
       allowScreenshare: 'liveMedia/screenshareAllowed',
     }),
     allowSessionImageUpload() {

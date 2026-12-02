@@ -1,5 +1,4 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { createStore } from 'vuex'
 import { afterEach, describe, expect, it } from 'vitest'
 import ModalTemplate from '@/components/App/AppModal/ModalTemplate.vue'
 
@@ -12,12 +11,8 @@ function mountModal(slot: string) {
   const opener = document.createElement('button')
   document.body.appendChild(opener)
   opener.focus()
-  const store = createStore({
-    getters: { 'app/mobileMode': () => false },
-  })
   const wrapper = mount(ModalTemplate, {
     attachTo: document.body,
-    global: { plugins: [store] },
     slots: { default: slot },
   })
   return { wrapper, opener }

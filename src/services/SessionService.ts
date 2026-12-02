@@ -8,6 +8,7 @@ import errorFromHttpResponse from '@/utils/error-from-http-response.js'
 import ModalService from './ModalService'
 import { useAppModalStore } from '@/stores/app/modal'
 import { useSessionStore } from '@/stores/session'
+import { useAmericaCountsVolunteerStore } from '@/stores/america-counts-volunteer'
 import LoggerService from './LoggerService'
 import Case from 'case'
 import type { CurrentSessionPublic } from '@/types/sessions'
@@ -87,7 +88,9 @@ export default {
 
     const presessionSurvey = Object.keys(store.state.user.presessionSurvey)
       .length
-      ? store.state.user.presessionSurvey
+      ? (store.state.user.presessionSurvey as NonNullable<
+          Parameters<typeof NetworkService.newSession>[0]['presessionSurvey']
+        >)
       : undefined
     const {
       data: { session, isZwibserveSession },
@@ -144,7 +147,7 @@ export default {
       if (isSessionStudent) {
         useSessionStore().startCooldownInterval()
       }
-      store.dispatch('americaCountsVolunteer/startCooldown')
+      useAmericaCountsVolunteerStore().startCooldown()
       AnalyticsService.captureEvent(EVENTS.SESSION_ENDED, {
         event: EVENTS.SESSION_ENDED,
         sessionId: sessionId,

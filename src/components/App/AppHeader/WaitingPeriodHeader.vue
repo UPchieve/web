@@ -7,16 +7,14 @@
 </template>
 
 <script>
-import { mapGetters } from 'vuex'
 import { mapState } from 'pinia'
+import { useAppStore } from '@/stores/app'
 import { useSessionStore } from '@/stores/session'
 
 export default {
   name: 'waiting-period-header',
   computed: {
-    ...mapGetters({
-      mobileMode: 'app/mobileMode',
-    }),
+    ...mapState(useAppStore, ['mobileMode']),
     ...mapState(useSessionStore, ['cooldownMinutes']),
     message() {
       const minuteTextFormat = this.cooldownMinutes === 1 ? 'minute' : 'minutes'

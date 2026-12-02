@@ -384,7 +384,10 @@
 </template>
 
 <script>
-import { mapState, mapGetters } from 'vuex'
+import { mapState } from 'vuex'
+import { mapState as mapPiniaState } from 'pinia'
+import { useSubjectsStore } from '@/stores/subjects'
+import { useAppStore } from '@/stores/app'
 import Chart from 'chart.js/auto'
 import 'chartjs-community-adapter-dayjs'
 import { dayjs } from '@/utils/time-utils'
@@ -436,16 +439,13 @@ export default {
     }
   },
   computed: {
+    ...mapPiniaState(useSubjectsStore, ['subjects']),
     ...mapState({
       user: (state) => state.user.user,
-      subjects: (state) => state.subjects.subjects,
       progressReportOverviewSubjectStats: (state) =>
         state.user.progressReportOverviewSubjectStats,
-      windowWidth: (state) => state.app.windowWidth,
     }),
-    ...mapGetters({
-      mobileMode: 'app/mobileMode',
-    }),
+    ...mapPiniaState(useAppStore, ['windowWidth', 'mobileMode']),
     isFirstPage() {
       return this.page === 1
     },

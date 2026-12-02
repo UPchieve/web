@@ -1,5 +1,5 @@
 <template>
-  <div class="progress-reports">
+  <div class="progress-reports" data-testid="progress-reports">
     <section class="progress-reports__header">
       <h1 class="progress-reports__header-title">My Progress</h1>
       <div class="progress-reports__header-information">

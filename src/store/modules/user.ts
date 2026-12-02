@@ -18,6 +18,8 @@ import {
 import AnalyticsService from '@/services/AnalyticsService'
 import { useNotificationsStore } from '@/stores/notifications'
 import { useNthsStore } from '@/stores/nths'
+import { useAmericaCountsVolunteerStore } from '@/stores/america-counts-volunteer'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { minutesInMs } from '@/utils/time-utils'
 import type {
   CurrentSessionPublic,
@@ -384,18 +386,13 @@ export default {
       commit('setSession', {})
     },
 
-    updateSession: (
-      { commit, dispatch, getters }: UserActionContext,
-      sessionData
-    ) => {
+    updateSession: ({ commit, getters }: UserActionContext, sessionData) => {
       commit('setSession', sessionData)
       if (getters.isSessionAlive) {
         useNotificationsStore().clear()
       }
       if (sessionData.endedAt && getters.isVolunteer) {
-        dispatch('americaCountsVolunteer/startCooldown', null, {
-          root: true,
-        })
+        useAmericaCountsVolunteerStore().startCooldown()
       }
     },
 
@@ -611,11 +608,9 @@ export default {
       getters.userRoles.includes('volunteer'),
     shouldForceStudentMode: (
       _state: UserStoreState,
-      getters: UserStoreGetterValues,
-      _rootState: unknown,
-      rootGetters: Record<string, boolean>
+      getters: UserStoreGetterValues
     ) =>
-      rootGetters['featureFlags/isStudentCoachModeBlocked'] &&
+      useFeatureFlagsStore().isStudentCoachModeBlocked &&
       getters.isStudentVolunteer &&
       getters.isVolunteer,
     hasStudentRole: (_state: UserStoreState, getters: UserStoreGetterValues) =>
@@ -820,13 +815,9 @@ export default {
 
     showDashboardRedesign: (
       _state: UserStoreState,
-      getters: UserStoreGetterValues,
-      _rootState: RootState,
-      rootGetters: RootGetters
+      getters: UserStoreGetterValues
     ) => {
-      return (
-        getters.isStudent && rootGetters['featureFlags/showDashboardRedesign']
-      )
+      return getters.isStudent && useFeatureFlagsStore().showDashboardRedesign
     },
 
     // This getter returns a function to help bypass Vuex's caching.

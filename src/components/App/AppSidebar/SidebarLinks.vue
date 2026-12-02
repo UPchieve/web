@@ -16,6 +16,7 @@
           v-if="!isTeacher"
           to="/dashboard"
           text="Dashboard"
+          test-id="dashboard-sidebar-link"
           id="dashboard-sidebar-link"
         >
           <home-icon class="icon" />
@@ -35,6 +36,7 @@
           to="/sessions/progress"
           text="My Progress"
           class="SidebarLinks__container"
+          test-id="my-progress-sidebar-link"
           id="my-progress-sidebar-link"
         >
           <your-progress-icon class="icon" />
@@ -84,7 +86,7 @@
           v-if="isVolunteer"
           to="/training"
           text="Training"
-          data-testid="training-link"
+          test-id="training-link"
           id="training-sidebar-link"
         >
           <graduation-cap-icon class="icon" />
@@ -94,6 +96,7 @@
           v-if="isVolunteer"
           to="/calendar"
           text="Schedule"
+          test-id="calendar-sidebar-link"
           id="calendar-sidebar-link"
         >
           <calendar-icon class="icon" />
@@ -221,6 +224,8 @@
 <script>
 import { mapState, mapGetters } from 'vuex'
 import { mapState as mapPiniaState, mapActions } from 'pinia'
+import { useAppStore } from '@/stores/app'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useAppModalStore } from '@/stores/app/modal'
 import { useAppSidebarStore } from '@/stores/app/sidebar'
 import { useProductFlagsStore } from '@/stores/product-flags'
@@ -296,6 +301,7 @@ export default {
     numberOfStudentClasses: Number,
   },
   computed: {
+    ...mapPiniaState(useAppStore, ['mobileMode']),
     ...mapState({
       user: (state) => state.user.user,
     }),
@@ -303,6 +309,16 @@ export default {
     ...mapPiniaState(useAppSidebarStore, {
       isSidebarCollapsed: 'isCollapsed',
     }),
+    ...mapPiniaState(useFeatureFlagsStore, [
+      'isDisableStudentsJoinSlackCommunityEnabled',
+      'isDisabledSlackButtonForUnapprovedVolunteersEnabled',
+      'shouldShowStudentToVolunteerHoursPage',
+      'studentToVolunteerHoursPageVariant',
+      'aiTutor',
+      'isNTHSApplicationPageEnabled',
+      'isDirectMessagesEnabled',
+      'isMessagesForCoachesEnabled',
+    ]),
     ...mapGetters({
       isAutoFlowUser: 'user/isAutoFlowUser',
       hasUnreadProgressOverviewReports: 'user/hasUnreadProgressOverviewReports',
@@ -312,21 +328,8 @@ export default {
       isTeacher: 'user/isTeacher',
       isAdmin: 'user/isAdmin',
       userType: 'user/userType',
-      mobileMode: 'app/mobileMode',
-      isDisableStudentsJoinSlackCommunityEnabled:
-        'featureFlags/isDisableStudentsJoinSlackCommunityEnabled',
-      isDisabledSlackButtonForUnapprovedVolunteersEnabled:
-        'featureFlags/isDisabledSlackButtonForUnapprovedVolunteersEnabled',
-      shouldShowStudentToVolunteerHoursPage:
-        'featureFlags/shouldShowStudentToVolunteerHoursPage',
-      studentToVolunteerHoursPageVariant:
-        'featureFlags/studentToVolunteerHoursPageVariant',
-      aiTutor: 'featureFlags/aiTutor',
       hasUnreadDMs: 'user/hasUnreadDMs',
       hasUnreadDirectMessages: 'user/hasUnreadDirectMessages',
-      isNTHSApplicationPageEnabled: 'featureFlags/isNTHSApplicationPageEnabled',
-      isDirectMessagesEnabled: 'featureFlags/isDirectMessagesEnabled',
-      isMessagesForCoachesEnabled: 'featureFlags/isMessagesForCoachesEnabled',
     }),
     ...mapPiniaState(useNthsStore, {
       isNthsGroupMemberOnly: 'isGroupMemberOnly',
@@ -354,7 +357,7 @@ export default {
     },
     nthsSidebarDestination() {
       if (!this.hasVolunteerRole) return
-      return nthsDestination(this.$store)
+      return nthsDestination()
     },
     isNthsApplyLinkShown() {
       if (this.mobileMode && this.isSidebarCollapsed) return false

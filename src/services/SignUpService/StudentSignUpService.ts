@@ -4,7 +4,7 @@ import type {
   RouteLocationNormalized,
   RouteLocationRaw,
 } from 'vue-router'
-import store from '@/store'
+import { useAppStore } from '@/stores/app'
 import { GRADES, EVENTS, BIG_FUTURE_INTRO_COPY } from '@/consts'
 import AnalyticsService from '@/services/AnalyticsService'
 import AuthService from '@/services/AuthService'
@@ -737,7 +737,7 @@ function getGradeSelectionElement(isParentGuardian: boolean): FormElement {
 }
 
 function getSsoSectionElements(): FormRow[] {
-  const isMobileMode = store.getters['app/mobileMode']
+  const isMobileMode = useAppStore().mobileMode
   const rows: FormRow[] = []
 
   if (!isMobileMode)

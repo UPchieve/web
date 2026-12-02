@@ -1,4 +1,4 @@
-import type { Store } from 'vuex'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import type { RouteLocationNormalized, RouteLocationRaw } from 'vue-router'
 import AnalyticsService from '@/services/AnalyticsService'
 import LoggerService from '@/services/LoggerService'
@@ -66,13 +66,7 @@ export async function loadNTHSData(): Promise<boolean> {
   }
 }
 
-export type NTHSDestinationSource = {
-  getters: Record<string, any>
-}
-
-export function nthsDestination(
-  store: NTHSDestinationSource
-): NTHSDestination | undefined {
+export function nthsDestination(): NTHSDestination | undefined {
   const nths = useNthsStore()
 
   if (nths.NTHSGroups.length > 0) return 'group'
@@ -86,7 +80,7 @@ export function nthsDestination(
   }
   if (nths.NTHSCandidateApplicationStatus === 'applied') return 'pending'
 
-  if (!store.getters['featureFlags/isNTHSApplicationPageEnabled']) return
+  if (!useFeatureFlagsStore().isNTHSApplicationPageEnabled) return
   if (nths.canApplyForNTHSPresident) return 'apply'
 }
 
@@ -94,12 +88,11 @@ export function nthsDestination(
 // Returns where to redirect, or undefined when the coach belongs at
 // destination and the navigation should proceed.
 export async function resolveNthsRoute(
-  store: Store<any>,
   destination: NTHSDestination,
   attempted: AttemptedRoute
 ): Promise<RouteLocationRaw | undefined> {
   const loaded = await loadNTHSData()
-  const belongsAt = nthsDestination(store)
+  const belongsAt = nthsDestination()
   // A failed load leaves the store empty, which looks the same as an ineligible
   // coach. Skip the analytics event here since it would record a network error
   // as an eligibility block.

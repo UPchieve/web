@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useAppModalStore } from '@/stores/app/modal'
 import TransferToSessionButton from '@/views/BotConversationsView/TransferToSessionView/TransferToSessionButton.vue'
 import SubjectSelectionModal from '@/views/DashboardView/StudentDashboard/SubjectSelection/SubjectSelectionModal.vue'
@@ -24,7 +25,7 @@ const currentConversationId = computed(
 const cooldownMinutes = computed(() => useSessionStore().cooldownMinutes)
 
 const isAsyncEssayReviewEnabled = computed(
-  () => store.getters['featureFlags/isAsyncEssayReviewEnabled']
+  () => useFeatureFlagsStore().isAsyncEssayReviewEnabled
 )
 
 const showPresessionSurvey = () => {

@@ -1,3 +1,4 @@
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { ref } from 'vue'
 import ModerationService from '@/services/ModerationService'
 import LoggerService from '@/services/LoggerService'
@@ -166,7 +167,7 @@ function startModeration({
 
 export function moderateScreenShare(
   options: { sampleInterval: number } = {
-    sampleInterval: store.getters['featureFlags/videoModerationSampleInterval'],
+    sampleInterval: useFeatureFlagsStore().videoModerationSampleInterval,
   }
 ) {
   const frameSampleIntervalRef = ref<NodeJS.Timeout | null>(null)

@@ -14,6 +14,7 @@ import type {
 } from '@/views/TrainingCourseView/SideNavigation.vue'
 import TrainingBanner from '@/views/TrainingCourseView/TrainingBanner.vue'
 import { useStore } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import TrainingQuiz from '@/views/TrainingCourseView/Quizzes/TrainingQuiz.vue'
 import LoggerService from '@/services/LoggerService'
 import TrainingPage from '@/views/TrainingCourseView/Quizzes/TrainingPage.vue'
@@ -26,6 +27,7 @@ import { getTrainingProgress } from '@/utils/get-training-progress'
 import { UpchieveTrainingCourseKeyEnum } from '@/views/TrainingCourseView/types'
 
 const store = useStore()
+const appStore = useAppStore()
 const router = useRouter()
 const trainingCourseDefinition = ref<UpchieveTrainingCourse | null>(null)
 
@@ -316,7 +318,7 @@ function onClickGoToDashboard() {
       :overallProgress="overallProgress"
       :currentStepIndex="currentModuleIndex"
       :currentStepType="currentStepType"
-      :drawerMode="store.getters['app/widthLessThanPx'](1372)"
+      :drawerMode="appStore.widthLessThanPx(1372)"
       @navigate-to-step="navigateToStep"
     />
     <div v-if="errorMessage" class="error-callout">

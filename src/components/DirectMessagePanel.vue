@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { computed, nextTick, onMounted, onUnmounted, ref, useId } from 'vue'
 import Modal from '@/components/Modal.vue'
 import DirectMessageChat from '@/components/DirectMessageChat.vue'
@@ -12,7 +13,6 @@ import CoachAvatar from '@/components/CoachAvatar.vue'
 import InitialsAvatar from '@/components/InitialsAvatar.vue'
 import { avatarColor, AVATAR_TEXT_COLOR } from '@/components/NTHS/member-avatar'
 import type { VolunteerStatus } from '@/types/users'
-import store from '@/store'
 
 const props = defineProps<{
   partnerId: string
@@ -44,7 +44,7 @@ const STATUS_LABELS: Record<VolunteerStatus, string> = {
 }
 
 const isShowCoachStatusEnabled = computed(
-  () => store.getters['featureFlags/isShowCoachStatusEnabled']
+  () => useFeatureFlagsStore().isShowCoachStatusEnabled
 )
 
 const statusLabel = computed(() =>

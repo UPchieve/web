@@ -295,10 +295,6 @@ export type SwitchActiveRoleResponse = {
 
 export type VolunteerPhotoUploadResponse = { imageUrl: string }
 
-export type ReferredFriendsTotalResponse = {
-  referredFriendsArr: null[]
-}
-
 export type SendReferralLinkResponse = {
   success: boolean
 }

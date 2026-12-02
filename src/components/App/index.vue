@@ -1,6 +1,6 @@
 <template>
   <AppTheme>
-    <div id="app" class="App" :class="isIOS && 'is-ios'">
+    <div id="app" class="App">
       <Celebration />
       <ion-app>
         <ion-content>
@@ -36,12 +36,15 @@
 <script>
 import { mapState, mapGetters } from 'vuex'
 import { mapState as mapPiniaState, mapActions as mapPiniaActions } from 'pinia'
+import { useSubjectsStore } from '@/stores/subjects'
+import { useAppStore } from '@/stores/app'
 import { useAppHeaderStore } from '@/stores/app/header'
 import { useAppBannerStore } from '@/stores/app/banner'
 import { useAppSidebarStore } from '@/stores/app/sidebar'
 import { useAppModalStore } from '@/stores/app/modal'
 import { useProductFlagsStore } from '@/stores/product-flags'
 import { useSessionStore } from '@/stores/session'
+import { useAmericaCountsVolunteerStore } from '@/stores/america-counts-volunteer'
 import { useSessionOfferStore } from '@/stores/session-offer'
 import { IonApp, IonContent, toastController } from '@ionic/vue'
 import Gleap from 'gleap'
@@ -51,8 +54,6 @@ import AppHeader from './AppHeader/index.vue'
 import AppSidebar from './AppSidebar/index.vue'
 import AppModal from './AppModal/index.vue'
 import AppBanner from './AppBanner/index.vue'
-import getOperatingSystem from '@/utils/get-operating-system'
-import isOutdatedMobileAppVersion from '@/utils/is-outdated-mobile-app-version'
 import AnalyticsService from '@/services/AnalyticsService'
 import FeatureFlagService from '@/services/FeatureFlagService'
 import LoggerService from '@/services/LoggerService'
@@ -88,7 +89,6 @@ export default {
   data() {
     return {
       audioAlert: new Audio(sound),
-      isIOS: false,
       docHiddenProperty: '',
       checkForUpdateIntervalId: null,
       mobileModeMediaQuery: null,
@@ -104,30 +104,11 @@ export default {
     )
     this.handleMobileModeChange(this.mobileModeMediaQuery)
     this.handleResize()
-    await this.$store.dispatch('app/checkEnvironment', this)
 
     this.setVisibilityListener()
 
-    if (this.isMobileApp) {
-      if (isOutdatedMobileAppVersion()) {
-        // show modal after children components have mounted
-        setTimeout(() => {
-          this.showAppModal({
-            component: 'UpgradeAppModal',
-            data: {
-              showTemplateButtons: false,
-            },
-          })
-        }, 1000)
-      }
-
-      if (getOperatingSystem() === 'iOS') {
-        this.isIOS = true
-        document.addEventListener('click', this.iOSFocusElements, false)
-      }
-    }
     if (window.matchMedia(REDUCED_MOTION_QUERY).matches) {
-      this.$store.commit('app/setPrefersReducedMotion', true)
+      this.setPrefersReducedMotion(true)
     }
     window
       .matchMedia(REDUCED_MOTION_QUERY)
@@ -149,51 +130,40 @@ export default {
       this.handleMobileModeChange
     )
     clearInterval(this.checkForUpdateIntervalId)
-
-    if (this.isMobileApp) {
-      if (getOperatingSystem() === 'iOS') {
-        document.addEventListener('click', this.iOSFocusElements, false)
-      }
-    }
     window
       .matchMedia(REDUCED_MOTION_QUERY)
       .removeEventListener('change', this.updateMotionPreference)
   },
   methods: {
+    ...mapPiniaActions(useAppStore, [
+      'setPrefersReducedMotion',
+      'setFadeInContent',
+      'windowResize',
+      'mobileModeChange',
+      'updateWebPageVisibility',
+    ]),
+    ...mapPiniaActions(useSubjectsStore, ['getSubjects', 'getTopics']),
     ...mapPiniaActions(useProductFlagsStore, ['getUserProductFlags']),
     ...mapPiniaActions(useSessionStore, ['fetchLatestSession']),
-    ...mapPiniaActions(useAppModalStore, { showAppModal: 'show' }),
+    ...mapPiniaActions(useAmericaCountsVolunteerStore, ['maybeJoin']),
     ...mapPiniaActions(useAppBannerStore, {
       showBanner: 'show',
       hideBanner: 'hide',
     }),
     endFade() {
-      this.$store.commit('app/setFadeInContent', false)
+      this.setFadeInContent(false)
     },
     updateMotionPreference(e) {
-      this.$store.commit('app/setPrefersReducedMotion', e.matches)
-    },
-    iOSFocusElements(e) {
-      if (!e) {
-        return
-      }
-      const focusTags = ['INPUT', 'TEXTAREA', 'SELECT']
-      const focusTag = document.activeElement.tagName
-      if (
-        focusTags.indexOf(focusTag) !== -1 &&
-        focusTags.indexOf(e.target.tagName) === -1
-      ) {
-        return document.activeElement.blur()
-      }
+      this.setPrefersReducedMotion(e.matches)
     },
     handleResize() {
-      this.$store.dispatch('app/windowResize', {
+      this.windowResize({
         width: window.innerWidth,
         height: window.innerHeight,
       })
     },
     handleMobileModeChange({ matches }) {
-      this.$store.dispatch('app/mobileModeChange', matches)
+      this.mobileModeChange(matches)
     },
     setVisibilityListener() {
       let visibilityChange
@@ -212,14 +182,11 @@ export default {
       document.addEventListener(visibilityChange, this.handleVisibilityChange)
     },
     async handleVisibilityChange() {
-      await this.$store.dispatch(
-        'app/updateWebPageVisibility',
-        this.docHiddenProperty
-      )
+      this.updateWebPageVisibility(Boolean(document[this.docHiddenProperty]))
 
       // recheck to work around throttled or frozen timers while tab was hidden
       if (!document[this.docHiddenProperty]) {
-        this.$store.dispatch('americaCountsVolunteer/maybeJoin')
+        this.maybeJoin()
       }
     },
     emitList({ retryCount = 0, maxRetries = 5 }) {
@@ -274,20 +241,20 @@ export default {
       bannerIsShown: 'isShown',
       bannerComponent: 'component',
     }),
+    ...mapPiniaState(useAppStore, [
+      'isWebPageHidden',
+      'fadeInContent',
+      'mobileMode',
+    ]),
+    ...mapPiniaState(useSubjectsStore, ['subjects', 'topics']),
     ...mapState({
-      isMobileApp: (state) => state.app.isMobileApp,
-      isWebPageHidden: (state) => state.app.isWebPageHidden,
       user: (state) => state.user.user,
       session: (state) => state.user.session,
-      subjects: (state) => state.subjects.subjects,
-      topics: (state) => state.subjects.topics,
       isConnected: (state) => state.socket.isConnected,
       messageData: (state) => state.socket.messageData,
-      fadeInContent: (state) => state.app.fadeInContent,
     }),
     ...mapGetters({
       userAuthenticated: 'user/isAuthenticated',
-      mobileMode: 'app/mobileMode',
       isVolunteer: 'user/isVolunteer',
       isStudent: 'user/isStudent',
       isStudentVolunteer: 'user/isStudentVolunteer',
@@ -336,7 +303,7 @@ export default {
           await toast.present()
         }
 
-        if (this.mobileMode && !this.isMobileApp && this.isStudent) {
+        if (this.mobileMode && this.isStudent) {
           this.showBanner({
             component: 'MobileAppNoticeBanner',
           })
@@ -346,11 +313,10 @@ export default {
           this.fetchLatestSession()
         }
 
-        if (Object.entries(this.subjects).length === 0)
-          this.$store.dispatch('subjects/getSubjects')
+        if (Object.entries(this.subjects).length === 0) this.getSubjects()
 
         if (!this.topics.length) {
-          this.$store.dispatch('subjects/getTopics')
+          this.getTopics()
         }
 
         if (this.isVolunteer) {
@@ -470,19 +436,6 @@ ion-content {
 
 .App {
   height: 100%;
-}
-
-.is-ios {
-  position: fixed;
-  width: 100%;
-  height: 100%;
-  top: 0;
-  left: 0;
-  overflow: auto;
-
-  @media only screen and (orientation: landscape) {
-    min-height: initial;
-  }
 }
 
 .App-router-view-wrapper {

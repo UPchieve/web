@@ -5,15 +5,15 @@ import CrossIcon from '@/assets/cross.svg'
 import LargeButton from '@/components/LargeButton.vue'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
-import { useStore } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import { computed, onMounted } from 'vue'
 
-const store = useStore()
+const appStore = useAppStore()
 const props = defineProps<{
   isOpen: boolean
 }>()
-const mobileMode = computed(() => store.getters['app/mobileMode'])
-const isMobileLandscape = computed(() => store.getters['app/isMobileLandscape'])
+const mobileMode = computed(() => appStore.mobileMode)
+const isMobileLandscape = computed(() => appStore.isMobileLandscape)
 
 const anchorElementId = computed(() =>
   mobileMode.value ? 'mobile-hamburger-btn' : 'switch-account-mode-btn'

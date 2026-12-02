@@ -14,14 +14,15 @@
 </template>
 
 <script>
-import { mapGetters } from 'vuex'
+import { mapState } from 'pinia'
+import { useAppStore } from '@/stores/app'
 import CrossIcon from '@/assets/cross.svg'
 
 export default {
   name: 'BannerTemplate',
   components: { CrossIcon },
   computed: {
-    ...mapGetters({ mobileMode: 'app/mobileMode' }),
+    ...mapState(useAppStore, ['mobileMode']),
   },
   emits: ['close'],
 }

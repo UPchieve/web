@@ -236,7 +236,9 @@ import AnalyticsService from '@/services/AnalyticsService'
 import FormInput from './FormInput.vue'
 import FormSelect from './FormInputs/FormSelect.vue'
 import { EVENTS } from '@/consts'
-import { mapState, mapGetters } from 'vuex'
+import { mapState } from 'vuex'
+import { mapState as mapPiniaState } from 'pinia'
+import { useAppStore } from '@/stores/app'
 
 export default {
   name: 'ReferenceForm',
@@ -312,9 +314,7 @@ export default {
     ...mapState({
       user: (state) => state.user.user,
     }),
-    ...mapGetters({
-      mobileMode: 'app/mobileMode',
-    }),
+    ...mapPiniaState(useAppStore, ['mobileMode']),
   },
   async mounted() {
     if (this.isAdminReview) {

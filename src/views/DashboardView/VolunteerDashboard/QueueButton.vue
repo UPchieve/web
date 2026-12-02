@@ -3,6 +3,7 @@ import QueueRing from '@/assets/dashboard_icons/volunteer/queue-button-ring.svg'
 import { computed, onMounted } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useStore } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import TimeCounter from '@/components/TimeCounter.vue'
 import {
   useSessionOfferStore,
@@ -12,10 +13,11 @@ import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
 
 const store = useStore()
+const appStore = useAppStore()
 const sessionOfferStore = useSessionOfferStore()
 const { queueJoiningState, inQueueSince } = storeToRefs(sessionOfferStore)
 const prefersReducedMotion = computed(
-  (): boolean => store.state.app.prefersReducedMotion
+  (): boolean => appStore.prefersReducedMotion
 )
 const RADAR_RING_COUNT = 3
 const isPending = computed(

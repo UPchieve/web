@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { computed, markRaw, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useStore } from 'vuex'
 import Quill from 'quill'
@@ -99,7 +100,7 @@ const isSessionConnectionAlive = computed(
 const isConnected = computed(() => store.state.socket.isConnected)
 const isSessionEnded = computed(() => !!store.state.user.session?.endedAt)
 const blockSessionImageUpload = computed<boolean>(
-  () => store.getters['featureFlags/blockSessionImageUpload']
+  () => useFeatureFlagsStore().blockSessionImageUpload
 )
 const allowSessionImageUpload = computed(() => !blockSessionImageUpload.value)
 const isSocketReadyToRequestForDoc = computed<[boolean, Uuid | undefined]>(

@@ -36,6 +36,7 @@
         <loading-message
           :message="connectingMessage"
           class="chat-warning chat-warning--connection"
+          data-testid="chat-connecting"
           v-show="showConnectingToChatMessage"
         />
       </transition>
@@ -218,7 +219,9 @@
 <script>
 import { startCase } from 'lodash-es'
 import { mapState, mapGetters } from 'vuex'
-import { mapActions } from 'pinia'
+import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useAppStore } from '@/stores/app'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { dayjs } from '@/utils/time-utils'
 import { socket } from '@/socket'
 
@@ -377,9 +380,9 @@ export default {
     this.editor.destroy()
   },
   computed: {
+    ...mapPiniaState(useAppStore, ['isWebPageHidden']),
     ...mapState({
       user: (state) => state.user.user,
-      isWebPageHidden: (state) => state.app.isWebPageHidden,
       unreadChatMessageIndices: (state) => state.user.unreadChatMessageIndices,
       isTyping: (state) => state.socket.isTyping,
       messageData: (state) => state.socket.messageData,
@@ -400,13 +403,13 @@ export default {
         )
       },
     }),
+    ...mapPiniaState(useFeatureFlagsStore, ['isPendingMessagesEnabled']),
     ...mapGetters({
       isVolunteer: 'user/isVolunteer',
       isStudent: 'user/isStudent',
       isSessionWaitingForVolunteer: 'user/isSessionWaitingForVolunteer',
       numberOfUnreadChatMessages: 'user/numberOfUnreadChatMessages',
       sessionPartner: 'user/sessionPartner',
-      isPendingMessagesEnabled: 'featureFlags/isPendingMessagesEnabled',
       hasUnreadDMs: 'user/hasUnreadDMs',
     }),
     showMyInProgressCaptionMessage() {

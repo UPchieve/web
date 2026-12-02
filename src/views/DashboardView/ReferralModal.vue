@@ -17,14 +17,16 @@
 
 <script>
 import { mapGetters } from 'vuex'
+import { mapState } from 'pinia'
+import { useAppStore } from '@/stores/app'
 import ReferralLink from '@/components/ReferralLink.vue'
 import UpdogStar from '@/assets/updog-star.svg'
 
 export default {
   components: { ReferralLink, UpdogStar },
   computed: {
+    ...mapState(useAppStore, ['mobileMode']),
     ...mapGetters({
-      mobileMode: 'app/mobileMode',
       isStudent: 'user/isStudent',
       isVolunteer: 'user/isVolunteer',
     }),

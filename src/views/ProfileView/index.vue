@@ -466,6 +466,9 @@
 
 <script>
 import { mapGetters, mapState } from 'vuex'
+import { mapState as mapPiniaState } from 'pinia'
+import { useSubjectsStore } from '@/stores/subjects'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { toastController } from '@ionic/vue'
 import UserService from '@/services/UserService'
 import AnalyticsService from '@/services/AnalyticsService'
@@ -613,21 +616,24 @@ export default {
     }
   },
   computed: {
+    ...mapPiniaState(useSubjectsStore, [
+      'subjects',
+      'isFetchingSubjects',
+      'allSubtopics',
+    ]),
     ...mapState({
       user: (state) => state.user.user,
-      subjects: (state) => state.subjects.subjects,
-      isFetchingSubjects: (state) => state.subjects.isFetchingSubjects,
     }),
+    ...mapPiniaState(useFeatureFlagsStore, [
+      'isSecondaryEmailOnProfilePageEnabled',
+    ]),
     ...mapGetters({
       userType: 'user/userType',
       isVolunteer: 'user/isVolunteer',
       isStudent: 'user/isStudent',
       isTeacher: 'user/isTeacher',
       showNationalPhoneNumbersOnly: 'user/showNationalPhoneNumbersOnly',
-      allSubtopics: 'subjects/allSubtopics',
       hasStudentOccupation: 'user/hasStudentOccupation',
-      isSecondaryEmailOnProfilePageEnabled:
-        'featureFlags/isSecondaryEmailOnProfilePageEnabled',
       hasStudentRole: 'user/hasStudentRole',
       hasVolunteerRole: 'user/hasVolunteerRole',
     }),

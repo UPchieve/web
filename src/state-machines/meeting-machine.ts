@@ -1,3 +1,4 @@
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { DefaultMeetingSession } from 'amazon-chime-sdk-js'
 import { assign, setup, raise } from 'xstate'
 import {
@@ -179,7 +180,7 @@ export function create() {
         return store.getters['liveMedia/screenshareAllowed']
       },
       allowAudioCall: () => {
-        return !store.getters['featureFlags/blockAudioCall']
+        return !useFeatureFlagsStore().blockAudioCall
       },
     },
   }).createMachine({
@@ -642,13 +643,7 @@ export function create() {
                     target: 'MicMuted',
                     actions: () =>
                       AnalyticsService.captureEvent(
-                        EVENTS.GENERAL_TRANSCRIPTION_ERROR,
-                        {
-                          isFeatureFlagEnabled:
-                            store.getters[
-                              'featureFlags/isNewSpeechToTextEnabled'
-                            ],
-                        }
+                        EVENTS.GENERAL_TRANSCRIPTION_ERROR
                       ),
                   },
                 },

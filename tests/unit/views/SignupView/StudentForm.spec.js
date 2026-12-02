@@ -1,12 +1,11 @@
 import { mount, flushPromises } from '@vue/test-utils'
-import { createStore } from 'vuex'
 import StudentForm from '@/views/SignupView/StudentForm.vue'
-import featureFlagsModule from '@/store/modules/feature-flags'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import NetworkService from '@/services/NetworkService'
 import { vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import AnalyticsService from '@/services/AnalyticsService'
-import { EVENTS } from '@/consts'
+import { EVENTS, POSTHOG_FEATURE_FLAGS } from '@/consts'
 import AuthService from '@/services/AuthService'
 import { nextTick } from 'vue'
 
@@ -41,23 +40,15 @@ describe('StudentForm', () => {
     query = {},
     studentPartner = {}
   ) => {
-    const store = createStore({
-      modules: {
-        featureFlags: {
-          ...featureFlagsModule,
-          getters: {
-            ...featureFlagsModule.getters,
-            eligibilityEmail: () => true,
-          },
-        },
-      },
-    })
+    useFeatureFlagsStore().toggleFlags[
+      POSTHOG_FEATURE_FLAGS.ELIGIBILITY_EMAIL
+    ] = true
     const router = createRouter({
       routes: [{ path }],
       history: createMemoryHistory(),
     })
     const wrapper = mount(StudentForm, {
-      global: { plugins: [store, router] },
+      global: { plugins: [router] },
     })
     router.push({ path, query }).catch(() => {}) // Catch to suppress redundant navigation error in tests.
 

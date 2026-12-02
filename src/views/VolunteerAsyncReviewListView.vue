@@ -1,7 +1,7 @@
 <script lang="ts" setup>
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useStore } from 'vuex'
 import NetworkService from '@/services/NetworkService'
 import AnalyticsService from '@/services/AnalyticsService'
 import FormCheckBox from '@/components/FormCheckBox.vue'
@@ -12,15 +12,13 @@ import { dayjs } from '@/utils/time-utils'
 
 const route = useRoute()
 const router = useRouter()
-const store = useStore()
 const submissions = ref<EssayReviewSubmissionForVolunteer[]>([])
 const optedIn = ref(false)
 const isLoading = ref(true)
 const error = ref('')
 
 const isEmailNotificationsEnabled = computed(
-  () =>
-    store.getters['featureFlags/isAsyncEssayReviewEmailNotificationsEnabled']
+  () => useFeatureFlagsStore().isAsyncEssayReviewEmailNotificationsEnabled
 )
 const sortedSubmissions = computed(() =>
   [...submissions.value].sort(

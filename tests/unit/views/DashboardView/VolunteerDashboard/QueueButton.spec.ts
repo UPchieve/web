@@ -28,14 +28,7 @@ function getWrapper(
   const captureEvent = vi
     .spyOn(AnalyticsService, 'captureEvent')
     .mockImplementation(() => {})
-  const store = createStore({
-    modules: {
-      app: {
-        ...storeOptions.modules.app,
-        state: { ...storeOptions.modules.app.state },
-      },
-    },
-  })
+  const store = createStore(storeOptions)
   const wrapper = mount(QueueButton, {
     global: {
       plugins: [store],

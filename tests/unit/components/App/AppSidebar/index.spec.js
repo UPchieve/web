@@ -2,6 +2,7 @@ import { shallowMount } from '@vue/test-utils'
 import { merge } from 'lodash-es'
 import { createStore } from 'vuex'
 import { storeOptions } from '@/store'
+import { useAppStore } from '@/stores/app'
 import { useAppHeaderStore } from '@/stores/app/header'
 import { useAppSidebarStore } from '@/stores/app/sidebar'
 import AppSidebar from '@/components/App/AppSidebar/index.vue'
@@ -21,12 +22,11 @@ const getWrapper = (options = {}) => {
   if (options.isSidebarCollapsed) useAppSidebarStore().collapse()
   else useAppSidebarStore().expand()
 
+  useAppStore().mobileMode = options.mobileMode
+
   const store = createStore(
     merge({}, storeOptions, {
       modules: {
-        app: {
-          getters: { mobileMode: () => options.mobileMode },
-        },
         user: {
           getters: { isAuthenticated: () => options.isAuthenticated },
         },

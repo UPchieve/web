@@ -1,3 +1,4 @@
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import type { AxiosError } from 'axios'
 import type { SessionUserRole } from '@/types/users'
 import { ref, computed } from 'vue'
@@ -47,7 +48,7 @@ export function useSurvey(data: UseSurveyPayload) {
   const productFlagsStore = useProductFlagsStore()
   const productFlags = computed(() => productFlagsStore.flags)
   const getImpactStudySurveyPayload = computed(
-    () => store.getters['featureFlags/getImpactStudySurveyPayload']
+    () => useFeatureFlagsStore().getImpactStudySurveyPayload
   )
   const impactStudyCampaign = computed(() => {
     const flags = productFlags.value?.impactStudyCampaigns ?? {}

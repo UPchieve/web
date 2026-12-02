@@ -1,9 +1,9 @@
 <script lang="ts" setup>
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { computed } from 'vue'
 import CoachIcon from '@/assets/user_avatars/volunteer-icon.svg'
 import PresenceDot from '@/components/PresenceDot.vue'
 import type { VolunteerStatus } from '@/types/users'
-import store from '@/store'
 
 const props = withDefaults(
   defineProps<{
@@ -19,7 +19,7 @@ const sizeStyle = computed(() => ({
 }))
 
 const isShowCoachStatusEnabled = computed(
-  () => store.getters['featureFlags/isShowCoachStatusEnabled']
+  () => useFeatureFlagsStore().isShowCoachStatusEnabled
 )
 </script>
 

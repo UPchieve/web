@@ -4,7 +4,6 @@ import { createStore } from 'vuex'
 
 import router from '@/router'
 import userModule from '@/store/modules/user'
-import subjectsModule from '@/store/modules/subjects'
 import NetworkService from '@/services/NetworkService'
 import { dayjs } from '@/utils/time-utils'
 import TrainingView from '@/views/TrainingView.vue'
@@ -55,10 +54,6 @@ function getWrapper(user = CERTIFIED_VOLUNTEER) {
                 ...userModule.state,
                 user: { ...user },
               },
-            },
-            subjects: {
-              ...subjectsModule,
-              state: { ...subjectsModule.state },
             },
           },
         }),

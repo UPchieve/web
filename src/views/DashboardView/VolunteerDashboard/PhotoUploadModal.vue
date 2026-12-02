@@ -117,6 +117,8 @@
 <script>
 import NetworkService from '@/services/NetworkService'
 import { mapState, mapGetters } from 'vuex'
+import { mapState as mapPiniaState } from 'pinia'
+import { useAppStore } from '@/stores/app'
 import Modal from '@/components/Modal.vue'
 import LargeButton from '@/components/LargeButton.vue'
 import TrashIcon from '@/assets/trash.svg'
@@ -157,11 +159,11 @@ export default {
     AnalyticsService.captureEvent(EVENTS.PHOTO_ID_MODAL_CLOSED)
   },
   computed: {
+    ...mapPiniaState(useAppStore, ['mobileMode']),
     ...mapState({
       user: (state) => state.user.user,
     }),
     ...mapGetters({
-      mobileMode: 'app/mobileMode',
       isStudentVolunteer: 'user/isStudentVolunteer',
     }),
   },

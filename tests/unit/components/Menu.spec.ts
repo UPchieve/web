@@ -1,6 +1,6 @@
 import Menu from '@/components/Menu.vue'
 import { it, describe, expect, afterEach } from 'vitest'
-import { createStore } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import vuetify from '@/plugins/vuetify'
 import { mount, VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
@@ -15,16 +15,7 @@ describe('Menu', () => {
   })
 
   function getWrapper({ mobileMode }: { mobileMode: boolean }) {
-    const store = createStore({
-      modules: {
-        app: {
-          namespaced: true,
-          getters: {
-            mobileMode: () => mobileMode,
-          },
-        },
-      },
-    })
+    useAppStore().mobileMode = mobileMode
     wrapper = mount(Menu, {
       attachTo: document.body,
       props: {
@@ -37,7 +28,7 @@ describe('Menu', () => {
         content: '<div data-testid="menu-content">content</div>',
       },
       global: {
-        plugins: [store, vuetify],
+        plugins: [vuetify],
       },
     })
   }

@@ -15,7 +15,8 @@
 <script>
 import { IonAlert } from '@ionic/vue'
 import VersionService from '@/services/VersionService'
-import { mapState } from 'vuex'
+import { mapState, mapActions } from 'pinia'
+import { useAppStore } from '@/stores/app'
 
 export default {
   name: 'RefreshAppAlert',
@@ -42,7 +43,7 @@ export default {
     async getCurrentServerVersion() {
       const version = await VersionService.getCurrentServerVersion()
       if (!this.version) {
-        this.$store.commit('app/setVersion', version)
+        this.setVersion(version)
         return
       }
 
@@ -50,14 +51,13 @@ export default {
         this.newServerVersionAvailable = true
       }
     },
+    ...mapActions(useAppStore, ['setVersion']),
     refreshPage() {
       window.location.reload()
     },
   },
   computed: {
-    ...mapState({
-      version: (state) => state.app.version,
-    }),
+    ...mapState(useAppStore, ['version']),
     shouldShow() {
       return this.newServerVersionAvailable
     },

@@ -66,13 +66,14 @@
 </template>
 
 <script>
-import { mapActions } from 'pinia'
+import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useAppModalStore } from '@/stores/app/modal'
-import { mapState, mapGetters } from 'vuex'
+import { mapState } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import { startSession } from '@/utils/session'
 import LargeButton from '@/components/LargeButton.vue'
 import PresessionSurvey from './PresessionSurvey.vue'
-import getCookie from '@/utils/get-cookie'
 import { quizRoute } from '@/utils/quiz-route'
 import RequestCoachSubjectModal from '@/components/RequestCoachSubjectModal.vue'
 import NetworkService from '@/services/NetworkService'
@@ -102,13 +103,10 @@ export default {
   },
   computed: {
     ...mapState({
-      isMobileApp: (state) => state.app.isMobileApp,
       user: (state) => state.user.user,
     }),
-    ...mapGetters({
-      mobileMode: 'app/mobileMode',
-      isAsyncEssayReviewEnabled: 'featureFlags/isAsyncEssayReviewEnabled',
-    }),
+    ...mapPiniaState(useFeatureFlagsStore, ['isAsyncEssayReviewEnabled']),
+    ...mapPiniaState(useAppStore, ['mobileMode']),
     requestTotalSteps() {
       const subjectName =
         this.selectedSubtopic || this.modalData.volunteerSubjects?.[0]?.name
@@ -161,25 +159,7 @@ export default {
         return
       }
 
-      const hasSentPushTokenRegister = getCookie('hasSentPushTokenRegister')
-
-      if (
-        !this.modalData.trainingSelect &&
-        this.isMobileApp &&
-        !hasSentPushTokenRegister
-      ) {
-        this.showAppModal({
-          component: 'NotificationsModal',
-          data: {
-            backText: 'Dashboard',
-            acceptText: 'Yes, please notify me!',
-            selectedSubtopic: this.selectedSubtopic,
-            topic: this.selectedTopic,
-          },
-        })
-      } else {
-        this.onAccept()
-      }
+      this.onAccept()
     },
     onAccept() {
       if (this.selectedSubtopic === '') return

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import { useSubjectsStore } from '@/stores/subjects'
 import { EVENTS } from '@/consts'
 import TaskCard from './TaskCard.vue'
 import AnalyticsService from '@/services/AnalyticsService'
@@ -31,6 +33,7 @@ interface ImpactStats {
 const userHasSchedule = flow([get, isBoolean])
 
 const store = useStore()
+const subjectsStore = useSubjectsStore()
 
 const isLoadingImpactSummary = ref(true)
 const lastUpdated = ref('')
@@ -48,12 +51,10 @@ const hourTrackingGuide = computed(() => {
 })
 
 const isVerifyHoursButtonEnabled = computed(
-  () => store.getters['featureFlags/isVerifyHoursButtonEnabled']
+  () => useFeatureFlagsStore().isVerifyHoursButtonEnabled
 )
 
-const allSubjectNames = computed(
-  () => store.getters['subjects/allSubtopicNames']
-)
+const allSubjectNames = computed(() => subjectsStore.allSubtopicNames)
 
 const impactStats = computed<ImpactStats>(() => {
   if (isCustomVolunteerPartner.value) {

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
 import type {
   RouteLocation,
   NavigationGuardNext,
@@ -20,7 +20,7 @@ import type {
 } from '@/services/SignUpService'
 import { UserType } from '@/services/SignUpService/types'
 import { getAcademicYear } from '@/utils/academic-year'
-import store from '@/store'
+import { useAppStore } from '@/stores/app'
 import { axiosResponse } from '../../fixtures/axios-response'
 
 vi.mock('@/services/AnalyticsService')
@@ -48,11 +48,7 @@ function findElementAndRow(
 
 describe('StudentSignUpService', () => {
   beforeEach(() => {
-    store.commit('app/setIsMobileMode', true)
-  })
-
-  afterEach(() => {
-    store.commit('app/setIsMobileMode', false)
+    useAppStore().mobileMode = true
   })
 
   describe('Check eligibility step', () => {

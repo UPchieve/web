@@ -2,6 +2,7 @@ import { storeOptions } from '@/store'
 import ProfileView from '@/views/ProfileView/index.vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createStore } from 'vuex'
+import { useSubjectsStore } from '@/stores/subjects'
 import UserService from '@/services/UserService'
 import AuthService from '@/services/AuthService'
 import AnalyticsService from '@/services/AnalyticsService'
@@ -37,6 +38,7 @@ describe('ProfileView', () => {
   })
 
   const getWrapper = (overrides = {}) => {
+    useSubjectsStore().subjects = { ...(overrides.subjects ?? {}) }
     const store = createStore({
       modules: {
         ...storeOptions.modules,
@@ -51,24 +53,6 @@ describe('ProfileView', () => {
           getters: {
             ...storeOptions.modules.user.getters,
             ...(overrides.user?.getters ?? {}),
-          },
-        },
-        featureFlags: {
-          ...storeOptions.modules.featureFlags,
-          getters: {
-            ...storeOptions.modules.featureFlags.getters,
-            ...(overrides.featureFlags?.getters ?? {}),
-          },
-        },
-        subjects: {
-          ...storeOptions.modules.subjects,
-          state: {
-            subjects: {
-              ...(overrides.subjects ?? {}),
-            },
-            training: {},
-            isFetchingSubjects: false,
-            isFetchingTraining: false,
           },
         },
       },

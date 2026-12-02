@@ -1,5 +1,6 @@
 import { ref, computed, reactive } from 'vue'
 import { useStore } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import { parsePhoneNumber } from 'awesome-phonenumber'
 import type { AxiosError } from 'axios'
 import useVuelidate from '@vuelidate/core'
@@ -33,6 +34,7 @@ type UseVerificationPayload = {
 
 export function useVerification(data: UseVerificationPayload = {}) {
   const store = useStore()
+  const appStore = useAppStore()
 
   const email = ref('')
   const phone = ref(data.phone ?? '')
@@ -110,7 +112,7 @@ export function useVerification(data: UseVerificationPayload = {}) {
     }
   })
 
-  const mobileMode = computed(() => store.getters['app/mobileMode'])
+  const mobileMode = computed(() => appStore.mobileMode)
 
   const isSendingCodeDisabled = computed(() => {
     switch (verificationType.value) {

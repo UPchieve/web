@@ -197,7 +197,6 @@ async function refreshNTHSData(): Promise<void> {
     // The /groups route guard runs only on entry, so a coach removed mid-visit is moved here.
     if (!groups.length) {
       const redirect = await resolveNthsRoute(
-        store,
         'group',
         router.currentRoute.value
       )

@@ -7,7 +7,7 @@ import ResourceIcon from '@/components/NTHS/HQ/ResourceIcon.vue'
 import { getNTHSResources } from '@/services/NetworkService'
 import { isAppPath, NTHS_RESOURCES_URL } from '@/services/NTHSGroupService'
 import type { NTHSResources } from '@upchieve/api-contracts/nths-groups'
-import { useStore } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import ChevronDownIcon from '@/assets/chevron-down.svg'
 import ArrowUpRightIcon from '@/assets/icons/resources/arrow-up-right.svg'
 
@@ -24,7 +24,7 @@ const orientationGroupIndex = computed(() =>
   )
 )
 
-const isMobile = useStore().getters['app/mobileMode'] as boolean
+const isMobile = useAppStore().mobileMode
 const toggledSections = ref(new Set<number>())
 
 function toggleSection(index: number) {

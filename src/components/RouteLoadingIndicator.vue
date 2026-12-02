@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useStore } from 'vuex'
+import { useAppStore } from '@/stores/app'
 
-const store = useStore()
-const isLoading = computed(() => store.state.app.isLoading)
+const appStore = useAppStore()
+const isLoading = computed(() => appStore.isLoading)
 </script>
 
 <template>

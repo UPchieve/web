@@ -16,6 +16,7 @@ function toggleIsUserMenuOpen() {
   <div v-if="isAuthenticated">
     <div
       id="info-container"
+      data-testid="sidebar-user-menu"
       class="info-container"
       role="button"
       :aria-label="isUserMenuOpen ? 'Close user menu' : 'Open user menu'"

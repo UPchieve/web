@@ -1,4 +1,4 @@
-import store from '@/store'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 
 export function getLabelPrefix(isParentGuardian: boolean) {
   return isParentGuardian ? "Child's " : ''
@@ -42,5 +42,5 @@ export function getIneligibleCanAppealText(isParentGuardian: boolean) {
 }
 
 function useNewSignUpFlow() {
-  return store.getters['featureFlags/useNewSignUpFlow']
+  return useFeatureFlagsStore().useNewSignUpFlow
 }

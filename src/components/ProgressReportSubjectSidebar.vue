@@ -61,8 +61,9 @@
 </template>
 
 <script>
-import { mapGetters, mapState } from 'vuex'
-import { mapActions } from 'pinia'
+import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useSubjectsStore } from '@/stores/subjects'
+import { useAppStore } from '@/stores/app'
 import { useAppSidebarStore } from '@/stores/app/sidebar'
 import ActivityDot from '@/components/ActivityDot.vue'
 import RightCaret from '@/assets/right-caret.svg'
@@ -91,12 +92,8 @@ export default {
     if (subject) this.selectedSubject = this.getSubject(subject).displayName
   },
   computed: {
-    ...mapState({
-      subjects: (state) => state.subjects.subjects,
-    }),
-    ...mapGetters({
-      mobileMode: 'app/mobileMode',
-    }),
+    ...mapPiniaState(useSubjectsStore, ['subjects']),
+    ...mapPiniaState(useAppStore, ['mobileMode']),
     subjectsMapped() {
       return this.subjectsToDisplay.map((stat) => ({
         ...stat,

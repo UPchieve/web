@@ -1,5 +1,5 @@
 <template>
-  <div :class="isNewHeader.class">
+  <div :class="isNewHeader.class" data-testid="rejoin-session-header">
     <template v-if="mobileMode">
       <hyperlink-button primary reverse @click="showModal">{{
         message
@@ -24,9 +24,10 @@
 </template>
 
 <script>
-import { mapActions } from 'pinia'
+import { mapActions, mapState } from 'pinia'
 import { useAppModalStore } from '@/stores/app/modal'
 import { mapGetters } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import * as sessionUtils from '@/utils/session'
 import SessionService from '@/services/SessionService'
 import HyperlinkButton from '@/components/HyperlinkButton.vue'
@@ -36,8 +37,8 @@ export default {
   name: 'rejoin-session-header',
   components: { HyperlinkButton, LargeButton },
   computed: {
+    ...mapState(useAppStore, ['mobileMode']),
     ...mapGetters({
-      mobileMode: 'app/mobileMode',
       name: 'user/firstName',
       sessionPath: 'user/sessionPath',
       userType: 'user/userType',

@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import CrossIcon from '@/assets/cross.svg'
 import { useStore } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import { onMounted } from 'vue'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
@@ -17,6 +18,7 @@ import Modal from '@/components/Modal.vue'
 import QRCodeStyling, { type DotType } from 'qr-code-styling'
 
 const store = useStore()
+const appStore = useAppStore()
 
 const emit = defineEmits<{
   (e: 'copied'): void
@@ -33,7 +35,7 @@ const copyText = ref('Copy')
 const sendText = ref('Send Text')
 const phoneNumber = ref('')
 const errorMessage = ref('')
-const isMobile = computed(() => store.getters['app/mobileMode'])
+const isMobile = computed(() => appStore.mobileMode)
 const qrElement = ref<HTMLDivElement | null>(null)
 
 const options = {

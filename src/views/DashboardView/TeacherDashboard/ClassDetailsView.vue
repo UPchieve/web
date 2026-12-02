@@ -312,10 +312,10 @@
 </template>
 
 <script>
-import { mapActions } from 'pinia'
+import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useSubjectsStore } from '@/stores/subjects'
 import { useAppModalStore } from '@/stores/app/modal'
 import { computed } from 'vue'
-import { mapState, mapGetters } from 'vuex'
 import Loader from '@/components/Loader.vue'
 import NetworkService from '@/services/NetworkService'
 import AnalyticsService from '@/services/AnalyticsService'
@@ -414,7 +414,7 @@ export default {
       } = await NetworkService.getTeacherClasses()
       this.classes = teacherClasses.filter((c) => !c.deactivatedOn)
 
-      await this.$store.dispatch('subjects/awaitTopics')
+      await this.awaitTopics()
       if (this.classData.topicId) {
         const topic = this.topics.find((t) => t.id === this.classData.topicId)
         this.filters.topic.name = topic.name
@@ -507,16 +507,15 @@ export default {
         this.$route.name === 'AssignmentView'
       )
     },
-    ...mapState({
-      topics: (state) => state.subjects.topics,
-      subjects: (state) => state.subjects.subjects,
-    }),
-    ...mapGetters({
-      topicIdToTopic: 'subjects/topicIdToTopic',
-    }),
+    ...mapPiniaState(useSubjectsStore, [
+      'topics',
+      'subjects',
+      'topicIdToTopic',
+    ]),
   },
 
   methods: {
+    ...mapActions(useSubjectsStore, ['awaitTopics']),
     ...mapActions(useAppModalStore, {
       hideAppModal: 'hide',
       showAppModal: 'show',

@@ -7,8 +7,11 @@ import { storeOptions } from '@/store'
 import router from '@/router'
 import { mount, DOMWrapper, VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
+import { useAppStore } from '@/stores/app'
 import { useAppSidebarStore } from '@/stores/app/sidebar'
 import { useSessionOfferStore } from '@/stores/session-offer'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 import UserService from '@/services/UserService'
 
 describe('Navigation', () => {
@@ -37,15 +40,19 @@ describe('Navigation', () => {
 
   type WrapperOptions = {
     isMenuOpen?: boolean
+    isMobileMode?: boolean
+    isStudentCoachModeBlocked?: boolean
     user?: {
       getters?: Record<string, (state: never, getters: never) => unknown>
       state?: Record<string, unknown>
     }
-    app?: { getters?: { mobileMode?: () => boolean } }
-    featureFlags?: { getters?: { isStudentCoachModeBlocked?: () => boolean } }
   }
 
   function getWrapper(options: WrapperOptions = {}) {
+    useFeatureFlagsStore().toggleFlags[
+      POSTHOG_FEATURE_FLAGS.BLOCK_STUDENT_COACH_MODE
+    ] = options?.isStudentCoachModeBlocked ?? false
+    useAppStore().mobileMode = options?.isMobileMode ?? false
     const store = createStore({
       ...storeOptions,
       modules: {
@@ -61,22 +68,6 @@ describe('Navigation', () => {
               ...DEFAULT_USER_STATE,
               ...(options?.user?.state ?? {}),
             },
-          },
-        },
-        app: {
-          ...storeOptions.modules.app,
-          getters: {
-            ...storeOptions.modules.app.getters,
-            mobileMode: () => options?.app?.getters?.mobileMode?.() ?? false,
-          },
-        },
-        featureFlags: {
-          ...storeOptions.modules.featureFlags,
-          getters: {
-            ...storeOptions.modules.featureFlags.getters,
-            isStudentCoachModeBlocked: () =>
-              options?.featureFlags?.getters?.isStudentCoachModeBlocked?.() ??
-              false,
           },
         },
       },
@@ -146,7 +137,7 @@ describe('Navigation', () => {
     vi.spyOn(router, 'push').mockResolvedValue(undefined)
     const { component } = getWrapper({
       isMenuOpen: true,
-      app: { getters: { mobileMode: () => true } },
+      isMobileMode: true,
       user: { getters: { isStudentVolunteer: () => true } },
     })
     const modeToggle = () => component.findComponent(UserModeToggle)
@@ -247,9 +238,7 @@ describe('Navigation', () => {
     const { component } = getWrapper({
       isMenuOpen: true,
       user: { getters: { isStudentVolunteer: () => true } },
-      featureFlags: {
-        getters: { isStudentCoachModeBlocked: () => true },
-      },
+      isStudentCoachModeBlocked: true,
     })
 
     await nextTick()

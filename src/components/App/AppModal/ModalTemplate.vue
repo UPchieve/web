@@ -52,9 +52,9 @@
 
 <script>
 import { useId } from 'vue'
-import { mapActions } from 'pinia'
+import { mapActions, mapState } from 'pinia'
 import { useAppModalStore } from '@/stores/app/modal'
-import { mapGetters } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import LargeButton from '@/components/LargeButton.vue'
 import ArrowIcon from '@/assets/arrow.svg'
 
@@ -111,7 +111,7 @@ export default {
     }
   },
   computed: {
-    ...mapGetters({ mobileMode: 'app/mobileMode' }),
+    ...mapState(useAppStore, ['mobileMode']),
     hasNoEscape() {
       // TODO: Have this as a prop instead.
       return [

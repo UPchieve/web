@@ -17,6 +17,7 @@
 import { IonToast } from '@ionic/vue'
 import { computed } from 'vue'
 import { useStore } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import { alertCircleOutline } from 'ionicons/icons'
 
 const props = defineProps<{
@@ -26,7 +27,8 @@ const props = defineProps<{
 }>()
 
 const store = useStore()
-const mobileMode = computed(() => store.getters['app/mobileMode'])
+const appStore = useAppStore()
+const mobileMode = computed(() => appStore.mobileMode)
 const moderationInfraction = computed(
   () => store.state.liveMedia.moderationInfraction
 )

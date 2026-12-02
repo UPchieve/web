@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import CaretIcon from '@/assets/right-caret.svg'
 import { computed } from 'vue'
-import { useStore } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import { IonModal } from '@ionic/vue'
 import type { Anchor } from 'vuetify'
 
@@ -26,8 +26,8 @@ const props = withDefaults(defineProps<MenuProps>(), {
   useS2vTheming: false,
 })
 const buttonHeight = computed(() => props.buttonHeightPx + 'px')
-const store = useStore()
-const isMobileMode = computed(() => store.getters['app/mobileMode'])
+const appStore = useAppStore()
+const isMobileMode = computed(() => appStore.mobileMode)
 
 const emit = defineEmits<{
   (e: 'update:isOpen', value: boolean): void

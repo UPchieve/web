@@ -3,6 +3,8 @@ import { shallowMount, flushPromises } from '@vue/test-utils'
 import { createStore } from 'vuex'
 import SessionChat from '@/views/SessionView/SessionChat/index.vue'
 import { storeOptions } from '@/store'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 import ModerationService from '@/services/ModerationService'
 import NetworkService from '@/services/NetworkService'
 
@@ -15,6 +17,8 @@ describe('SessionChat', () => {
     id: '123',
   }
   function getWrapper(overrides = {}) {
+    useFeatureFlagsStore().toggleFlags[POSTHOG_FEATURE_FLAGS.PENDING_MESSAGES] =
+      overrides.isPendingMessagesEnabled ?? false
     const store = createStore({
       modules: {
         ...storeOptions.modules,
@@ -32,20 +36,6 @@ describe('SessionChat', () => {
             isStudent: () => overrides?.user?.isStudent,
             isSessionWaitingForVolunteer: () => true,
             numberOfUnreadChatMessages: () => 0,
-          },
-        },
-        app: {
-          ...storeOptions.modules.app,
-          state: {
-            isWebPageHidden: false,
-          },
-        },
-        featureFlags: {
-          ...storeOptions.modules.featureFlags,
-          getters: {
-            ...storeOptions.modules.featureFlags.getters,
-            isPendingMessagesEnabled: () =>
-              overrides.isPendingMessagesEnabled ?? false,
           },
         },
         socket: {

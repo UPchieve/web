@@ -6,6 +6,7 @@ import FeatureFlagService from '@/services/FeatureFlagService'
 import { SURVEY_TYPES } from '@/services/SurveyService'
 import { useSurvey } from '@/composables/useSurvey'
 import { useProductFlagsStore } from '@/stores/product-flags'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import store from '@/store'
 import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 import { axiosResponse } from '../fixtures/axios-response'
@@ -42,7 +43,7 @@ describe('useSurvey', () => {
           ? { campaignId: 'campaign-a' }
           : undefined
     )
-    store.commit('featureFlags/updateFlags')
+    useFeatureFlagsStore().updateFlags()
     useProductFlagsStore().setImpactStudyCampaigns({
       'campaign-a': campaign('campaign-a'),
       'campaign-b': campaign('campaign-b'),

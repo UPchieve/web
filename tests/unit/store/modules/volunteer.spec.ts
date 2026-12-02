@@ -1,10 +1,12 @@
-import { it, vi, describe, expect, beforeEach } from 'vitest'
+import { it, vi, describe, expect, beforeEach, afterEach } from 'vitest'
 import { createStore } from 'vuex'
 import { createPinia, setActivePinia } from 'pinia'
-import { storeOptions } from '@/store'
+import vuexStore, { storeOptions } from '@/store'
 import * as PresenceService from '@/services/PresenceService'
 import * as AmericaCountsVolunteerService from '@/services/AmericaCountsVolunteerService'
 import { useNotificationsStore } from '@/stores/notifications'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 
 vi.mock('@/services/PresenceService')
 vi.mock('@/services/AmericaCountsVolunteerService', { spy: true })
@@ -12,6 +14,10 @@ vi.mock('@/utils/send-web-notification')
 
 beforeEach(() => {
   vi.resetAllMocks()
+})
+
+afterEach(() => {
+  vuexStore.commit('user/setUser', {})
 })
 
 const getStore = (args = {}) => {
@@ -38,13 +44,6 @@ const getStore = (args = {}) => {
         getters: {
           ...storeOptions.modules.user.getters,
           ...(args.user?.getters ?? {}),
-        },
-      },
-      featureFlags: {
-        ...storeOptions.modules.featureFlags,
-        getters: {
-          ...storeOptions.modules.featureFlags.getters,
-          ...(args.featureFlags?.getters ?? {}),
         },
       },
     },
@@ -119,6 +118,9 @@ describe('handleIncomingSessions', () => {
 
     async function getOpenSessionIds(user: Record<string, unknown>) {
       setActivePinia(createPinia())
+      useFeatureFlagsStore().toggleFlags[
+        POSTHOG_FEATURE_FLAGS.COMBINED_ONBOARDING_CHECKLIST
+      ] = true
       const store = getStore({
         user: {
           state: {
@@ -131,9 +133,6 @@ describe('handleIncomingSessions', () => {
               ...user,
             },
           },
-        },
-        featureFlags: {
-          getters: { isCombinedOnboardingChecklistEnabled: () => true },
         },
         volunteer: { state: { tickIntervalId: 1, allOpenSessions: [] } },
       })
@@ -183,20 +182,19 @@ describe('handleIncomingSessions', () => {
       AmericaCountsVolunteerService.maybeAutoJoinOldestSession
     )
     autoJoin.mockResolvedValue(undefined)
+    const coach = {
+      id: 'coach',
+      userType: 'volunteer',
+      isApproved: true,
+      isOnboarded: true,
+      subjects: ['algebraOne'],
+      mutedSubjectAlerts: [],
+      sponsorships: [{ key: 'america-counts' }],
+    }
+    // The America Counts check reads the global vuexStore, so coach is seeded there and in getStore
+    vuexStore.commit('user/setUser', coach)
     const store = getStore({
-      user: {
-        state: {
-          user: {
-            id: 'coach',
-            userType: 'volunteer',
-            isApproved: true,
-            isOnboarded: true,
-            subjects: ['algebraOne'],
-            mutedSubjectAlerts: [],
-            sponsorships: [{ key: 'america-counts' }],
-          },
-        },
-      },
+      user: { state: { user: coach } },
       volunteer: { state: { tickIntervalId: 1, allOpenSessions: [] } },
     })
     const session = {

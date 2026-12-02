@@ -33,12 +33,6 @@ describe('User store module', () => {
     return createStore({
       modules: {
         ...storeOptions.modules,
-        featureFlags: {
-          ...storeOptions.modules.featureFlags,
-          getters: {
-            showDashboardRedesign: vi.fn().mockReturnValue(false),
-          },
-        },
         user: {
           ...storeOptions.modules.user,
           state: {

@@ -1,6 +1,7 @@
 import type { Properties } from 'posthog-js'
 import config from '@/config'
 import { EVENTS } from '@/consts'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 
 const GLEAP_TRACK_EVENTS = new Set([
   EVENTS.STUDENT_SHOWN_ONBOARDING_MODAL,
@@ -40,6 +41,11 @@ class AnalyticsService {
     await loadLibraries()
 
     if (config.gleapSdkKey && Gleap) {
+      // Gleap's console wrapper stringifies Vue warning args; in Firefox dev
+      // builds a component proxy holding a Pinia store takes ~11s to fail that.
+      if (import.meta.env.DEV) {
+        Gleap.disableConsoleLogOverwrite()
+      }
       Gleap.initialize(config.gleapSdkKey)
       Gleap.getInstance().softReInitialize()
       Gleap.on('close', () => {
@@ -49,24 +55,25 @@ class AnalyticsService {
 
     // Update the Gleap posthogFeatureFlags person property as feature flags are updated
     const { default: store } = await import('@/store')
-    store.subscribe((mutation, state) => {
-      if (mutation.type === 'featureFlags/updateFlags') {
+    useFeatureFlagsStore().$onAction(({ name, store: flagsStore, after }) => {
+      if (name !== 'updateFlags') return
+      after(() => {
         const keyPrefix = 'ph-ff-'
         const posthogFeatureFlags: Record<string, string | boolean> = {}
-        for (const key in state.featureFlags.toggleFlags) {
+        for (const key in flagsStore.toggleFlags) {
           posthogFeatureFlags[`${keyPrefix}${key}`] =
-            state.featureFlags.toggleFlags[key]
+            flagsStore.toggleFlags[key]
         }
-        for (const key in state.featureFlags.multivariantFlags) {
+        for (const key in flagsStore.multivariantFlags) {
           posthogFeatureFlags[`${keyPrefix}${key}`] =
-            state.featureFlags.multivariantFlags[key]
+            flagsStore.multivariantFlags[key]
         }
         if (Gleap) {
-          Gleap.identify(state.user.user.id, {
+          Gleap.identify(store.state.user.user.id, {
             customData: posthogFeatureFlags,
           })
         }
-      }
+      })
     })
   }
 

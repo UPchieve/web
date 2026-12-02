@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useStore } from 'vuex'
@@ -32,7 +33,7 @@ const credentials = reactive({
 })
 
 const useNewSignUpFlow = computed<boolean>(
-  () => store.getters['featureFlags/useNewSignUpFlow']
+  () => useFeatureFlagsStore().useNewSignUpFlow
 )
 const formPageTemplateLayout = computed(() =>
   useNewSignUpFlow.value ? 'panel-left-50p' : 'card'

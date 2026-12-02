@@ -6,7 +6,7 @@ import { createStore } from 'vuex'
 
 import router from '@/router'
 import userModule from '@/store/modules/user'
-import subjectsModule from '@/store/modules/subjects'
+import { useSubjectsStore } from '@/stores/subjects'
 import NetworkService from '@/services/NetworkService'
 import StudentClassesView from '@/views/StudentClassesView.vue'
 
@@ -38,6 +38,7 @@ const SUBJECTS: { [subjectName: string]: any } = {
 }
 
 function getWrapper(classId?: string) {
+  useSubjectsStore().subjects = SUBJECTS
   return mount(StudentClassesView, {
     props: { classId },
     global: {
@@ -51,12 +52,6 @@ function getWrapper(classId?: string) {
                 user: {
                   ...DEFAULT_USER,
                 },
-              },
-            },
-            subjects: {
-              ...subjectsModule,
-              state: {
-                subjects: SUBJECTS,
               },
             },
           },

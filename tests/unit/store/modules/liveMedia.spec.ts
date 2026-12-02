@@ -1,15 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import liveMedia from '@/store/modules/liveMedia'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 
-const screenshareAllowed = (blockScreenshare: boolean) =>
-  (liveMedia.getters as any).screenshareAllowed(
-    {},
-    {},
-    {},
-    {
-      'featureFlags/blockScreenshare': blockScreenshare,
-    }
-  )
+const screenshareAllowed = (blockScreenshare: boolean) => {
+  useFeatureFlagsStore().toggleFlags[POSTHOG_FEATURE_FLAGS.BLOCK_SCREENSHARE] =
+    blockScreenshare
+  return (liveMedia.getters as any).screenshareAllowed()
+}
 
 describe('liveMedia/screenshareAllowed', () => {
   afterEach(() => {

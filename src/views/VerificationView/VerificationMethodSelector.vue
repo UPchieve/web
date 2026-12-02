@@ -75,6 +75,8 @@
 
 <script>
 import { mapGetters } from 'vuex'
+import { mapState as mapPiniaState } from 'pinia'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { NATIONAL_PHONE_COUNTRY_CODES, VERIFICATION_METHOD } from '@/consts'
 import MazPhoneNumberInput from 'maz-ui/components/MazPhoneNumberInput'
 
@@ -130,10 +132,9 @@ export default {
     },
   },
   computed: {
+    ...mapPiniaState(useFeatureFlagsStore, ['isForceSmsVerificationEnabled']),
     ...mapGetters({
       showNationalPhoneNumbersOnly: 'user/showNationalPhoneNumbersOnly',
-      isForceSmsVerificationEnabled:
-        'featureFlags/isForceSmsVerificationEnabled',
     }),
     VERIFICATION_METHOD() {
       return VERIFICATION_METHOD

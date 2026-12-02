@@ -1,9 +1,9 @@
 <script lang="ts" setup>
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import LargeButton from '@/components/LargeButton.vue'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
 import { computed, onMounted } from 'vue'
-import { useStore } from 'vuex'
 import { upcomingApplicationDeadline } from '@/services/NTHSApplicationService'
 import sealUrl from '@/assets/nths/nths-logo.svg?url'
 import collegeIcon from '@/assets/nths/benefit-college.svg?url'
@@ -99,11 +99,8 @@ const faqs = [
   },
 ]
 
-const store = useStore()
 const deadline = computed(() =>
-  upcomingApplicationDeadline(
-    store.getters['featureFlags/nthsApplicationsCloseAt']
-  )
+  upcomingApplicationDeadline(useFeatureFlagsStore().nthsApplicationsCloseAt)
 )
 
 const learnMoreUrl = 'https://upchieve.org/nths-1'

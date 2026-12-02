@@ -43,10 +43,10 @@
 </template>
 
 <script>
-import { mapActions } from 'pinia'
+import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useSubjectsStore } from '@/stores/subjects'
 import { useAppModalStore } from '@/stores/app/modal'
 // TODO: Merge this component with 'CreateTeacherClassModal'.
-import { mapState } from 'vuex'
 import FormInput from '@/components/FormInput.vue'
 import Modal from '@/components/Modal.vue'
 import FormSelect from '@/components/FormInputs/FormSelect.vue'
@@ -75,9 +75,7 @@ export default {
     isFormValid() {
       return this.currentTopic && this.className
     },
-    ...mapState({
-      topics: (state) => state.subjects.topics,
-    }),
+    ...mapPiniaState(useSubjectsStore, ['topics']),
   },
 
   created() {

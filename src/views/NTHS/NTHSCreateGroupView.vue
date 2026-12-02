@@ -85,7 +85,7 @@ async function createTeam() {
       } else if (e.response.status === 422) {
         // Besides an expired approval, 422 covers rule hits such as a school
         // already claimed, whose message is shown as is.
-        if (nthsDestination(store) === 'expired') {
+        if (nthsDestination() === 'expired') {
           router.replace('/groups/application-expired')
         } else {
           errorMessage.value = e.response.data.err

@@ -7,6 +7,9 @@ import { useNotificationsStore } from '@/stores/notifications'
 import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
 import { secondsInMs } from '@/utils/time-utils'
+import { useAppStore } from '@/stores/app'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import { useAmericaCountsVolunteerStore } from '@/stores/america-counts-volunteer'
 
 const STATS_POLL_INTERVAL_MS = secondsInMs(10)
 
@@ -81,7 +84,7 @@ export default {
       }
     },
 
-    alertVolunteer({ dispatch, rootGetters, getters }, { context, session }) {
+    alertVolunteer({ dispatch, getters }, { context, session }) {
       const availableSessions = getters['availableSessions']
       const isAvailableSession = availableSessions.some(
         (s) => s?.id === session.id
@@ -99,7 +102,7 @@ export default {
       )
       if (context.$router.currentRoute.value.path.startsWith('/session/'))
         return
-      const isMobile = rootGetters['app/mobileMode']
+      const isMobile = useAppStore().mobileMode
       const isDashboard =
         context.$router.currentRoute.value.path === '/dashboard'
       if (isDashboard && isMobile) {
@@ -199,7 +202,7 @@ export default {
        */
       const isNotReadyAndIsNotInExperiment =
         !this.getters['volunteer/isReadyToTutor'] &&
-        !this.getters['featureFlags/isCombinedOnboardingChecklistEnabled']
+        !useFeatureFlagsStore().isCombinedOnboardingChecklistEnabled
 
       const cantJoinSessions =
         !sessions || !Array.isArray(sessions) || isNotReadyAndIsNotInExperiment
@@ -227,7 +230,7 @@ export default {
           continue
         }
 
-        if (this.getters['americaCountsVolunteer/isAmericaCountsVolunteer']) {
+        if (useAmericaCountsVolunteerStore().isAmericaCountsVolunteer) {
           if (
             AmericaCountsVolunteerService.isEligibleSession({
               volunteer: user,
@@ -292,7 +295,7 @@ export default {
       }
 
       if (
-        this.getters['americaCountsVolunteer/isAmericaCountsVolunteer'] &&
+        useAmericaCountsVolunteerStore().isAmericaCountsVolunteer &&
         !this.state.user.session?.id
       ) {
         AmericaCountsVolunteerService.maybeAutoJoinOldestSession(

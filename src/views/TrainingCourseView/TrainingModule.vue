@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import type { SimplifiedUpchieveTrainingModule } from '@/views/TrainingCourseView/types'
 import { computed } from 'vue'
-import { useStore } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import { defineAsyncComponent } from 'vue'
 import TrainingPage from '@/views/TrainingCourseView/Quizzes/TrainingPage.vue'
 import LargeButton from '@/components/LargeButton.vue'
@@ -40,7 +40,7 @@ const RightArrowGreen = defineAsyncComponent(
   () => import(`@/assets/Training/right_arrow_green.svg`)
 )
 
-const store = useStore()
+const appStore = useAppStore()
 const props = defineProps<{
   module: SimplifiedUpchieveTrainingModule
   hasPreviousModule: boolean
@@ -48,7 +48,7 @@ const props = defineProps<{
   onNext: () => void
 }>()
 
-const isMobile = computed(() => store.getters['app/mobileMode'])
+const isMobile = computed(() => appStore.mobileMode)
 
 function goToResource(externalLink: string) {
   AnalyticsService.captureEvent(EVENTS.TRAINING_CLICKED_ON_EXTERNAL_LINK, {

@@ -83,7 +83,8 @@
 </template>
 
 <script>
-import { mapGetters } from 'vuex'
+import { mapState as mapPiniaState } from 'pinia'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { capitalize } from 'lodash-es'
 import FormPageTemplate from '@/components/FormPageTemplate.vue'
 import Loader from '@/components/Loader.vue'
@@ -162,12 +163,11 @@ export default {
   },
 
   computed: {
-    ...mapGetters({
-      useNewSignUpFlow: 'featureFlags/useNewSignUpFlow',
-      downtimeBannerMessage: 'featureFlags/downtimeBannerMessage',
-      isDisableStudentSignupsEnabled:
-        'featureFlags/isDisableStudentSignupsEnabled',
-    }),
+    ...mapPiniaState(useFeatureFlagsStore, [
+      'useNewSignUpFlow',
+      'downtimeBannerMessage',
+      'isDisableStudentSignupsEnabled',
+    ]),
     welcomeMessage() {
       if (this.referredBy?.firstName)
         return `${capitalize(this.referredBy.firstName)} invited you to UPchieve!`

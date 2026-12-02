@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useStore } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import { useProductFlagsStore } from '@/stores/product-flags'
 import useVuelidate from '@vuelidate/core'
 import { useRouter } from 'vue-router'
@@ -31,6 +32,7 @@ const props = defineProps({
 })
 
 const store = useStore()
+const appStore = useAppStore()
 const $router = useRouter()
 const v$ = useVuelidate()
 
@@ -46,7 +48,7 @@ const verificationType = ref<VERIFICATION_TYPE>()
 const user = computed(() => store.state.user.user)
 const productFlagsStore = useProductFlagsStore()
 const productFlags = computed(() => productFlagsStore.flags)
-const mobileMode = computed(() => store.getters['app/mobileMode'])
+const mobileMode = computed(() => appStore.mobileMode)
 const impactStudyCampaign = computed(
   () =>
     productFlags.value.impactStudyCampaigns?.[props.impactStudyCampaignId] ??

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useStore } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import { onMounted, computed, ref, watch, nextTick } from 'vue'
 import BotChatMessages from './BotChatMessages.vue'
 import Textarea from './Textarea.vue'
@@ -13,6 +14,7 @@ const props = defineProps<{
   disabled?: boolean
 }>()
 const store = useStore<RootState>()
+const appStore = useAppStore()
 const user = computed(() => store.state.user.user)
 
 const chatLogRef = ref<HTMLElement | null>(null)
@@ -41,7 +43,7 @@ const fetchingConversation = computed(
   () => store.state.botConversations.isFetchingConversation
 )
 const messages = computed(() => conversation.value.messages ?? [])
-const isMobileMode = computed(() => store.getters['app/mobileMode'])
+const isMobileMode = computed(() => appStore.mobileMode)
 
 onMounted(() => scrollToBottom())
 

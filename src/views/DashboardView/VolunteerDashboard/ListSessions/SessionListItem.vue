@@ -1,12 +1,13 @@
 <script lang="ts" setup>
 import { useStore } from 'vuex'
+import { useSubjectsStore } from '@/stores/subjects'
 import { computed } from 'vue'
 import CaretIcon from '@/assets/right-caret.svg'
 
 const store = useStore()
+const subjectsStore = useSubjectsStore()
 const iconLink = computed(
-  () =>
-    store.getters['subjects/subjectIconLinksBySubject'][props.session.subject]
+  () => subjectsStore.subjectIconLinksBySubject[props.session.subject]
 )
 export type SessionListItemProps = {
   session: {

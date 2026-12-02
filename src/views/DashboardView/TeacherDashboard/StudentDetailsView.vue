@@ -119,7 +119,8 @@
 import Loader from '@/components/Loader.vue'
 import FormDateInput from '@/components/FormInputs/FormDateInput.vue'
 import NetworkService from '@/services/NetworkService'
-import { mapState } from 'vuex'
+import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useSubjectsStore } from '@/stores/subjects'
 import StudentAvatar from '@/assets/user_avatars/student-avatar.svg'
 import { dayjs } from '@/utils/time-utils'
 import FormSelect from '@/components/FormInputs/FormSelect.vue'
@@ -165,16 +166,13 @@ export default {
     className() {
       return this.classData?.name ?? ''
     },
-    ...mapState({
-      topics: (state) => state.subjects.topics,
-      subjects: (state) => state.subjects.subjects,
-    }),
+    ...mapPiniaState(useSubjectsStore, ['topics', 'subjects']),
   },
 
   async created() {
     this.studentId = this.$route.params.studentId
 
-    await this.$store.dispatch('subjects/awaitTopics')
+    await this.awaitTopics()
     if (this.classData?.topicId) {
       const topic = this.topics.find((t) => t.id === this.classData.topicId)
       this.filters.topic.name = topic.name
@@ -188,6 +186,7 @@ export default {
   },
 
   methods: {
+    ...mapActions(useSubjectsStore, ['awaitTopics']),
     formatTimestamp(timestamp) {
       const date = dayjs(timestamp)
       return date.format('MM/DD/YYYY')

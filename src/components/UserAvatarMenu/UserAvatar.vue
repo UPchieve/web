@@ -1,6 +1,8 @@
 <script lang="ts" setup>
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import QuestionIcon from '@/assets/question-mark-icon.svg'
 import { useStore } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import { computed } from 'vue'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
@@ -8,6 +10,7 @@ import Case from 'case'
 import SwitchModeIcon from '@/assets/arrow-right-left.svg'
 
 const store = useStore()
+const appStore = useAppStore()
 const emit = defineEmits(['animationend'])
 
 const props = withDefaults(
@@ -31,7 +34,7 @@ const avatar = computed(
     component: any
   } => store.getters['user/avatar']
 )
-const isMobileMode = computed(() => store.getters['app/mobileMode'])
+const isMobileMode = computed(() => appStore.mobileMode)
 const user = computed(() => store.state.user.user)
 const sessionStatus = computed(() => store.getters['user/sessionStatus'])
 
@@ -40,7 +43,7 @@ const isStudentVolunteer = computed(
   () => store.getters['user/isStudentVolunteer']
 )
 const isStudentCoachModeBlocked = computed(
-  () => store.getters['featureFlags/isStudentCoachModeBlocked']
+  () => useFeatureFlagsStore().isStudentCoachModeBlocked
 )
 const userTypeDisplayName = computed(() => {
   const userType = store.getters['user/userType']

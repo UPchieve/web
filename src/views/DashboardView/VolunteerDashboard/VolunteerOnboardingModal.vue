@@ -41,7 +41,8 @@
 </template>
 
 <script>
-import { mapGetters } from 'vuex'
+import { mapState } from 'pinia'
+import { useAppStore } from '@/stores/app'
 import LargeButton from '@/components/LargeButton.vue'
 
 export default {
@@ -50,9 +51,7 @@ export default {
     modalData: { type: Object, required: true },
   },
   computed: {
-    ...mapGetters({
-      mobileMode: 'app/mobileMode',
-    }),
+    ...mapState(useAppStore, ['mobileMode']),
   },
   methods: {
     onAccept() {

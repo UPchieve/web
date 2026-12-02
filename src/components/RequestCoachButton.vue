@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import { useSubjectsStore } from '@/stores/subjects'
 import { computed, ref } from 'vue'
 import { useStore } from 'vuex'
 import LargeButton from './LargeButton.vue'
@@ -35,6 +37,7 @@ const props = withDefaults(
 )
 
 const store = useStore()
+const subjectsStore = useSubjectsStore()
 const sessionStore = useSessionStore()
 const modal = useAppModalStore()
 const loading = ref(false)
@@ -43,9 +46,7 @@ const error = ref('')
 const canRequest = computed(
   () =>
     store.getters['user/isStudent'] &&
-    store.getters[
-      'featureFlags/isStudentRequestSpecificVolunteerSessionsEnabled'
-    ] &&
+    useFeatureFlagsStore().isStudentRequestSpecificVolunteerSessionsEnabled &&
     props.volunteerId &&
     props.volunteerName &&
     !store.state.user.session?.id &&
@@ -53,7 +54,7 @@ const canRequest = computed(
 )
 
 const availableSubjects = computed(
-  () => Object.values(store.state.subjects.subjects) as Subject[]
+  () => Object.values(subjectsStore.subjects) as Subject[]
 )
 
 function openPresessionSurvey(subject: Subject) {

@@ -152,6 +152,8 @@
 
 <script>
 import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useSubjectsStore } from '@/stores/subjects'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useAppModalStore } from '@/stores/app/modal'
 import { useNthsStore } from '@/stores/nths'
 import { nthsDestination } from '@/views/NTHS/nths-route-helpers'
@@ -292,24 +294,24 @@ export default {
     ...mapPiniaState(useNthsStore, {
       group: (store) => store.NTHSGroups?.[0],
     }),
+    ...mapPiniaState(useFeatureFlagsStore, [
+      'downtimeBannerMessage',
+      'getVolunteerMilestoneSharingStudyVariant',
+      'isCombinedOnboardingChecklistEnabled',
+      'isShowInfoOptInEnabled',
+      'isVolunteerAsyncEssayReviewEnabled',
+      'isVolunteerShowOnlineStatusFakeDoorEnabled',
+    ]),
+    ...mapPiniaState(useSubjectsStore, [
+      'isComputedUnlockSubject',
+      'quizSubjectToUnlock',
+    ]),
     ...mapGetters({
       isSessionAlive: 'user/isSessionAlive',
       sessionPath: 'user/sessionPath',
       hasSelectedAvailability: 'user/hasSelectedAvailability',
-      downtimeBannerMessage: 'featureFlags/downtimeBannerMessage',
-      getVolunteerMilestoneSharingStudyVariant:
-        'featureFlags/getVolunteerMilestoneSharingStudyVariant',
       hasCompletedVolunteerTraining: 'user/hasCompletedVolunteerTraining',
-      isComputedUnlockSubject: 'subjects/isComputedUnlockSubject',
-      quizSubjectToUnlock: 'subjects/quizSubjectToUnlock',
-      isCombinedOnboardingChecklistEnabled:
-        'featureFlags/isCombinedOnboardingChecklistEnabled',
       hasASubjectCertification: 'user/hasASubjectCertification',
-      isShowInfoOptInEnabled: 'featureFlags/isShowInfoOptInEnabled',
-      isVolunteerAsyncEssayReviewEnabled:
-        'featureFlags/isVolunteerAsyncEssayReviewEnabled',
-      isVolunteerShowOnlineStatusFakeDoorEnabled:
-        'featureFlags/isVolunteerShowOnlineStatusFakeDoorEnabled',
     }),
     shouldShowNotificationsCard() {
       return (
@@ -330,7 +332,7 @@ export default {
       )
     },
     shouldShowNameChapterCard() {
-      return nthsDestination(this.$store) === 'create'
+      return nthsDestination() === 'create'
     },
     essayReviewActions() {
       const title =

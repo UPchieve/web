@@ -36,7 +36,6 @@ export default {
     }),
     ...mapState({
       user: (state) => state.user.user,
-      isMobileApp: (state) => state.app.isMobileApp,
     }),
   },
   methods: {
@@ -45,12 +44,7 @@ export default {
     },
     handleNotificationButton() {
       // User is a volunteer who is not onboarded or approved
-      // or user is using the mobile app
-      if (
-        (this.isVolunteer &&
-          (!this.user.isOnboarded || !this.user.isApproved)) ||
-        this.isMobileApp
-      )
+      if (this.isVolunteer && (!this.user.isOnboarded || !this.user.isApproved))
         return
 
       this.isShowingNotificationButton =

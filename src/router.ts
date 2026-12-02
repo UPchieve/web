@@ -1,3 +1,4 @@
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import {
   createRouter,
   createWebHistory,
@@ -7,8 +8,11 @@ import {
   type RouteRecordRaw,
 } from 'vue-router'
 import store from './store'
+import { useSubjectsStore } from '@/stores/subjects'
+import { useAppStore } from '@/stores/app'
 import { useAppModalStore } from '@/stores/app/modal'
 import { useNthsStore } from '@/stores/nths'
+import { useAmericaCountsVolunteerStore } from '@/stores/america-counts-volunteer'
 const AdminView = () => import('./views/Admin/index.vue')
 const AdminCleverRoster = () => import('./views/Admin/AdminCleverRoster.vue')
 const AdminNTHS = () => import('./views/Admin/AdminNTHS.vue')
@@ -48,7 +52,6 @@ const LogoutView = () => import('./views/LogoutView.vue')
 const ProfileView = () => import('./views/ProfileView/index.vue')
 const QuizView = () => import('./views/QuizView/index.vue')
 const ReferenceView = () => import('./views/ReferenceView.vue')
-const ReferFriendsView = () => import('./views/ReferFriendsView.vue')
 const ResetPasswordView = () => import('./views/ResetPasswordView.vue')
 const ResourcesView = () => import('./views/ResourcesView.vue')
 const ReviewMaterialsView = () => import('./views/ReviewMaterialsView.vue')
@@ -153,7 +156,7 @@ const autoflowRedirect: NavigationGuard = (_to, _from, next) => {
 const nthsRouteGuard =
   (destination: NTHSDestination): NavigationGuard =>
   async (to, _from, next) => {
-    const redirect = await resolveNthsRoute(store, destination, to)
+    const redirect = await resolveNthsRoute(destination, to)
     return redirect ? next(redirect) : next()
   }
 
@@ -168,7 +171,7 @@ const nthsAdminOnly: NavigationGuard = (_to, _from, next) => {
 }
 
 const switchToVolunteerOrCancel: NavigationGuard = async (to, _from, next) => {
-  if (store.getters['featureFlags/isStudentCoachModeBlocked']) {
+  if (useFeatureFlagsStore().isStudentCoachModeBlocked) {
     const toast = await toastController.create({
       message:
         'Your Coach account is under review. You currently only have access to Student mode.',
@@ -199,7 +202,7 @@ const switchToTeacherOrCancel: NavigationGuard = async (_to, _from, next) => {
 }
 
 const volunteerHoursFlagGuard: NavigationGuard = (_to, _from, next) => {
-  if (store.getters['featureFlags/shouldShowStudentToVolunteerHoursPage']) {
+  if (useFeatureFlagsStore().shouldShowStudentToVolunteerHoursPage) {
     next()
   } else {
     next('/dashboard')
@@ -234,11 +237,12 @@ const ensureActiveRoleMatchesSessionRole: NavigationGuard = async (
  * the reused quiz (`unlockQuizName`) so it loads regardless of entry point.
  */
 const redirectQuizAlias: NavigationGuard = async (to, _from, next) => {
-  if (!store.getters['subjects/allSubtopicNames'].length) {
-    await store.dispatch('subjects/getSubjects')
+  const subjectsStore = useSubjectsStore()
+  if (!subjectsStore.allSubtopicNames.length) {
+    await subjectsStore.getSubjects()
   }
   const category = Case.camel(to.params.category as string)
-  const quizSubject = store.getters['subjects/quizSubjectToUnlock'](category)
+  const quizSubject = subjectsStore.quizSubjectToUnlock(category)
   if (quizSubject !== category) {
     next({ path: quizRoute(quizSubject), replace: true })
   } else {
@@ -375,7 +379,7 @@ const routes: RouteRecordRaw[] = [
         try {
           Gleap.open()
           if (!Gleap.isOpened) throw new Error('Unable to open Gleap.')
-          store.commit('app/setIsLoading', false)
+          useAppStore().setIsLoading(false)
         } catch {
           next()
         }
@@ -599,20 +603,6 @@ const routes: RouteRecordRaw[] = [
     name: 'ResourcesView',
     component: ResourcesView,
     meta: { protected: true },
-  },
-  {
-    path: '/refer-friends',
-    name: 'ReferFriendsView',
-    component: ReferFriendsView,
-    meta: { protected: true },
-    beforeEnter: (
-      _to: RouteLocationNormalized,
-      _from: RouteLocationNormalized,
-      next: NavigationGuardNext
-    ) => {
-      if (store.getters['featureFlags/isReferFriendsActive']) next()
-      else next('/dashboard')
-    },
   },
   {
     path: '/feedback/:sessionId',
@@ -1202,7 +1192,7 @@ export default router
 
 // Router middleware to check authentication for protected routes.
 router.beforeEach(async (to, _from, next) => {
-  store.commit('app/setIsLoading', true)
+  useAppStore().setIsLoading(true)
   if (to.matched.some((route) => route.meta.requiresAdmin)) {
     try {
       const { authenticated, isAdmin, totpVerified } = await getAuthStatus(
@@ -1273,15 +1263,15 @@ router.beforeEach(async (to, _from, next) => {
 router.afterEach((to, from) => {
   if (to.name !== from.name) {
     if (to.meta.hideNavigation) {
-      store.dispatch('app/hideNavigation')
+      useAppStore().hideNavigation()
     } else {
-      store.dispatch('app/showNavigation')
+      useAppStore().showNavigation()
     }
   }
   useAppModalStore().hide()
 
   // check after a route change if there are any waiting, eligible sessions to auto-join
-  store.dispatch('americaCountsVolunteer/maybeJoin')
+  useAmericaCountsVolunteerStore().maybeJoin()
 
   // Google Analytics.
   // Use typeof to avoid ReferenceError in Vitest
@@ -1301,13 +1291,13 @@ router.afterEach((to, from) => {
     // Send page view.
     window.gtag('event', 'page_view', gtagDimensions)
   }
-  store.commit('app/setIsLoading', false)
+  useAppStore().setIsLoading(false)
   if ('requestIdleCallback' in window) {
     requestIdleCallback(() => preloadViews(to.meta?.preloadViews ?? {}))
   } else {
     setTimeout(() => preloadViews(to.meta?.preloadViews ?? {}), 200)
   }
-  store.commit('app/setFromRoute', from.path)
+  useAppStore().setFromRoute(from.path)
 })
 
 // If endpoint returns 401, redirect to login (except for requests to get user or user's

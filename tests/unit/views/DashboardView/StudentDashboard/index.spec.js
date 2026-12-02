@@ -7,9 +7,13 @@ import { merge } from 'lodash-es'
 import { createStore } from 'vuex'
 import { nextTick } from 'vue'
 import { useAppModalStore } from '@/stores/app/modal'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 
 const getWrapper = (overrides = {}) => {
+  const flags = useFeatureFlagsStore()
+  Object.assign(flags.toggleFlags, overrides.featureFlags?.state?.toggleFlags)
+  Object.assign(flags.payloadFlags, overrides.featureFlags?.state?.payloadFlags)
   const store = createStore(
     merge({}, storeOptions, {
       modules: {
@@ -23,14 +27,6 @@ const getWrapper = (overrides = {}) => {
               ...(overrides.user?.state?.user ?? {}),
             },
           },
-        },
-        featureFlags: {
-          ...storeOptions.modules.featureFlags,
-          state: merge(
-            {},
-            storeOptions.modules.featureFlags.state,
-            overrides.featureFlags?.state
-          ),
         },
       },
     })

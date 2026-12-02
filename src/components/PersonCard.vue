@@ -89,13 +89,13 @@
 </template>
 
 <script lang="ts" setup>
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { computed, onBeforeUnmount, ref, useId, useSlots, watch } from 'vue'
 import InitialsAvatar from '@/components/InitialsAvatar.vue'
 import CoachAvatar from '@/components/CoachAvatar.vue'
 import type { VolunteerStatus } from '@/types/users'
 import { avatarColor, AVATAR_TEXT_COLOR } from '@/components/NTHS/member-avatar'
 import { dayjs, minutesToHoursAndMinutes } from '@/utils/time-utils'
-import store from '@/store'
 
 type PartnerType = 'coach' | 'student'
 
@@ -146,7 +146,7 @@ const lastSessionInfo = computed(() => {
 })
 
 const isShowCoachStatusEnabled = computed(
-  () => store.getters['featureFlags/isShowCoachStatusEnabled']
+  () => useFeatureFlagsStore().isShowCoachStatusEnabled
 )
 
 const slots = useSlots()

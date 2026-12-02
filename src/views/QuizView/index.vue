@@ -144,6 +144,8 @@
 
 <script>
 import Case from 'case'
+import { mapState as mapPiniaState } from 'pinia'
+import { useSubjectsStore } from '@/stores/subjects'
 import { mapGetters, mapState } from 'vuex'
 
 import LoadingMessage from '@/components/LoadingMessage.vue'
@@ -190,13 +192,12 @@ export default {
     ArrowIcon,
   },
   computed: {
+    ...mapPiniaState(useSubjectsStore, ['subjects', 'allSubtopics']),
     ...mapState({
       user: (state) => state.user.user,
-      subjects: (state) => state.subjects.subjects,
     }),
     ...mapGetters({
       isVolunteer: 'user/isVolunteer',
-      allSubtopics: 'subjects/allSubtopics',
       isQuizStudyMaterialUser: 'user/isQuizStudyMaterialUser',
       hasCertification: 'user/hasASubjectCertification',
       isAutoFlowUser: 'user/isAutoFlowUser',

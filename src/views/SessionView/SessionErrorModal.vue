@@ -4,8 +4,8 @@ export default {
 }
 </script>
 <script setup lang="ts">
+import { useAppStore } from '@/stores/app'
 import { computed } from 'vue'
-import { useStore } from 'vuex'
 import { useRouter } from 'vue-router'
 import LargeButton from '@/components/LargeButton.vue'
 import type { SessionErrorModalData } from '@/services/ModalService'
@@ -19,10 +19,10 @@ defineExpose({
 })
 
 const props = defineProps<Props>()
-const store = useStore<any>()
+const appStore = useAppStore()
 const router = useRouter()
 
-const mobileMode = computed(() => store.getters['app/mobileMode'])
+const mobileMode = computed(() => appStore.mobileMode)
 
 const errorMessage = props.modalData.errorMessage
 const errorTitle = props.modalData.errorTitle

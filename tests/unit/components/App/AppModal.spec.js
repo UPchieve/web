@@ -1,5 +1,4 @@
 import { mount } from '@vue/test-utils'
-import { merge } from 'lodash-es'
 import { createStore } from 'vuex'
 import { storeOptions } from '@/store'
 import { useAppModalStore } from '@/stores/app/modal'
@@ -17,11 +16,7 @@ const getWrapper = async (state = {}) => {
     data: state.modalTemplateProps,
   })
 
-  const store = createStore(
-    merge({}, storeOptions, {
-      modules: { app: { getters: { mobileMode: () => false } } },
-    })
-  )
+  const store = createStore(storeOptions)
 
   return mount(AppModal, {
     attachTo: window.document.body,

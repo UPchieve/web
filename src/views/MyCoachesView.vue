@@ -1,7 +1,9 @@
 <script lang="ts" setup>
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { reactive, ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useStore } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import FavoritesFilterChip from '@/components/FavoritesFilterChip.vue'
 import UnreadFilterChip from '@/components/UnreadFilterChip.vue'
 import SortDropdown from '@/components/SortDropdown.vue'
@@ -49,10 +51,11 @@ function toLastSession(volunteer: PastVolunteer): LastSession | null {
 const $route = useRoute()
 const $router = useRouter()
 const store = useStore()
+const appStore = useAppStore()
 
-const mobileMode = computed(() => store.getters['app/mobileMode'])
+const mobileMode = computed(() => appStore.mobileMode)
 const isDirectMessagesEnabled = computed(
-  () => store.getters['featureFlags/isDirectMessagesEnabled']
+  () => useFeatureFlagsStore().isDirectMessagesEnabled
 )
 const unreadDirectMessageSenderIds = computed<string[]>(
   () => store.getters['user/unreadDirectMessageSenderIds']
@@ -69,7 +72,7 @@ function messageButtonLabel(coach: Coach) {
 }
 
 const isShowInfoOptInEnabled = computed(
-  () => store.getters['featureFlags/isShowInfoOptInEnabled']
+  () => useFeatureFlagsStore().isShowInfoOptInEnabled
 )
 
 function canShowCoachInfo(coach: Coach) {

@@ -10,7 +10,7 @@ import type {
 import TrainingPage from '@/views/TrainingCourseView/Quizzes/TrainingPage.vue'
 import LargeButton from '@/components/LargeButton.vue'
 import QuizQuestionView from '@/views/TrainingCourseView/Quizzes/QuizQuestion.vue'
-import { useStore } from 'vuex'
+import { useAppStore } from '@/stores/app'
 import CrossMark from '@/assets/cross.svg'
 import CheckMark from '@/assets/check.svg'
 import TrainingService from '@/services/TrainingService'
@@ -18,8 +18,8 @@ import type { LetterChoice, AnswerMap } from '@/services/TrainingService'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
 
-const store = useStore()
-const isMobile = store.getters['app/mobileMode']
+const appStore = useAppStore()
+const isMobile = appStore.mobileMode
 
 const props = defineProps<{
   quizCategory: string

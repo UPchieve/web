@@ -1,8 +1,10 @@
 <script lang="ts" setup>
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useStore } from 'vuex'
 import { useAppSidebarStore } from '@/stores/app/sidebar'
 import { computed, nextTick, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
+import { useAppStore } from '@/stores/app'
 import Menu from '@/components/Menu.vue'
 import { useRouter } from 'vue-router'
 import AuthService from '@/services/AuthService'
@@ -27,18 +29,19 @@ const props = withDefaults(
 )
 
 const store = useStore()
+const appStore = useAppStore()
 const sidebarStore = useAppSidebarStore()
 const router = useRouter()
 
 const sessionStatus = computed(() => store.getters['user/sessionStatus'])
-const isMobileMode = computed(() => store.getters['app/mobileMode'])
+const isMobileMode = computed(() => appStore.mobileMode)
 const isStudentVolunteer = computed(
   () => store.getters['user/isStudentVolunteer']
 )
 const isStudentCoachModeBlocked = computed(
-  () => store.getters['featureFlags/isStudentCoachModeBlocked']
+  () => useFeatureFlagsStore().isStudentCoachModeBlocked
 )
-const isS2VThemingEnabled = store.getters['featureFlags/isS2VThemingEnabled']
+const isS2VThemingEnabled = useFeatureFlagsStore().isS2VThemingEnabled
 
 // Menu
 function closeMenu() {
@@ -77,7 +80,7 @@ const animateAvatar = ref<boolean>(false)
 function onSwitchedMode() {
   closeMenu()
   animateAvatar.value = true
-  store.commit('app/setFadeInContent', true) // start animation
+  appStore.setFadeInContent(true) // start animation
 }
 
 function onSwitchModeError(message: string) {

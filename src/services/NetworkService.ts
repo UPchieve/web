@@ -7,10 +7,7 @@ import type {
   SaveCalendarResponse,
   WaitTimeHeatMapResponse,
 } from '@/types/availability'
-import type {
-  ReferredFriendsTotalResponse,
-  SendReferralLinkResponse,
-} from '@/types/users'
+import type { SendReferralLinkResponse } from '@/types/users'
 import type {
   AggregateAvailabilitiesResponse,
   LastHoursUpdatedResponse,
@@ -952,11 +949,6 @@ export default {
   getVolunteerLastUpdated() {
     return httpGetDeprecated<LastHoursUpdatedResponse>(
       `${API_ROOT}/volunteers/hours-last-updated`
-    )
-  },
-  getReferredFriends() {
-    return httpGetDeprecated<ReferredFriendsTotalResponse>(
-      `${API_ROOT}/user/referred-friends`
     )
   },
   getReferredBy(referralCode: string) {

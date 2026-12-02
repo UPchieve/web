@@ -20,6 +20,7 @@
 <script>
 import { mapState, mapGetters } from 'vuex'
 import { mapState as mapPiniaState } from 'pinia'
+import { useAppStore } from '@/stores/app'
 import { useAppHeaderStore } from '@/stores/app/header'
 import { useAppSidebarStore } from '@/stores/app/sidebar'
 import SidebarInfo from './SidebarInfo.vue'
@@ -29,6 +30,7 @@ import config from '@/config'
 export default {
   components: { SidebarInfo, SidebarLinks },
   computed: {
+    ...mapPiniaState(useAppStore, ['mobileMode']),
     ...mapState({
       user: (state) => state.user.user,
     }),
@@ -38,7 +40,6 @@ export default {
     }),
     ...mapGetters({
       isAuthenticated: 'user/isAuthenticated',
-      mobileMode: 'app/mobileMode',
     }),
   },
   methods: {

@@ -64,14 +64,6 @@ describe('FeedbackView', () => {
             isStudent: () => userType === 'student',
           },
         },
-        subjects: { namespaced: true, state: { subjects: {} } },
-        featureFlags: {
-          namespaced: true,
-          getters: {
-            volunteerFeedbackForStudentFlag: () => false,
-            getStudentPostSessionSurveyNameVariant: () => undefined,
-          },
-        },
       },
     })
     return mount(FeedbackView, {

@@ -20,6 +20,8 @@
 import { useSessionStore } from '@/stores/session'
 import { mapGetters, mapState } from 'vuex'
 import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useAppStore } from '@/stores/app'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useAppHeaderStore } from '@/stores/app/header'
 import ActivityDot from '@/components/ActivityDot.vue'
 import BannedHeader from '@/components/App/AppHeader/BannedHeader.vue'
@@ -48,15 +50,15 @@ export default {
     ...mapActions(useAppHeaderStore, ['setIsShown']),
   },
   computed: {
+    ...mapPiniaState(useAppStore, ['mobileMode']),
     ...mapState({
       user: (state) => state.user.user,
     }),
     ...mapPiniaState(useSessionStore, ['hasCooldown']),
+    ...mapPiniaState(useFeatureFlagsStore, ['isIncentiveBannerEnabled']),
     ...mapGetters({
-      mobileMode: 'app/mobileMode',
       isSessionAlive: 'user/isSessionAlive',
       isStudent: 'user/isStudent',
-      isIncentiveBannerEnabled: 'featureFlags/isIncentiveBannerEnabled',
       hasVolunteerRole: 'user/hasVolunteerRole',
       hasUnreadProgressOverviewReports: 'user/hasUnreadProgressOverviewReports',
     }),

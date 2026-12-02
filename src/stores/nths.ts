@@ -81,7 +81,7 @@ export const useNthsStore = defineStore('nths', () => {
   // fetchNthsData, so the attribute can lag by a page load. Gleap sends each
   // outbound message once, so the nudge still retires on time.
   function syncNTHSStatusToGleap() {
-    const destination = nthsDestination(store)
+    const destination = nthsDestination()
     const userId = store.state.user?.user?.id
     if (!userId) return
 

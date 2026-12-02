@@ -17,6 +17,7 @@
       <router-link
         :class="[parentClass, { 'SidebarLink--active': isActive }]"
         :to="to"
+        :data-testid="testId"
         tag="div"
         @click="collapse"
         @keydown.enter="navigate()"
@@ -30,8 +31,8 @@
 </template>
 
 <script>
-import { mapGetters } from 'vuex'
 import { mapState as mapPiniaState, mapActions } from 'pinia'
+import { useAppStore } from '@/stores/app'
 import { useAppSidebarStore } from '@/stores/app/sidebar'
 
 export default {
@@ -44,6 +45,10 @@ export default {
     text: {
       type: String,
       required: true,
+    },
+    testId: {
+      type: String,
+      required: false,
     },
     openNewTab: {
       type: Boolean,
@@ -62,7 +67,7 @@ export default {
   },
   computed: {
     ...mapPiniaState(useAppSidebarStore, ['isCollapsed']),
-    ...mapGetters({ mobileMode: 'app/mobileMode' }),
+    ...mapPiniaState(useAppStore, ['mobileMode']),
     size() {
       return this.mobileMode ? '1em' : '1.5em'
     },

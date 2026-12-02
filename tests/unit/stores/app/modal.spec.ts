@@ -18,7 +18,7 @@ describe('`app/modal` store', () => {
     store.show({ component: 'ConfirmModal' })
     const opened = store.showCount
 
-    store.show({ component: 'NotificationsModal' })
+    store.show({ component: 'ReferralModal' })
     expect(store.showCount).toBe(opened)
 
     store.hide()

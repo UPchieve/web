@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import { createStore } from 'vuex'
 import router from '@/router'
 import { storeOptions } from '@/store'
+import { useAppStore } from '@/stores/app'
 import { useAppHeaderStore } from '@/stores/app/header'
 import { useAppSidebarStore } from '@/stores/app/sidebar'
 import { useAppModalStore } from '@/stores/app/modal'
@@ -63,12 +64,9 @@ describe('App', () => {
     const breakpointChangeHandler = addEventListener.mock.calls.find(
       ([event]) => event === 'change'
     )[1]
-    const dispatch = vi.spyOn(wrapper.vm.$store, 'dispatch')
-
     breakpointChangeHandler({ matches: true })
 
-    expect(dispatch).toHaveBeenCalledWith('app/mobileModeChange', true)
-
+    expect(useAppStore().mobileMode).toBe(true)
     wrapper.unmount()
     expect(removeEventListener).toHaveBeenCalledWith(
       'change',

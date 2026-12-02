@@ -137,6 +137,7 @@
 
 <script lang="ts" setup>
 import { useStore } from 'vuex'
+import { useSubjectsStore } from '@/stores/subjects'
 import { quizRoute } from '@/utils/quiz-route'
 import { EVENTS } from '@/consts'
 import AnalyticsService from '@/services/AnalyticsService'
@@ -165,6 +166,7 @@ const hasError = ref<boolean>(false)
 const ambassadorReferralModalIsOpen = ref<boolean>(false)
 
 const store = useStore()
+const subjectsStore = useSubjectsStore()
 const router = useRouter()
 
 const props = defineProps<{
@@ -386,18 +388,16 @@ function goToSubjectCert(session: any) {
   AnalyticsService.captureEvent(EVENTS.LOCKED_SESSIONS_CLICKED_UNLOCK_SUBJECT, {
     subject: session.subTopic,
   })
-  const isComputedUnlockSession = store.getters[
-    'subjects/isComputedUnlockSubject'
-  ](session.subTopic)
+  const isComputedUnlockSession = subjectsStore.isComputedUnlockSubject(
+    session.subTopic
+  )
   if (isComputedUnlockSession) {
     // These subjects require you to take multiple quizzes to unlock them.
     // Send the user to the Training page
     const route = `/training?openTo=${session.subTopic}`
     router.push(route)
   } else {
-    const quizSubject = store.getters['subjects/quizSubjectToUnlock'](
-      session.subTopic
-    )
+    const quizSubject = subjectsStore.quizSubjectToUnlock(session.subTopic)
     const route = quizRoute(quizSubject)
     router.push(route)
   }
