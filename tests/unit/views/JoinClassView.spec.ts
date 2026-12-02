@@ -1,4 +1,5 @@
 import { faker } from '@faker-js/faker'
+import { AxiosError } from 'axios'
 import {
   beforeEach,
   describe,
@@ -121,7 +122,7 @@ describe('JoinClassView', () => {
     )
     expect(url.searchParams.get('message')).toBeDefined()
     const redirectParams = new URLSearchParams(
-      url.searchParams.get('redirect').split('?')[1]
+      (url.searchParams.get('redirect') ?? '').split('?')[1]
     )
     expect(redirectParams.get('email')).toBe(email)
     expect(redirectParams.get('classCode')).toBe(classCode)
@@ -168,13 +169,11 @@ describe('JoinClassView', () => {
 
   test('show error if the student cannot join the class', async () => {
     const errorMessage = 'Something super bad happened.'
-    NetworkService.addStudentToClass = vi.fn().mockRejectedValue({
-      response: {
-        data: {
-          err: errorMessage,
-        },
-      },
-    })
+    NetworkService.addStudentToClass = vi.fn().mockRejectedValue(
+      Object.assign(new AxiosError('Request failed'), {
+        response: { data: { err: errorMessage } },
+      })
+    )
     const wrapper = getWrapper()
     const { inputClassCode, inputEmail, buttonSubmit } = getElements(wrapper)
 

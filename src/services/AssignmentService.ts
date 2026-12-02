@@ -88,9 +88,7 @@ async function upsertAssignment(options: {
   try {
     const classIds = selectedClasses.map((selectedClass) => selectedClass.id)
 
-    const {
-      data: { assignment, assignments },
-    } = isAssignmentForSingleClass(classIds)
+    const { data } = isAssignmentForSingleClass(classIds)
       ? await NetworkService.upsertAssignment(
           buildAssignmentFormDataForRequest(
             {
@@ -112,6 +110,8 @@ async function upsertAssignment(options: {
           )
         )
 
+    const assignment = 'assignment' in data ? data.assignment : undefined
+    const assignments = 'assignments' in data ? data.assignments : undefined
     return { assignments: assignments ?? [assignment] }
   } catch (err) {
     const errData = (err as AxiosError).response?.data as {

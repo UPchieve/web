@@ -26,7 +26,16 @@ describe('ChatBot', () => {
     vi.useRealTimers()
   })
 
-  const getWrapper = (overrides = {}) => {
+  type Overrides = {
+    user?: {
+      state?: Record<string, unknown>
+      getters?: Record<string, unknown>
+      actions?: Record<string, unknown>
+    }
+    props?: Record<string, unknown>
+  }
+
+  const getWrapper = (overrides: Overrides = {}) => {
     const defaultProps = {
       isSessionRecapBot: false,
       isInRecap: false,
@@ -234,7 +243,13 @@ describe('ChatBot', () => {
       endedAt: new Date(),
     }
 
-    const sessionEndedMessageFor = async ({ userId, isStudent }) => {
+    const sessionEndedMessageFor = async ({
+      userId,
+      isStudent,
+    }: {
+      userId: string
+      isStudent: boolean
+    }) => {
       const addMessage = vi.fn()
       NetworkService.isSessionRecapEligible = vi
         .fn()

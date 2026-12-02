@@ -14,7 +14,7 @@ describe('getAcademicYear', () => {
   const testCases: TestCase[] = [
     // January 2026 is 2025-2026
     {
-      currentDate: dayjs().set('year', 2026).set('month', 0),
+      currentDate: dayjs().set('year', 2026).set('month', 0).toDate(),
       expected: {
         yearStart: 2025,
         yearEnd: 2026,
@@ -23,7 +23,11 @@ describe('getAcademicYear', () => {
     },
     // June 30, 2026 is 2025-2026
     {
-      currentDate: dayjs().set('year', 2026).set('month', 5).set('date', 30),
+      currentDate: dayjs()
+        .set('year', 2026)
+        .set('month', 5)
+        .set('date', 30)
+        .toDate(),
       expected: {
         yearStart: 2025,
         yearEnd: 2026,
@@ -32,7 +36,11 @@ describe('getAcademicYear', () => {
     },
     // July 1, 2026 is 2026-2027
     {
-      currentDate: dayjs().set('year', 2026).set('month', 6).set('date', 1),
+      currentDate: dayjs()
+        .set('year', 2026)
+        .set('month', 6)
+        .set('date', 1)
+        .toDate(),
       expected: {
         yearStart: 2026,
         yearEnd: 2027,
@@ -41,7 +49,11 @@ describe('getAcademicYear', () => {
     },
     // November 1, 2026 is 2026-2027
     {
-      currentDate: dayjs().set('year', 2026).set('month', 11).set('date', 1),
+      currentDate: dayjs()
+        .set('year', 2026)
+        .set('month', 11)
+        .set('date', 1)
+        .toDate(),
       expected: {
         yearStart: 2026,
         yearEnd: 2027,

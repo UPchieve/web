@@ -1,6 +1,7 @@
 import type { AxiosResponse } from 'axios'
 import { backOff } from 'exponential-backoff'
 import NetworkService from './NetworkService'
+import type { SessionUserRole } from '@/types/users'
 
 export type SurveyResponseDefinition = {
   responseId: number
@@ -47,6 +48,9 @@ export type SurveySubmissionPayload = {
   surveyId: number
   surveyTypeId: number
   submissions: SurveyQuestionSubmission[]
+  sessionId?: string
+  progressReportId?: string
+  volunteerFeedbackForStudent?: string | null
 }
 
 export enum SURVEY_TYPES {
@@ -117,7 +121,7 @@ export async function getPresessionSurvey(
 export async function getPostsessionSurvey(
   subjectName: string,
   sessionId: string,
-  role: string
+  role: SessionUserRole
 ): Promise<SurveyDefinition> {
   const response = await NetworkService.getPostsessionSurvey(
     subjectName,

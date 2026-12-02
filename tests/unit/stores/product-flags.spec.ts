@@ -1,19 +1,27 @@
 import { describe, expect, it, vi } from 'vitest'
 import NetworkService from '@/services/NetworkService'
 import { useProductFlagsStore } from '@/stores/product-flags'
+import { axiosResponse } from '../fixtures/axios-response'
+
+const baseFlags = { userId: 'user-1', gatesQualified: false }
 
 describe('`productFlags` store', () => {
   it('loads flags from the server, defaulting to an empty object', async () => {
     const store = useProductFlagsStore()
     const getFlags = vi.spyOn(NetworkService, 'getUserProductFlags')
 
-    getFlags.mockResolvedValueOnce({
-      data: { flags: { impactStudyEnrollmentAt: '2026-01-01' } },
-    })
+    getFlags.mockResolvedValueOnce(
+      axiosResponse({
+        flags: { ...baseFlags, impactStudyEnrollmentAt: '2026-01-01' },
+      })
+    )
     await store.getUserProductFlags()
-    expect(store.flags).toEqual({ impactStudyEnrollmentAt: '2026-01-01' })
+    expect(store.flags).toEqual({
+      ...baseFlags,
+      impactStudyEnrollmentAt: '2026-01-01',
+    })
 
-    getFlags.mockResolvedValueOnce({ data: {} })
+    getFlags.mockResolvedValueOnce(axiosResponse({}))
     await store.getUserProductFlags()
     expect(store.flags).toEqual({})
   })
@@ -32,9 +40,9 @@ describe('`productFlags` store', () => {
   it('is not loaded until the first fetch finishes', async () => {
     const store = useProductFlagsStore()
     expect(store.isLoaded).toBe(false)
-    vi.spyOn(NetworkService, 'getUserProductFlags').mockResolvedValueOnce({
-      data: { flags: {} },
-    })
+    vi.spyOn(NetworkService, 'getUserProductFlags').mockResolvedValueOnce(
+      axiosResponse({ flags: baseFlags })
+    )
     await store.getUserProductFlags()
     expect(store.isLoaded).toBe(true)
   })
@@ -42,11 +50,14 @@ describe('`productFlags` store', () => {
   it("doesn't keep the previous user's flags while the next user's load", async () => {
     const store = useProductFlagsStore()
     const getFlags = vi.spyOn(NetworkService, 'getUserProductFlags')
-    getFlags.mockResolvedValueOnce({
-      data: {
-        flags: { shareInfoModalDismissedAt: '2026-11-01T00:00:00.000Z' },
-      },
-    })
+    getFlags.mockResolvedValueOnce(
+      axiosResponse({
+        flags: {
+          ...baseFlags,
+          shareInfoModalDismissedAt: '2026-11-01T00:00:00.000Z',
+        },
+      })
+    )
     await store.getUserProductFlags()
 
     let resolve: (v: unknown) => void = () => {}

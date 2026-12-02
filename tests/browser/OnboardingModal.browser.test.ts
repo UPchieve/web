@@ -11,16 +11,23 @@ const createMockStore = () =>
     },
   })
 
-// An empty `image` keeps the illustration slot out of the way; the footer is
+const emptyImage = { url: '', type: '', fallback: { url: '', type: '' } }
+
+// An empty `image` url keeps the illustration slot out of the way; the footer is
 // what these tests are about.
 const pages = [
   {
     step: 1,
     heading: 'Welcome to UPchieve',
     text: 'Free tutoring.',
-    image: '',
+    image: emptyImage,
   },
-  { step: 2, heading: 'Get help fast', text: 'Coaches in minutes.', image: '' },
+  {
+    step: 2,
+    heading: 'Get help fast',
+    text: 'Coaches in minutes.',
+    image: emptyImage,
+  },
 ]
 
 /**

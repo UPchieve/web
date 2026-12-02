@@ -208,7 +208,14 @@ const sortedExclusiveSessions = computed(() => {
 })
 const isReadyToTutor = computed(() => store.getters['volunteer/isReadyToTutor'])
 
-const sessionClicked = (session) => {
+const sessionClicked = (session: {
+  id: string
+  type: string
+  subTopic: string
+  isClaimed?: boolean
+  isExclusive?: boolean
+  isUnlocked?: boolean
+}) => {
   // The session is already gone; its row is only showing the "Claimed!" badge
   if (session.isClaimed) return
   if (session.isExclusive) {

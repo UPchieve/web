@@ -66,7 +66,7 @@ const hasPassedModuleQuiz = computed(
     currentModule.value && hasModuleCertification(currentModule.value?.quizKey)
 )
 
-function hasModuleCertification(module: string): boolean {
+function hasModuleCertification(module: string | undefined): boolean {
   return store.getters['user/hasCertification'](module)
 }
 

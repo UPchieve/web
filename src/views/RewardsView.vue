@@ -10,18 +10,9 @@ import AnalyticsService from '@/services/AnalyticsService'
 import LoggerService from '@/services/LoggerService'
 import { useStepper } from '@/composables/useStepper'
 import NetworkService from '@/services/NetworkService'
+import type { UserRewardPublic } from '@/contracts/rewards'
 
-type UserReward = {
-  id: string
-  rewardLink: string
-  amount: number
-  status: string
-  campaignId: string
-  campaignName: string
-  createdAt: Date
-}
-
-const userRewards = ref<UserReward[]>([])
+const userRewards = ref<UserRewardPublic[]>([])
 const totalRewardsCount = ref(0)
 const isLoading = ref(false)
 const totalSteps = ref(1)

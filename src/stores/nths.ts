@@ -139,7 +139,7 @@ export const useNthsStore = defineStore('nths', () => {
     schoolAffiliationStatus,
   }: {
     groupId: string
-    schoolAffiliationStatus: AffiliationStatus
+    schoolAffiliationStatus: AffiliationStatus | null
   }) {
     const group = NTHSGroups.value.find((g) => g.groupInfo.id === groupId)
     if (group) {
@@ -172,7 +172,7 @@ export const useNthsStore = defineStore('nths', () => {
   }
 
   async function refreshNTHSGroups() {
-    const results: any = await NetworkService.getNTHSGroupsForUser()
+    const results = await NetworkService.getNTHSGroupsForUser()
     setNTHSGroups(results.data.groups)
     setNTHSCandidateApplicationStatus(results.data.candidateApplicationStatus)
     setApprovalExpiresAt(results.data.approvalExpiresAt ?? null)

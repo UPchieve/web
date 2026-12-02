@@ -5,6 +5,8 @@ declare module 'heic-convert/browser' {
     format: Format
     quality?: number
   }
-  const convert: (opts: HeicConvertOptions) => Promise<ArrayBuffer | Uint8Array>
+  const convert: (
+    opts: HeicConvertOptions
+  ) => Promise<ArrayBuffer | Uint8Array<ArrayBuffer>>
   export default convert
 }

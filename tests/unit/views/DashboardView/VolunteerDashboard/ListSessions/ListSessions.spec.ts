@@ -6,7 +6,7 @@ import ListSessions from '@/views/DashboardView/VolunteerDashboard/ListSessions/
 import { dayjs } from '@/utils/time-utils'
 import { it, describe, vi, expect, beforeEach } from 'vitest'
 import { merge } from 'lodash-es'
-import { nextTick } from 'vue'
+import { nextTick, type DefineComponent } from 'vue'
 
 vi.mock('@/services/PresenceService')
 
@@ -62,7 +62,17 @@ const sessions = [
     createdAt: dayjs().subtract(2, 'minutes'),
   },
 ]
-const getWrapper = async (overrides = {}) => {
+type Overrides = {
+  user?: {
+    state?: { user?: Record<string, unknown> }
+    getters?: Record<string, () => unknown>
+  }
+  subjects?: { getters?: Record<string, () => unknown> }
+  sessions?: unknown[]
+  props?: Record<string, unknown>
+}
+
+const getWrapper = async (overrides: Overrides = {}) => {
   const store = createStore(
     merge({}, storeOptions, {
       modules: {
@@ -516,7 +526,7 @@ describe('Pagination', () => {
 
   it('Displays the correct page information', async () => {
     wrapper = await getWrapper({ sessions: testSessions })
-    const pageSizeSelect = wrapper.findComponent(
+    const pageSizeSelect = wrapper.findComponent<DefineComponent>(
       '[data-testid="page-size-select"]'
     ) // set page size to 5
     pageSizeSelect.vm.$emit('update:modelValue', 5)
@@ -547,7 +557,7 @@ describe('Pagination', () => {
 
   it('Goes back to the first page when a new exclusive session comes in', async () => {
     wrapper = await getWrapper({ sessions: testSessions })
-    const pageSizeSelect = wrapper.findComponent(
+    const pageSizeSelect = wrapper.findComponent<DefineComponent>(
       '[data-testid="page-size-select"]'
     )
     pageSizeSelect.vm.$emit('update:modelValue', 5)

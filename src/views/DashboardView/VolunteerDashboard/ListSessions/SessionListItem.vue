@@ -40,7 +40,9 @@ const studentName = computed(() =>
       props.session.student?.firstname ??
       'Student')
 )
-const gradeLevel = computed((): string => props.session.currentGradeName)
+const gradeLevel = computed(
+  (): string | undefined => props.session.currentGradeName
+)
 </script>
 
 <template>

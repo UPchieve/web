@@ -15,7 +15,9 @@ vi.mock('@/utils/get-training-progress', async (importOriginal) => ({
   isTrainingComplete: () => false,
 }))
 
-vi.mock('exponential-backoff', () => ({ backOff: (request) => request() }))
+vi.mock('exponential-backoff', () => ({
+  backOff: (request: () => unknown) => request(),
+}))
 
 const TRAINING = {
   subjectTypes: [{ key: 'math', displayName: 'Math' }],
@@ -79,16 +81,19 @@ describe('TrainingView subjects', () => {
   })
 
   test('shows the loader until the training subjects arrive, then the selected subject', async () => {
-    let resolveTrainingSubjects
-    NetworkService.getTrainingSubjects = vi.fn(
-      () => new Promise((resolve) => (resolveTrainingSubjects = resolve))
-    )
+    const deferred: { resolve?: (value: unknown) => void } = {}
+    NetworkService.getTrainingSubjects = vi
+      .fn()
+      .mockImplementation(
+        () => new Promise((resolve) => (deferred.resolve = resolve))
+      )
 
     const wrapper = getWrapper()
     await flushPromises()
     expect(wrapper.find('.loader--center').exists()).toBe(true)
 
-    resolveTrainingSubjects({ data: { training: TRAINING } })
+    if (!deferred.resolve) throw new Error('getTrainingSubjects was not called')
+    deferred.resolve({ data: { training: TRAINING } })
     await flushPromises()
 
     expect(wrapper.find('.loader--center').exists()).toBe(false)

@@ -2,6 +2,7 @@ import { vi, beforeEach, describe, it, expect, afterEach } from 'vitest'
 import * as VolunteerSignUpService from '@/services/SignUpService/VolunteerSignUpService'
 import NetworkService, { NetworkError } from '@/services/NetworkService'
 import { faker } from '@faker-js/faker'
+import type { SubmitButtonFormElement } from '@/services/SignUpService'
 import LoggerService from '@/services/LoggerService'
 import { signInWithSso } from '@/services/SsoService'
 import { START_LOCATION, createMemoryHistory, createRouter } from 'vue-router'
@@ -74,7 +75,12 @@ describe('Google sign-up referrals', () => {
     } as any)
     const googleButton = pageDetails.rows
       .flatMap((row) => row?.elements ?? [])
-      .find((element) => element.element === 'SsoButton')
+      .find(
+        (
+          element
+        ): element is SubmitButtonFormElement<VolunteerSignUpService.VolunteerAccountFormData> =>
+          element.element === 'SsoButton' && 'submitAction' in element
+      )
 
     if (!googleButton || !('submitAction' in googleButton)) {
       throw new Error('Google SSO button not found')

@@ -1,5 +1,6 @@
 import { isEmpty } from 'lodash-es'
 import NetworkService from './NetworkService'
+import type { AnswerMap, QuestionPublic } from '@/types/training'
 
 export type TrainingMaterial = {
   name: string
@@ -18,24 +19,9 @@ export type TrainingMaterial = {
   }[]
 }
 
-export type QuizQuestion = {
-  id: number
-  questionText: string
-  possibleAnswers: {
-    txt: string
-    val: string
-  }[]
-  correctAnswer: string
-  userAnswer?: string
-  category: string
-  subcategory: string
-  imageSrc?: string
-  createdAt: Date
-  updatedAt: Date
-}
+export type QuizQuestion = QuestionPublic & { userAnswer?: string }
 
-export type LetterChoice = 'a' | 'b' | 'c' | 'd'
-export type AnswerMap = Record<number, LetterChoice>
+export type { AnswerMap, LetterChoice } from '@/types/training'
 
 export default {
   idAnswerMap: {} as AnswerMap,

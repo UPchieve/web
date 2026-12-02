@@ -71,7 +71,7 @@ const height = computed(() => {
   }
 })
 
-function forceParentRecalculation(w, h) {
+function forceParentRecalculation(w: number, h: number) {
   parentWidth.value = w - HANDLE_SIZE * 2
   parentHeight.value = h - HANDLE_SIZE * 2
   // NOTE: lol, i want to write a draggable-resizable library so bad after this
@@ -107,7 +107,6 @@ const windowContent = ref()
 
 const options = {
   input: {
-    isViewingPartnerScreenShare: props.isViewingPartnerScreenShare,
     width: width.value,
     height: height.value,
     x: x.value,

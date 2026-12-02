@@ -4,6 +4,7 @@ import { storeOptions, type RootState } from '@/store'
 import AuthService from '@/services/AuthService'
 import VerificationView from '@/views/VerificationView/index.vue'
 import { vi, describe, expect, afterEach, beforeEach, it } from 'vitest'
+import { axiosResponse } from '../../fixtures/axios-response'
 
 const push = vi.fn()
 vi.mock('vue-router', async (importOriginal) => ({
@@ -16,15 +17,24 @@ describe('VerificationView', () => {
 
   beforeEach(() => {
     vi.resetAllMocks()
-    vi.spyOn(AuthService, 'initiateVerification').mockResolvedValue({})
-    vi.spyOn(AuthService, 'confirmVerification').mockResolvedValue({
-      data: { success: true },
-    })
+    vi.spyOn(AuthService, 'initiateVerification').mockResolvedValue(
+      axiosResponse(undefined)
+    )
+    vi.spyOn(AuthService, 'confirmVerification').mockResolvedValue(
+      axiosResponse({ success: true })
+    )
   })
 
   let store: Store<RootState>
 
-  const getWrapper = (overrides: any = {}) => {
+  const getWrapper = (
+    overrides: {
+      user?: {
+        state?: { user?: Record<string, unknown> }
+        getters?: Record<string, unknown>
+      }
+    } = {}
+  ) => {
     store = createStore({
       modules: {
         ...storeOptions.modules,

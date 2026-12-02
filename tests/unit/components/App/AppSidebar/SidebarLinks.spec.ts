@@ -1,4 +1,4 @@
-import { config, shallowMount } from '@vue/test-utils'
+import { config, shallowMount, type VueWrapper } from '@vue/test-utils'
 import { h, nextTick, ref, type Component, type Ref } from 'vue'
 import { vi, type MockInstance } from 'vitest'
 import { createStore } from 'vuex'
@@ -208,12 +208,15 @@ describe('SidebarLinks', () => {
   })
 
   describe('link tests', () => {
-    const testLinks = (wrapper, expectedLinks) => {
+    const testLinks = (
+      wrapper: VueWrapper,
+      expectedLinks: { to?: string; text: string; onClick?: unknown }[]
+    ) => {
       const sidebarLinks = wrapper.findAllComponents(SidebarLink)
 
       expect(sidebarLinks.length).toBe(expectedLinks.length)
       expectedLinks.forEach((link, i) => {
-        const sidebarLink = sidebarLinks.at(i)
+        const sidebarLink = sidebarLinks[i]
         if (!link.onClick) {
           expect(sidebarLink.props('to')).toContain(link.to)
         }
@@ -436,7 +439,9 @@ describe('SidebarLinks', () => {
               state: { NTHSGroups: [], canApplyForNTHSPresident: true },
             },
           })
-          const link = wrapper.findComponent('#nths-group-sidebar-link')
+          const link = wrapper.findComponent<typeof SidebarLink>(
+            '#nths-group-sidebar-link'
+          )
           expect(link.props('to')).toEqual(NTHS_APPLY_LINK.to)
 
           await link.trigger('click')
@@ -451,7 +456,10 @@ describe('SidebarLinks', () => {
         const DESKTOP_WIDTH = 1024
         const PHONE_WIDTH = 375
 
-        const mountCoach = (nthsState, windowWidth) => {
+        const mountCoach = (
+          nthsState: Record<string, unknown>,
+          windowWidth: number
+        ) => {
           storeOptions.modules.app.state.windowWidth = windowWidth
           storeOptions.modules.app.state.isMobileMode =
             windowWidth === PHONE_WIDTH

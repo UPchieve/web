@@ -1,3 +1,4 @@
+import { AxiosError } from 'axios'
 import JoinNTHSGroupView from '@/views/JoinNTHSGroupView.vue'
 import NetworkService from '@/services/NetworkService'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -110,12 +111,14 @@ describe('JoinNTHSGroupView', () => {
 
   describe('former member', () => {
     beforeEach(() => {
-      mockedNetworkService.joinVolunteerToNTHSGroup.mockRejectedValue({
-        response: {
-          status: 403,
-          data: { err: 'server text', code: 'NTHS_FORMER_MEMBER' },
-        },
-      })
+      mockedNetworkService.joinVolunteerToNTHSGroup.mockRejectedValue(
+        Object.assign(new AxiosError('Request failed'), {
+          response: {
+            status: 403,
+            data: { err: 'server text', code: 'NTHS_FORMER_MEMBER' },
+          },
+        })
+      )
     })
 
     it('shows the cannot-rejoin screen instead of the join form', async () => {
@@ -146,9 +149,11 @@ describe('JoinNTHSGroupView', () => {
     })
 
     it('shows other join refusals as an error on the join form', async () => {
-      mockedNetworkService.joinVolunteerToNTHSGroup.mockRejectedValue({
-        response: { status: 422, data: { err: 'Invalid invite code' } },
-      })
+      mockedNetworkService.joinVolunteerToNTHSGroup.mockRejectedValue(
+        Object.assign(new AxiosError('Request failed'), {
+          response: { status: 422, data: { err: 'Invalid invite code' } },
+        })
+      )
       const wrapper = mountView({ id: 'user-1' })
       await flushPromises()
 

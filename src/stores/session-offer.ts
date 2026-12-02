@@ -9,7 +9,7 @@ import * as PresenceService from '@/services/PresenceService'
 import type { SessionOffer } from '@/types/sessions'
 import sendWebNotification from '@/utils/send-web-notification'
 import { useNotificationsStore } from '@/stores/notifications'
-import StudentIcon from '@/assets/user_avatars/student-icon.svg'
+import StudentIcon from '@/assets/user_avatars/student-icon.svg?component'
 import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
 

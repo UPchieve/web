@@ -8,7 +8,7 @@ import TransferToSessionView from '@/views/BotConversationsView/TransferToSessio
 import SystemMessage from '@/views/BotConversationsView/SystemMessage.vue'
 import type { RootState } from '@/store'
 import { DISPLAY_CONTEXT } from '@/constants/bot-conversations'
-import type { Subject } from '@/types/subjects'
+import type { SubjectWithTopic, TopicWithSubjects } from '@/types/subjects'
 
 const store = useStore<RootState>()
 const route = useRoute()
@@ -26,17 +26,17 @@ const conversation = computed(
 const errors = computed(() => store.state.botConversations.errors ?? [])
 const isMobileMode = computed(() => store.getters['app/mobileMode'])
 
-const topics = computed(
+const topics = computed<TopicWithSubjects[]>(
   () => store.getters['subjects/sessionRequestableSubjectsByTopics'] ?? []
 )
 
-const subjectsById = computed<Record<number, Subject>>(
+const subjectsById = computed<Record<number, SubjectWithTopic>>(
   () => store.getters['subjects/subjectsById'] ?? {}
 )
 
 const currentConversationId = computed(() => conversation.value?.conversationId)
 
-const currentSubject = computed<Subject | undefined>(() => {
+const currentSubject = computed<SubjectWithTopic | undefined>(() => {
   if (conversation.value?.subjectId) {
     return subjectsById.value[conversation.value.subjectId]
   }

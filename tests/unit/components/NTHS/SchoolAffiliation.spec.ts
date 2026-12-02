@@ -4,7 +4,7 @@ import type { AffiliationStatus } from '@/services/NTHSGroupService'
 import NetworkService from '@/services/NetworkService'
 import { useNthsStore } from '@/stores/nths'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { AxiosError } from 'axios'
+import { AxiosError, AxiosHeaders } from 'axios'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const GROUP_ID = 'group-123'
@@ -84,6 +84,26 @@ function failCreateAction(serverMessage?: string) {
     } as AxiosError['response']
   }
   vi.mocked(NetworkService.createActionForNTHSGroup).mockRejectedValue(failure)
+}
+
+function actionCreated(schoolAffiliationStatus: AffiliationStatus) {
+  return {
+    data: {
+      groupId: GROUP_ID,
+      action: {
+        id: 1,
+        groupId: GROUP_ID,
+        actionId: 1,
+        actionName: 'MARKED SCHOOL AFFILIATION IN PROGRESS',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+      schoolAffiliationStatus,
+    },
+    status: 200,
+    statusText: 'OK',
+    headers: {},
+    config: { headers: new AxiosHeaders() },
+  }
 }
 
 let nthsActions: { name: string; args: unknown[] }[]
@@ -176,9 +196,9 @@ describe('SchoolAffiliation', () => {
   it.each([null, 'OPTED_OUT' as const, 'DENIED' as const])(
     'records the school-approved choice from %s and opens the advisor form',
     async (initialStatus) => {
-      vi.mocked(NetworkService.createActionForNTHSGroup).mockResolvedValue({
-        data: { schoolAffiliationStatus: 'PENDING_SCHOOL_AFFILIATION' },
-      })
+      vi.mocked(NetworkService.createActionForNTHSGroup).mockResolvedValue(
+        actionCreated('PENDING_SCHOOL_AFFILIATION')
+      )
       const wrapper = await getWrapper(initialStatus)
 
       await wrapper.find(CHOOSE_SCHOOL_BUTTON).trigger('click')
@@ -198,9 +218,9 @@ describe('SchoolAffiliation', () => {
   )
 
   it('keeps the chapter pending when the president cancels the advisor form', async () => {
-    vi.mocked(NetworkService.createActionForNTHSGroup).mockResolvedValue({
-      data: { schoolAffiliationStatus: 'PENDING_SCHOOL_AFFILIATION' },
-    })
+    vi.mocked(NetworkService.createActionForNTHSGroup).mockResolvedValue(
+      actionCreated('PENDING_SCHOOL_AFFILIATION')
+    )
     const wrapper = await getWrapper(null)
 
     await wrapper.find(CHOOSE_SCHOOL_BUTTON).trigger('click')
@@ -279,9 +299,9 @@ describe('SchoolAffiliation', () => {
     expect(wrapper.find(CHOOSE_SCHOOL_BUTTON).exists()).toBe(true)
     expect(nthsActions).toEqual([])
 
-    vi.mocked(NetworkService.createActionForNTHSGroup).mockResolvedValue({
-      data: { schoolAffiliationStatus: 'PENDING_SCHOOL_AFFILIATION' },
-    })
+    vi.mocked(NetworkService.createActionForNTHSGroup).mockResolvedValue(
+      actionCreated('PENDING_SCHOOL_AFFILIATION')
+    )
     await wrapper.find(CHOOSE_SCHOOL_BUTTON).trigger('click')
     await flushPromises()
 

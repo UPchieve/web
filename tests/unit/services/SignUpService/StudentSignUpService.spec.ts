@@ -21,6 +21,7 @@ import type {
 import { UserType } from '@/services/SignUpService/types'
 import { getAcademicYear } from '@/utils/academic-year'
 import store from '@/store'
+import { axiosResponse } from '../../fixtures/axios-response'
 
 vi.mock('@/services/AnalyticsService')
 vi.mock('@/services/AuthService')
@@ -417,9 +418,9 @@ describe('StudentSignUpService', () => {
 
       test('sets local storage key when ineligible', async () => {
         expect(localStorage.getItem(INELIGIBILITY_KEY)).toBe(null)
-        mockedNetworkService.checkStudentEligibility.mockResolvedValue({
-          data: { isEligible: false },
-        })
+        mockedNetworkService.checkStudentEligibility.mockResolvedValue(
+          axiosResponse({ isEligible: false })
+        )
 
         await __test__.checkEligibility({})
         expect(localStorage.getItem(INELIGIBILITY_KEY)).toBeDefined()
@@ -428,9 +429,9 @@ describe('StudentSignUpService', () => {
       test('returns account page as next page when eligible', async () => {
         const data = { gradeLevel: '12th', schoolId: 'school-id-abc' }
 
-        mockedNetworkService.checkStudentEligibility.mockResolvedValue({
-          data: { isEligible: true },
-        })
+        mockedNetworkService.checkStudentEligibility.mockResolvedValue(
+          axiosResponse({ isEligible: true })
+        )
 
         const result = await __test__.checkEligibility(data)
 
@@ -446,9 +447,9 @@ describe('StudentSignUpService', () => {
       test('returns ineligible page as next page when ineligible', async () => {
         const data = { gradeLevel: 'College', schoolId: 'school-id-def' }
 
-        mockedNetworkService.checkStudentEligibility.mockResolvedValue({
-          data: { isEligible: false },
-        })
+        mockedNetworkService.checkStudentEligibility.mockResolvedValue(
+          axiosResponse({ isEligible: false })
+        )
 
         const result = await __test__.checkEligibility(data)
 
@@ -872,7 +873,9 @@ describe('StudentSignUpService', () => {
 
     beforeEach(() => {
       vi.resetAllMocks()
-      mockedNetworkService.checkIpAddress.mockResolvedValue(true)
+      mockedNetworkService.checkIpAddress.mockResolvedValue(
+        axiosResponse(undefined)
+      )
     })
 
     test('redirects to eligibility page if starting from a different step and no error/international', async () => {

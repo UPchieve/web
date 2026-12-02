@@ -1,4 +1,4 @@
-import posthog from 'posthog-js'
+import posthog, { type JsonType } from 'posthog-js'
 import config from '@/config'
 import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 import LoggerService from '@/services/LoggerService'
@@ -10,7 +10,7 @@ const FIVE_MINUTES_IN_MS = 1000 * 60 * 5
 type FeatureFlagInitOptions = {
   id: string
   featureFlags?: Record<string, boolean | string>
-  featureFlagPayloads?: Record<string, unknown>
+  featureFlagPayloads?: Record<string, JsonType>
   personProperties?: Partial<AnalyticPersonPropertiesPublic>
   isIdentifiedID?: boolean
 }
@@ -23,7 +23,7 @@ class FeatureFlagService {
     personProperties,
     isIdentifiedID = false,
   }: FeatureFlagInitOptions) {
-    return new Promise((resolve) => {
+    return new Promise<void>((resolve) => {
       posthog.init(config.posthogToken, {
         api_host: 'https://p.upchieve.org',
         ui_host: 'https://app.posthog.com',
@@ -69,7 +69,7 @@ class FeatureFlagService {
     })
   }
 
-  static pollInterval
+  static pollInterval: ReturnType<typeof setInterval> | null | undefined
   static configureFlagPolling() {
     const isPollingEnabled = posthog.isFeatureEnabled(
       POSTHOG_FEATURE_FLAGS.POLL_FLAGS
@@ -146,7 +146,7 @@ class DevFeatureFlagService {
     DevFeatureFlagService.configureFlagPolling()
   }
 
-  static pollInterval
+  static pollInterval: ReturnType<typeof setInterval> | null | undefined
   static configureFlagPolling() {
     if (!this.pollInterval) {
       this.pollInterval = setInterval(() => {
@@ -201,7 +201,9 @@ class DevFeatureFlagService {
   }
 }
 
-function getFeatureFlagService(): DevFeatureFlagService | FeatureFlagService {
+function getFeatureFlagService():
+  | typeof DevFeatureFlagService
+  | typeof FeatureFlagService {
   switch (config.nodeEnv) {
     case 'development':
     case 'test':

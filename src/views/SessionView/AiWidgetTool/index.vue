@@ -70,7 +70,7 @@ watch(isMobileMode, (current) => {
 })
 const emitDragging = ref(false)
 const emitResizing = ref(false)
-function updatePosition(event) {
+function updatePosition(event: MouseEvent) {
   requestAnimationFrame(() => {
     event.stopPropagation()
     event.stopImmediatePropagation()
@@ -105,8 +105,15 @@ function updatePosition(event) {
     }
   })
 }
-function updatePositionTouch(event) {
-  for (const touch of event.targetTouches) {
+function isTouchEvent(event: Event): event is TouchEvent {
+  return 'targetTouches' in event
+}
+function isElement(target: EventTarget | null): target is Element {
+  return target instanceof Element
+}
+function updatePositionTouch(event: Event) {
+  if (!isTouchEvent(event)) return
+  for (const touch of Array.from(event.targetTouches)) {
     requestAnimationFrame(() => {
       if (
         position.isDragging &&
@@ -132,7 +139,11 @@ function updatePositionTouch(event) {
         position.touchstartX = position.left + position.offsetX
         position.touchstartY = position.top + position.offsetY
       }
-      if (position.isResizing) {
+      if (
+        position.isResizing &&
+        position.touchstartX !== null &&
+        position.touchstartY !== null
+      ) {
         // Only emit once. this needs to be in touchmove otherwise we count touchstart as a resize
         if (!emitResizing.value) {
           emitResizing.value = true
@@ -208,7 +219,7 @@ onUnmounted(() => {
       class="header"
       @touchstart="
         (event) => {
-          if (!containerRef || isMobileMode) return
+          if (!containerRef || isMobileMode || !isElement(event.target)) return
           containerRef.addEventListener('touchmove', updatePositionTouch)
           const { left, top } = containerRef.getBoundingClientRect()
           const { x, y, width, height } = containerRef.getBoundingClientRect()
@@ -308,7 +319,7 @@ onUnmounted(() => {
           @touchstart="
             (event) => {
               if (isMobileMode) return
-              event.target.addEventListener('touchmove', updatePositionTouch)
+              event.target?.addEventListener('touchmove', updatePositionTouch)
               position.touchstartY = event.touches[0].clientY
               position.touchstartX = event.touches[0].clientX
               position.isDragging = false
@@ -320,7 +331,10 @@ onUnmounted(() => {
               if (isMobileMode) return
               position.touchstartY = null
               position.touchstartX = null
-              event.target.removeEventListener('touchmove', updatePositionTouch)
+              event.target?.removeEventListener(
+                'touchmove',
+                updatePositionTouch
+              )
               position.isResizing = false
               position.isDragging = false
 

@@ -14,6 +14,9 @@ import UpdogCrying from '@/assets/updog-crying.svg'
 import ActivityDot from '@/components/ActivityDot.vue'
 import Loader from '@/components/Loader.vue'
 import NetworkService from '@/services/NetworkService'
+import type { TeacherClassForStudentPublic } from '@/types/teachers'
+import type { AssignmentDocumentPublic } from '@/types/assignments'
+import type { ISODateString } from '@/types/shared'
 import JoinClassModal from '@/views/JoinClassModal.vue'
 
 const $store = useStore()
@@ -25,30 +28,25 @@ const props = defineProps({
   assignmentId: { type: String, required: false },
 })
 
-type TeacherClass = {
-  id: string
-  active: boolean
-  name: string
-  topicId: number
-  createdAt: string
+type TeacherClass = TeacherClassForStudentPublic & {
   assignments: Assignment[]
   pastAssignments: Assignment[]
 }
 
 export type Assignment = {
   id: string
-  classId: string
+  classId?: string
   description?: string
-  dueDate?: Date
+  dueDate?: ISODateString
   isRequired: boolean
-  minDurationInMinutes: number
-  numberOfSessions: 1
-  startDate?: Date
-  submittedAt?: Date
-  subjectId: number
-  subjectName: string
+  minDurationInMinutes?: number
+  numberOfSessions?: number
+  startDate?: ISODateString
+  submittedAt?: ISODateString
+  subjectId?: number
+  subjectName?: string
   title?: string
-  docs?: { contentType: string; name: string; url: string }[]
+  docs?: AssignmentDocumentPublic[]
   className?: string
 }
 
@@ -106,7 +104,7 @@ onMounted(async () => {
 })
 
 function getClassesWithAssignments(
-  classes: TeacherClass[],
+  classes: TeacherClassForStudentPublic[],
   assignments: Assignment[]
 ) {
   const classesMap = new Map()

@@ -4,6 +4,7 @@ import { describe, beforeEach, it, vi } from 'vitest'
 import NetworkService from '@/services/NetworkService'
 import { createStore } from 'vuex'
 import { nextTick } from 'vue'
+import { axiosResponse } from '../fixtures/axios-response'
 import subjectsModule from '@/store/modules/subjects'
 
 vi.mock('@/services/NetworkService')
@@ -22,7 +23,9 @@ const MOCK_PUSH = vi.fn()
 const MOCK_ROUTER = {
   push: MOCK_PUSH,
 }
-function getWrapper(overrides = {}) {
+function getWrapper(
+  overrides: { route?: { path: string; query: Record<string, string> } } = {}
+) {
   const defaultRoute = {
     path: ROUTE_PATH,
     query: DEFAULT_ROUTE_QUERY,
@@ -64,11 +67,9 @@ beforeEach(() => {
 
 describe('Filtering sessions', () => {
   beforeEach(() => {
-    mockedNetworkService.getSessionHistory.mockResolvedValue({
-      data: {
-        pastSessions: [],
-      },
-    })
+    mockedNetworkService.getSessionHistory.mockResolvedValue(
+      axiosResponse({ pastSessions: [] })
+    )
   })
 
   const testCases = [
@@ -115,7 +116,7 @@ describe('Filtering sessions', () => {
       await flushPromises()
       await nextTick()
       await nextTick()
-      expect(wrapper.vm.$data.filters, testCase.comment).toEqual(
+      expect(wrapper.vm.filters, testCase.comment).toEqual(
         testCase.expectedFilters
       )
     }

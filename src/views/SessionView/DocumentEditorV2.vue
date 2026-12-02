@@ -317,9 +317,11 @@ async function processAndInsertImage(file: File) {
       sessionId: props.sessionId,
       image: file,
     })
-    const isClean = data.isClean
+    if (!('isClean' in data)) {
+      throw new Error(data.err)
+    }
 
-    if (!isClean) {
+    if (!data.isClean) {
       socket.emit(IMAGE_UPLOAD_EVENTS.IMAGE_UPLOAD_FAILED, {
         sessionId: currentSession.value?.id,
         moderationFailures: data.failures,

@@ -73,7 +73,7 @@ export default {
       .then((res) => {
         const data = { ...res.data }
         if (res.status !== 200) {
-          throw new Error(data.err)
+          throw new Error()
         }
 
         context.msg = data.msg
@@ -95,12 +95,7 @@ export default {
     redirect: string
   ) {
     return NetworkService.confirmReset(credentials)
-      .then((res) => {
-        const data = { ...res.data }
-        if (!data) {
-          throw new Error('No user returned from auth service')
-        }
-
+      .then(() => {
         if (redirect) {
           setTimeout(() => {
             context.$router.push(redirect)

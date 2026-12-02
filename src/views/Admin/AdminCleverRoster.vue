@@ -5,12 +5,13 @@ import FormInput from '@/components/FormInput.vue'
 import Loader from '@/components/Loader.vue'
 import NetworkService from '@/services/NetworkService'
 import type { AxiosError } from 'axios'
+import type { CleverRosterReport } from '@/types/roster'
 
 const districtId = ref<string>('')
 const cleverSchoolId = ref<string>('')
 const upchieveSchoolId = ref<string>('')
 const isSubmitting = ref<boolean>(false)
-const msg = ref<string | JSON>()
+const msg = ref<string | CleverRosterReport>()
 const isError = ref<boolean>(false)
 
 async function onSubmitRoster() {

@@ -12,10 +12,10 @@ const emit = defineEmits(['animationend'])
 
 const props = withDefaults(
   defineProps<{
-    showAccountModeLabel: boolean
-    showSessionStatusLabel: boolean
-    showIndicatorRing: boolean
-    animate: boolean
+    showAccountModeLabel?: boolean
+    showSessionStatusLabel?: boolean
+    showIndicatorRing?: boolean
+    animate?: boolean
   }>(),
   {
     showAccountModeLabel: true,

@@ -225,8 +225,9 @@ describe('`session` store', () => {
   describe('fetchLatestSession', () => {
     const sessionData = {
       id: 'session-1',
-      createdAt: minutesAgo(2),
-      endedAt: now,
+      studentId: 'student-id',
+      createdAt: minutesAgo(2).toISOString(),
+      endedAt: now.toISOString(),
       endedByUserId: 'student-id',
     }
 

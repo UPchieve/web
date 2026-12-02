@@ -15,9 +15,9 @@ import { IonToast } from '@ionic/vue'
 
 const props = withDefaults(
   defineProps<{
-    showAccountModeLabel: boolean
-    showSessionStatusLabel: boolean
-    isMenuOpen: boolean
+    showAccountModeLabel?: boolean
+    showSessionStatusLabel?: boolean
+    isMenuOpen?: boolean
   }>(),
   {
     showAccountModeLabel: true,

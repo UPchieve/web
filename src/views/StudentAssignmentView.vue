@@ -11,6 +11,7 @@ import TaskBadge from '@/assets/task-badge.svg'
 import UpdogCrying from '@/assets/updog-crying.svg'
 import Loader from '@/components/Loader.vue'
 import NetworkService from '@/services/NetworkService'
+import type { ISODateString } from '@/types/shared'
 
 const $store = useStore()
 
@@ -57,7 +58,7 @@ onMounted(async () => {
   }
 })
 
-function formatDate(date?: Date) {
+function formatDate(date?: ISODateString) {
   if (date) {
     return dayjs(date).format('MM/DD/YYYY')
   }

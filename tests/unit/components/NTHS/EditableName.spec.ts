@@ -1,3 +1,4 @@
+import { AxiosHeaders } from 'axios'
 import EditableName from '@/components/NTHS/EditableName.vue'
 import LoggerService from '@/services/LoggerService'
 import NetworkService from '@/services/NetworkService'
@@ -35,8 +36,12 @@ describe('EditableName', () => {
   beforeEach(() => {
     editGroup = vi
       .spyOn(NetworkService, 'editNTHSGroup')
-      .mockImplementation(async ({ name }) => ({
-        data: { group: { name } },
+      .mockImplementation(async ({ groupId, name }) => ({
+        data: { group: { id: groupId, name, key: 'key', inviteCode: 'CODE' } },
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config: { headers: new AxiosHeaders() },
       }))
   })
 
@@ -87,7 +92,7 @@ describe('EditableName', () => {
 
   it('shows the length only from 10 characters short of the cap', async () => {
     const wrapper = getWrapper()
-    const input = wrapper.find(INPUT)
+    const input = wrapper.find<HTMLInputElement>(INPUT)
 
     await input.setValue('a'.repeat(53))
     expect(wrapper.find(LENGTH).exists()).toBe(false)
@@ -164,7 +169,7 @@ describe('EditableName', () => {
         .spyOn(LoggerService, 'noticeError')
         .mockImplementation(() => {})
       const wrapper = getWrapper()
-      const input = wrapper.find(INPUT)
+      const input = wrapper.find<HTMLInputElement>(INPUT)
 
       await input.setValue('Bay Area Tutors')
       await wrapper.find(FORM).trigger('submit')

@@ -10,6 +10,7 @@ import VerificationForm, {
   RESEND_CODE_COOLDOWN_SECONDS,
 } from '@/components/Verification/VerificationForm.vue'
 import Loader from '@/components/Loader.vue'
+import { axiosResponse } from '../../fixtures/axios-response'
 
 const userFields = { userId: 'user-id', firstName: 'Test' }
 const target = {
@@ -24,10 +25,12 @@ const emailTarget = {
 describe('VerificationForm', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
-    vi.spyOn(AuthService, 'initiateVerification').mockResolvedValue({})
-    vi.spyOn(AuthService, 'confirmVerification').mockResolvedValue({
-      data: { success: true },
-    })
+    vi.spyOn(AuthService, 'initiateVerification').mockResolvedValue(
+      axiosResponse(undefined)
+    )
+    vi.spyOn(AuthService, 'confirmVerification').mockResolvedValue(
+      axiosResponse({ success: true })
+    )
     vi.spyOn(AnalyticsService, 'captureEvent').mockResolvedValue(undefined)
     vi.spyOn(LoggerService, 'noticeError').mockImplementation(() => {})
   })
@@ -236,9 +239,9 @@ describe('VerificationForm', () => {
     )
 
     test('should let the user retry when the server rejects the code', async () => {
-      vi.mocked(AuthService.confirmVerification).mockResolvedValue({
-        data: { success: false },
-      })
+      vi.mocked(AuthService.confirmVerification).mockResolvedValue(
+        axiosResponse({ success: false })
+      )
       const onVerified = vi.fn()
       const wrapper = getWrapper({ props: { onVerified } })
       await flushPromises()

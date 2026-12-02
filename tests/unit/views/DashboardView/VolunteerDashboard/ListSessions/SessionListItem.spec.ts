@@ -7,7 +7,7 @@ import { describe, it } from 'vitest'
 import { merge } from 'lodash-es'
 
 type Overrides = {
-  props?: Partial<SessionListItemProps>
+  props?: { session?: Partial<SessionListItemProps['session']> }
 }
 
 const getDefaultProps = (): SessionListItemProps => ({

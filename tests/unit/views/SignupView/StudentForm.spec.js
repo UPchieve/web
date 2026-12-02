@@ -33,9 +33,6 @@ describe('StudentForm', () => {
     AnalyticsService.captureEvent = vi.fn().mockResolvedValue()
     NetworkService.checkIpAddress = vi.fn().mockResolvedValue()
     AuthService.registerStudent = vi.fn().mockResolvedValue()
-    NetworkService.checkZipCode = vi.fn().mockResolvedValue({
-      data: { isValidZipCode: true },
-    })
     localStorage.clear()
   })
 

@@ -217,9 +217,6 @@ function getCustomImpactStats({
 
 async function getLastUpdated() {
   const res = await NetworkService.getVolunteerLastUpdated()
-  if (res.data.err) {
-    return 'Error retriving last update time'
-  }
   const lastUpdated = res.data.lastUpdated
   return `Last updated on ${lastUpdated}`
 }

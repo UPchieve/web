@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineProps, toRefs, useId } from 'vue'
+import { computed, toRefs, useId } from 'vue'
 import { QUESTION_TYPES } from '@/consts'
 import FormInput from '@/components/FormInput.vue'
 import SurveyRadio from '@/components/Surveys/SurveyRadio.vue'
@@ -23,7 +23,7 @@ const props = withDefaults(
     ) => void
     updateUserResponseMultiselect?: (
       questionId: number,
-      responseId: number | undefined
+      responseId: number
     ) => void
     readOnly?: boolean
   }>(),
@@ -54,7 +54,9 @@ const radioGroupAttrs = computed(() =>
 
 function isSelected(response: SurveyResponseDefinition) {
   if (Array.isArray(userResponse.value.responseId))
-    return userResponse.value.responseId.find((r) => r === response.responseId)
+    return Boolean(
+      userResponse.value.responseId.find((r) => r === response.responseId)
+    )
   else
     return (
       userResponse.value.responseId === response.responseId ||

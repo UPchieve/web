@@ -17,7 +17,9 @@ const DEFAULT_USER_STATE = {
     },
   },
 }
-function getWrapper(overrides = {}) {
+function getWrapper(
+  overrides: { user?: { state?: { user?: Record<string, unknown> } } } = {}
+) {
   const store = createStore({
     ...storeOptions,
     modules: {

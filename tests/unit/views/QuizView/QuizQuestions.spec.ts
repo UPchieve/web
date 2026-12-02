@@ -71,7 +71,10 @@ describe('QuizQuestions component', () => {
     questions: [question1, question2],
   }
 
-  const validateQuestion = async (wrapper, question: any) => {
+  const validateQuestion = async (
+    wrapper: ReturnType<typeof getWrapper>,
+    question: any
+  ) => {
     // Text
     const questionText = wrapper.find(SELECTORS.questionText)
     expect(questionText.text()).toEqual(question.questionText)

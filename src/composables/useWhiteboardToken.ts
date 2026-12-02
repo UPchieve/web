@@ -17,7 +17,9 @@ export function useWhiteboardToken(sessionId: string) {
   let disposed = false
 
   function clearRenewal() {
-    clearTimeout(renewalTimeout)
+    if (renewalTimeout) {
+      clearTimeout(renewalTimeout)
+    }
     renewalTimeout = null
   }
 

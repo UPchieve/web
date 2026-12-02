@@ -112,6 +112,11 @@ describe('AdminNTHSMember', () => {
     ])
   })
 
+  it('shows no title for a deleted member who held President', async () => {
+    const wrapper = await mountPage({ deleted: true, title: 'President' })
+    expect(wrapper.text()).toContain('No title')
+  })
+
   it('offers take admin away for a deleted admin', async () => {
     const wrapper = await mountPage({ deleted: true, roleName: 'admin' })
     const button = wrapper

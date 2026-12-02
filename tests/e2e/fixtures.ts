@@ -1,6 +1,6 @@
 import { test as base } from '@playwright/test'
-import { getClient } from './db.ts'
-import { createStudent, endSessionsFor, type StudentUser } from './utils.ts'
+import { getClient } from './db'
+import { createStudent, endSessionsFor, type StudentUser } from './utils'
 
 export { expect } from '@playwright/test'
 

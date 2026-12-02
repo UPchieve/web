@@ -1,3 +1,4 @@
+import type { Properties } from 'posthog-js'
 import config from '@/config'
 import { EVENTS } from '@/consts'
 
@@ -69,7 +70,7 @@ class AnalyticsService {
     })
   }
 
-  static async identify(userId, properties) {
+  static async identify(userId: string, properties: Properties) {
     await loadLibraries()
     if (posthog && Gleap) {
       posthog.identify(userId, properties)
@@ -79,7 +80,7 @@ class AnalyticsService {
     }
   }
 
-  static async updateUser(update) {
+  static async updateUser(update: Record<string, unknown>) {
     await loadLibraries()
     if (posthog) {
       posthog.setPersonProperties(update)
@@ -121,7 +122,7 @@ class AnalyticsService {
     }
   }
 
-  static async registerVolunteer(volunteer) {
+  static async registerVolunteer(volunteer: { volunteerPartnerOrg?: string }) {
     await loadLibraries()
     const userProperties: UserProperties = {
       userType: 'volunteer',
@@ -141,12 +142,12 @@ class DevAnalyticsService {
     console.info('AnalyticsService.init')
   }
 
-  static identify(userId, properties) {
+  static identify(userId: string, properties: Properties) {
     // eslint-disable-next-line no-console
     console.info('AnalyticsService.identify', userId, properties)
   }
 
-  static updateUser(update) {
+  static updateUser(update: Record<string, unknown>) {
     // eslint-disable-next-line no-console
     console.info('AnalyticsService.updateUser', update)
   }

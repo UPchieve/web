@@ -3,7 +3,7 @@ import { computed, markRaw, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useStore } from 'vuex'
 import Quill from 'quill'
 import QuillCursors from 'quill-cursors'
-import type Delta from 'quill-delta'
+import type { Delta } from 'quill'
 import { socket } from '@/socket'
 import LoadingMessage from '@/components/LoadingMessage.vue'
 import RefreshDocumentEditorModal from '@/views/SessionView/RefreshDocumentEditorModal.vue'
@@ -183,9 +183,11 @@ async function processAndInsertImage(file: File) {
       sessionId: props.sessionId,
       image: file,
     })
-    const isClean = data.isClean
+    if (!('isClean' in data)) {
+      throw new Error(data.err)
+    }
 
-    if (!isClean) {
+    if (!data.isClean) {
       onImageUploadModerationFailure(data.failures)
       return
     }

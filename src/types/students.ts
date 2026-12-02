@@ -28,3 +28,30 @@ export type PastVolunteersResponse = {
 export type VolunteerStatusesResponse = {
   statuses: Record<Uuid, VolunteerStatus>
 }
+
+export type IneligibleStudentsWithSchoolInfoPublic = {
+  email: string
+  zipCode?: string
+  medianIncome?: number
+  schoolId?: Uuid
+  schoolName?: string
+  schoolState?: string
+  schoolCity?: string
+  schoolZipCode?: string
+  isApproved?: boolean
+  ipAddress?: string
+  createdAt: ISODateString
+}
+
+export type IneligibleStudentsResponse = {
+  ineligibleStudents: IneligibleStudentsWithSchoolInfoPublic[]
+  isLastPage: boolean
+}
+
+export type RemainingFavoriteAmountResponse = {
+  remaining: number
+}
+
+export type IsFavoriteVolunteerResponse = {
+  isFavorite: boolean
+}

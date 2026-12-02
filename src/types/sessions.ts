@@ -107,3 +107,18 @@ export type SessionOfferClosed = {
   sessionId: string
   outcome: 'declined' | 'expired' | 'accepted' | 'withdrawn-by-student'
 }
+
+export type Meeting = {
+  MeetingId: string
+}
+
+export type Attendee = {
+  AttendeeId: string
+  ExternalUserId?: string
+}
+
+export type SessionMeetingResponse = {
+  meeting: Meeting
+  attendee: Attendee
+  partnerAttendee: Attendee | null
+}

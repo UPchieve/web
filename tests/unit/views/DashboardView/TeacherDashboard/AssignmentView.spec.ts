@@ -16,7 +16,17 @@ const router = createRouter({
   ],
 })
 
-const getWrapper = async (data = {}, assignments = []) => {
+const getWrapper = async (
+  data = {},
+  assignments: Array<{
+    id: string
+    studentAssignments: Array<{
+      firstName: string
+      lastName: string
+      submittedAt: string | null
+    }>
+  }> = []
+) => {
   const wrapper = mount(AssignmentView, {
     global: {
       plugins: [store, router],

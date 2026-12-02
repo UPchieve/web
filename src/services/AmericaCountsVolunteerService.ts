@@ -40,7 +40,7 @@ export function isEligibleSession({
 
 function getOldestSession(sessions: Session[]) {
   return [...sessions].sort(
-    (a, b) => new Date(a.createdAt) - new Date(b.createdAt)
+    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
   )[0]
 }
 
@@ -165,6 +165,7 @@ export async function maybeAutoJoinOldestSession(sessions: Session[]) {
   }
 
   const currentSession = await SessionService.getCurrentSession()
+  if (!currentSession) return
   const isInASession = currentSession.sessionData.id
   const isReady = await shouldAutoJoin()
 

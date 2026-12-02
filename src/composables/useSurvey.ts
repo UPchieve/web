@@ -1,4 +1,5 @@
 import type { AxiosError } from 'axios'
+import type { SessionUserRole } from '@/types/users'
 import { ref, computed } from 'vue'
 import { useStore } from 'vuex'
 import { EVENTS, QUESTION_TYPES } from '@/consts'
@@ -28,7 +29,7 @@ type UseSurveyPayload = {
   surveyId?: number
   subject?: string
   sessionId?: string
-  role?: string
+  role?: SessionUserRole
   initialSurvey?: SurveyDefinition
 }
 
@@ -271,10 +272,10 @@ export function useSurvey(data: UseSurveyPayload) {
       if (isImpactStudySurvey.value) {
         const campaign = impactStudyCampaign.value
         const campaignId = campaign.id
-        const campaigns = productFlags.value.campaigns
+        const campaigns = productFlags.value.impactStudyCampaigns
         const updatedCampaign = {
           ...campaign,
-          submittedAt: new Date(),
+          submittedAt: new Date().toISOString(),
         }
         await processImpactStudySurveySubmission(updatedCampaign)
 

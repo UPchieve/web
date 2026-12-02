@@ -99,7 +99,7 @@ describe('Checklist', () => {
       .trigger('click')
 
     expect(wrapper.find('#checklist-section-1').exists()).toBe(false)
-    expect(wrapper.get('#checklist-section-2').exists()).toBe(true)
+    expect(wrapper.get('#checklist-section-2').element).toBeTruthy()
   })
 
   it('starts completed sections collapsed but allows them to be reopened', async () => {
@@ -112,7 +112,7 @@ describe('Checklist', () => {
     await toggle.trigger('click')
 
     expect(toggle.attributes('aria-expanded')).toBe('true')
-    expect(wrapper.get('#checklist-section-1').exists()).toBe(true)
+    expect(wrapper.get('#checklist-section-1').element).toBeTruthy()
   })
 
   it('does not collapse an open section when its final item is completed', async () => {
@@ -122,7 +122,7 @@ describe('Checklist', () => {
       checklist: checklistWith({ ...ITEM, status: 'complete' }),
     })
 
-    expect(wrapper.get('#checklist-section-1').exists()).toBe(true)
+    expect(wrapper.get('#checklist-section-1').element).toBeTruthy()
   })
 
   it('shows the timeframe, intro and counts of each section head', () => {

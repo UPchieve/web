@@ -10,6 +10,7 @@ import { useAppModalStore } from '@/stores/app/modal'
 import { useSessionStore } from '@/stores/session'
 import LoggerService from './LoggerService'
 import Case from 'case'
+import type { CurrentSessionPublic } from '@/types/sessions'
 
 export type Session = any
 
@@ -217,18 +218,24 @@ export default {
 
   getCurrentSession() {
     return NetworkService.currentSession()
-      .then((res) => {
-        if (!res.data || !res.data.sessionId) {
-          return Promise.resolve({ sessionData: {} })
-        }
+      .then(
+        (
+          res
+        ):
+          | Promise<{ sessionData: Partial<CurrentSessionPublic> }>
+          | undefined => {
+          if (!res.data || !res.data.sessionId) {
+            return Promise.resolve({ sessionData: {} })
+          }
 
-        const { sessionId, data } = res.data
-        const { type, subTopic } = data
+          const { sessionId, data } = res.data
+          const { type, subTopic } = data
 
-        if (type && subTopic && sessionId) {
-          return Promise.resolve({ sessionData: data })
+          if (type && subTopic && sessionId) {
+            return Promise.resolve({ sessionData: data })
+          }
         }
-      })
+      )
       .catch((resp) => {
         throw errorFromHttpResponse(resp)
       })
@@ -240,9 +247,11 @@ export default {
     })
       .then((resp) => {
         const { sessionId, data } = resp.data || {}
-        const { type, subTopic } = data
+        if (!data) {
+          throw new Error('Recap session response has no data')
+        }
 
-        if (type && subTopic && sessionId) {
+        if (data.type && data.subTopic && sessionId) {
           return Promise.resolve({ sessionData: data })
         }
       })

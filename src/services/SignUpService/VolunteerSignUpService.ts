@@ -75,6 +75,11 @@ export async function getPageDetails(
 async function continueToSignUp(
   data: VolunteerAccountFormData
 ): Promise<SubmitActionResponse> {
+  const partnerKey = getPartnerKey(data)
+  if (!data.email || !data.password) {
+    return [firstStepLocation(partnerKey, data.inviteCode), null]
+  }
+
   try {
     await NetworkService.checkRegister({
       email: data.email,
@@ -85,7 +90,7 @@ async function continueToSignUp(
       {
         params: { step: SignUpPage.about },
         query: {
-          partnerKey: getPartnerKey(data),
+          partnerKey,
           inviteCode: data.inviteCode,
         },
       },

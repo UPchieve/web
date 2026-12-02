@@ -10,6 +10,9 @@ type Overrides = {
   user?: {
     getters?: Record<string, () => unknown>
   }
+  volunteer?: {
+    getters?: Record<string, () => unknown>
+  }
 }
 
 const getWrapper = (overrides: Overrides = {}) => {

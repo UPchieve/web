@@ -348,15 +348,25 @@ export function getSignUpSourceElement(
           } = await NetworkService.getStudentSignupSources()
 
           if (!isStudent) {
-            let allSources = signupSources
+            if (!signupSources) {
+              LoggerService.noticeError(new Error('Signup sources missing'))
+              return []
+            }
 
             // volunteer sources drop School/Teacher and replace Friend/Classmate with Friend
-            allSources = allSources.filter(
-              (source: { name: string }) => source.name !== 'School / Teacher'
+            const allSources = signupSources.filter(
+              (source) => source.name !== 'School / Teacher'
             )
-            allSources.find(
-              (source: { name: string }) => source.name === 'Friend / Classmate'
-            ).name = 'Friend'
+            const friendSource = allSources.find(
+              (source) => source.name === 'Friend / Classmate'
+            )
+            if (friendSource) {
+              friendSource.name = 'Friend'
+            } else {
+              LoggerService.noticeError(
+                new Error("Signup source 'Friend / Classmate' missing")
+              )
+            }
             return allSources
           } else {
             return signupSources

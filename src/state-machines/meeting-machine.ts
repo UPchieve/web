@@ -17,19 +17,11 @@ import LoggerService from '@/services/LoggerService'
 import { EVENTS } from '@/consts'
 import AnalyticsService from '@/services/AnalyticsService'
 import { socket } from '@/socket'
+import type { Attendee, Meeting } from '@/types/sessions'
 
 const MAX_RETRY_COUNT = 3
 const BASE_RETRY_DELAY = 1000
 const RETRY_DELAY_MULTIPLIER = 2
-
-type Meeting = {
-  MeetingId: string
-}
-
-export type Attendee = {
-  AttendeeId: string
-  ExternalUserId?: string
-}
 
 export type Context = {
   audioOutputElement: HTMLAudioElement | null

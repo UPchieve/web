@@ -61,18 +61,21 @@ const titleOptions = computed(() =>
     isAdminDraft.value
   )
 )
+const memberRosterEntry = computed(() =>
+  member.value
+    ? { title: member.value.title, accountClosed: member.value.deleted }
+    : undefined
+)
 const adminRoster = computed(() =>
-  member.value && !isDeparted.value
-    ? [
-        ...otherAdminRoster.value,
-        { title: member.value.title, accountClosed: member.value.deleted },
-      ]
+  memberRosterEntry.value && !isDeparted.value
+    ? [...otherAdminRoster.value, memberRosterEntry.value]
     : otherAdminRoster.value
 )
 const NO_TITLE_LABEL = 'No title'
 const memberTitleLabel = computed(() =>
-  member.value
-    ? (displayTitle(member.value, adminRoster.value) ?? NO_TITLE_LABEL)
+  memberRosterEntry.value
+    ? (displayTitle(memberRosterEntry.value, adminRoster.value) ??
+      NO_TITLE_LABEL)
     : ''
 )
 // Unticking Admin keeps a President or VP draft, so ticking it again restores

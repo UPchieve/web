@@ -421,7 +421,7 @@ export default {
             viewCount: 0,
             maxViewCount,
             rewardAmount,
-            createdAt: new Date(),
+            createdAt: new Date().toISOString(),
             launchedAt,
           }
 

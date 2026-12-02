@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { onMounted, ref, watch } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { secondsInMs } from '@/utils/time-utils'
 import UserService from '@/services/UserService'
 import { useRoute, useRouter } from 'vue-router'
@@ -16,16 +16,21 @@ const isSwitchModePromiseResolved = ref<boolean>(false)
 const isSwitchModePromiseRejected = ref<boolean>(false)
 const progress = ref<number>(0)
 const TOTAL_TIME = secondsInMs(2)
-const intervalId = ref<number | null>(null)
+const intervalId = ref<ReturnType<typeof setInterval> | null>(null)
 const readyToSwitch = ref<boolean>(false)
+const timeoutIds: ReturnType<typeof setTimeout>[] = []
 
 function tickProgressBar() {
   if (progress.value === 100) {
-    clearInterval(intervalId)
-    setInterval(() => {
-      // make sure there's some buffer so that the progress bar animation finishes before we change screens
-      readyToSwitch.value = true
-    }, secondsInMs(0.5))
+    if (intervalId.value !== null) {
+      clearInterval(intervalId.value)
+    }
+    timeoutIds.push(
+      setTimeout(() => {
+        // make sure there's some buffer so that the progress bar animation finishes before we change screens
+        readyToSwitch.value = true
+      }, secondsInMs(0.5))
+    )
   } else {
     progress.value = progress.value + 1
   }
@@ -44,6 +49,13 @@ onMounted(() => {
   celebrationsStore.celebrate()
 })
 
+onUnmounted(() => {
+  if (intervalId.value !== null) {
+    clearInterval(intervalId.value)
+  }
+  timeoutIds.forEach(clearTimeout)
+})
+
 watch(
   [isSwitchModePromiseResolved, readyToSwitch],
   async ([isResolved, readyToSwitch]) => {
@@ -57,9 +69,11 @@ watch(
 
 watch(isSwitchModePromiseRejected, async (isRejected) => {
   if (isRejected) {
-    setInterval(async () => {
-      await router.push('/dashboard')
-    }, secondsInMs(3))
+    timeoutIds.push(
+      setTimeout(async () => {
+        await router.push('/dashboard')
+      }, secondsInMs(3))
+    )
   }
 })
 </script>

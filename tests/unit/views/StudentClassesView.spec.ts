@@ -385,12 +385,12 @@ describe('StudentClassesView', () => {
     const currentAssignment = buildStudentAssignment(studentClass.id, {
       dueDate: dayjs().endOf('day').toDate(),
       isCompleted: false,
-      startDate: dayjs().subtract('7', 'days').toDate(),
+      startDate: dayjs().subtract(7, 'days').toDate(),
     })
     const pastAssignment = buildStudentAssignment(studentClass.id, {
-      dueDate: dayjs().subtract('1', 'day').toDate(),
+      dueDate: dayjs().subtract(1, 'day').toDate(),
       isCompleted: false,
-      startDate: dayjs().subtract('7', 'days').toDate(),
+      startDate: dayjs().subtract(7, 'days').toDate(),
     })
     NetworkService.getStudentClasses = vi.fn().mockResolvedValue({
       data: {
@@ -422,13 +422,13 @@ describe('StudentClassesView', () => {
   test('shows the current assignments in ascending order of due date (i.e. soonest to being due first)', async () => {
     const studentClass = buildStudentClass()
     const assignmentFirst = buildStudentAssignment(studentClass.id, {
-      dueDate: dayjs().add('1', 'day').toDate(),
+      dueDate: dayjs().add(1, 'day').toDate(),
     })
     const assignmentMiddle = buildStudentAssignment(studentClass.id, {
-      dueDate: dayjs().add('2', 'day').toDate(),
+      dueDate: dayjs().add(2, 'day').toDate(),
     })
     const assignmentLast = buildStudentAssignment(studentClass.id, {
-      dueDate: dayjs().add('3', 'day').toDate(),
+      dueDate: dayjs().add(3, 'day').toDate(),
     })
 
     NetworkService.getStudentClasses = vi.fn().mockResolvedValue({
@@ -477,13 +477,13 @@ describe('StudentClassesView', () => {
   test('shows the past assignments in descending order of due date (i.e. most recently due first)', async () => {
     const studentClass = buildStudentClass()
     const assignmentFirst = buildStudentAssignment(studentClass.id, {
-      dueDate: dayjs().subtract('1', 'day').toDate(),
+      dueDate: dayjs().subtract(1, 'day').toDate(),
     })
     const assignmentMiddle = buildStudentAssignment(studentClass.id, {
-      dueDate: dayjs().subtract('2', 'day').toDate(),
+      dueDate: dayjs().subtract(2, 'day').toDate(),
     })
     const assignmentLast = buildStudentAssignment(studentClass.id, {
-      dueDate: dayjs().subtract('3', 'day').toDate(),
+      dueDate: dayjs().subtract(3, 'day').toDate(),
     })
 
     NetworkService.getStudentClasses = vi.fn().mockResolvedValue({
@@ -529,7 +529,7 @@ describe('StudentClassesView', () => {
   test('does not show assignments with start dates in the future', async () => {
     const studentClass = buildStudentClass()
     const assignmentInFuture = buildStudentAssignment(studentClass.id, {
-      startDate: dayjs().add('1', 'day').toDate(),
+      startDate: dayjs().add(1, 'day').toDate(),
     })
 
     NetworkService.getStudentClasses = vi.fn().mockResolvedValue({
@@ -558,9 +558,9 @@ describe('StudentClassesView', () => {
     const studentClass = buildStudentClass()
     const completedAssignment = buildStudentAssignment(studentClass.id, {
       // Assignment isn't due for another 5 days.
-      dueDate: dayjs().add('5', 'days').toDate(),
+      dueDate: dayjs().add(5, 'days').toDate(),
       isCompleted: true,
-      startDate: dayjs().subtract('7', 'day').toDate(),
+      startDate: dayjs().subtract(7, 'day').toDate(),
     })
 
     NetworkService.getStudentClasses = vi.fn().mockResolvedValue({
@@ -591,9 +591,9 @@ describe('StudentClassesView', () => {
   test('show a past assignment as completed if past the due date and was completed', async () => {
     const studentClass = buildStudentClass()
     const completedAssignment = buildStudentAssignment(studentClass.id, {
-      dueDate: dayjs().subtract('2', 'days').toDate(),
+      dueDate: dayjs().subtract(2, 'days').toDate(),
       isCompleted: true,
-      startDate: dayjs().subtract('7', 'day').toDate(),
+      startDate: dayjs().subtract(7, 'day').toDate(),
     })
 
     NetworkService.getStudentClasses = vi.fn().mockResolvedValue({
@@ -624,9 +624,9 @@ describe('StudentClassesView', () => {
   test('shows a past assignment as incomplete if past the due date and not completed', async () => {
     const studentClass = buildStudentClass()
     const incompleteAssignment = buildStudentAssignment(studentClass.id, {
-      dueDate: dayjs().subtract('1', 'day').toDate(),
+      dueDate: dayjs().subtract(1, 'day').toDate(),
       isCompleted: false,
-      startDate: dayjs().subtract('7', 'day').toDate(),
+      startDate: dayjs().subtract(7, 'day').toDate(),
     })
 
     NetworkService.getStudentClasses = vi.fn().mockResolvedValue({
@@ -658,7 +658,7 @@ describe('StudentClassesView', () => {
     const routerPushSpy = vi.spyOn(router, 'push')
     const studentClass = buildStudentClass()
     const assignment = buildStudentAssignment(studentClass.id, {
-      dueDate: dayjs().add('3', 'day').toDate(),
+      dueDate: dayjs().add(3, 'day').toDate(),
       isCompleted: false,
     })
 
@@ -695,7 +695,7 @@ describe('StudentClassesView', () => {
 
     const studentClass = buildStudentClass()
     const assignment = buildStudentAssignment(studentClass.id, {
-      dueDate: dayjs().add('3', 'day').toDate(),
+      dueDate: dayjs().add(3, 'day').toDate(),
       isCompleted: false,
     })
 

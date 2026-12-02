@@ -10,3 +10,15 @@ export type AvailabilityDay = {
 export type Availability = {
   [day in DAYS]: AvailabilityDay
 }
+
+export type HeatMap = {
+  [day in DAYS]: { [hour in HOURS]: number }
+}
+
+export type WaitTimeHeatMapResponse = {
+  heatMap: HeatMap
+}
+
+export type SaveCalendarResponse = {
+  msg: 'Schedule saved'
+}

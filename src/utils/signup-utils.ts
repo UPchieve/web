@@ -1,9 +1,9 @@
 import store from '@/store'
 
-export function getLabelPrefix(isParentGuardian) {
+export function getLabelPrefix(isParentGuardian: boolean) {
   return isParentGuardian ? "Child's " : ''
 }
-export function getFormLabelIdentifierPossessive(isParentGuardian) {
+export function getFormLabelIdentifierPossessive(isParentGuardian: boolean) {
   if (isParentGuardian && useNewSignUpFlow()) {
     return "your child's"
   }
@@ -13,7 +13,7 @@ export function getFormLabelIdentifierPossessive(isParentGuardian) {
   return 'your'
 }
 
-export function getFormLabelIdentifier(isParentGuardian) {
+export function getFormLabelIdentifier(isParentGuardian: boolean) {
   if (isParentGuardian && useNewSignUpFlow()) {
     return 'your child'
   }
@@ -23,7 +23,7 @@ export function getFormLabelIdentifier(isParentGuardian) {
   return 'you'
 }
 
-export function getFormQuestionIdentifier(isParentGuardian) {
+export function getFormQuestionIdentifier(isParentGuardian: boolean) {
   if (isParentGuardian && useNewSignUpFlow()) {
     return 'Is your child'
   }
@@ -33,11 +33,11 @@ export function getFormQuestionIdentifier(isParentGuardian) {
   return 'Are you'
 }
 
-export function getFormAddressee(isParentGuardian) {
+export function getFormAddressee(isParentGuardian: boolean) {
   return isParentGuardian ? 'Parent/Guardian' : 'Student'
 }
 
-export function getIneligibleCanAppealText(isParentGuardian) {
+export function getIneligibleCanAppealText(isParentGuardian: boolean) {
   return `We just need ${isParentGuardian ? 'you' : 'your parent/guardian'} to answer some more questions first!`
 }
 

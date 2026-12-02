@@ -9,9 +9,11 @@ import {
   VideoTileState,
   type AudioVideoFacade,
   type EventName,
+  type TranscriptEvent,
 } from 'amazon-chime-sdk-js'
 import { fromCallback, fromPromise } from 'xstate'
-import type { Context, Events, Attendee } from './meeting-machine'
+import type { Context, Events } from './meeting-machine'
+import type { Attendee } from '@/types/sessions'
 import { moderateScreenShare } from '@/services/LiveShareService/moderation-tools'
 import store from '@/store'
 import { CustomActiveSpeakerPolicy } from '@/utils/CustomActiveSpeakerPolicy'
@@ -201,20 +203,20 @@ export const joinMeeting = fromCallback(
       activeSpeakerCallback
     )
 
-    const transcriptionObserver = (event) => {
-      if (event.type === 'started') {
+    const transcriptionObserver = (event: TranscriptEvent) => {
+      if ('type' in event && event.type === 'started') {
         sendBackToParent({
           type: 'transcription_status_changed',
           status: 'started',
         })
       }
-      if (event.type === 'stopped') {
+      if ('type' in event && event.type === 'stopped') {
         sendBackToParent({
           type: 'transcription_status_changed',
           status: 'stopped',
         })
       }
-      if (!event.results) return
+      if (!('results' in event) || !event.results) return
       // https://docs.aws.amazon.com/chime-sdk/latest/dg/process-msgs.html
       // eventually, we can use the `entities` value (in alternatives) to identify PII for moderation
       for (const result of event.results) {

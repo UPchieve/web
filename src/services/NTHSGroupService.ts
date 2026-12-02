@@ -1,3 +1,5 @@
+import type { ISODateString, Uuid } from '@/types/shared'
+
 export type Role = 'admin' | 'member'
 
 // Mirrors server/constants/nths-titles.ts in subway; 'Member' means no title.
@@ -112,3 +114,96 @@ export type NTHSRenewalCommitmentKey =
 export type NTHSRenewalCommitments = Record<NTHSRenewalCommitmentKey, true>
 
 export type NTHSAcceptanceReason = 'renewal' | 'step-up'
+
+export type NTHSCandidateApplicationStatus = 'applied' | 'approved' | 'denied'
+
+export type NTHSGroupPublic = {
+  id: Uuid
+  name: string
+  key: string
+  inviteCode: string
+  createdAt?: ISODateString
+}
+
+export type NTHSGroupJoinPublic = Omit<NTHSGroupPublic, 'inviteCode'> & {
+  closedAt: ISODateString | null
+}
+
+export type NTHSUserInfoPublic = {
+  title: NTHSTitle
+  joinedAt: ISODateString
+  roleName: Role
+}
+
+export type NTHSGroupWithMemberInfoPublic = {
+  groupInfo: NTHSGroupPublic
+  memberInfo: NTHSUserInfoPublic
+  memberTitle: NTHSTitle
+  joinedAt: ISODateString
+  groupId: Uuid
+  groupName: string
+  groupKey: string
+  inviteCode: string
+  roleName: Role
+  schoolAffiliationStatus: AffiliationStatus | null
+  hasSchoolOnRecord: boolean
+}
+
+export type NTHSGroupWithRenewalPublic = NTHSGroupWithMemberInfoPublic & {
+  renewal: NTHSRenewalPublic
+}
+
+export type NTHSGroupsResponse = {
+  groups: NTHSGroupWithRenewalPublic[]
+  candidateApplicationStatus?: NTHSCandidateApplicationStatus
+  approvalExpiresAt: string | null
+}
+
+export type NTHSInviteCodeResponse = {
+  NTHSGroup: NTHSGroupJoinPublic
+}
+
+export type NTHSJoinGroupResponse =
+  | { NTHSGroup: NTHSGroupWithMemberInfoPublic }
+  | { groups: NTHSGroupWithMemberInfoPublic[] }
+  | { isExistingVolunteer: boolean | null }
+
+export type NTHSNewGroupResponse = {
+  group: NTHSGroupWithMemberInfoPublic
+}
+
+export type NTHSGroupPublicResponse = {
+  group: NTHSGroupPublic
+}
+
+export type NTHSGroupActionPublic = {
+  id: number
+  groupId: Uuid
+  actionId: number
+  actionName: string
+  createdAt: ISODateString
+}
+
+export type NTHSCreateActionResponse = {
+  groupId: Uuid
+  action: NTHSGroupActionPublic
+  schoolAffiliationStatus?: AffiliationStatus
+}
+
+export type AdvisorPublic = {
+  id: Uuid
+  nthsGroupId: Uuid
+  schoolId?: Uuid
+  firstName: string
+  lastName: string
+  email: string
+  title: string
+  phone?: string
+  phoneExtension?: string
+}
+
+export type NTHSSchoolAffiliationResponse = {
+  groupId: string
+  NTHSAdvisor: AdvisorPublic
+  action: Omit<NTHSCreateActionResponse, 'groupId'>
+}

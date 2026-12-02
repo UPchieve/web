@@ -66,7 +66,7 @@ async function addStudentToClass() {
       gradeLevel: gradeLevel.value,
     })
 
-    if (response.data.teacherClass) {
+    if ('teacherClass' in response.data) {
       AnalyticsService.captureEvent(EVENTS.STUDENT_JOINED_CLASS, {
         classCode: classCode.value,
       })

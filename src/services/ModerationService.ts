@@ -1,12 +1,14 @@
 import NetworkService from './NetworkService'
 import LoggerService from '@/services/LoggerService'
 
+export type CheckMessageRequest = {
+  message: string
+  sessionId: string
+  source: string
+}
+
 export default {
-  async checkIfMessageIsClean(data: {
-    message: string
-    sessionId: string
-    source: string
-  }) {
+  async checkIfMessageIsClean(data: CheckMessageRequest) {
     function errHandler(err: any) {
       LoggerService.noticeError('Failed to moderate message', { error: err })
       throw new Error('Failed to moderate message')
@@ -29,11 +31,6 @@ export default {
       }
     )
   },
-  async checkIfImageIsClean(formData: any) {
-    const res = await NetworkService.checkIfImageIsClean(formData)
-    return res.data
-  },
-
   async checkIfVideoFrameIsClean(formData: any) {
     const res = await NetworkService.checkIfVideoFrameIsClean(formData)
     return res.data

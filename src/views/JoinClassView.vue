@@ -2,6 +2,7 @@
 import { computed, onBeforeMount, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useStore } from 'vuex'
+import axios from 'axios'
 import { EVENTS } from '@/consts'
 import AnalyticsService from '@/services/AnalyticsService'
 import AuthService from '@/services/AuthService'
@@ -24,12 +25,12 @@ const authenticatedUserEmail = ref<string>($store.state.user.user?.email)
 const verifyUser = ref<boolean>(!!authenticatedUserEmail.value)
 
 const errorMessage = ref<string>('')
-const email = ref<string | undefined>($route.query.email as string)
-const classCode = ref<string | undefined>(
+const email = ref<string>($route.query.email as string)
+const classCode = ref<string>(
   ($route.params.classCode as string)?.toUpperCase()
 )
 const askForClassCode = ref<boolean>(!classCode.value)
-const gradeLevel = ref<string | undefined>($route.query.gradeLevel as string)
+const gradeLevel = ref<string>($route.query.gradeLevel as string)
 const isLoading = ref(false)
 
 const v$ = useVuelidate()
@@ -71,7 +72,7 @@ function confirmUser() {
   verifyUser.value = false
 }
 
-async function addStudentToClass(_, overrideEvent?: string) {
+async function addStudentToClass(_: unknown, overrideEvent?: string) {
   isLoading.value = true
 
   AnalyticsService.captureEvent(
@@ -88,7 +89,7 @@ async function addStudentToClass(_, overrideEvent?: string) {
       gradeLevel: gradeLevel.value,
     })
 
-    if (response.data.teacherClass) {
+    if ('teacherClass' in response.data) {
       // TODO: Show modal once get to dashboard.
       AnalyticsService.captureEvent(EVENTS.STUDENT_JOINED_CLASS, {
         classCode: classCode.value,
@@ -97,14 +98,17 @@ async function addStudentToClass(_, overrideEvent?: string) {
     }
 
     const data = {
-      email: email.value as string,
-      classCode: classCode.value as string,
-      gradeLevel: gradeLevel.value as string,
+      email: email.value,
+      classCode: classCode.value,
+      gradeLevel: gradeLevel.value,
     }
-    if (response.data.isExistingStudent) {
+    if (
+      'isExistingStudent' in response.data &&
+      response.data.isExistingStudent
+    ) {
       const redirectUriParams = new URLSearchParams({
         redirect: `/join-class/${classCode.value}?${new URLSearchParams(data).toString()}`,
-        email: email.value as string,
+        email: email.value,
         message: 'Sign in to finish joining your class!',
       })
       AnalyticsService.captureEvent(
@@ -132,11 +136,12 @@ async function addStudentToClass(_, overrideEvent?: string) {
     }
   } catch (err) {
     const INPUT_ERROR_STATUS_CODE = 422
-    if (err.response?.status === INPUT_ERROR_STATUS_CODE) {
+    const response = axios.isAxiosError(err) ? err.response : undefined
+    if (response?.status === INPUT_ERROR_STATUS_CODE) {
       errorMessage.value = `Invalid class code ${classCode.value}. Please double check the class code you have entered.`
     } else {
       errorMessage.value =
-        err.response?.data?.err ??
+        response?.data?.err ??
         'Something went wrong. Please refresh the page and try again.'
     }
   } finally {

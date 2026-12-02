@@ -63,7 +63,7 @@ async function onSubmitIds() {
         label="NTHS Chapter IDs"
         name="nths-chapter-ids"
         v-model="nthsChapertIds"
-        @update:modelValue="error = null"
+        @update:modelValue="error = ''"
         :customError="error"
         :is-required="false"
         :readOnly="saving"

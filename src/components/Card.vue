@@ -7,7 +7,7 @@ export type DismissOptions = {
 
 export type CardProps = {
   title?: string
-  subtitle: string
+  subtitle?: string
   dismissOptions?: DismissOptions
   headingAlign?: 'center' | 'left'
 }

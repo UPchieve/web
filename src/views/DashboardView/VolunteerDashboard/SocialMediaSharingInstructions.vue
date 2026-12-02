@@ -57,7 +57,7 @@ async function copyCaption() {
 </script>
 
 <template>
-  <FormPageTemplate layout="full card" hideLogo="true">
+  <FormPageTemplate layout="full card" :hideLogo="true">
     <div class="main">
       <h1>
         {{

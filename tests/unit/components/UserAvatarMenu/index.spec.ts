@@ -35,7 +35,17 @@ describe('Navigation', () => {
     vi.restoreAllMocks()
   })
 
-  function getWrapper(options = {}) {
+  type WrapperOptions = {
+    isMenuOpen?: boolean
+    user?: {
+      getters?: Record<string, (state: never, getters: never) => unknown>
+      state?: Record<string, unknown>
+    }
+    app?: { getters?: { mobileMode?: () => boolean } }
+    featureFlags?: { getters?: { isStudentCoachModeBlocked?: () => boolean } }
+  }
+
+  function getWrapper(options: WrapperOptions = {}) {
     const store = createStore({
       ...storeOptions,
       modules: {
@@ -132,7 +142,7 @@ describe('Navigation', () => {
   it('Closes the menu and collapses the drawer after switching modes', async () => {
     const switchSpy = vi
       .spyOn(UserService, 'switchActiveRole')
-      .mockResolvedValue(undefined)
+      .mockResolvedValue('volunteer')
     vi.spyOn(router, 'push').mockResolvedValue(undefined)
     const { component } = getWrapper({
       isMenuOpen: true,
@@ -207,7 +217,7 @@ describe('Navigation', () => {
     it('switches to student mode when the coach confirms', async () => {
       const switchSpy = vi
         .spyOn(UserService, 'switchActiveRole')
-        .mockResolvedValue(undefined)
+        .mockResolvedValue('student')
       vi.spyOn(router, 'push').mockResolvedValue(undefined)
       const { wrapper, component } = await requestSwitch()
 

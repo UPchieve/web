@@ -1,10 +1,12 @@
+import type { ISODateString } from '@/types/shared'
+
 export type ImpactStudyCampaign = {
   id: string
   surveyId: number
   viewCount: number
   maxViewCount: number
   rewardAmount?: number
-  submittedAt?: Date
-  launchedAt?: Date
-  createdAt: Date
+  submittedAt?: ISODateString
+  launchedAt?: ISODateString
+  createdAt: ISODateString
 }

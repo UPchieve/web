@@ -1,4 +1,5 @@
 import Case from 'case'
+import type { Router } from 'vue-router'
 import UserService from '@/services/UserService'
 import { dayjs } from '@/utils/time-utils'
 
@@ -9,9 +10,16 @@ import { dayjs } from '@/utils/time-utils'
  * @param {string} subtopic e.g. "algebra"
  * @param queryParams {object}
  */
-export const startSession = (router, topic, subtopic, queryParams) => {
+export const startSession = (
+  router: Router,
+  topic: string,
+  subtopic: string,
+  queryParams?: Record<string, unknown>
+) => {
   const query = queryParams
-    ? `?${new URLSearchParams(queryParams).toString()}`
+    ? `?${new URLSearchParams(
+        Object.entries(queryParams).map(([key, value]) => [key, String(value)])
+      ).toString()}`
     : ''
   router.push(`/session/${Case.kebab(topic)}/${Case.kebab(subtopic)}${query}`)
 }
@@ -22,10 +30,12 @@ export const startSession = (router, topic, subtopic, queryParams) => {
  * @param {string} sessionPath
  */
 export const rejoinSession = async (
-  context,
-  sessionPath,
-  userType,
-  roleInCurrentSession
+  context: Parameters<typeof UserService.switchActiveRole>[0] & {
+    $router: Router
+  },
+  sessionPath: string,
+  userType: string,
+  roleInCurrentSession: 'student' | 'volunteer'
 ) => {
   if (sessionPath) {
     if (roleInCurrentSession !== userType)

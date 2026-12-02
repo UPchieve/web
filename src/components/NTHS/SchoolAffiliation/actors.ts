@@ -51,8 +51,7 @@ export const updateStatus = fromPromise(
       input.action
     )
 
-    const { schoolAffiliationStatus } = results.data
-    return schoolAffiliationStatus
+    return results.data.schoolAffiliationStatus ?? null
   }
 )
 export const submitAdvisorInfo = fromPromise(
@@ -77,7 +76,10 @@ export const submitAdvisorInfo = fromPromise(
 // from that copy and rewinds the card. Write the server's new answer back onto it.
 export function recordAffiliationStatus(
   _: unknown,
-  params: { groupId: string; schoolAffiliationStatus: AffiliationStatus }
+  params: {
+    groupId: string
+    schoolAffiliationStatus: AffiliationStatus | null
+  }
 ) {
   useNthsStore().setNTHSGroupSchoolAffiliationStatus(params)
 }

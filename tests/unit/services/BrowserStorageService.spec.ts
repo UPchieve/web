@@ -10,8 +10,16 @@ const DRAFT: NTHSApplicationDraft = {
   schoolId: 'school-1',
   schoolName: 'Riverside High',
   cannotFindSchool: false,
-  unlistedSchool: { name: '', city: '', state: '', website: '' },
+  unlistedSchool: {
+    name: '',
+    city: '',
+    country: '',
+    state: '',
+    region: '',
+    website: '',
+  },
   gradeLevel: '10th grade',
+  heardAbout: '',
   responses: {},
 }
 

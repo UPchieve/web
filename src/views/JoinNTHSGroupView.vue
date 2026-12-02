@@ -2,12 +2,13 @@
 import { computed, onBeforeMount, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useStore } from 'vuex'
+import axios from 'axios'
 import { useNthsStore } from '@/stores/nths'
 import AnalyticsService from '@/services/AnalyticsService'
 import AuthService, { getStatus } from '@/services/AuthService'
 import FeatureFlagService from '@/services/FeatureFlagService'
 import LoggerService from '@/services/LoggerService'
-import NetworkService from '@/services/NetworkService'
+import NetworkService, { NetworkError } from '@/services/NetworkService'
 import FormEmail from '@/components/FormEmail.vue'
 import FormErrors from '@/components/FormErrors.vue'
 import FormInput from '@/components/FormInput.vue'
@@ -76,10 +77,14 @@ onBeforeMount(async () => {
       const results = await NetworkService.getNTHSGroupByCode(inviteCode.value)
       team.value = results.data.NTHSGroup
     } catch (err) {
-      const is4xxError =
-        err?.response.status >= 400 && err?.response.status < 500
-      if (is4xxError && err.response?.data?.err) {
-        errorMessage.value = err.response?.data?.err
+      if (
+        err instanceof NetworkError &&
+        err.status !== undefined &&
+        err.status >= 400 &&
+        err.status < 500 &&
+        err.serverMessage
+      ) {
+        errorMessage.value = err.serverMessage
       } else {
         errorMessage.value =
           'Something went wrong. Please refresh the page and try again.'
@@ -137,6 +142,10 @@ const closedLoginPath = computed(() =>
 )
 
 async function addVolunteerToTeam() {
+  if (!email.value || !inviteCode.value) return
+  const volunteerEmail = email.value
+  const teamInviteCode = inviteCode.value
+
   isLoading.value = true
   errorMessage.value = ''
 
@@ -150,7 +159,7 @@ async function addVolunteerToTeam() {
       inviteCode: inviteCode.value,
     })
 
-    if (response.data.groups) {
+    if ('groups' in response.data) {
       AnalyticsService.captureEvent(EVENTS.VOLUNTEER_JOINED_TEAM, {
         inviteCode: inviteCode.value,
       })
@@ -159,11 +168,14 @@ async function addVolunteerToTeam() {
     }
 
     const data = {
-      email: email.value as string,
-      inviteCode: inviteCode.value as string,
+      email: volunteerEmail,
+      inviteCode: teamInviteCode,
       ...(referralCode.value ? { referral: referralCode.value } : {}),
     }
-    if (response.data.isExistingVolunteer) {
+    if (
+      'isExistingVolunteer' in response.data &&
+      response.data.isExistingVolunteer
+    ) {
       AnalyticsService.captureEvent(
         EVENTS.VOLUNTEER_JOIN_TEAM_REDIRECT_TO_LOGIN,
         {
@@ -172,7 +184,7 @@ async function addVolunteerToTeam() {
       )
       $router.push(
         loginPath(data, {
-          email: email.value as string,
+          email: volunteerEmail,
           message: 'Sign in to finish joining your team!',
         })
       )
@@ -193,11 +205,13 @@ async function addVolunteerToTeam() {
       })
     }
   } catch (err) {
-    const is4xxError = err.response?.status >= 400 && err.response?.status < 500
-    if (err.response?.data?.code === 'NTHS_FORMER_MEMBER') {
+    const response = axios.isAxiosError(err) ? err.response : undefined
+    const status = response?.status ?? 0
+    const is4xxError = status >= 400 && status < 500
+    if (response?.data?.code === 'NTHS_FORMER_MEMBER') {
       isFormerMember.value = true
-    } else if (is4xxError && err.response?.data?.err) {
-      errorMessage.value = err.response?.data.err
+    } else if (is4xxError && response?.data?.err) {
+      errorMessage.value = response.data.err
     } else {
       errorMessage.value =
         'Something went wrong. Please refresh the page and try again.'

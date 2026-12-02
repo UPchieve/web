@@ -1,27 +1,19 @@
-import type { AnswerMap, LetterChoice } from '@/services/TrainingService'
+import type {
+  AnswerChoice,
+  AnswerMap,
+  LetterChoice,
+  TrainingCourseModulePublic,
+  TrainingCourseWithUserProgressPublic,
+} from '@/types/training'
 
 export enum UpchieveTrainingCourseKeyEnum {
   CURRENT = 'upchieveTraining',
   LEGACY = 'upchieve101',
 }
 
-export type UpchieveTrainingCourse = {
-  isComplete: boolean
-  progress: number
-  name: string
-  courseKey: string
-  description: string
-  modules: UpchieveTrainingCourseModule[]
-  completedMaterials: string[]
-  requiredCertifications: string[]
-}
+export type UpchieveTrainingCourse = TrainingCourseWithUserProgressPublic
 
-export type UpchieveTrainingCourseModule = {
-  name: string
-  key: string
-  materials: UpchieveTrainingMaterial[]
-  quizKey: string
-}
+export type UpchieveTrainingCourseModule = TrainingCourseModulePublic
 
 export type UpchieveTrainingMaterial = {
   name: string
@@ -32,14 +24,11 @@ export type UpchieveTrainingMaterial = {
 // The legacy training had multiple materials per module, but the new one has a single material.
 export type SimplifiedUpchieveTrainingModule = {
   name: string
-  key: string
+  key?: string
   material: UpchieveTrainingMaterial
 }
 
-export type AnswerChoice = {
-  txt: string
-  val: LetterChoice
-}
+export type { AnswerChoice }
 
 export type QuizQuestion = {
   id: number

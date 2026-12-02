@@ -98,7 +98,6 @@ export const machine = setup({
       height: number
       x: number
       y: number
-      isVolunteer: boolean
       maximize: ({
         previousWidth,
         previousHeight,
@@ -135,7 +134,6 @@ export const machine = setup({
           y: number
         },
     input: {} as {
-      isVolunteer: boolean
       width: number
       height: number
       x: number
@@ -161,9 +159,6 @@ export const machine = setup({
       }) => void
     },
   },
-  guards: {
-    isVolunteer: ({ context }) => context.isVolunteer,
-  },
   actors: {
     'unminimize actor': unminimizeActor,
     'resize actor': resizeActor,
@@ -172,7 +167,6 @@ export const machine = setup({
   },
 }).createMachine({
   context: ({ input }) => ({
-    isVolunteer: input.isVolunteer,
     previousState: 'UserSized',
     width: input.width,
     height: input.height,

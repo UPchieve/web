@@ -21,9 +21,9 @@ const {
 } = defineProps<{
   url: string
   text: string
-  showArrow: boolean
-  target: string
-  color: 'green' | 'red' | 'blue'
+  showArrow?: boolean
+  target?: string
+  color?: 'green' | 'red' | 'blue'
 }>()
 </script>
 

@@ -7,7 +7,11 @@ type OnboardingFrame = {
   step: number
   heading: string
   text: string
-  image: string
+  image: {
+    url: string
+    type: string
+    fallback: { url: string; type: string }
+  }
 }
 
 interface OnboardingFrameProps {
@@ -18,13 +22,7 @@ interface OnboardingFrameProps {
   previousButtonText?: string
 }
 
-const {
-  closeModal,
-  pages,
-  nextButtonText,
-  acceptButtonText,
-  previousButtonText,
-} = withDefaults(defineProps<OnboardingFrameProps>(), {
+const props = withDefaults(defineProps<OnboardingFrameProps>(), {
   nextButtonText: () => 'Continue',
   acceptButtonText: () => 'Got it!',
   previousButtonText: () => 'Back',
@@ -41,7 +39,7 @@ const previousPage = () => {
 }
 
 const hasNextPage = () => {
-  return currentPage.value < pages.length - 1
+  return currentPage.value < props.pages.length - 1
 }
 
 const hasPreviousPage = () => {

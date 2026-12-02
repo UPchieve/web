@@ -5,7 +5,7 @@ import {
   USER_BAN_REASONS,
   USER_BAN_TYPES,
 } from '@/constants/user'
-import type { ISODateString, Uuid } from './shared'
+import type { ISODateString, Json, Uuid } from './shared'
 import type { Availability } from './availability'
 import type { TrainingCoursesPublic } from './training'
 import type { StudentAssignmentPublic } from './assignments'
@@ -183,3 +183,122 @@ export type LegacyUserPublic = {
 }
 
 export type VolunteerStatus = 'online' | 'in-session' | 'offline'
+
+export type ReferenceContactInfoPublic = {
+  id: Uuid
+  status: string
+  email: string
+  firstName: string
+  lastName: string
+  affiliation?: string
+  additionalInfo?: string
+  agreeableAndApproachable?: number
+  communicatesEffectively?: number
+  patient?: number
+  positiveRoleModel?: number
+  rejectionReason?: string
+  relationshipLength?: string
+  trustworthyWithChildren?: number
+}
+
+export type UserAdminBackgroundPublic = {
+  occupation?: string[]
+  experience?: Json
+  languages?: string[]
+  linkedInUrl?: string
+  country?: string
+  state?: string
+  city?: string
+  college?: string
+  company?: string
+}
+
+export type PastSessionForAdminPublic = {
+  id: Uuid
+  _id: Uuid
+  type: string
+  subTopic: string
+  totalMessages: number
+  volunteerFirstName?: string
+  studentFirstName: string
+  volunteer?: Uuid
+  student: Uuid
+  volunteerJoinedAt?: ISODateString
+  createdAt: ISODateString
+  endedAt?: ISODateString
+}
+
+export type UserForAdminDetailPublic = Omit<
+  UserAdminBackgroundPublic,
+  'linkedInUrl'
+> & {
+  linkedinUrl?: string
+  id: Uuid
+  firstName: string
+  lastName?: string
+  email: string
+  createdAt: ISODateString
+  isDeactivated: boolean
+  isDeleted: boolean
+  isTestUser: boolean
+  verified: boolean
+  banType?: UserBanType
+  numPastSessions: number
+  isApproved?: boolean
+  isOnboarded?: boolean
+  volunteerPartnerOrg?: string
+  photoIdS3Key?: string
+  photoIdStatus?: string
+  currentGrade?: string
+  zipCode?: string
+  studentPartnerOrg?: string
+  partnerSite?: string
+  schoolId?: Uuid
+  schoolName?: string
+  references: ReferenceContactInfoPublic[]
+  pastSessions?: PastSessionForAdminPublic[]
+  background: UserAdminBackgroundPublic
+}
+
+export type UserForAdminDetailWithRoleContextPublic =
+  UserForAdminDetailPublic & {
+    roleContext: RoleContextPublic
+    photoUrl?: string
+    userType: UserRole
+    roles: UserRole[]
+  }
+
+export type UserForAdminPublic = {
+  id: Uuid
+  firstName: string
+  lastName?: string
+  email: string
+  roles: UserRole[]
+  createdAt: ISODateString
+}
+
+export type UsersForAdminResponse = {
+  users: UserForAdminPublic[]
+  isLastPage: boolean
+}
+
+export type UserIdByEmailResponse = {
+  userId?: Uuid
+}
+
+export type LegacyUserResponse = { user: LegacyUserPublic }
+
+export type SwitchActiveRoleResponse = {
+  user: LegacyUserPublic
+  activeRole: PrimaryUserRole
+}
+
+export type VolunteerPhotoUploadResponse = { imageUrl: string }
+
+export type ReferredFriendsTotalResponse = {
+  referredFriendsArr: null[]
+}
+
+export type SendReferralLinkResponse = {
+  success: boolean
+}
