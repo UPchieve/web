@@ -298,6 +298,7 @@ onUnmounted(() => {
         </button>
       </div>
       <SafetyNotice
+        class="dm-chat__safety-notice"
         type="direct-message-chat"
         data-testid="dm-chat-safety-notice"
       />
@@ -333,6 +334,10 @@ onUnmounted(() => {
     margin: 0 0 8px;
     color: $c-error-red;
     font-size: 14px;
+  }
+
+  &__safety-notice {
+    text-wrap: balance;
   }
 }
 
