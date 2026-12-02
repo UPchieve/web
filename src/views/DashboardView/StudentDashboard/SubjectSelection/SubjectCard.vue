@@ -5,9 +5,9 @@
     :data-testid="`${topic}-subject-card`"
     class="subject-card uc-row justify-center"
     @click="handleClick"
-    :disabled="isDisabled ? true : null"
+    :disabled="isDisabled || undefined"
   >
-    <img :src="svg" class="icon" aria-hidden="true" />
+    <img :src="svgUrl" class="icon" aria-hidden="true" />
     <div class="uc-column justify-center items-start">
       <h2 class="title">{{ title }}</h2>
       <p class="metadata">{{ metadata }}</p>
@@ -17,10 +17,10 @@
     <template v-if="mobileMode">
       <component
         class="SubjectCard-icon"
-        v-if="isComponentSvg"
-        v-bind:is="svg"
+        v-if="svgComponent"
+        v-bind:is="svgComponent"
       />
-      <img v-else :src="svg" :alt="altImageText" class="SubjectCard-icon" />
+      <img v-else :src="svgUrl" :alt="altImageText" class="SubjectCard-icon" />
 
       <div class="SubjectCard-mobile-column">
         <h2 class="SubjectCard-title">{{ title }}</h2>
@@ -29,7 +29,7 @@
           primary
           data-testid="start-chat"
           :routeTo="routeTo"
-          :disabled="isDisabled ? true : null"
+          :disabled="isDisabled || undefined"
           >{{ buttonText }}</hyperlink-button
         >
         <hyperlink-button
@@ -37,7 +37,7 @@
           primary
           data-testid="start-chat"
           @click="handleClick"
-          :disabled="isDisabled ? true : null"
+          :disabled="isDisabled || undefined"
           >{{ buttonText }}</hyperlink-button
         >
       </div>
@@ -47,10 +47,15 @@
       <div class="SubjectCard-desktop-column">
         <component
           class="SubjectCard-icon"
-          v-if="isComponentSvg"
-          v-bind:is="svg"
+          v-if="svgComponent"
+          v-bind:is="svgComponent"
         />
-        <img v-else :src="svg" :alt="altImageText" class="SubjectCard-icon" />
+        <img
+          v-else
+          :src="svgUrl"
+          :alt="altImageText"
+          class="SubjectCard-icon"
+        />
         <h2 class="SubjectCard-title">{{ title }}</h2>
         <p class="SubjectCard-subtitle">{{ subtitle }}</p>
         <dropdown-list
@@ -61,7 +66,7 @@
           disabledOption="Choose a subject"
           :options="subtopics"
           :optionDisplay="subtopicDisplayNames"
-          :disabled="isDisabled ? true : null"
+          :disabled="isDisabled || undefined"
         />
       </div>
 
@@ -70,7 +75,7 @@
         primary
         data-testid="start-chat"
         :routeTo="routeTo"
-        :disabled="isDisabled ? true : null"
+        :disabled="isDisabled || undefined"
         >{{ buttonText }}</hyperlink-button
       >
       <large-button
@@ -78,15 +83,16 @@
         primary
         data-testid="start-chat"
         @click="handleClick"
-        :disabled="isDisabled ? true : null"
+        :disabled="isDisabled || undefined"
         >{{ buttonText }}</large-button
       >
     </template>
   </div>
 </template>
 
-<script>
-import { mapActions, mapState } from 'pinia'
+<script setup lang="ts">
+import { computed, ref, type Component } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/stores/user'
 import { useAppModalStore } from '@/stores/app/modal'
 import { useAppStore } from '@/stores/app'
@@ -96,88 +102,75 @@ import LargeButton from '@/components/LargeButton.vue'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
 
-export default {
-  compatConfig: { COMPONENT_V_MODEL: false },
-  components: { DropdownList, HyperlinkButton, LargeButton },
-  data() {
-    return {
-      selectedSubtopic: '',
-    }
-  },
-  beforeUnmount() {
-    clearTimeout(this.timeoutId)
-  },
-  props: {
-    title: {
-      type: String,
-      required: true,
-    },
-    subtitle: {
-      type: String,
-      default: 'Join a chat room to start.',
-    },
-    svg: {
-      type: [Object, String],
-      required: true,
-    },
-    topic: String,
-    subtopics: Array,
-    subtopicDisplayNames: Object,
-    buttonText: {
-      type: String,
-      default: 'Start a chat',
-    },
-    routeTo: String,
-    isDisabled: Boolean,
-  },
-  computed: {
-    ...mapState(useAppStore, ['mobileMode']),
-    ...mapState(useUserStore, ['showDashboardRedesign']),
-    metadata() {
-      const numSubtopics = this.subtopics.length
-      const pluralization = numSubtopics === 1 ? '' : 's'
-      return numSubtopics + ' Subject' + pluralization
-    },
-    isComponentSvg() {
-      return typeof this.svg === 'object'
-    },
-    altImageText() {
-      return `${this.topic.toLowerCase()} icon`
-    },
-  },
-  methods: {
-    ...mapActions(useAppModalStore, { showAppModal: 'show' }),
-    handleClick() {
-      if (this.title === 'Invite Your Friends') {
-        AnalyticsService.captureEvent(
-          EVENTS.STUDENT_CLICKED_TO_GET_REFERRAL_LINK_CARD
-        )
-        this.showAppModal({
-          component: 'ReferralModal',
-          data: {
-            svg: this.svg,
-            showAccept: false,
-          },
-        })
-      } else {
-        this.showAppModal({
-          component: 'SubjectSelectionModal',
-          data: {
-            backText: 'Dashboard',
-            acceptText: 'Continue',
-            topic: this.topic,
-            title: this.title,
-            subtopics: this.subtopics,
-            subtopicDisplayNames: this.subtopicDisplayNames,
-            svg: this.svg,
-            preSelectedSubtopic: this.selectedSubtopic,
-            subtitle:
-              'Choose a subject so we can connect you with the right tutor.',
-          },
-        })
-      }
-    },
-  },
+defineOptions({ compatConfig: { COMPONENT_V_MODEL: false } })
+
+const props = withDefaults(
+  defineProps<{
+    title: string
+    subtitle?: string
+    svg?: string | Component
+    topic?: string
+    subtopics?: string[]
+    subtopicDisplayNames?: Record<string, string>
+    buttonText?: string
+    routeTo?: string
+    isDisabled?: boolean
+  }>(),
+  {
+    subtitle: 'Join a chat room to start.',
+    buttonText: 'Start a chat',
+    isDisabled: false,
+  }
+)
+
+const { mobileMode } = storeToRefs(useAppStore())
+const { showDashboardRedesign } = storeToRefs(useUserStore())
+const { show: showAppModal } = useAppModalStore()
+
+const selectedSubtopic = ref('')
+
+const metadata = computed(() => {
+  const numSubtopics = props.subtopics?.length ?? 0
+  const pluralization = numSubtopics === 1 ? '' : 's'
+  return numSubtopics + ' Subject' + pluralization
+})
+const svgComponent = computed(() =>
+  typeof props.svg === 'object' ? props.svg : null
+)
+const svgUrl = computed(() =>
+  typeof props.svg === 'string' ? props.svg : undefined
+)
+const altImageText = computed(() => `${props.topic?.toLowerCase()} icon`)
+
+function handleClick() {
+  if (props.title === 'Invite Your Friends') {
+    AnalyticsService.captureEvent(
+      EVENTS.STUDENT_CLICKED_TO_GET_REFERRAL_LINK_CARD
+    )
+    showAppModal({
+      component: 'ReferralModal',
+      data: {
+        svg: props.svg,
+        showAccept: false,
+      },
+    })
+  } else {
+    showAppModal({
+      component: 'SubjectSelectionModal',
+      data: {
+        backText: 'Dashboard',
+        acceptText: 'Continue',
+        topic: props.topic,
+        title: props.title,
+        subtopics: props.subtopics,
+        subtopicDisplayNames: props.subtopicDisplayNames,
+        svg: props.svg,
+        preSelectedSubtopic: selectedSubtopic.value,
+        subtitle:
+          'Choose a subject so we can connect you with the right tutor.',
+      },
+    })
+  }
 }
 </script>
 

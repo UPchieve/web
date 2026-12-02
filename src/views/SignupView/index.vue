@@ -2,23 +2,23 @@
   <div
     v-if="
       (useNewSignUpFlow ||
-        $route.query.partner === 'great-schools' ||
-        $route.params.studentPartnerOrgKey === 'great-schools') &&
-      this.userSelection === UserType.student
+        route.query.partner === 'great-schools' ||
+        route.params.studentPartnerOrgKey === 'great-schools') &&
+      userSelection === UserType.student
     "
     class="h-full"
   >
     <sign-up-forms :getPageDetails="getStudentPageDetails" />
   </div>
-  <div v-else-if="this.userSelection === UserType.teacher" class="h-full">
+  <div v-else-if="userSelection === UserType.teacher" class="h-full">
     <sign-up-forms :getPageDetails="getTeacherPageDetails" />
   </div>
-  <div v-else-if="this.userSelection === UserType.volunteer" class="h-full">
+  <div v-else-if="userSelection === UserType.volunteer" class="h-full">
     <sign-up-forms :getPageDetails="getVolunteerPageDetails" />
   </div>
   <form-page-template v-else :formCardMaxWidth="'660px'">
     <div class="uc-form">
-      <student-form v-if="this.userSelection === 'student'" />
+      <student-form v-if="userSelection === UserType.student" />
 
       <loader
         v-else-if="isCheckingReferral"
@@ -82,8 +82,11 @@
   </form-page-template>
 </template>
 
-<script>
-import { mapState as mapPiniaState } from 'pinia'
+<script setup lang="ts">
+import { ref, computed } from 'vue'
+import { onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
+import type { RouteParams } from 'vue-router'
+import { storeToRefs } from 'pinia'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { capitalize } from 'lodash-es'
 import FormPageTemplate from '@/components/FormPageTemplate.vue'
@@ -100,105 +103,91 @@ import StudentAvatar from '@/assets/user_avatars/student-avatar.svg'
 import VolunteerAvatar from '@/assets/user_avatars/volunteer-avatar.svg'
 import TeacherAvatar from '@/assets/user_avatars/teacher-avatar.svg'
 import { EVENTS } from '@/consts'
+import type { UserByReferralCodePublic } from '@/contracts/auth'
 
-export default {
-  name: 'signup-view',
-  components: {
-    FormPageTemplate,
-    Loader,
-    SignUpForms,
-    StudentForm,
-    StudentAvatar,
-    VolunteerAvatar,
-    TeacherAvatar,
-  },
-  data() {
-    return {
-      userSelection: null,
-      isCheckingReferral: false,
-      referredBy: {},
-      UserType,
-      getStudentPageDetails,
-      getTeacherPageDetails,
-      getVolunteerPageDetails,
-    }
-  },
+const route = useRoute()
+const router = useRouter()
+const {
+  useNewSignUpFlow,
+  downtimeBannerMessage,
+  isDisableStudentSignupsEnabled,
+} = storeToRefs(useFeatureFlagsStore())
 
-  async created() {
-    const referralCode = this.$route.query.referral
-    if (referralCode) {
-      this.isCheckingReferral = true
+const userSelection = ref<UserType | null>(null)
+const isCheckingReferral = ref(false)
+const referredBy = ref<UserByReferralCodePublic | null>(null)
 
-      try {
-        const {
-          data: { user },
-        } = await NetworkService.getReferredBy(referralCode)
-        if (!user) {
-          AnalyticsService.captureEvent(
-            EVENTS.USER_VISITED_INCORRECT_REFERRAL_LINK,
-            {
-              referralCode,
-            }
-          )
-        } else {
-          this.referredBy = user
-          window.localStorage.setItem('upcReferredByCode', referralCode)
-          AnalyticsService.captureEvent(EVENTS.USER_VISITED_REFERRAL_LINK, {
+const welcomeMessage = computed(() => {
+  if (referredBy.value?.firstName)
+    return `${capitalize(referredBy.value.firstName)} invited you to UPchieve!`
+
+  return 'Welcome to UPchieve!'
+})
+
+async function init() {
+  const referralQuery = route.query.referral
+  if (referralQuery) {
+    const referralCode = String(referralQuery)
+    isCheckingReferral.value = true
+
+    try {
+      const {
+        data: { user },
+      } = await NetworkService.getReferredBy(referralCode)
+      if (!user) {
+        AnalyticsService.captureEvent(
+          EVENTS.USER_VISITED_INCORRECT_REFERRAL_LINK,
+          {
             referralCode,
-          })
-        }
-      } finally {
-        this.isCheckingReferral = false
+          }
+        )
+      } else {
+        referredBy.value = user
+        window.localStorage.setItem('upcReferredByCode', referralCode)
+        AnalyticsService.captureEvent(EVENTS.USER_VISITED_REFERRAL_LINK, {
+          referralCode,
+        })
       }
+    } finally {
+      isCheckingReferral.value = false
     }
-    if (this.$route.params.inviteCode) {
-      localStorage.setItem('joinedTeamCode', this.$route.params.inviteCode)
-    }
+  }
+  if (route.params.inviteCode) {
+    localStorage.setItem('joinedTeamCode', String(route.params.inviteCode))
+  }
 
-    this.userSelectionFrom(this.$route.params)
-  },
-  beforeRouteUpdate(to, _from, next) {
-    this.userSelectionFrom(to.params)
-    next()
-  },
+  userSelectionFrom(route.params)
+}
 
-  computed: {
-    ...mapPiniaState(useFeatureFlagsStore, [
-      'useNewSignUpFlow',
-      'downtimeBannerMessage',
-      'isDisableStudentSignupsEnabled',
-    ]),
-    welcomeMessage() {
-      if (this.referredBy?.firstName)
-        return `${capitalize(this.referredBy.firstName)} invited you to UPchieve!`
+init()
 
-      return 'Welcome to UPchieve!'
-    },
-  },
+onBeforeRouteUpdate((to) => {
+  userSelectionFrom(to.params)
+})
 
-  methods: {
-    userSelectionFrom(routeParams) {
-      if (routeParams.userType === this.UserType.student)
-        this.userSelection = this.UserType.student
-      else if (routeParams.userType === this.UserType.volunteer)
-        this.userSelection = this.UserType.volunteer
-      else if (routeParams.userType === this.UserType.teacher)
-        this.userSelection = this.UserType.teacher
-      else this.userSelection = null
-    },
-    selectVolunteer() {
-      this.$router.push('/sign-up/volunteer/account')
-      this.userSelection = 'volunteer'
-    },
-    selectStudent() {
-      this.$router.push('/sign-up/student/eligibility')
-      this.userSelection = 'student'
-    },
-    selectTeacher() {
-      this.$router.push('/sign-up/teacher/eligibility')
-      this.userSelection = 'teacher'
-    },
-  },
+function userSelectionFrom(routeParams: RouteParams) {
+  if (routeParams.userType === UserType.student)
+    userSelection.value = UserType.student
+  else if (routeParams.userType === UserType.volunteer)
+    userSelection.value = UserType.volunteer
+  else if (routeParams.userType === UserType.teacher)
+    userSelection.value = UserType.teacher
+  else userSelection.value = null
+}
+
+function selectVolunteer() {
+  router.push('/sign-up/volunteer/account')
+  userSelection.value = UserType.volunteer
+}
+
+function selectStudent() {
+  router.push('/sign-up/student/eligibility')
+  userSelection.value = UserType.student
+}
+
+function selectTeacher() {
+  router.push('/sign-up/teacher/eligibility')
+  userSelection.value = UserType.teacher
 }
 </script>
 

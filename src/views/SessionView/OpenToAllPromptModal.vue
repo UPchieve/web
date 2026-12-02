@@ -26,19 +26,18 @@
   </modal>
 </template>
 
-<script>
+<script setup lang="ts">
 import Modal from '@/components/Modal.vue'
 import Separator from '@/components/Separator.vue'
 import LargeButton from '@/components/LargeButton.vue'
 
-export default {
-  name: 'OpenToAllPromptModal',
-  components: { LargeButton, Modal, Separator },
-  emits: ['confirm'],
-  props: {
-    closeModal: { type: Function, required: true },
-  },
-}
+defineProps<{
+  closeModal: () => void
+}>()
+
+defineEmits<{
+  confirm: []
+}>()
 </script>
 
 <style lang="scss" scoped>

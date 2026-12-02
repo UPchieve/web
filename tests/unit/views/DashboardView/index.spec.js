@@ -1,4 +1,5 @@
 import { shallowMount } from '@vue/test-utils'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import DashboardView from '@/views/DashboardView/index.vue'
 import VolunteerDashboard from '@/views/DashboardView/VolunteerDashboard/index.vue'
@@ -11,9 +12,11 @@ const getWrapper = (isAuthenticated = true, userType = 'student') => {
     userType,
   })
 
-  return shallowMount(DashboardView, {
-    global: { mocks: { $router: { replace: vi.fn() } } },
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/:path(.*)*', component: { template: '<div />' } }],
   })
+  return shallowMount(DashboardView, { global: { plugins: [router] } })
 }
 
 describe('DashboardView', () => {

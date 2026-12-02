@@ -23,8 +23,9 @@
   </modal>
 </template>
 
-<script>
-import { mapState } from 'pinia'
+<script setup lang="ts">
+import { onMounted } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useAppStore } from '@/stores/app'
 import NetworkService from '@/services/NetworkService'
 import AnalyticsService from '@/services/AnalyticsService'
@@ -34,39 +35,34 @@ import Modal from '@/components/Modal.vue'
 import Separator from '@/components/Separator.vue'
 import LargeButton from '@/components/LargeButton.vue'
 
-export default {
-  name: 'UnmatchedModal',
-  components: { LargeButton, Modal, Separator },
-  props: {
-    sessionId: { type: String, required: true },
-  },
-  computed: {
-    ...mapState(useAppStore, ['mobileMode']),
-  },
-  mounted() {
-    // Session toggle buttons are rendered on a higher stacking context
-    // than this modal in mobile. Hide the buttons when mounted
-    if (this.mobileMode) {
-      const sessionToggleButtons = Array.from(
-        document.querySelectorAll('.toggleButton')
-      )
-      for (const element of sessionToggleButtons) {
-        element.style.position = 'static'
-      }
+const props = defineProps<{
+  sessionId: string
+}>()
+
+const { mobileMode } = storeToRefs(useAppStore())
+
+onMounted(() => {
+  // Session toggle buttons are rendered on a higher stacking context
+  // than this modal in mobile. Hide the buttons when mounted
+  if (mobileMode.value) {
+    const sessionToggleButtons = Array.from(
+      document.querySelectorAll<HTMLElement>('.toggleButton')
+    )
+    for (const element of sessionToggleButtons) {
+      element.style.position = 'static'
     }
-  },
-  methods: {
-    async end() {
-      const data = {
-        timeout: 45,
-      }
-      await NetworkService.timedOutSession(this.sessionId, data)
-      AnalyticsService.captureEvent(EVENTS.SESSION_TIMED_OUT_45_MINS, {
-        event: EVENTS.SESSION_TIMED_OUT_45_MINS,
-      })
-      await SessionService.endAndExitSession()
-    },
-  },
+  }
+})
+
+async function end() {
+  const data = {
+    timeout: 45,
+  }
+  await NetworkService.timedOutSession(props.sessionId, data)
+  AnalyticsService.captureEvent(EVENTS.SESSION_TIMED_OUT_45_MINS, {
+    event: EVENTS.SESSION_TIMED_OUT_45_MINS,
+  })
+  await SessionService.endAndExitSession()
 }
 </script>
 

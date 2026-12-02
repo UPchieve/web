@@ -33,24 +33,19 @@
   </modal>
 </template>
 
-<script>
-import { mapActions } from 'pinia'
+<script setup lang="ts">
 import Modal from '@/components/Modal.vue'
 import { useSessionStore } from '@/stores/session'
 
-export default {
-  name: 'volunteer-welcome-modal',
-  components: { Modal },
-  props: {
-    closeModal: { type: Function, required: true },
-  },
-  methods: {
-    ...mapActions(useSessionStore, ['firstDashboardVisit']),
-    handleCloseModal() {
-      this.firstDashboardVisit(false)
-      this.closeModal()
-    },
-  },
+const props = defineProps<{
+  closeModal: () => void
+}>()
+
+const { firstDashboardVisit } = useSessionStore()
+
+function handleCloseModal() {
+  firstDashboardVisit(false)
+  props.closeModal()
 }
 </script>
 

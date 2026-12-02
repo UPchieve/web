@@ -23,8 +23,10 @@
   </div>
 </template>
 
-<script>
-import { mapActions, mapState } from 'pinia'
+<script setup lang="ts">
+import { computed } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useAppModalStore } from '@/stores/app/modal'
 import { useAppStore } from '@/stores/app'
@@ -34,45 +36,39 @@ import SessionService from '@/services/SessionService'
 import HyperlinkButton from '@/components/HyperlinkButton.vue'
 import LargeButton from '@/components/LargeButton.vue'
 
-export default {
-  name: 'rejoin-session-header',
-  components: { HyperlinkButton, LargeButton },
-  computed: {
-    ...mapState(useAppStore, ['mobileMode']),
-    ...mapState(useSessionStore, ['sessionPath', 'roleInCurrentSession']),
-    ...mapState(useUserStore, ['userType']),
-    message() {
-      return `You have a chat in session${this.mobileMode ? '' : '.'}`
-    },
-    isNewHeader() {
-      const status = {
-        class: 'RejoinSessionHeader',
-        buttonClass: '',
-      }
+const router = useRouter()
+const { mobileMode } = storeToRefs(useAppStore())
+const { sessionPath, roleInCurrentSession } = storeToRefs(useSessionStore())
+const { userType } = storeToRefs(useUserStore())
+const { show: showAppModal } = useAppModalStore()
 
-      return status
-    },
-  },
-  methods: {
-    ...mapActions(useAppModalStore, { showAppModal: 'show' }),
-    showModal() {
-      this.showAppModal({
-        component: 'RejoinSessionModal',
-        data: { backText: 'Dashboard', important: true },
-      })
-    },
-    rejoin() {
-      sessionUtils.rejoinSession(
-        this,
-        this.sessionPath,
-        this.userType,
-        this.roleInCurrentSession
-      )
-    },
-    async end() {
-      await SessionService.endAndExitSession()
-    },
-  },
+const message = computed(
+  () => `You have a chat in session${mobileMode.value ? '' : '.'}`
+)
+const isNewHeader = {
+  class: 'RejoinSessionHeader',
+  buttonClass: '',
+}
+
+function showModal() {
+  showAppModal({
+    component: 'RejoinSessionModal',
+    data: { backText: 'Dashboard', important: true },
+  })
+}
+
+function rejoin() {
+  if (!roleInCurrentSession.value) return
+  sessionUtils.rejoinSession(
+    { $router: router },
+    sessionPath.value,
+    userType.value,
+    roleInCurrentSession.value
+  )
+}
+
+async function end() {
+  await SessionService.endAndExitSession()
 }
 </script>
 

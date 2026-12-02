@@ -26,62 +26,58 @@
   </div>
 </template>
 
-<script>
-import TrainingService from '@/services/TrainingService'
+<script setup lang="ts">
+import { nextTick, onMounted, ref, type CSSProperties } from 'vue'
+import TrainingService, { type QuizQuestion } from '@/services/TrainingService'
 import LoggerService from '@/services/LoggerService'
 
-export default {
-  data() {
-    return {
-      questionsReview: [],
+type ReviewQuestion = QuizQuestion & { imageStyle?: CSSProperties }
+
+const questionsReview = ref<ReviewQuestion[]>([])
+
+onMounted(() => {
+  questionsReview.value = TrainingService.reviewQuiz()
+  questionsReview.value.forEach((question) => {
+    if (question.imageSrc) {
+      question.imageStyle = {
+        backgroundImage: `url(${question.imageSrc})`,
+        width: '300px',
+        height: '300px',
+        display: 'flex',
+        backgroundSize: '100%',
+        backgroundRepeat: 'no-repeat',
+      }
+    } else {
+      question.imageStyle = {}
     }
-  },
-  mounted() {
-    this.questionsReview = TrainingService.reviewQuiz(this)
-    this.questionsReview.forEach((question) => {
-      if (question.imageSrc) {
-        question.imageStyle = {
-          backgroundImage: `url(${question.imageSrc})`,
-          width: '300px',
-          height: '300px',
-          display: 'flex',
-          backgroundSize: '100%',
-          backgroundRepeat: 'no-repeat',
-        }
-      } else {
-        question.imageStyle = {}
-      }
-    })
+  })
 
-    this.$nextTick(() => {
-      void this.rerenderMathJaxElements()
-    })
-  },
-  methods: {
-    async rerenderMathJaxElements() {
-      // Re-render MathJax in all question text and answers in quiz review
-      const questions = document.querySelectorAll('.review .question')
+  void nextTick(rerenderMathJaxElements)
+})
 
-      if (!questions || !questions.length) {
-        return
-      }
+async function rerenderMathJaxElements() {
+  const questions = document.querySelectorAll<HTMLElement>('.review .question')
 
-      if (!window.MathJax?.typesetPromise) {
-        return
-      }
+  if (!questions.length) {
+    return
+  }
 
-      try {
-        await window.MathJax.typesetPromise(
-          Array.from(questions).flatMap((question) => [
-            question.querySelector('.question-text'),
-            ...Array.from(question.querySelectorAll('.possible-answers div')),
-          ])
-        )
-      } catch (error) {
-        LoggerService.noticeError(error)
-      }
-    },
-  },
+  if (!window.MathJax?.typesetPromise) {
+    return
+  }
+
+  try {
+    await window.MathJax.typesetPromise(
+      Array.from(questions).flatMap((question) => [
+        question.querySelector<HTMLElement>('.question-text'),
+        ...Array.from(
+          question.querySelectorAll<HTMLElement>('.possible-answers div')
+        ),
+      ])
+    )
+  } catch (error) {
+    LoggerService.noticeError(error)
+  }
 }
 </script>
 

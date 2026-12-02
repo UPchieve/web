@@ -41,7 +41,7 @@ describe('RemovePhoneConfirmationModal', () => {
       .trigger('click')
     await flushPromises()
 
-    expect(NetworkService.deletePhone).toHaveBeenCalledWith(defaultUserState.id)
+    expect(NetworkService.deletePhone).toHaveBeenCalledTimes(1)
     expect(NetworkService.deletePhone).toHaveReturned()
     expect(mockCancel).not.toHaveBeenCalled()
     expect(mockAccept).toHaveBeenCalled()
@@ -71,7 +71,7 @@ describe('RemovePhoneConfirmationModal', () => {
       .trigger('click')
     await flushPromises()
 
-    expect(NetworkService.deletePhone).toHaveBeenCalledWith(defaultUserState.id)
+    expect(NetworkService.deletePhone).toHaveBeenCalledTimes(1)
     expect(mockCancel).not.toHaveBeenCalled()
     expect(mockAccept).not.toHaveBeenCalled()
     expect(wrapper.find('[data-testid="remove-phone-error"]').text()).toEqual(

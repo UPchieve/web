@@ -13,8 +13,10 @@
   </div>
 </template>
 
-<script>
-import { mapActions, mapState } from 'pinia'
+<script setup lang="ts">
+import { watch } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useAppModalStore } from '@/stores/app/modal'
 import { useAppStore } from '@/stores/app'
@@ -23,33 +25,29 @@ import * as sessionUtils from '@/utils/session'
 import SessionService from '@/services/SessionService'
 import LargeButton from '@/components/LargeButton.vue'
 
-export default {
-  components: { LargeButton },
-  computed: {
-    ...mapState(useAppStore, ['mobileMode']),
-    ...mapState(useSessionStore, ['sessionPath', 'roleInCurrentSession']),
-    ...mapState(useUserStore, ['userType']),
-  },
-  watch: {
-    // Hide modal if mobileMode becomes false
-    mobileMode(value) {
-      if (!value) this.hideAppModal()
-    },
-  },
-  methods: {
-    ...mapActions(useAppModalStore, { hideAppModal: 'hide' }),
-    rejoin() {
-      sessionUtils.rejoinSession(
-        this,
-        this.sessionPath,
-        this.userType,
-        this.roleInCurrentSession
-      )
-    },
-    async end() {
-      await SessionService.endAndExitSession()
-    },
-  },
+const router = useRouter()
+const { mobileMode } = storeToRefs(useAppStore())
+const { sessionPath, roleInCurrentSession } = storeToRefs(useSessionStore())
+const { userType } = storeToRefs(useUserStore())
+const { hide: hideAppModal } = useAppModalStore()
+
+// Hide modal if mobileMode becomes false
+watch(mobileMode, (value) => {
+  if (!value) hideAppModal()
+})
+
+function rejoin() {
+  if (!roleInCurrentSession.value) return
+  sessionUtils.rejoinSession(
+    { $router: router },
+    sessionPath.value,
+    userType.value,
+    roleInCurrentSession.value
+  )
+}
+
+async function end() {
+  await SessionService.endAndExitSession()
 }
 </script>
 

@@ -9,42 +9,28 @@
   </div>
 </template>
 
-<script>
-import { mapActions, mapState } from 'pinia'
+<script setup lang="ts">
+import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/stores/user'
 import { useAppModalStore } from '@/stores/app/modal'
 import LargeButton from '@/components/LargeButton.vue'
 import { EVENTS, VERIFICATION_METHOD } from '@/consts'
 import AnalyticsService from '@/services/AnalyticsService'
-export default {
-  name: 'VerificationHeader',
-  computed: {
-    ...mapState(useUserStore, ['user']),
-    verificationMethod() {
-      return VERIFICATION_METHOD.EMAIL
-    },
-    verificationMethodText() {
-      return 'email address'
-    },
-  },
-  components: { LargeButton },
-  data() {
-    return {
-      showVerificationModal: false,
-    }
-  },
-  methods: {
-    ...mapActions(useAppModalStore, { showAppModal: 'show' }),
-    openVerificationModal() {
-      this.showAppModal({
-        component: 'VerificationAppModal',
-      })
-      AnalyticsService.captureEvent(EVENTS.VERIFICATION_HEADER_CLICKED, {
-        verificationMethod: this.verificationMethod,
-        userId: this.user.id,
-      })
-    },
-  },
+
+const { user } = storeToRefs(useUserStore())
+const { show: showAppModal } = useAppModalStore()
+
+const verificationMethod = VERIFICATION_METHOD.EMAIL
+const verificationMethodText = 'email address'
+
+function openVerificationModal() {
+  showAppModal({
+    component: 'VerificationAppModal',
+  })
+  AnalyticsService.captureEvent(EVENTS.VERIFICATION_HEADER_CLICKED, {
+    verificationMethod,
+    userId: user.value.id,
+  })
 }
 </script>
 

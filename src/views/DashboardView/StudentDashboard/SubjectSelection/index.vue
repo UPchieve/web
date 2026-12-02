@@ -29,73 +29,63 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed, type Component } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useSessionStore } from '@/stores/session'
-import { mapState as mapPiniaState } from 'pinia'
 import { useUserStore } from '@/stores/user'
 import { useSubjectsStore } from '@/stores/subjects'
-import { useAppStore } from '@/stores/app'
 import SubjectCard from './SubjectCard.vue'
 import ReferralSVG from '@/assets/dashboard_icons/student/referral.svg'
 import LightBulbSVG from '@/assets/dashboard_icons/student/light-bulb.svg'
 import Loader from '@/components/Loader.vue'
 import RecentSubjects from './RecentSubjects.vue'
 
-export default {
-  name: 'subject-selection',
-  components: { SubjectCard, Loader, RecentSubjects },
-  beforeUnmount() {
-    clearTimeout(this.waitingPeriodTimeoutId)
-  },
-  data() {
-    return {
-      disableSubjectCard: false,
-    }
-  },
-  computed: {
-    ...mapPiniaState(useAppStore, ['mobileMode']),
-    ...mapPiniaState(useSessionStore, [
-      'latestSession',
-      'hasCooldown',
-      'isSessionAlive',
-    ]),
-    ...mapPiniaState(useSubjectsStore, {
-      subjects: 'subjects',
-      isFetchingSubjects: 'isFetchingSubjects',
-      fetchingSubjectsError: 'fetchingSubjectsError',
-      topicCards: 'sessionRequestTopicCards',
-    }),
-    ...mapPiniaState(useUserStore, ['user', 'showDashboardRedesign']),
-    cards() {
-      const cards = [...this.topicCards]
-      if (!this.showDashboardRedesign) {
-        cards.push({
-          title: 'Give Feedback',
-          subtitle:
-            'Help us improve by telling us what new subjects and features you want!',
-          svg: LightBulbSVG,
-          buttonText: 'Give feedback',
-          routeTo: '/contact',
-        })
+const { hasCooldown, isSessionAlive } = storeToRefs(useSessionStore())
+const {
+  isFetchingSubjects,
+  fetchingSubjectsError,
+  sessionRequestTopicCards: topicCards,
+} = storeToRefs(useSubjectsStore())
+const { user, showDashboardRedesign } = storeToRefs(useUserStore())
 
-        cards.push({
-          title: 'Invite Your Friends',
-          subtitle: 'Share UPchieve with a friend!',
-          svg: ReferralSVG,
-          buttonText: 'Learn More',
-        })
-      }
-      return cards
-    },
-    isCardDisabled() {
-      return (
-        this.hasCooldown ||
-        this.isSessionAlive ||
-        this.user.banType === 'complete'
-      )
-    },
-  },
+type TopicCard = (typeof topicCards.value)[number]
+type Card = Partial<Omit<TopicCard, 'svg'>> & {
+  title: string
+  svg?: string | Component
+  subtitle?: string
+  buttonText?: string
+  routeTo?: string
 }
+
+const cards = computed(() => {
+  const cards: Card[] = [...topicCards.value]
+  if (!showDashboardRedesign.value) {
+    cards.push({
+      title: 'Give Feedback',
+      subtitle:
+        'Help us improve by telling us what new subjects and features you want!',
+      svg: LightBulbSVG,
+      buttonText: 'Give feedback',
+      routeTo: '/contact',
+    })
+
+    cards.push({
+      title: 'Invite Your Friends',
+      subtitle: 'Share UPchieve with a friend!',
+      svg: ReferralSVG,
+      buttonText: 'Learn More',
+    })
+  }
+  return cards
+})
+
+const isCardDisabled = computed(
+  () =>
+    hasCooldown.value ||
+    isSessionAlive.value ||
+    user.value.banType === 'complete'
+)
 </script>
 
 <style lang="scss" scoped>

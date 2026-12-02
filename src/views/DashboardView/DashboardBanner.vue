@@ -5,20 +5,15 @@
   </div>
 </template>
 
-<script>
-import { mapState } from 'pinia'
+<script setup lang="ts">
+import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/stores/user'
 
-export default {
-  props: {
-    subheader: String,
-  },
-  computed: {
-    ...mapState(useUserStore, {
-      name: 'firstName',
-    }),
-  },
-}
+defineProps<{
+  subheader?: string
+}>()
+
+const { firstName: name } = storeToRefs(useUserStore())
 </script>
 
 <style lang="scss" scoped>

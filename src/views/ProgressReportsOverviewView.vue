@@ -64,36 +64,27 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import LargeButton from '@/components/LargeButton.vue'
 import AnalyticsService from '@/services/AnalyticsService'
 import InformationIcon from '@/assets/information.svg'
 import UpdogOpenArms from '@/assets/updog-open-arms.svg'
 import { EVENTS } from '@/consts'
 
-export default {
-  name: 'progress-reports-overview',
-  components: {
-    InformationIcon,
-    UpdogOpenArms,
-    LargeButton,
-  },
-  data() {
-    return {
-      showMoreInfo: false,
-    }
-  },
-  async mounted() {
-    AnalyticsService.captureEvent(EVENTS.PROGRESS_REPORT_OVERVIEW_OPENED)
-  },
-  methods: {
-    routeToSessionRequest() {
-      AnalyticsService.captureEvent(
-        EVENTS.PROGRESS_REPORT_OVERVIEW_STUDENT_REQUESTED_SESSION
-      )
-      this.$router.push(`/session/readingWriting/reading/`)
-    },
-  },
+const router = useRouter()
+const showMoreInfo = ref(false)
+
+onMounted(() => {
+  AnalyticsService.captureEvent(EVENTS.PROGRESS_REPORT_OVERVIEW_OPENED)
+})
+
+function routeToSessionRequest() {
+  AnalyticsService.captureEvent(
+    EVENTS.PROGRESS_REPORT_OVERVIEW_STUDENT_REQUESTED_SESSION
+  )
+  router.push(`/session/readingWriting/reading/`)
 }
 </script>
 

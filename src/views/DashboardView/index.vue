@@ -5,8 +5,10 @@
   <teacher-dashboard v-else-if="isTeacher" v-bind="$attrs" />
 </template>
 
-<script>
-import { mapState as mapPiniaState } from 'pinia'
+<script setup lang="ts">
+import { onMounted } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 
 import LeftQueueToast from './LeftQueueToast.vue'
@@ -14,28 +16,14 @@ import StudentDashboard from './StudentDashboard/index.vue'
 import TeacherDashboard from './TeacherDashboard/index.vue'
 import VolunteerDashboard from './VolunteerDashboard/index.vue'
 
-export default {
-  name: 'dashboard-view',
-  inheritAttrs: false,
-  components: {
-    LeftQueueToast,
-    VolunteerDashboard,
-    StudentDashboard,
-    TeacherDashboard,
-  },
-  computed: {
-    ...mapPiniaState(useUserStore, [
-      'user',
-      'isAuthenticated',
-      'isVolunteer',
-      'isStudent',
-      'isTeacher',
-    ]),
-  },
-  mounted() {
-    if (this.isTeacher) {
-      this.$router.replace(`/dashboard/teacher`)
-    }
-  },
-}
+defineOptions({ inheritAttrs: false })
+
+const router = useRouter()
+const { isVolunteer, isStudent, isTeacher } = storeToRefs(useUserStore())
+
+onMounted(() => {
+  if (isTeacher.value) {
+    router.replace(`/dashboard/teacher`)
+  }
+})
 </script>

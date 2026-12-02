@@ -13,45 +13,37 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { EVENTS, POSTHOG_FEATURE_FLAGS } from '@/consts'
 import AnalyticsService from '@/services/AnalyticsService'
 import LargeButton from '@/components/LargeButton.vue'
 import UpdogCollege from '@/assets/updog-college.svg'
 
-export default {
-  name: 'StartCollegeSessionModal',
-  components: {
-    LargeButton,
-    UpdogCollege,
-  },
-  props: {
-    modalData: { type: Object, required: true },
-  },
-  computed: {
-    analyticsProperties() {
-      return {
-        topic: this.modalData.sessionTopic,
-        subject: 'college',
-        featureFlag: POSTHOG_FEATURE_FLAGS.AUTO_START_COLLEGE_SESSION,
-      }
-    },
-  },
-  created() {
-    AnalyticsService.captureEvent(
-      EVENTS.STUDENT_SHOWED_START_COLLEGE_SESSION,
-      this.analyticsProperties
-    )
-  },
-  methods: {
-    startSession() {
-      AnalyticsService.captureEvent(
-        EVENTS.STUDENT_CLICKED_START_COLLEGE_SESSION,
-        this.analyticsProperties
-      )
-      this.$router.push(`/session/college/${this.modalData.sessionTopic}/`)
-    },
-  },
+const props = defineProps<{
+  modalData: { sessionTopic: string }
+}>()
+
+const router = useRouter()
+
+const analyticsProperties = computed(() => ({
+  topic: props.modalData.sessionTopic,
+  subject: 'college',
+  featureFlag: POSTHOG_FEATURE_FLAGS.AUTO_START_COLLEGE_SESSION,
+}))
+
+AnalyticsService.captureEvent(
+  EVENTS.STUDENT_SHOWED_START_COLLEGE_SESSION,
+  analyticsProperties.value
+)
+
+function startSession() {
+  AnalyticsService.captureEvent(
+    EVENTS.STUDENT_CLICKED_START_COLLEGE_SESSION,
+    analyticsProperties.value
+  )
+  router.push(`/session/college/${props.modalData.sessionTopic}/`)
 }
 </script>
 

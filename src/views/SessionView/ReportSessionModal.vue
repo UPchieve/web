@@ -11,6 +11,7 @@
     <div class="report-modal__section">
       <div class="report-modal__label">Reason for reporting</div>
       <FormSelect
+        name="reportReason"
         v-model="reportReason"
         :options="reportReasonOptionsToDisplay"
       />
@@ -40,8 +41,9 @@
   </div>
 </template>
 
-<script>
-import { mapState as mapPiniaState, mapActions } from 'pinia'
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/stores/user'
 import { useAppModalStore } from '@/stores/app/modal'
 import NetworkService from '@/services/NetworkService'
@@ -53,6 +55,7 @@ import {
   volunteerReportReasonOptions,
   studentReportReasonOptions,
 } from '@/consts'
+import type { Uuid } from '@/types/shared'
 
 const studentGuidelineLink =
   'https://help.upchieve.org/en/articles/24-coach-community-guidelines'
@@ -63,91 +66,77 @@ const studentSubtitleText =
 const volunteerSubtitleText =
   'Reporting students will result in immediate action from UPchieve. If you have a concern that requires less immediate attention, please let us know in the feedback form after your session is complete. Not sure what to do?'
 
-export default {
-  components: { LargeButton, FormSelect },
-  props: {
-    /*
-     * @TODO: Move to Composition API and use Typescript
-     *  modalData: {
-     *   currentSession: the session object
-     *   source: 'session' | 'recap' (where the report modal is opened from)
-     *   toggleReportSubmitted: function, optional
-     * }
-     */
-    modalData: { type: Object, required: true },
-  },
-  data() {
-    return {
-      reportReasonOptions: volunteerReportReasonOptions,
-      reportReason: null,
-      reportMessage: '',
-      error: '',
-    }
-  },
-  mounted() {
-    if (this.isInRecap)
-      AnalyticsService.captureEvent(
-        EVENTS.SESSION_RECAP_DM_REPORT_MODAL_SHOWN,
-        {
-          sessionId: this.currentSession.id,
-        }
-      )
-  },
-  computed: {
-    ...mapPiniaState(useUserStore, ['user', 'isVolunteer', 'isStudent']),
-    isFormComplete() {
-      return !!this.reportReason
-    },
-    currentSession() {
-      return this.modalData.currentSession
-    },
-    isInRecap() {
-      return this.modalData.source === 'recap'
-    },
-    reportReasonOptionsToDisplay() {
-      return this.isVolunteer
-        ? volunteerReportReasonOptions
-        : studentReportReasonOptions
-    },
-    guidelineLink() {
-      return this.isStudent ? studentGuidelineLink : volunteerGuidelineLink
-    },
-    reportModalSubtitle() {
-      return this.isStudent ? studentSubtitleText : volunteerSubtitleText
-    },
-  },
-  methods: {
-    ...mapActions(useAppModalStore, { hideAppModal: 'hide' }),
-    async submit() {
-      this.error = ''
-      try {
-        await NetworkService.reportSession({
-          sessionId: this.currentSession.id,
-          reportReason: this.reportReason,
-          reportMessage: this.reportMessage,
-          source: this.modalData.source,
-        })
-        if (this.modalData.toggleReportSubmitted)
-          this.modalData.toggleReportSubmitted()
-      } catch {
-        this.error = 'Failed to submit report. Please try again.'
-        return
+type ReportReason =
+  | (typeof volunteerReportReasonOptions)[number]
+  | (typeof studentReportReasonOptions)[number]
+
+const props = defineProps<{
+  modalData: {
+    currentSession: { id: Uuid }
+    source?: 'session' | 'recap'
+    toggleReportSubmitted?: () => void
+  }
+}>()
+
+const { isVolunteer, isStudent } = storeToRefs(useUserStore())
+const { hide: hideAppModal } = useAppModalStore()
+
+const reportReason = ref<ReportReason | null>(null)
+const reportMessage = ref('')
+const error = ref('')
+
+const isFormComplete = computed(() => !!reportReason.value)
+const currentSession = computed(() => props.modalData.currentSession)
+const isInRecap = computed(() => props.modalData.source === 'recap')
+const reportReasonOptionsToDisplay = computed(() =>
+  isVolunteer.value
+    ? [...volunteerReportReasonOptions]
+    : [...studentReportReasonOptions]
+)
+const guidelineLink = computed(() =>
+  isStudent.value ? studentGuidelineLink : volunteerGuidelineLink
+)
+const reportModalSubtitle = computed(() =>
+  isStudent.value ? studentSubtitleText : volunteerSubtitleText
+)
+
+onMounted(() => {
+  if (isInRecap.value)
+    AnalyticsService.captureEvent(EVENTS.SESSION_RECAP_DM_REPORT_MODAL_SHOWN, {
+      sessionId: currentSession.value.id,
+    })
+})
+
+async function submit() {
+  const reason = reportReason.value
+  if (!reason) return
+  error.value = ''
+  try {
+    await NetworkService.reportSession({
+      sessionId: currentSession.value.id,
+      reportReason: reason,
+      reportMessage: reportMessage.value,
+      source: props.modalData.source,
+    })
+    props.modalData.toggleReportSubmitted?.()
+  } catch {
+    error.value = 'Failed to submit report. Please try again.'
+    return
+  }
+
+  if (isInRecap.value)
+    AnalyticsService.captureEvent(
+      EVENTS.SESSION_RECAP_DM_REPORT_MODAL_SUBMITTED,
+      {
+        sessionId: currentSession.value.id,
       }
+    )
 
-      if (this.isInRecap)
-        AnalyticsService.captureEvent(
-          EVENTS.SESSION_RECAP_DM_REPORT_MODAL_SUBMITTED,
-          {
-            sessionId: this.currentSession.id,
-          }
-        )
+  hideAppModal()
+}
 
-      this.hideAppModal()
-    },
-    cancel() {
-      this.hideAppModal()
-    },
-  },
+function cancel() {
+  hideAppModal()
 }
 </script>
 

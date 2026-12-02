@@ -1,5 +1,5 @@
 import AssignmentView from '@/views/DashboardView/TeacherDashboard/AssignmentView.vue'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import NetworkService from '@/services/NetworkService'
@@ -16,7 +16,7 @@ const router = createRouter({
 })
 
 const getWrapper = async (
-  data = {},
+  assignmentOverrides = {},
   assignments: Array<{
     id: string
     studentAssignments: Array<{
@@ -26,6 +26,9 @@ const getWrapper = async (
     }>
   }> = []
 ) => {
+  NetworkService.getAssignmentById = vi.fn().mockResolvedValue({
+    data: { assignment: { ...assignment, ...assignmentOverrides } },
+  })
   const wrapper = mount(AssignmentView, {
     global: {
       plugins: [router],
@@ -35,12 +38,7 @@ const getWrapper = async (
       },
     },
   })
-
-  wrapper.setData({
-    ...wrapper.vm.$data,
-    ...data,
-    isLoading: false,
-  })
+  await flushPromises()
 
   return wrapper
 }
@@ -74,9 +72,6 @@ const studentAssignments = [
 ]
 describe('Assignment View', () => {
   beforeEach(async () => {
-    NetworkService.getAssignmentById = vi.fn().mockResolvedValue({
-      data: { assignment },
-    })
     NetworkService.getAssignmentDocuments = vi.fn().mockResolvedValue({
       data: { assignmentDocuments: [] },
     })
@@ -91,7 +86,7 @@ describe('Assignment View', () => {
       description: 'Directions go here.',
     }
     const wrapper = await getWrapper({
-      assignmentInfo: assignmentWithDirections,
+      description: assignmentWithDirections.description,
     })
 
     expect(wrapper.find('[data-testid="description-text"]').text()).toBe(
@@ -100,9 +95,7 @@ describe('Assignment View', () => {
   })
 
   test('Show no instructions', async () => {
-    const wrapper = await getWrapper({
-      assignmentInfo: assignment,
-    })
+    const wrapper = await getWrapper()
 
     expect(wrapper.find('[data-testid="description-text"]').text()).toBe(
       'No instructions provided.'
@@ -110,7 +103,7 @@ describe('Assignment View', () => {
   })
 
   test('Show correct number for students completed', async () => {
-    const wrapper = await getWrapper({ assignmentInfo: assignment }, [
+    const wrapper = await getWrapper({}, [
       {
         id: 'assignment-1',
         studentAssignments,

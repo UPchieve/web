@@ -1,4 +1,5 @@
 import { shallowMount } from '@vue/test-utils'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import { useAppHeaderStore } from '@/stores/app/header'
@@ -14,7 +15,7 @@ import SessionHeader from '@/components/App/AppHeader/SessionHeader.vue'
 import VerificationHeader from '@/components/App/AppHeader/VerificationHeader.vue'
 import WaitingPeriodHeader from '@/components/App/AppHeader/WaitingPeriodHeader.vue'
 
-const getWrapper = (params) => {
+const getWrapper = async (params) => {
   const options = {
     banType: 'none',
     emailVerified: true,
@@ -41,20 +42,23 @@ const getWrapper = (params) => {
     banType: options.banType,
   })
 
-  return shallowMount(AppHeader, {
-    global: {
-      mocks: {
-        $route: {
-          name: options.routeName,
-          query: {},
-        },
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      {
+        path: '/',
+        name: options.routeName,
+        component: { template: '<div />' },
       },
-    },
+    ],
   })
+  await router.push('/')
+
+  return shallowMount(AppHeader, { global: { plugins: [router] } })
 }
 
 test('renders BannedHeader if the user is banned before anything else', async () => {
-  const wrapper = getWrapper({
+  const wrapper = await getWrapper({
     banType: 'complete',
     emailVerified: false,
     hasCooldown: true,
@@ -72,8 +76,8 @@ test.each([
   ['does not show', false, true],
 ])(
   '%s SessionHeader when user is in a session and mobileMode=%s',
-  (_, mobileMode, isShown) => {
-    const wrapper = getWrapper({
+  async (_, mobileMode, isShown) => {
+    const wrapper = await getWrapper({
       emailVerified: false,
       hasCooldown: true,
       isIncentiveBannerEnabled: true,
@@ -90,8 +94,8 @@ test.each([
 
 test.each([true, false])(
   'renders SessionHeader when user is on feedback and mobileMode=%s',
-  (mobileMode) => {
-    const wrapper = getWrapper({
+  async (mobileMode) => {
+    const wrapper = await getWrapper({
       emailVerified: false,
       hasCooldown: true,
       isIncentiveBannerEnabled: true,
@@ -106,8 +110,8 @@ test.each([true, false])(
   }
 )
 
-test('renders RejoinSessionHeader when user is not in session and session is active', () => {
-  const wrapper = getWrapper({
+test('renders RejoinSessionHeader when user is not in session and session is active', async () => {
+  const wrapper = await getWrapper({
     emailVerified: false,
     hasCooldown: true,
     isIncentiveBannerEnabled: true,
@@ -118,8 +122,8 @@ test('renders RejoinSessionHeader when user is not in session and session is act
   expect(c.exists()).toBe(true)
 })
 
-test('renders WaitingPeriodHeader when user has a cooldown', () => {
-  const wrapper = getWrapper({
+test('renders WaitingPeriodHeader when user has a cooldown', async () => {
+  const wrapper = await getWrapper({
     emailVerified: false,
     hasCooldown: true,
     isIncentiveBannerEnabled: true,
@@ -129,8 +133,8 @@ test('renders WaitingPeriodHeader when user has a cooldown', () => {
   expect(c.exists()).toBe(true)
 })
 
-test('renders IncentiveBannerHeader when incentive banner enabled', () => {
-  const wrapper = getWrapper({
+test('renders IncentiveBannerHeader when incentive banner enabled', async () => {
+  const wrapper = await getWrapper({
     emailVerified: false,
     isIncentiveBannerEnabled: true,
   })
@@ -139,8 +143,8 @@ test('renders IncentiveBannerHeader when incentive banner enabled', () => {
   expect(c.exists()).toBe(true)
 })
 
-test('renders VerificationHeader when email not verified', () => {
-  const wrapper = getWrapper({
+test('renders VerificationHeader when email not verified', async () => {
+  const wrapper = await getWrapper({
     emailVerified: false,
   })
 
@@ -148,8 +152,8 @@ test('renders VerificationHeader when email not verified', () => {
   expect(c.exists()).toBe(true)
 })
 
-test('renders DefaultHeader when no other header state activated', () => {
-  const wrapper = getWrapper()
+test('renders DefaultHeader when no other header state activated', async () => {
+  const wrapper = await getWrapper()
 
   const c = wrapper.findComponent(DefaultHeader)
   expect(c.exists()).toBe(true)

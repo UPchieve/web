@@ -20,7 +20,7 @@
               :svg="card.svg"
               :totalSubjects="card.subtopics.length"
               class="welcome-page-topic-chip"
-              @click="() => handleTopicClick(card.topic)"
+              @click="() => handleTopicClick(card)"
             />
           </div>
         </div>
@@ -29,82 +29,57 @@
   </div>
 </template>
 
-<script>
-import { mapActions, mapState as mapPiniaState } from 'pinia'
+<script setup lang="ts">
+import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/stores/user'
 import { useSubjectsStore } from '@/stores/subjects'
 import { useAppModalStore } from '@/stores/app/modal'
-import { useAppStore } from '@/stores/app'
 import { useSessionStore } from '@/stores/session'
 import TopicChip from '@/components/TopicChip.vue'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS, VERIFICATION_METHOD } from '@/consts'
 
-export default {
-  name: 'volunteer-welcome-page',
-  components: {
-    TopicChip,
-  },
-  async beforeMount() {
-    if (Object.entries(this.training).length === 0)
-      await this.getTrainingSubjects()
-  },
-  created() {
-    if (localStorage.getItem('isSSOSignUpRedirect')) {
-      AnalyticsService.registerVolunteer(this.user)
-      AnalyticsService.captureEvent(EVENTS.ACCOUNT_VERIFIED, {
-        verificationMethod: VERIFICATION_METHOD.EMAIL,
-      })
-      localStorage.removeItem('isSSOSignUpRedirect')
-      this.firstDashboardVisit(true)
-    }
-  },
-  data() {
-    return {
-      subjectSelection: '',
-    }
-  },
-  computed: {
-    ...mapPiniaState(useAppStore, ['mobileMode']),
-    ...mapPiniaState(useSubjectsStore, {
-      subjects: 'subjects',
-      training: 'training',
-      topicCards: 'quizTopicCards',
-    }),
-    ...mapPiniaState(useUserStore, {
-      user: 'user',
-      hasCertification: 'hasASubjectCertification',
-      isStudentVolunteer: 'isStudentVolunteer',
-    }),
-  },
+const subjectsStore = useSubjectsStore()
+const { training, quizTopicCards: topicCards } = storeToRefs(subjectsStore)
+const { getTrainingSubjects } = subjectsStore
+const {
+  user,
+  hasASubjectCertification: hasCertification,
+  isStudentVolunteer,
+} = storeToRefs(useUserStore())
+const { show: showAppModal } = useAppModalStore()
+const { firstDashboardVisit } = useSessionStore()
 
-  methods: {
-    ...mapActions(useAppModalStore, { showAppModal: 'show' }),
-    ...mapActions(useSubjectsStore, ['getTrainingSubjects']),
-    ...mapActions(useSessionStore, ['firstDashboardVisit']),
-    handleTopicClick(topicName) {
-      if (this.isStudentVolunteer)
-        AnalyticsService.captureEvent(
-          EVENTS.ROLE_SWITCHING_USER_SELECTED_SUBJECT
-        )
-      const topicCard = this.topicCards.find((card) => card.topic === topicName)
-      this.showAppModal({
-        component: 'SubjectSelectionModal',
-        data: {
-          backText: 'Back',
-          acceptText: 'Start quiz',
-          topic: topicCard.topic,
-          title: topicCard.title,
-          subtopics: topicCard.subtopics,
-          subtopicDisplayNames: topicCard.subtopicDisplayNames,
-          svg: topicCard.svg,
-          preSelectedSubtopic: topicCard.selectedSubtopic,
-          trainingSelect: true,
-          subtitle: 'Choose a subject to take a short quiz in.',
-        },
-      })
+type TopicCard = (typeof topicCards.value)[number]
+
+if (localStorage.getItem('isSSOSignUpRedirect')) {
+  AnalyticsService.registerVolunteer(user.value)
+  AnalyticsService.captureEvent(EVENTS.ACCOUNT_VERIFIED, {
+    verificationMethod: VERIFICATION_METHOD.EMAIL,
+  })
+  localStorage.removeItem('isSSOSignUpRedirect')
+  firstDashboardVisit(true)
+}
+
+if (Object.entries(training.value).length === 0) getTrainingSubjects()
+
+function handleTopicClick(topicCard: TopicCard) {
+  if (isStudentVolunteer.value)
+    AnalyticsService.captureEvent(EVENTS.ROLE_SWITCHING_USER_SELECTED_SUBJECT)
+  showAppModal({
+    component: 'SubjectSelectionModal',
+    data: {
+      backText: 'Back',
+      acceptText: 'Start quiz',
+      topic: topicCard.topic,
+      title: topicCard.title,
+      subtopics: topicCard.subtopics,
+      subtopicDisplayNames: topicCard.subtopicDisplayNames,
+      svg: topicCard.svg,
+      trainingSelect: true,
+      subtitle: 'Choose a subject to take a short quiz in.',
     },
-  },
+  })
 }
 </script>
 

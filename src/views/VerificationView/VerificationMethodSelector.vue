@@ -63,9 +63,11 @@
         show-code-on-list
         :model-value="verificationInputs.phoneInputInfo.e164"
         @update="handlePhoneUpdate"
-        :country-code="showNationalPhoneNumbersOnly ? 'US' : null"
+        :country-code="showNationalPhoneNumbersOnly ? 'US' : undefined"
         :only-countries="
-          showNationalPhoneNumbersOnly ? NATIONAL_PHONE_COUNTRY_CODES : null
+          showNationalPhoneNumbersOnly
+            ? NATIONAL_PHONE_COUNTRY_CODES
+            : undefined
         "
         :no-search="showNationalPhoneNumbersOnly ? true : false"
       />
@@ -73,75 +75,64 @@
   </div>
 </template>
 
-<script>
-import { mapState as mapPiniaState } from 'pinia'
+<script setup lang="ts">
+import { ref, watch } from 'vue'
+import { storeToRefs } from 'pinia'
+import MazPhoneNumberInput, {
+  type Results,
+} from 'maz-ui/components/MazPhoneNumberInput'
 import { useUserStore } from '@/stores/user'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { NATIONAL_PHONE_COUNTRY_CODES, VERIFICATION_METHOD } from '@/consts'
-import MazPhoneNumberInput from 'maz-ui/components/MazPhoneNumberInput'
 
-export default {
-  components: {
-    MazPhoneNumberInput,
+export type VerificationInputs = {
+  method: VERIFICATION_METHOD
+  phoneInputInfo: Partial<Results>
+}
+
+const props = withDefaults(
+  defineProps<{
+    email: string
+    phone?: string
+    modelValue: VerificationInputs
+  }>(),
+  { phone: '' }
+)
+
+const emit = defineEmits<{
+  'update:modelValue': [value: VerificationInputs]
+}>()
+
+const { isForceSmsVerificationEnabled } = storeToRefs(useFeatureFlagsStore())
+const { showNationalPhoneNumbersOnly } = storeToRefs(useUserStore())
+
+const verificationInputs = ref<VerificationInputs>({ ...props.modelValue })
+
+function handlePhoneUpdate(phoneInputInfo: Results) {
+  verificationInputs.value = {
+    ...verificationInputs.value,
+    method: VERIFICATION_METHOD.SMS,
+    phoneInputInfo,
+  }
+}
+
+watch(
+  verificationInputs,
+  (newVal) => {
+    emit('update:modelValue', newVal)
   },
-  props: {
-    email: {
-      type: String,
-      required: true,
-    },
-    phone: {
-      type: String,
-      default: '',
-    },
-    modelValue: {
-      type: Object,
-      required: true,
-    },
-  },
-  emits: ['update:modelValue'],
-  data() {
-    return {
-      verificationInputs: {
-        ...this.modelValue,
-      },
+  { deep: true }
+)
+
+watch(
+  isForceSmsVerificationEnabled,
+  (isEnabled) => {
+    if (isEnabled) {
+      verificationInputs.value.method = VERIFICATION_METHOD.SMS
     }
   },
-  methods: {
-    handlePhoneUpdate($event) {
-      this.verificationInputs = {
-        ...this.verificationInputs,
-        method: VERIFICATION_METHOD.SMS,
-        phoneInputInfo: $event,
-      }
-    },
-  },
-  watch: {
-    verificationInputs: {
-      handler(newVal) {
-        this.$emit('update:modelValue', newVal)
-      },
-      deep: true,
-    },
-    isForceSmsVerificationEnabled: {
-      handler(isEnabled) {
-        if (isEnabled) {
-          this.verificationInputs.method = VERIFICATION_METHOD.SMS
-        }
-      },
-      immediate: true,
-    },
-  },
-  computed: {
-    ...mapPiniaState(useFeatureFlagsStore, ['isForceSmsVerificationEnabled']),
-    ...mapPiniaState(useUserStore, ['showNationalPhoneNumbersOnly']),
-    VERIFICATION_METHOD() {
-      return VERIFICATION_METHOD
-    },
-    NATIONAL_PHONE_COUNTRY_CODES() {
-      return NATIONAL_PHONE_COUNTRY_CODES
-    },
-  },
-}
+  { immediate: true }
+)
 </script>
 
 <style lang="scss" scoped>

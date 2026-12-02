@@ -1,91 +1,69 @@
 <template>
   <div data-testid="refresh-app-alert">
     <ion-alert
-      v-if="shouldShow"
-      :is-open="shouldShow"
-      :header="getHeader"
-      :message="getMessage"
-      :buttons="getButtons"
+      v-if="newServerVersionAvailable"
+      :is-open="newServerVersionAvailable"
+      header="New version of UPchieve available!"
+      message="Upgrade now to get the latest version."
+      :buttons="buttons"
       class="refresh-alert"
       data-testid="refresh-app-ion-alert"
     />
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { storeToRefs } from 'pinia'
 import { IonAlert } from '@ionic/vue'
 import VersionService from '@/services/VersionService'
-import { mapState, mapActions } from 'pinia'
 import { useAppStore } from '@/stores/app'
 
-export default {
-  name: 'RefreshAppAlert',
-  components: {
-    IonAlert,
-  },
-  async mounted() {
-    await this.getCurrentServerVersion()
-    // every 10 minutes, check the current server version
-    this.checkForUpdateIntervalId = setInterval(
-      () => {
-        this.getCurrentServerVersion()
-      },
-      1000 * 60 * 10
-    )
-  },
-  data() {
-    return {
-      newServerVersionAvailable: false,
-    }
-  },
-  methods: {
-    // TODO: Make this a header instead of modal.
-    async getCurrentServerVersion() {
-      const version = await VersionService.getCurrentServerVersion()
-      if (!this.version) {
-        this.setVersion(version)
-        return
-      }
+const appStore = useAppStore()
+const { version } = storeToRefs(appStore)
+const { setVersion } = appStore
 
-      if (version !== this.version) {
-        this.newServerVersionAvailable = true
-      }
-    },
-    ...mapActions(useAppStore, ['setVersion']),
-    refreshPage() {
+const newServerVersionAvailable = ref(false)
+
+const buttons = [
+  {
+    text: 'Not now',
+    rol: 'cancel',
+    cssClass: 'alert-button-cancel',
+  },
+  {
+    text: 'Upgrade',
+    rol: 'confirm',
+    cssClass: 'alert-button-confirm',
+    handler: () => {
       window.location.reload()
     },
   },
-  computed: {
-    ...mapState(useAppStore, ['version']),
-    shouldShow() {
-      return this.newServerVersionAvailable
-    },
-    getHeader() {
-      return 'New version of UPchieve available!'
-    },
-    getButtons() {
-      return [
-        {
-          text: 'Not now',
-          rol: 'cancel',
-          cssClass: 'alert-button-cancel',
-        },
-        {
-          text: 'Upgrade',
-          rol: 'confirm',
-          cssClass: 'alert-button-confirm',
-          handler: () => {
-            this.refreshPage()
-          },
-        },
-      ]
-    },
-    getMessage() {
-      return 'Upgrade now to get the latest version.'
-    },
-  },
+]
+
+// TODO: Make this a header instead of modal.
+async function getCurrentServerVersion() {
+  const serverVersion = await VersionService.getCurrentServerVersion()
+  if (!version.value) {
+    if (serverVersion !== undefined) setVersion(serverVersion)
+    return
+  }
+
+  if (serverVersion !== version.value) {
+    newServerVersionAvailable.value = true
+  }
 }
+
+onMounted(async () => {
+  await getCurrentServerVersion()
+  // every 10 minutes, check the current server version
+  setInterval(
+    () => {
+      getCurrentServerVersion()
+    },
+    1000 * 60 * 10
+  )
+})
 </script>
 
 <style lang="scss">

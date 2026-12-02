@@ -38,55 +38,42 @@
     </Modal>
   </div>
 </template>
-<script>
+<script setup lang="ts">
+import { ref } from 'vue'
+import { storeToRefs } from 'pinia'
+import type { AxiosError } from 'axios'
 import Modal from '@/components/Modal.vue'
 import NetworkService from '@/services/NetworkService'
-import { mapActions, mapState as mapPiniaState } from 'pinia'
 import { useUserStore } from '@/stores/user'
 
-export default {
-  name: 'RemovePhoneConfirmationModal',
-  components: { Modal },
-  props: {
-    onCancel: {
-      type: Function,
-      required: true,
-    },
-    onAccept: {
-      type: Function,
-      required: true,
-    },
-  },
-  data() {
-    return {
-      error: '',
+const props = defineProps<{
+  onCancel: () => void
+  onAccept: () => void
+}>()
+
+const userStore = useUserStore()
+const { isVolunteer } = storeToRefs(userStore)
+
+const error = ref('')
+
+async function deletePhoneInfo() {
+  try {
+    const res = await NetworkService.deletePhone()
+    if (res.status !== 200) {
+      throw new Error()
     }
-  },
-  computed: {
-    ...mapPiniaState(useUserStore, ['user', 'isVolunteer']),
-  },
-  methods: {
-    ...mapActions(useUserStore, ['addToUser']),
-    async deletePhoneInfo() {
-      let res
-      try {
-        res = await NetworkService.deletePhone(this.user.id)
-        if (res.status !== 200) {
-          throw new Error()
-        }
-        this.addToUser({
-          phone: null,
-          smsConsent: null,
-          phoneVerified: false,
-        })
-        this.onAccept()
-      } catch (err) {
-        this.error =
-          err.response?.data?.err ??
-          'Something went wrong. Please try again, or contact us at support@upchieve.org for help.'
-      }
-    },
-  },
+    userStore.addToUser({
+      phone: null,
+      smsConsent: null,
+      phoneVerified: false,
+    })
+    props.onAccept()
+  } catch (err) {
+    // The catch variable is unknown; the request error carries an axios-shaped response
+    error.value =
+      (err as AxiosError<{ err?: string }>).response?.data?.err ??
+      'Something went wrong. Please try again, or contact us at support@upchieve.org for help.'
+  }
 }
 </script>
 <style lang="scss" scoped>

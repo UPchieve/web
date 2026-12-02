@@ -17,7 +17,7 @@ import { computed } from 'vue'
 const props = withDefaults(
   defineProps<{
     title: string
-    svg: string
+    svg?: string
     totalSubjects?: number
     iconStyles?: Record<string, string>
   }>(),

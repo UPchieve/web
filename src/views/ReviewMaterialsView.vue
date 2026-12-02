@@ -59,81 +59,62 @@
   </div>
 </template>
 
-<script>
-import { mapState as mapPiniaState } from 'pinia'
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { storeToRefs } from 'pinia'
+import { backOff } from 'exponential-backoff'
+import Case from 'case'
 import { useUserStore } from '@/stores/user'
 import { useSubjectsStore } from '@/stores/subjects'
-import Case from 'case'
 import { quizRoute } from '@/utils/quiz-route'
 import NetworkService from '@/services/NetworkService'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
-import { backOff } from 'exponential-backoff'
+import type { ReviewMaterialPublic } from '@/types/training'
 import Loader from '@/components/Loader.vue'
 import LargeButton from '@/components/LargeButton.vue'
 
-export default {
-  components: { Loader, LargeButton },
-  data() {
-    return {
-      reviewMaterials: [],
-      category: '',
-      error: false,
-      hostPath: `https://cdn.upchieve.org/review-materials`,
-      isLoadingMaterials: false,
-    }
-  },
-  mounted() {
-    const { params } = this.$route
-    const category = Case.camel(params.category)
-    this.category = category
-    AnalyticsService.captureEvent(EVENTS.REVIEW_MATERIALS_VIEWED, {
-      event: EVENTS.REVIEW_MATERIALS_VIEWED,
-      subject: this.category,
-    })
+const route = useRoute()
+const { subjects } = storeToRefs(useSubjectsStore())
+const { user } = storeToRefs(useUserStore())
 
-    this.getCategoryMaterials()
-  },
-  methods: {
-    async getCategoryMaterials() {
-      try {
-        this.isLoadingMaterials = true
-        const materials = await backOff(() =>
-          NetworkService.getReviewMaterials(this.category)
-        )
-        this.reviewMaterials = materials.data
-      } catch {
-        this.error = true
-      } finally {
-        this.isLoadingMaterials = false
-      }
-    },
-    getConceptReviewPath(ext) {
-      return `${
-        this.hostPath
-      }/${this.category.toLowerCase()}-concept-review.${ext}`
-    },
-    getTopicsAndResourcePath(ext) {
-      return `${
-        this.hostPath
-      }/${this.category.toLowerCase()}-topics-and-resources.${ext}`
-    },
-  },
-  computed: {
-    ...mapPiniaState(useSubjectsStore, ['subjects', 'allSubtopics']),
-    ...mapPiniaState(useUserStore, ['user']),
-    categoryDisplayName() {
-      const subtopics = this.subjects
-      if (this.category && subtopics[this.category])
-        return subtopics[this.category].displayName
+const reviewMaterials = ref<ReviewMaterialPublic[]>([])
+const category = ref('')
+const error = ref(false)
+const isLoadingMaterials = ref(false)
 
-      return ''
-    },
-    quizLink() {
-      return quizRoute(this.category)
-    },
-  },
+const categoryDisplayName = computed(() => {
+  if (category.value && subjects.value[category.value])
+    return subjects.value[category.value].displayName
+
+  return ''
+})
+const quizLink = computed(() => quizRoute(category.value))
+
+async function getCategoryMaterials() {
+  try {
+    isLoadingMaterials.value = true
+    const materials = await backOff(() =>
+      NetworkService.getReviewMaterials(category.value)
+    )
+    reviewMaterials.value = materials.data
+  } catch {
+    error.value = true
+  } finally {
+    isLoadingMaterials.value = false
+  }
 }
+
+onMounted(() => {
+  category.value = Case.camel(String(route.params.category))
+  AnalyticsService.captureEvent(EVENTS.REVIEW_MATERIALS_VIEWED, {
+    event: EVENTS.REVIEW_MATERIALS_VIEWED,
+    subject: category.value,
+  })
+
+  getCategoryMaterials()
+})
 </script>
 
 <style lang="scss" scoped>

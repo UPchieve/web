@@ -1,5 +1,6 @@
 import { vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
+import { IonAlert } from '@ionic/vue'
 import RefreshAppAlert from '@/views/RefreshAppAlert.vue'
 import * as VersionService from '@/services/VersionService'
 import { useAppStore } from '@/stores/app'
@@ -27,7 +28,6 @@ describe('RefreshAppAlert', () => {
 
   test('Shows refresh alert for new version', async () => {
     const wrapper = getWrapper()
-    expect(wrapper.vm.$data.newServerVersionAvailable).toBeFalsy()
     expect(
       wrapper.find('[data-testid="refresh-app-ion-alert"]').exists()
     ).toBeFalsy()
@@ -37,11 +37,10 @@ describe('RefreshAppAlert', () => {
 
     const alert = wrapper.find('[data-testid="refresh-app-ion-alert"]')
     expect(alert.exists()).toBeTruthy()
-    expect(wrapper.vm.getHeader).toEqual('New version of UPchieve available!')
-    expect(wrapper.vm.getMessage).toEqual(
-      'Upgrade now to get the latest version.'
-    )
-    expect(wrapper.vm.getButtons).toEqual(
+    const alertProps = wrapper.findComponent(IonAlert).props()
+    expect(alertProps.header).toEqual('New version of UPchieve available!')
+    expect(alertProps.message).toEqual('Upgrade now to get the latest version.')
+    expect(alertProps.buttons).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           text: 'Not now',

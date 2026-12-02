@@ -79,17 +79,6 @@
   </div>
 </template>
 
-<script>
-import { mapState } from 'pinia'
-import { useUserStore } from '@/stores/user'
-
-export default {
-  computed: {
-    ...mapState(useUserStore, ['user']),
-  },
-}
-</script>
-
 <style lang="scss" scoped>
 .resources-page {
   border-radius: 8px;

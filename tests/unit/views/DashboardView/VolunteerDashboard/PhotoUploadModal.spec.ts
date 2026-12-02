@@ -1,5 +1,5 @@
 import { it, expect, vi, beforeEach, describe } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import PhotoUploadModal from '@/views/DashboardView/VolunteerDashboard/PhotoUploadModal.vue'
 import NetworkService from '@/services/NetworkService'
 import * as ImagePipeline from '@/utils/image-pipeline'
@@ -23,6 +23,21 @@ function getWrapper(
   })
   return mount(PhotoUploadModal)
 }
+
+async function selectFile(wrapper: VueWrapper, file: File) {
+  const input = wrapper.get('[data-testid="photo-upload-file-input"]')
+  const files = new DataTransfer()
+  files.items.add(file)
+  ;(input.element as HTMLInputElement).files = files.files
+  await input.trigger('change')
+}
+
+async function submit(wrapper: VueWrapper) {
+  await wrapper.get('[data-testid="submit-photo-btn"]').trigger('click')
+  await flushPromises()
+}
+
+const pageText = (wrapper: VueWrapper) => wrapper.text()
 
 it.each([null, 'empty'])(
   'Renders regular help message',
@@ -75,12 +90,10 @@ describe('submitPhoto', () => {
     })
 
     const wrapper = getWrapper()
-    wrapper.vm.file = fakeFile
-    wrapper.vm.photo = 'blob:fake-preview-url'
+    await selectFile(wrapper, fakeFile)
+    await submit(wrapper)
 
-    await wrapper.vm.submitPhoto()
-
-    expect(wrapper.vm.error).toEqual(
+    expect(pageText(wrapper)).toContain(
       "This image can't be uploaded because it doesn't meet our content guidelines. Please choose a different file."
     )
   })
@@ -91,12 +104,10 @@ describe('submitPhoto', () => {
     )
 
     const wrapper = getWrapper()
-    wrapper.vm.file = fakeFile
-    wrapper.vm.photo = 'blob:fake-preview-url'
+    await selectFile(wrapper, fakeFile)
+    await submit(wrapper)
 
-    await wrapper.vm.submitPhoto()
-
-    expect(wrapper.vm.error).toEqual(
+    expect(pageText(wrapper)).toContain(
       'Sorry, we had trouble uploading your photo.'
     )
   })
@@ -113,53 +124,49 @@ describe('ID photo size limit', () => {
 
   it('rejects a selected photo one byte over 4 MB', async () => {
     const wrapper = getWrapper()
-    await wrapper.vm.addPhoto({ target: { files: [makeFile(maxSize + 1)] } })
+    await selectFile(wrapper, makeFile(maxSize + 1))
 
-    expect(wrapper.vm.error).toBe('Photo must be 4 MB or smaller.')
-    expect(wrapper.vm.photo).toBe('')
-    expect(wrapper.vm.file).toBeUndefined()
+    expect(pageText(wrapper)).toContain('Photo must be 4 MB or smaller.')
+    expect(wrapper.find('[data-testid="uploaded-photo"]').exists()).toBe(false)
     expect(NetworkService.uploadVolunteerPhoto).not.toHaveBeenCalled()
   })
 
   it('accepts a selected photo exactly at 4 MB', async () => {
     const wrapper = getWrapper()
     const file = makeFile(maxSize)
-    await wrapper.vm.addPhoto({ target: { files: [file] } })
+    await selectFile(wrapper, file)
 
-    expect(wrapper.vm.error).toBe('')
-    expect(wrapper.vm.file).toBe(file)
-    expect(wrapper.vm.photo).toBeTruthy()
-    URL.revokeObjectURL(wrapper.vm.photo)
+    expect(pageText(wrapper)).not.toContain('Photo must be 4 MB or smaller.')
+    const preview = wrapper.get('[data-testid="uploaded-photo"]')
+    URL.revokeObjectURL(preview.attributes('src') ?? '')
   })
 
   it('rejects a photo that exceeds 4 MB after conversion', async () => {
     const wrapper = getWrapper()
-    wrapper.vm.file = makeFile(100)
-    wrapper.vm.photo = 'blob:preview'
+    await selectFile(wrapper, makeFile(100))
     vi.mocked(ImagePipeline.processImage).mockResolvedValue(
       makeFile(maxSize + 1)
     )
 
-    await wrapper.vm.submitPhoto()
+    await submit(wrapper)
 
-    expect(wrapper.vm.error).toBe(
+    expect(pageText(wrapper)).toContain(
       'This photo is too large to upload. Please try a smaller photo, preferably in JPEG or PNG format (4 MB or less).'
     )
     expect(NetworkService.uploadVolunteerPhoto).not.toHaveBeenCalled()
-    expect(wrapper.vm.user.photoIdStatus).toBeNull()
+    expect(useUserStore().user.photoIdStatus).toBeNull()
   })
 
   it('uploads a processed photo exactly at 4 MB', async () => {
     const wrapper = getWrapper()
-    wrapper.vm.file = makeFile(100)
-    wrapper.vm.photo = 'blob:preview'
+    await selectFile(wrapper, makeFile(100))
     const processed = makeFile(maxSize)
     vi.mocked(ImagePipeline.processImage).mockResolvedValue(processed)
     vi.mocked(NetworkService.uploadVolunteerPhoto).mockRejectedValue(
       new Error('Network Error')
     )
 
-    await wrapper.vm.submitPhoto()
+    await submit(wrapper)
 
     expect(NetworkService.uploadVolunteerPhoto).toHaveBeenCalledWith(processed)
   })

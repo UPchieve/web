@@ -18,18 +18,13 @@
   </modal>
 </template>
 
-<script>
+<script setup lang="ts">
 import LargeButton from '@/components/LargeButton.vue'
 import Modal from '@/components/Modal.vue'
 import Separator from '@/components/Separator.vue'
 
-export default {
-  components: { LargeButton, Modal, Separator },
-  methods: {
-    async refreshDoc() {
-      window.location.reload()
-    },
-  },
+async function refreshDoc() {
+  window.location.reload()
 }
 </script>
 

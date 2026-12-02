@@ -4,6 +4,7 @@ import AuthService from '@/services/AuthService'
 import { VERIFICATION_METHOD } from '@/consts'
 import { RESEND_CODE_COOLDOWN_SECONDS } from '@/components/Verification/VerificationForm.vue'
 import { vi } from 'vitest'
+import { nextTick } from 'vue'
 import { useUserStore } from '@/stores/user'
 
 describe('VerificationModal', () => {
@@ -38,12 +39,12 @@ describe('VerificationModal', () => {
 
       // Disabled while < 6 digits
       codeInput.setValue('12345')
-      await wrapper.vm.$nextTick()
+      await nextTick()
       expect(verifyButton.attributes('disabled')).toBeDefined()
 
       // Enabled when 6 digits
       codeInput.setValue('123456')
-      await wrapper.vm.$nextTick()
+      await nextTick()
       expect(verifyButton.attributes('disabled')).toBeUndefined()
     })
 
@@ -59,12 +60,12 @@ describe('VerificationModal', () => {
       // Input code to enable button
       const codeInput = wrapper.find('#verification-code-field')
       codeInput.setValue('123456')
-      await wrapper.vm.$nextTick()
+      await nextTick()
       // Click the button
       verifyButton.trigger('click')
-      await wrapper.vm.$nextTick()
+      await nextTick()
       expect(AuthService.confirmVerification).toHaveBeenCalled()
-      await wrapper.vm.$nextTick()
+      await nextTick()
     })
   })
 
@@ -123,7 +124,7 @@ describe('VerificationModal', () => {
       expect(cancelBtn.isVisible()).toBeTruthy()
 
       cancelBtn.trigger('click')
-      await wrapper.vm.$nextTick()
+      await nextTick()
 
       expect(closeModalFn).toHaveBeenCalled()
     })

@@ -57,6 +57,7 @@
           <FormSelect
             class="contact-form__select"
             v-model="contactFormData.topic"
+            name="contact-topic"
             :options="contactTopics"
           />
         </div>
@@ -71,7 +72,7 @@
           />
         </div>
 
-        <div v-if="this.sendState === sendStates.ERROR" class="errors">
+        <div v-if="sendState === sendStates.ERROR" class="errors">
           A valid email is required.
         </div>
 
@@ -89,8 +90,9 @@
   </div>
 </template>
 
-<script>
-import { mapState, mapActions } from 'pinia'
+<script setup lang="ts">
+import { computed, reactive, ref, watch } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import NetworkService from '@/services/NetworkService'
@@ -102,88 +104,70 @@ const sendStates = {
   UNSENT: 'Unsent',
   SENT: 'Sent',
   ERROR: 'Error',
+} as const
+
+type SendState = (typeof sendStates)[keyof typeof sendStates]
+
+const contactTopics = [
+  'General question',
+  'General feedback',
+  'Technical issue',
+  'Feature request',
+  'Subject suggestion',
+  'Other',
+]
+
+const { user, isAuthenticated, isVerified } = storeToRefs(useUserStore())
+const { showNavigation, hideNavigation } = useAppStore()
+
+const contactFormData = reactive({
+  userEmail: '',
+  userId: '',
+  topic: contactTopics[0],
+  message: '',
+})
+const sendState = ref<SendState>(sendStates.UNSENT)
+
+const hasValidEmail = computed(() => {
+  if (!isAuthenticated.value) return false
+
+  return isValidEmail(String(user.value.email))
+})
+
+if (!isAuthenticated.value || !isVerified.value) {
+  hideNavigation()
 }
 
-export default {
-  name: 'contact-view',
-  components: { LargeButton, FormSelect },
-  created() {
-    if (!this.isAuthenticated || !this.isVerified) {
-      this.hideNavigation()
+watch(isAuthenticated, (isAuthed) => {
+  if (isAuthed) {
+    showNavigation()
+  } else {
+    hideNavigation()
+  }
+})
+
+function submitContactUs() {
+  if (!isAuthenticated.value && !isValidEmail(contactFormData.userEmail)) {
+    sendState.value = sendStates.ERROR
+  } else {
+    if (hasValidEmail.value) {
+      contactFormData.userEmail = user.value.email
     }
-  },
-  data() {
-    const contactTopics = [
-      'General question',
-      'General feedback',
-      'Technical issue',
-      'Feature request',
-      'Subject suggestion',
-      'Other',
-    ]
-
-    return {
-      contactTopics,
-      isSendingForm: false,
-      contactFormData: {
-        userEmail: '',
-        userId: '',
-        topic: contactTopics[0],
-        message: '',
-      },
-      sendState: sendStates.UNSENT,
-      sendStates: {
-        UNSENT: 'Unsent',
-        SENT: 'Sent',
-        ERROR: 'Error',
-      },
+    if (isAuthenticated.value) {
+      contactFormData.userId = user.value.id
     }
-  },
-  computed: {
-    ...mapState(useUserStore, ['user', 'isAuthenticated', 'isVerified']),
-    hasValidEmail() {
-      if (!this.isAuthenticated) return false
 
-      return this.isValidEmail(this.user.email)
-    },
-  },
-  watch: {
-    isAuthenticated(isAuthed) {
-      if (isAuthed) {
-        this.showNavigation()
-      } else {
-        this.hideNavigation()
-      }
-    },
-  },
-  methods: {
-    ...mapActions(useAppStore, ['showNavigation', 'hideNavigation']),
-    async submitContactUs() {
-      if (
-        !this.isAuthenticated &&
-        !this.isValidEmail(this.contactFormData.userEmail)
-      ) {
-        this.sendState = this.sendStates.ERROR
-      } else {
-        if (this.hasValidEmail) {
-          this.contactFormData.userEmail = this.user.email
-        }
-        if (this.isAuthenticated) {
-          this.contactFormData.userId = this.user.id
-        }
+    // there's not much a user can do at this point
+    // if there's an error, so we're catching them on the backend
+    // and otherwise just moving the user on
+    NetworkService.sendContact(contactFormData)
 
-        // there's not much a user can do at this point
-        // if there's an error, so we're catching them on the backend
-        // and otherwise just moving the user on
-        NetworkService.sendContact(this.contactFormData)
+    sendState.value = sendStates.SENT
+  }
+}
 
-        this.sendState = this.sendStates.SENT
-      }
-    },
-    isValidEmail(address) {
-      return isEmail(String(address).toLowerCase())
-    },
-  },
+function isValidEmail(address: string) {
+  return isEmail(address.toLowerCase())
 }
 </script>
 

@@ -8,6 +8,7 @@
           <form autocomplete="off">
             <input
               v-model.number="lessThan"
+              data-testid="less-than-input"
               placeholder="number"
               class="input"
               type="number"
@@ -17,7 +18,7 @@
           </form>
           volunteers
         </div>
-        <div class="container-content">
+        <div class="container-content" data-testid="less-than-hours">
           <div class="metrics-info">
             {{ ((100 / 168) * getNumHours(true)).toFixed(2) }}%
           </div>
@@ -30,6 +31,7 @@
           # hours w/ more than
           <input
             v-model.number="greaterThan"
+            data-testid="greater-than-input"
             placeholder="number"
             class="input"
             type="number"
@@ -38,7 +40,7 @@
           />
           volunteers
         </div>
-        <div class="container-content">
+        <div class="container-content" data-testid="greater-than-hours">
           <div class="metrics-info">
             {{ ((100 / 168) * getNumHours(false)).toFixed(2) }}%
           </div>
@@ -52,6 +54,7 @@
           <div class="subject-selecter">
             <FormSelect
               v-model="selected"
+              name="subject"
               :options="allSubjectNames"
               @update:modelValue="getAvailability"
             />
@@ -82,6 +85,7 @@
               >
                 <div
                   class="cell--data"
+                  data-testid="coverage-cell"
                   :style="{
                     '--rgb': getColor(cell),
                     '--hour': getGradient(cell),
@@ -98,132 +102,100 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { ref } from 'vue'
+import { isAxiosError } from 'axios'
+import { storeToRefs } from 'pinia'
 import UserService from '@/services/UserService'
 import FormSelect from '@/components/FormInputs/FormSelect.vue'
-
-import { mapState as mapPiniaState } from 'pinia'
 import { useSubjectsStore } from '@/stores/subjects'
+import type { AvailabilityAggregation } from '@/types/volunteers'
 
-export default {
-  components: { FormSelect },
-  data() {
-    return {
-      // colors for calendar heat map
-      mainColor: '255, 0, 0',
-      lessThanColor: '255, 255, 0', // highlighting color for < metric
-      greaterThanColor: '0, 255, 0', // highlighting color for > metric
-      lessAndGreaterThanColor: '255, 0, 255', // highlighting color for intersection between < and >
-      errorMsg: '',
-      // user inputted values
-      lessThan: '',
-      greaterThan: '',
-      // dropdown menu options
-      selected: 'algebraOne', // default
-      // availability objects
-      availabilityTable: {},
+type FlatAvailability = Omit<AvailabilityAggregation, 'table'> & {
+  table: number[]
+}
+
+// colors for calendar heat map
+const mainColor = '255, 0, 0'
+const lessThanColor = '255, 255, 0' // highlighting color for < metric
+const greaterThanColor = '0, 255, 0' // highlighting color for > metric
+const lessAndGreaterThanColor = '255, 0, 255' // highlighting color for intersection between < and >
+
+const { allSubtopicNames: allSubjectNames } = storeToRefs(useSubjectsStore())
+
+const errorMsg = ref('')
+// user inputted values; v-model.number leaves an empty input as ''
+const lessThan = ref<number | ''>('')
+const greaterThan = ref<number | ''>('')
+const selected = ref('algebraOne')
+const availabilityTable = ref<Partial<FlatAvailability>>({})
+
+getAvailability(selected.value)
+
+/* Retrieves a 2d array with column and row headers. Each cell represents
+    the number of volunteers available at that day and hour block who are certified
+    in the "certifiedSubject". */
+function getAvailability(certifiedSubject: string) {
+  UserService.getVolunteersAvailability(certifiedSubject)
+    .then((availability) => {
+      //flattening table makes the implementation of css grid cleaner
+      availabilityTable.value = {
+        ...availability,
+        table: availability.table.flat(),
+      }
+    })
+    .catch((err: unknown) => {
+      errorMsg.value =
+        (isAxiosError<{ err?: string }>(err)
+          ? err.response?.data?.err
+          : undefined) ?? 'Failed: Please try again.'
+    })
+}
+
+/* Helper function that finds the total number of hours where the number of
+    volunteers is less/greater than the inputted value. The boolean
+    isLessThan represents if we are calculating for less than (true) or greater
+    than (false)*/
+function getNumHours(isLessThan: boolean) {
+  const compareNumber = isLessThan ? lessThan.value : greaterThan.value
+  const table = availabilityTable.value.table
+  if (!table || compareNumber === '') return 0
+  return table.reduce((totalHours, currentValue) => {
+    if (
+      (!isLessThan && currentValue > compareNumber) ||
+      (isLessThan && currentValue < compareNumber)
+    ) {
+      return totalHours + 1
     }
-  },
+    return totalHours
+  }, 0)
+}
 
-  created() {
-    this.getAvailability(this.selected)
-  },
+/**
+ * Helper function that gets the color of the cell based on
+ * whether there are numbers in the lessThan or greaterThan
+ * boxes
+ */
+function getColor(cell: number) {
+  const isLess = lessThan.value !== '' && cell < lessThan.value
+  const isGreater = greaterThan.value !== '' && cell > greaterThan.value
+  //lessThan and greaterThan have an intersection
+  if (isLess && isGreater) return lessAndGreaterThanColor
+  if (isLess) return lessThanColor
+  if (isGreater) return greaterThanColor
+  return mainColor
+}
 
-  computed: {
-    ...mapPiniaState(useSubjectsStore, {
-      allSubjectNames: 'allSubtopicNames',
-    }),
-  },
-
-  methods: {
-    /* Retrieves a 2d array with column and row headers. Each cell represents
-        the number of volunteers available at that day and hour block who are certified
-        in the "certifiedSubject". */
-    getAvailability(certifiedSubject) {
-      const cert = certifiedSubject
-      UserService.getVolunteersAvailability(cert)
-        .then((availability) => {
-          this.availabilityTable = availability
-          //flattening table makes the implementation of css grid cleaner
-          this.availabilityTable.table = availability.table.flat()
-          return this.availabilityTable
-        })
-        .catch((err) => {
-          this.errorMsg =
-            err?.response?.data?.err ?? 'Failed: Please try again.'
-        })
-    },
-
-    /* Helper function that finds the total number of hours where the number of
-        volunteers is less/greater than the inputted value. The boolean
-        lessThan represents if we are calculating for less than (true) or greater
-        than (false)*/
-    getNumHours(lessThan) {
-      const totalHours = 0
-      const compareNumber = lessThan ? this.lessThan : this.greaterThan
-      if (
-        this.availabilityTable.table &&
-        this.availabilityTable.table.length != 0
-      ) {
-        if (compareNumber.length != 0) {
-          return this.availabilityTable.table.reduce(function (
-            totalHours,
-            currentValue
-          ) {
-            if (
-              (!lessThan && currentValue > compareNumber) ||
-              (lessThan && currentValue < compareNumber)
-            ) {
-              totalHours++
-            }
-            return totalHours
-          }, totalHours)
-        }
-      }
-      return totalHours
-    },
-
-    /**
-     * Helper function that gets the color of the cell based on
-     * whether there are numbers in the lessThan or greaterThan
-     * boxes
-     */
-    getColor(cell) {
-      //lessThan and greaterThan have an intersection
-      if (
-        this.greaterThan.length != 0 &&
-        cell > this.greaterThan &&
-        this.lessThan.length != 0 &&
-        cell < this.lessThan
-      ) {
-        return this.lessAndGreaterThanColor
-      } else if (this.lessThan.length != 0 && cell < this.lessThan) {
-        return this.lessThanColor
-      } else if (this.greaterThan.length != 0 && cell > this.greaterThan) {
-        return this.greaterThanColor
-      } else {
-        return this.mainColor
-      }
-    },
-
-    /**
-     * Helper function to convert table cell values into a percentage
-     * that determines the opacity of the cell color. Does this by converting
-     * the range between max # of volunteers and min # of volunteers in a week
-     * into a range that is 20-70 (only want 20-70 because dont ever want
-     * 0% or 100% opacity)
-     */
-    getGradient(cell) {
-      return (
-        100 -
-        (((cell - this.availabilityTable.min) /
-          (this.availabilityTable.max - this.availabilityTable.min)) *
-          70 +
-          20) +
-        '%'
-      )
-    },
-  },
+/**
+ * Helper function to convert table cell values into a percentage
+ * that determines the opacity of the cell color. Does this by converting
+ * the range between max # of volunteers and min # of volunteers in a week
+ * into a range that is 20-70 (only want 20-70 because dont ever want
+ * 0% or 100% opacity)
+ */
+function getGradient(cell: number) {
+  const { min = NaN, max = NaN } = availabilityTable.value
+  return 100 - (((cell - min) / (max - min)) * 70 + 20) + '%'
 }
 </script>
 

@@ -26,7 +26,7 @@
           class="uc-form-button"
           type="submit"
           @click.prevent="submit()"
-          :disabled="isSendingEmail ? true : null"
+          :disabled="isSendingEmail"
         >
           Send
         </button>
@@ -41,42 +41,44 @@
   </form-page-template>
 </template>
 
-<script>
+<script setup lang="ts">
+import { ref } from 'vue'
+import { useRouter } from 'vue-router'
+import type { AxiosError } from 'axios'
 import AuthService from '@/services/AuthService'
 import FormEmail from '@/components/FormEmail.vue'
 import FormPageTemplate from '@/components/FormPageTemplate.vue'
 import Loader from '@/components/Loader.vue'
 import LoggerService from '@/services/LoggerService'
 
-export default {
-  components: {
-    FormEmail,
-    FormPageTemplate,
-    Loader,
+const router = useRouter()
+const email = ref('')
+const msg = ref('')
+const error = ref('')
+const isSendingEmail = ref(false)
+
+const sendResetContext = {
+  get msg() {
+    return msg.value
   },
-  data() {
-    return {
-      email: '',
-      msg: '',
-      error: '',
-      isSendingEmail: false,
-    }
+  set msg(value: string) {
+    msg.value = value
   },
-  methods: {
-    submit() {
-      this.isSendingEmail = true
-      this.error = ''
-      AuthService.sendReset(this, this.email)
-        .then(() => (this.isSendingEmail = false))
-        .catch((err) => {
-          this.error = err?.response?.data?.err ?? 'Failed: Please try again.'
-          this.isSendingEmail = false
-          if (err?.response?.status !== 422) {
-            LoggerService.noticeError(err)
-          }
-        })
-    },
-  },
+  $router: router,
+}
+
+function submit() {
+  isSendingEmail.value = true
+  error.value = ''
+  AuthService.sendReset(sendResetContext, email.value, '')
+    .then(() => (isSendingEmail.value = false))
+    .catch((err: AxiosError<{ err?: string }> | undefined) => {
+      error.value = err?.response?.data?.err ?? 'Failed: Please try again.'
+      isSendingEmail.value = false
+      if (err?.response?.status !== 422) {
+        LoggerService.noticeError(err)
+      }
+    })
 }
 </script>
 

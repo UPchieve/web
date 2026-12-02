@@ -15,7 +15,7 @@
     :showTemplateButtons="modalData.showTemplateButtons"
     :showSeparator="modalData.showSeparator"
     :show-accept="modalData.showAccept"
-    :modalComponentName="modalComponent && modalComponent.name"
+    :modalComponentName="modalComponentName"
   >
     <component
       v-if="modalComponent"
@@ -28,8 +28,9 @@
   </modal-template>
 </template>
 
-<script>
-import { mapState } from 'pinia'
+<script setup lang="ts">
+import { computed, onMounted, ref, useTemplateRef } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useAppModalStore } from '@/stores/app/modal'
 import ModalTemplate from './ModalTemplate.vue'
 import RejoinSessionModal from './RejoinSessionModal.vue'
@@ -52,7 +53,12 @@ import RemoveMemberConfirmation from '@/views/NTHS/RemoveMemberConfirmation.vue'
 import EssayHelpModal from '@/views/DashboardView/StudentDashboard/EssayHelpModal.vue'
 import StartCollegeSessionModal from '@/views/DashboardView/StudentDashboard/StartCollegeSessionModal.vue'
 
-export default {
+type AppModalChild = {
+  onAccept?: () => void
+  onCancel?: () => void
+}
+
+defineOptions({
   components: {
     ModalTemplate,
     RejoinSessionModal,
@@ -75,37 +81,40 @@ export default {
     EssayHelpModal,
     StartCollegeSessionModal,
   },
-  data() {
-    return {
-      enableAccept: false,
-    }
-  },
-  computed: {
-    ...mapState(useAppModalStore, {
-      modalComponent: 'component',
-      modalData: 'modalTemplateProps',
-      modalComponentProps: 'componentProps',
-      showCount: 'showCount',
-    }),
-  },
-  mounted() {
-    // Enable the accept button by default if this is
-    // an alert modal or we have explicitly set to enable the button.
-    this.enableAccept =
-      this.modalData.enableAccept || !!this.modalData.alertModal
-  },
-  methods: {
-    onCancel() {
-      const child = this.$refs.AppModalChild
-      if (child.onCancel) child.onCancel()
-    },
-    onAccept() {
-      const child = this.$refs.AppModalChild
-      if (child.onAccept) child.onAccept()
-    },
-    onEnableAccept(value) {
-      this.enableAccept = value
-    },
-  },
+})
+
+const {
+  component: modalComponent,
+  modalTemplateProps: modalData,
+  componentProps: modalComponentProps,
+  showCount,
+} = storeToRefs(useAppModalStore())
+
+const enableAccept = ref(false)
+const child = useTemplateRef<AppModalChild>('AppModalChild')
+
+const modalComponentName = computed(() =>
+  modalComponent.value && typeof modalComponent.value !== 'string'
+    ? modalComponent.value.name
+    : undefined
+)
+
+onMounted(() => {
+  // Enable the accept button by default if this is
+  // an alert modal or we have explicitly set to enable the button.
+  enableAccept.value =
+    modalData.value.enableAccept || !!modalData.value.alertModal
+})
+
+function onCancel() {
+  child.value?.onCancel?.()
+}
+
+function onAccept() {
+  child.value?.onAccept?.()
+}
+
+function onEnableAccept(value: boolean) {
+  enableAccept.value = value
 }
 </script>

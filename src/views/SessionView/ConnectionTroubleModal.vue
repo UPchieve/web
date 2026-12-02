@@ -10,25 +10,26 @@
   </div>
 </template>
 
-<script>
-import { mapState } from 'pinia'
+<script setup lang="ts">
+import { storeToRefs } from 'pinia'
+import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
 import LargeButton from '@/components/LargeButton.vue'
 
-export default {
-  components: { LargeButton },
-  props: {
-    modalData: { type: Object, required: true },
-  },
-  computed: {
-    ...mapState(useAppStore, ['mobileMode']),
-  },
-  methods: {
-    onAccept() {
-      this.modalData.abortFunction()
-      this.$router.push('/')
-    },
-  },
+const props = defineProps<{
+  modalData: {
+    message: string
+    acceptText: string
+    abortFunction: () => void
+  }
+}>()
+
+const { mobileMode } = storeToRefs(useAppStore())
+const router = useRouter()
+
+function onAccept() {
+  props.modalData.abortFunction()
+  router.push('/')
 }
 </script>
 

@@ -4,6 +4,8 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { useSubjectsStore } from '@/stores/subjects'
 import { dayjs } from '@/utils/time-utils'
+import FormDateInput from '@/components/FormInputs/FormDateInput.vue'
+import Loader from '@/components/Loader.vue'
 import StudentDetailsView from '@/views/DashboardView/TeacherDashboard/StudentDetailsView.vue'
 import NetworkService from '@/services/NetworkService'
 
@@ -106,7 +108,10 @@ const router = createRouter({
   ],
 })
 
-const getWrapper = async ({ data = {}, classInfo = algebraClassInfo }) => {
+const getWrapper = async ({
+  classInfo = algebraClassInfo,
+  from = tenDaysAgoFilter,
+}: { classInfo?: typeof algebraClassInfo; from?: string } = {}) => {
   useSubjectsStore().subjects = {
     algebraOne: {
       id: 2,
@@ -144,15 +149,15 @@ const getWrapper = async ({ data = {}, classInfo = algebraClassInfo }) => {
       },
     },
   })
-
-  wrapper.setData({
-    ...wrapper.vm.$data,
-    isLoading: false,
-    ...data,
-  })
+  await flushPromises()
+  await wrapper.findAllComponents(FormDateInput)[0].setValue(from)
+  await flushPromises()
 
   return wrapper
 }
+
+const sessionRows = (wrapper: ReturnType<typeof mount>) =>
+  wrapper.findAll('[data-testid="session-row"]').map((row) => row.text())
 
 describe('Student Details View', () => {
   beforeEach(() => {
@@ -164,59 +169,29 @@ describe('Student Details View', () => {
   })
 
   test('Shows student sessions for default subject filters', async () => {
-    const wrapper = await getWrapper({
-      data: {
-        filters: {
-          sessionActivityFrom: tenDaysAgoFilter,
-        },
-      },
-      classInfo: algebraClassInfo,
-    })
+    const wrapper = await getWrapper()
 
-    await flushPromises()
-
-    expect(wrapper.vm.sessions).toHaveLength(2)
-    expect(wrapper.vm.sessions[0].id).toEqual(sessionDetails[0].id)
+    const rows = sessionRows(wrapper)
+    expect(rows).toHaveLength(2)
+    rows.forEach((row) => expect(row).toContain('Algebra 1'))
   })
 
   test('Filters sessions with just biology', async () => {
-    const wrapper = await getWrapper({
-      data: {
-        filters: {
-          topic: { name: 'science' },
-          sessionActivityFrom: tenDaysAgoFilter,
-        },
-      },
-      classInfo: bioClassInfo,
-    })
+    const wrapper = await getWrapper({ classInfo: bioClassInfo })
 
-    await flushPromises()
-
-    expect(wrapper.vm.filters.topic.name).toBe('science')
-    expect(wrapper.vm.sessions).toHaveLength(1)
-    expect(wrapper.vm.sessions[0].id).toEqual('session-3')
-    expect(wrapper.vm.sessions[0].sessionSubject).toEqual('Biology')
+    const rows = sessionRows(wrapper)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toContain('Biology')
   })
 
   test('Filter session with earlier dates', async () => {
     const wrapper = await getWrapper({
-      data: {
-        filters: {
-          sessionActivityFrom: dayjs()
-            .subtract(11, 'days')
-            .format('YYYY-MM-DD'),
-        },
-      },
-      classInfo: algebraClassInfo,
+      from: dayjs().subtract(11, 'days').format('YYYY-MM-DD'),
     })
 
-    await flushPromises()
-
-    expect(wrapper.vm.sessions).toHaveLength(2)
-    expect(wrapper.vm.sessions[0].id).toEqual('session-1')
-    expect(wrapper.vm.sessions[0].sessionSubject).toEqual('Algebra 1')
-    expect(wrapper.vm.sessions[1].id).toEqual('session-2')
-    expect(wrapper.vm.sessions[1].sessionSubject).toEqual('Algebra 1')
+    const rows = sessionRows(wrapper)
+    expect(rows).toHaveLength(2)
+    rows.forEach((row) => expect(row).toContain('Algebra 1'))
   })
 
   test('Error when fetching student sessions', async () => {
@@ -228,9 +203,9 @@ describe('Student Details View', () => {
       },
     })
 
-    const wrapper = await getWrapper({})
-    await flushPromises()
-    expect(wrapper.vm.sessions).toHaveLength(0)
-    expect(wrapper.vm.isLoading).toBe(false)
+    const wrapper = await getWrapper()
+
+    expect(sessionRows(wrapper)).toHaveLength(0)
+    expect(wrapper.findComponent(Loader).exists()).toBe(false)
   })
 })

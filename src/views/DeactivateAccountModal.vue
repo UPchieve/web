@@ -32,7 +32,7 @@
   </modal>
 </template>
 
-<script>
+<script setup lang="ts">
 import LargeButton from '@/components/LargeButton.vue'
 import Modal from '@/components/Modal.vue'
 import Separator from '@/components/Separator.vue'
@@ -40,23 +40,18 @@ import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
 import UserService from '@/services/UserService'
 
-export default {
-  name: 'DeactivateAccountModal',
-  components: { LargeButton, Modal, Separator },
-  props: {
-    closeModal: { type: Function, required: true },
-    setIsAccountActive: { type: Function, required: true },
-  },
-  methods: {
-    async deactivate() {
-      await UserService.setProfile({ isDeactivated: true })
-      AnalyticsService.captureEvent(EVENTS.ACCOUNT_DEACTIVATED, {
-        event: EVENTS.ACCOUNT_DEACTIVATED,
-      })
-      this.setIsAccountActive(false)
-      this.closeModal()
-    },
-  },
+const props = defineProps<{
+  closeModal: () => void
+  setIsAccountActive: (value: boolean) => void
+}>()
+
+async function deactivate() {
+  await UserService.setProfile({ isDeactivated: true })
+  AnalyticsService.captureEvent(EVENTS.ACCOUNT_DEACTIVATED, {
+    event: EVENTS.ACCOUNT_DEACTIVATED,
+  })
+  props.setIsAccountActive(false)
+  props.closeModal()
 }
 </script>
 

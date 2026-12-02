@@ -37,7 +37,7 @@
           <large-button
             :variant="acceptButtonVariant ?? 'primary-blue'"
             :showArrow="false"
-            @click="$emit('accept')"
+            @click="emit('accept')"
             :disabled="!enableAccept ? true : null"
             v-if="showAccept"
             >{{ acceptText }}</large-button
@@ -50,9 +50,16 @@
   </div>
 </template>
 
-<script>
-import { useId } from 'vue'
-import { mapActions, mapState } from 'pinia'
+<script setup lang="ts">
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  useId,
+  useTemplateRef,
+} from 'vue'
+import { storeToRefs } from 'pinia'
 import { useAppModalStore } from '@/stores/app/modal'
 import { useAppStore } from '@/stores/app'
 import LargeButton from '@/components/LargeButton.vue'
@@ -61,138 +68,159 @@ import ArrowIcon from '@/assets/arrow.svg'
 const FOCUSABLE_ELEMENT_SELECTOR =
   'button:not([disabled]), [href], input:not([tabindex="-1"]), select, textarea, [tabindex]:not([tabindex="-1"])'
 
-export default {
-  components: { LargeButton, ArrowIcon },
-  props: {
-    acceptText: { type: String, default: 'Accept' },
-    acceptButtonVariant: { type: String },
-    backText: { type: String, default: 'Back' },
-    enableAccept: Boolean,
-    alertModal: Boolean,
-    important: Boolean,
-    showTemplateButtons: { type: Boolean, default: true },
-    showSeparator: { type: Boolean, default: true },
-    showAccept: { type: Boolean, default: true },
-    modalComponentName: String,
-  },
-  emits: ['accept', 'cancel'],
-  setup() {
-    return { fallbackTitleId: useId() }
-  },
-  data() {
-    return {
-      titleId: undefined,
-    }
-  },
-  beforeCreate() {
-    this.opener = document.activeElement
-  },
-  mounted() {
-    const body = document.querySelector('body')
-    body.classList.add('disable-scroll')
+const NO_ESCAPE_MODALS = [
+  'SessionErrorModal',
+  'StudentOnboardingModal',
+  'CreateAndEditAssignmentModal',
+]
 
-    const container = this.$refs.modalTemplateContainer
-    this.syncTitleId()
-    // The heading can render after an async load or a ModalService update().
-    this.titleObserver = new MutationObserver(this.syncTitleId)
-    this.titleObserver.observe(container, { childList: true, subtree: true })
+const props = withDefaults(
+  defineProps<{
+    acceptText?: string
+    acceptButtonVariant?: string
+    backText?: string
+    enableAccept?: boolean
+    alertModal?: boolean
+    important?: boolean
+    showTemplateButtons?: boolean
+    showSeparator?: boolean
+    showAccept?: boolean
+    modalComponentName?: string
+  }>(),
+  {
+    acceptText: 'Accept',
+    backText: 'Back',
+    showTemplateButtons: true,
+    showSeparator: true,
+    showAccept: true,
+  }
+)
 
-    const elemToFocusOn =
-      container.querySelector('input[type="radio"]:checked') ??
-      container.querySelectorAll(FOCUSABLE_ELEMENT_SELECTOR)[0]
-    if (elemToFocusOn) elemToFocusOn.focus()
-  },
-  beforeUnmount() {
-    this.titleObserver?.disconnect()
-    const body = document.querySelector('body')
-    body.classList.remove('disable-scroll')
-    if (this.opener?.isConnected) {
-      this.opener.focus()
-    }
-  },
-  computed: {
-    ...mapState(useAppStore, ['mobileMode']),
-    hasNoEscape() {
-      // TODO: Have this as a prop instead.
-      return [
-        'SessionErrorModal',
-        'StudentOnboardingModal',
-        'CreateAndEditAssignmentModal',
-      ].includes(this.modalComponentName)
-    },
-  },
-  methods: {
-    ...mapActions(useAppModalStore, { hideAppModal: 'hide' }),
-    syncTitleId() {
-      const title =
-        this.$refs.modalTemplateContainer?.querySelector('legend, h1, h2, h3')
-      if (title) {
-        title.id ||= this.fallbackTitleId
-      }
-      this.titleId = title?.id
-    },
-    handleCancel() {
-      this.$emit('cancel')
-      this.hideAppModal()
-    },
-    closeModal(event) {
-      // users must interact with the modal button to close session related modals
-      if (this.hasNoEscape) return
-      const { key, target } = event
-      if (key === 'Escape' || target.classList.contains('ModalTemplate')) {
-        this.handleCancel()
-      }
-    },
-    // Shift+Tab from any radio leaves its whole group, so the group counts as
-    // the first stop when its first radio opens the list.
-    isFirstStop(target, first) {
-      if (target === first) return true
-      return (
-        target.type === 'radio' &&
-        first.type === 'radio' &&
-        !!target.name &&
-        target.name === first.name
-      )
-    },
-    checkKeyEvent(event) {
-      // based on tab key trap at:
-      // https://gist.github.com/JimSchofield/ec06d1f209799f5cd279f5683b178da4
-      const { key } = event
+const emit = defineEmits<{
+  accept: []
+  cancel: []
+}>()
 
-      if (key === 'Escape') {
-        // treat as a close event and exit early
-        this.closeModal(event)
-        return
-      }
+const { hide: hideAppModal } = useAppModalStore()
+const { mobileMode } = storeToRefs(useAppStore())
 
-      const focusableList = this.$refs.modalTemplateContainer.querySelectorAll(
-        FOCUSABLE_ELEMENT_SELECTOR
-      )
+const fallbackTitleId = useId()
+const opener = document.activeElement
+const container = useTemplateRef<HTMLElement>('modalTemplateContainer')
+const titleId = ref<string>()
+let titleObserver: MutationObserver | undefined
 
-      // escape early if only 1 or no elements to focus
-      if (focusableList.length < 2 && event.key === 'Tab') {
-        event.preventDefault()
-        return
-      }
+// TODO: Have this as a prop instead.
+const hasNoEscape = computed(
+  () =>
+    props.modalComponentName !== undefined &&
+    NO_ESCAPE_MODALS.includes(props.modalComponentName)
+)
 
-      const last = focusableList.length - 1
-      if (
-        event.key === 'Tab' &&
-        event.shiftKey === false &&
-        event.target === focusableList[last]
-      ) {
-        event.preventDefault()
-        focusableList[0].focus()
-      } else if (
-        event.key === 'Tab' &&
-        event.shiftKey === true &&
-        this.isFirstStop(event.target, focusableList[0])
-      ) {
-        event.preventDefault()
-        focusableList[last].focus()
-      }
-    },
-  },
+onMounted(() => {
+  document.body.classList.add('disable-scroll')
+
+  const el = container.value
+  if (!el) return
+  syncTitleId()
+  // The heading can render after an async load or a ModalService update().
+  titleObserver = new MutationObserver(syncTitleId)
+  titleObserver.observe(el, { childList: true, subtree: true })
+
+  const elemToFocusOn =
+    el.querySelector<HTMLElement>('input[type="radio"]:checked') ??
+    el.querySelectorAll<HTMLElement>(FOCUSABLE_ELEMENT_SELECTOR)[0]
+  if (elemToFocusOn) elemToFocusOn.focus()
+})
+
+onBeforeUnmount(() => {
+  titleObserver?.disconnect()
+  document.body.classList.remove('disable-scroll')
+  if (
+    opener?.isConnected &&
+    (opener instanceof HTMLElement || opener instanceof SVGElement)
+  ) {
+    opener.focus()
+  }
+})
+
+function syncTitleId() {
+  const title = container.value?.querySelector('legend, h1, h2, h3')
+  if (title) {
+    title.id ||= fallbackTitleId
+  }
+  titleId.value = title?.id
+}
+
+function handleCancel() {
+  emit('cancel')
+  hideAppModal()
+}
+
+function closeModal(event: MouseEvent | KeyboardEvent) {
+  // users must interact with the modal button to close session related modals
+  if (hasNoEscape.value) return
+  const { target } = event
+  if (
+    ('key' in event && event.key === 'Escape') ||
+    (target instanceof Element && target.classList.contains('ModalTemplate'))
+  ) {
+    handleCancel()
+  }
+}
+
+// Shift+Tab from any radio leaves its whole group, so the group counts as
+// the first stop when its first radio opens the list.
+function isFirstStop(target: EventTarget | null, first: HTMLElement) {
+  if (target === first) return true
+  return (
+    target instanceof HTMLInputElement &&
+    first instanceof HTMLInputElement &&
+    target.type === 'radio' &&
+    first.type === 'radio' &&
+    !!target.name &&
+    target.name === first.name
+  )
+}
+
+function checkKeyEvent(event: KeyboardEvent) {
+  // based on tab key trap at:
+  // https://gist.github.com/JimSchofield/ec06d1f209799f5cd279f5683b178da4
+  const { key } = event
+
+  if (key === 'Escape') {
+    // treat as a close event and exit early
+    closeModal(event)
+    return
+  }
+
+  const focusableList = container.value?.querySelectorAll<HTMLElement>(
+    FOCUSABLE_ELEMENT_SELECTOR
+  )
+  if (!focusableList) return
+
+  // escape early if only 1 or no elements to focus
+  if (focusableList.length < 2 && event.key === 'Tab') {
+    event.preventDefault()
+    return
+  }
+
+  const last = focusableList.length - 1
+  if (
+    event.key === 'Tab' &&
+    event.shiftKey === false &&
+    event.target === focusableList[last]
+  ) {
+    event.preventDefault()
+    focusableList[0].focus()
+  } else if (
+    event.key === 'Tab' &&
+    event.shiftKey === true &&
+    isFirstStop(event.target, focusableList[0])
+  ) {
+    event.preventDefault()
+    focusableList[last].focus()
+  }
 }
 </script>
 

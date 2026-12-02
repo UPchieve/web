@@ -25,19 +25,16 @@
   </div>
 </template>
 
-<script>
-export default {
-  props: {
-    quizLength: { type: Number, required: true },
-    barWidth: { type: Number, required: true },
-    questionNumber: { type: Number, required: true },
-  },
-  computed: {
-    hasManyQuestions() {
-      return this.quizLength > 16
-    },
-  },
-}
+<script setup lang="ts">
+import { computed } from 'vue'
+
+const props = defineProps<{
+  quizLength: number
+  barWidth: number
+  questionNumber: number
+}>()
+
+const hasManyQuestions = computed(() => props.quizLength > 16)
 </script>
 
 <style lang="scss" scoped>

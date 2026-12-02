@@ -25,8 +25,9 @@
   </modal>
 </template>
 
-<script>
-import { mapState } from 'pinia'
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useAppStore } from '@/stores/app'
 import { EVENTS } from '@/consts'
 import Modal from '@/components/Modal.vue'
@@ -36,44 +37,41 @@ import AnalyticsService from '@/services/AnalyticsService'
 import NetworkService from '@/services/NetworkService'
 import SessionService from '@/services/SessionService'
 
-export default {
-  name: 'TroubleMatchingModal',
-  components: { LargeButton, Modal, Separator },
-  props: {
-    sessionId: { type: String, required: true },
-    closeModal: { type: Function, required: true },
-  },
-  computed: {
-    ...mapState(useAppStore, ['mobileMode']),
-  },
-  mounted() {
-    // Session toggle buttons are rendered on a higher stacking context
-    // than this modal in mobile. Hide the buttons when mounted
-    if (this.mobileMode) this.displaySessionToggleButtons(false)
-  },
-  beforeUnmount() {
-    if (this.mobileMode) this.displaySessionToggleButtons(true)
-  },
-  methods: {
-    displaySessionToggleButtons(show) {
-      const toggleElements = Array.from(
-        document.querySelectorAll('.toggleButton')
-      )
-      for (const element of toggleElements) {
-        element.style.position = show ? 'fixed' : 'static'
-      }
-    },
-    async end() {
-      const data = {
-        timeout: 15,
-      }
-      await NetworkService.timedOutSession(this.sessionId, data)
-      AnalyticsService.captureEvent(EVENTS.SESSION_TIMED_OUT_15_MINS, {
-        event: EVENTS.SESSION_TIMED_OUT_15_MINS,
-      })
-      await SessionService.endAndExitSession()
-    },
-  },
+const props = defineProps<{
+  sessionId: string
+  closeModal: () => void
+}>()
+
+const { mobileMode } = storeToRefs(useAppStore())
+
+onMounted(() => {
+  // Session toggle buttons are rendered on a higher stacking context
+  // than this modal in mobile. Hide the buttons when mounted
+  if (mobileMode.value) displaySessionToggleButtons(false)
+})
+
+onBeforeUnmount(() => {
+  if (mobileMode.value) displaySessionToggleButtons(true)
+})
+
+function displaySessionToggleButtons(show: boolean) {
+  const toggleElements = Array.from(
+    document.querySelectorAll<HTMLElement>('.toggleButton')
+  )
+  for (const element of toggleElements) {
+    element.style.position = show ? 'fixed' : 'static'
+  }
+}
+
+async function end() {
+  const data = {
+    timeout: 15,
+  }
+  await NetworkService.timedOutSession(props.sessionId, data)
+  AnalyticsService.captureEvent(EVENTS.SESSION_TIMED_OUT_15_MINS, {
+    event: EVENTS.SESSION_TIMED_OUT_15_MINS,
+  })
+  await SessionService.endAndExitSession()
 }
 </script>
 

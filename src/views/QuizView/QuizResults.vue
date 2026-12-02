@@ -1,5 +1,5 @@
 <template>
-  <div :style="popUpBorderStyle" class="score-container">
+  <div class="score-container">
     <div>
       <p
         id="title-quiz-result"
@@ -72,108 +72,103 @@
   </div>
 </template>
 
-<script>
-import { mapState as mapPiniaState } from 'pinia'
-import { useUserStore } from '@/stores/user'
-import { useSubjectsStore } from '@/stores/subjects'
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import Case from 'case'
 import LargeButton from '@/components/LargeButton.vue'
+import type { QuizScoreResponse } from '@/types/training'
 
-export default {
-  props: {
-    quizResults: { type: Object, required: true },
-    quizLength: { type: Number, required: true },
-    reloadQuiz: { type: Function, required: true },
-    isFirstQuiz: { type: Boolean, required: true },
-  },
-  components: {
-    LargeButton,
-  },
-  data() {
-    return {
-      scoreMsg: '',
-      showRetakeQuiz: false,
-      headerMsg: '',
-      instructionMsg: '',
-      category: '',
-      leftBtn: { text: '', route: '', handleClick: undefined, dataTestId: '' },
-      middleBtn: {
-        text: '',
-        route: '',
-        handleClick: undefined,
-        dataTestId: '',
-      },
-      rightBtn: { text: '', route: '', handleClick: undefined, dataTestId: '' },
-      popUpBorderStyle: {},
-      scoreStyle: {},
-    }
-  },
-  mounted() {
-    const subject = Case.camel(this.$route.params.category)
-    this.category = subject
-    const isTrainingSubject = this.quizResults.isTrainingSubject
-
-    if (this.quizResults.passed) {
-      this.headerMsg = 'What a rockstar! You passed!'
-
-      this.instructionMsg = this.isFirstQuiz
-        ? `Once you finish setting up your account on your dashboard, you'll be notified of student requests for help in this subject. If you want to help students with even more subjects, just pass more quizzes located in the "Training" tab.`
-        : isTrainingSubject
-          ? "Now that you have this certification, you're one step closer to being able to help students!"
-          : "Now that you have this certification, you'll be notified of student requests for help in this subject. If you want to help students with even more subjects, just pass more quizzes!"
-      this.leftBtn = {
-        text: 'Review answers',
-        handleClick: this.showReview,
-        dataTestId: 'btn-review-answers',
-      }
-      this.rightBtn = {
-        text: 'Take another quiz',
-        route: '/training',
-      }
-      if (this.isFirstQuiz)
-        this.rightBtn = {
-          text: 'Go to Dashboard',
-          route: '/dashboard',
-        }
-    } else {
-      this.headerMsg = "You failed this time, but don't give up!"
-      this.instructionMsg = isTrainingSubject
-        ? 'Please try taking this quiz again after reviewing your incorrect answers and checking out the training course materials again.'
-        : 'Please try taking this quiz again after reviewing your incorrect answers and checking out the subject-specific review materials we provide on the Training page.'
-      this.leftBtn = {
-        dataTestId: 'btn-review-concepts',
-        text: 'Review concepts',
-        route: isTrainingSubject
-          ? `/training/course/${Case.kebab(this.category)}`
-          : `/training/review/${Case.kebab(this.category)}`,
-      }
-      this.middleBtn = {
-        text: 'Review answers',
-        handleClick: this.showReview,
-        dataTestId: 'btn-review-answers',
-      }
-      if (this.isFirstQuiz)
-        this.rightBtn = {
-          text: 'Review answers',
-          handleClick: this.showReview,
-          dataTestId: 'btn-review-answers',
-        }
-      else this.rightBtn = { text: 'Retake quiz', handleClick: this.reloadQuiz }
-    }
-
-    this.scoreMsg = `Score: ${this.quizResults.score} out of ${this.quizLength} correct.`
-  },
-  emits: ['showReview'],
-  methods: {
-    showReview() {
-      this.$emit('showReview')
-    },
-  },
-  computed: {
-    ...mapPiniaState(useSubjectsStore, ['subjects', 'training']),
-    ...mapPiniaState(useUserStore, ['user']),
-  },
+type ResultButton = {
+  text: string
+  route?: string
+  handleClick?: () => void
+  dataTestId?: string
 }
+
+const props = defineProps<{
+  quizResults: Pick<QuizScoreResponse, 'passed' | 'score' | 'isTrainingSubject'>
+  quizLength: number
+  reloadQuiz: () => void
+  isFirstQuiz: boolean
+}>()
+
+const emit = defineEmits<{
+  showReview: []
+}>()
+
+const route = useRoute()
+
+const scoreMsg = ref('')
+const headerMsg = ref('')
+const instructionMsg = ref('')
+const leftBtn = ref<ResultButton>({ text: '', route: '', dataTestId: '' })
+const middleBtn = ref<ResultButton>({ text: '', route: '', dataTestId: '' })
+const rightBtn = ref<ResultButton>({ text: '', route: '', dataTestId: '' })
+
+function showReview() {
+  emit('showReview')
+}
+
+onMounted(() => {
+  const category = Case.camel(String(route.params.category))
+  const isTrainingSubject = props.quizResults.isTrainingSubject
+
+  if (props.quizResults.passed) {
+    headerMsg.value = 'What a rockstar! You passed!'
+
+    instructionMsg.value = props.isFirstQuiz
+      ? `Once you finish setting up your account on your dashboard, you'll be notified of student requests for help in this subject. If you want to help students with even more subjects, just pass more quizzes located in the "Training" tab.`
+      : isTrainingSubject
+        ? "Now that you have this certification, you're one step closer to being able to help students!"
+        : "Now that you have this certification, you'll be notified of student requests for help in this subject. If you want to help students with even more subjects, just pass more quizzes!"
+    leftBtn.value = {
+      text: 'Review answers',
+      handleClick: showReview,
+      dataTestId: 'btn-review-answers',
+    }
+    rightBtn.value = {
+      text: 'Take another quiz',
+      route: '/training',
+    }
+    if (props.isFirstQuiz)
+      rightBtn.value = {
+        text: 'Go to Dashboard',
+        route: '/dashboard',
+      }
+  } else {
+    headerMsg.value = "You failed this time, but don't give up!"
+    instructionMsg.value = isTrainingSubject
+      ? 'Please try taking this quiz again after reviewing your incorrect answers and checking out the training course materials again.'
+      : 'Please try taking this quiz again after reviewing your incorrect answers and checking out the subject-specific review materials we provide on the Training page.'
+    leftBtn.value = {
+      dataTestId: 'btn-review-concepts',
+      text: 'Review concepts',
+      route: isTrainingSubject
+        ? `/training/course/${Case.kebab(category)}`
+        : `/training/review/${Case.kebab(category)}`,
+    }
+    middleBtn.value = {
+      text: 'Review answers',
+      handleClick: showReview,
+      dataTestId: 'btn-review-answers',
+    }
+    if (props.isFirstQuiz)
+      rightBtn.value = {
+        text: 'Review answers',
+        handleClick: showReview,
+        dataTestId: 'btn-review-answers',
+      }
+    else
+      rightBtn.value = {
+        text: 'Retake quiz',
+        handleClick: props.reloadQuiz,
+        dataTestId: 'quiz-results-retake',
+      }
+  }
+
+  scoreMsg.value = `Score: ${props.quizResults.score} out of ${props.quizLength} correct.`
+})
 </script>
 
 <style lang="scss" scoped>

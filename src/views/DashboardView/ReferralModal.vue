@@ -15,32 +15,26 @@
   </div>
 </template>
 
-<script>
-import { mapState } from 'pinia'
+<script setup lang="ts">
+import { computed } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/stores/user'
-import { useAppStore } from '@/stores/app'
 import ReferralLink from '@/components/ReferralLink.vue'
 import UpdogStar from '@/assets/updog-star.svg'
 
-export default {
-  components: { ReferralLink, UpdogStar },
-  computed: {
-    ...mapState(useAppStore, ['mobileMode']),
-    ...mapState(useUserStore, ['isStudent', 'isVolunteer']),
-    headerText() {
-      return 'Invite Your Friends'
-    },
-    bodyText() {
-      if (this.isStudent) {
-        return 'Sharing is caring! Your friends can create their very own UPchieve account using the link below.'
-      }
-      if (this.isVolunteer) {
-        return 'Do you have a friend who would enjoy tutoring on UPchieve? Send them an invite to sign-up using your special link below!'
-      }
-      return 'Your friends can create their very own UPchieve account using the link below.'
-    },
-  },
-}
+const { isStudent, isVolunteer } = storeToRefs(useUserStore())
+
+const headerText = 'Invite Your Friends'
+
+const bodyText = computed(() => {
+  if (isStudent.value) {
+    return 'Sharing is caring! Your friends can create their very own UPchieve account using the link below.'
+  }
+  if (isVolunteer.value) {
+    return 'Do you have a friend who would enjoy tutoring on UPchieve? Send them an invite to sign-up using your special link below!'
+  }
+  return 'Your friends can create their very own UPchieve account using the link below.'
+})
 </script>
 
 <style lang="scss" scoped>

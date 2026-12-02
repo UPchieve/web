@@ -1,5 +1,6 @@
 import { shallowMount } from '@vue/test-utils'
 import { vi } from 'vitest'
+import { routerKey } from 'vue-router'
 import StartCollegeSessionModal from '@/views/DashboardView/StudentDashboard/StartCollegeSessionModal.vue'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS, POSTHOG_FEATURE_FLAGS } from '@/consts'
@@ -26,7 +27,7 @@ describe('StartCollegeSessionModal', () => {
     return shallowMount(StartCollegeSessionModal, {
       props: { modalData },
       global: {
-        mocks: { $router: { push } },
+        provide: { [routerKey]: { push } },
       },
     })
   }

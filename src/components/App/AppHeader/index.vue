@@ -7,7 +7,7 @@
         class="menu-notification"
       />
       <hamburger-button
-        :class="{ white: headerComponent !== 'default-header' }"
+        :class="{ white: headerComponent !== DefaultHeader }"
         data-testid="mobile-header-hamburger"
         id="mobile-hamburger-btn"
       />
@@ -16,9 +16,11 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+import { storeToRefs } from 'pinia'
 import { useSessionStore } from '@/stores/session'
-import { mapActions, mapState as mapPiniaState } from 'pinia'
 import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import { useProgressReportsStore } from '@/stores/progress-reports'
@@ -34,93 +36,55 @@ import SessionHeader from '@/components/App/AppHeader/SessionHeader.vue'
 import VerificationHeader from '@/components/App/AppHeader/VerificationHeader.vue'
 import WaitingPeriodHeader from '@/components/App/AppHeader/WaitingPeriodHeader.vue'
 
-export default {
-  name: 'app-header',
-  components: {
-    ActivityDot,
-    BannedHeader,
-    DefaultHeader,
-    IncentiveBannerHeader,
-    HamburgerButton,
-    RejoinSessionHeader,
-    SessionHeader,
-    VerificationHeader,
-    WaitingPeriodHeader,
-  },
-  methods: {
-    ...mapActions(useAppHeaderStore, ['setIsShown']),
-  },
-  computed: {
-    ...mapPiniaState(useAppStore, ['mobileMode']),
-    ...mapPiniaState(useSessionStore, ['hasCooldown', 'isSessionAlive']),
-    ...mapPiniaState(useProgressReportsStore, [
-      'hasUnreadProgressOverviewReports',
-    ]),
-    ...mapPiniaState(useFeatureFlagsStore, ['isIncentiveBannerEnabled']),
-    ...mapPiniaState(useUserStore, ['user', 'isStudent', 'hasVolunteerRole']),
+const route = useRoute()
+const { setIsShown } = useAppHeaderStore()
+const { mobileMode } = storeToRefs(useAppStore())
+const { hasCooldown, isSessionAlive } = storeToRefs(useSessionStore())
+const { hasUnreadProgressOverviewReports } = storeToRefs(
+  useProgressReportsStore()
+)
+const { isIncentiveBannerEnabled } = storeToRefs(useFeatureFlagsStore())
+const { user, isStudent } = storeToRefs(useUserStore())
 
-    headerComponent() {
-      if (this.showBannedHeader) {
-        return 'banned-header'
-      }
+const isSessionView = computed(() => route.name === 'SessionView')
+const isFeedbackView = computed(() => route.name === 'FeedbackView')
+const showBannedHeader = computed(() => user.value?.banType === 'complete')
+const showInSessionHeader = computed(
+  () => isSessionView.value || isFeedbackView.value
+)
+const showIncentiveBannerHeader = computed(
+  () => isStudent.value && isIncentiveBannerEnabled.value
+)
+const showVerificationHeader = computed(() => !user.value.emailVerified)
 
-      if (this.showInSessionHeader) {
-        this.setIsShown(this.isSessionView ? !this.mobileMode : true)
-        return 'session-header'
-      }
+const headerComponent = computed(() => {
+  if (showBannedHeader.value) {
+    return BannedHeader
+  }
 
-      if (this.showRejoinSessionHeader) {
-        return 'rejoin-session-header'
-      }
+  if (showInSessionHeader.value) {
+    setIsShown(isSessionView.value ? !mobileMode.value : true)
+    return SessionHeader
+  }
 
-      if (this.showWaitingPeriodHeader) {
-        return 'waiting-period-header'
-      }
+  if (isSessionAlive.value) {
+    return RejoinSessionHeader
+  }
 
-      if (this.showIncentiveBannerHeader) {
-        return 'incentive-banner-header'
-      }
+  if (hasCooldown.value) {
+    return WaitingPeriodHeader
+  }
 
-      if (this.showVerificationHeader) {
-        return 'verification-header'
-      }
+  if (showIncentiveBannerHeader.value) {
+    return IncentiveBannerHeader
+  }
 
-      return 'default-header'
-    },
+  if (showVerificationHeader.value) {
+    return VerificationHeader
+  }
 
-    showBannedHeader() {
-      return this.user && this.user.banType === 'complete'
-    },
-
-    showInSessionHeader() {
-      return this.isSessionView || this.isFeedbackView
-    },
-
-    isSessionView() {
-      return this.$route.name === 'SessionView'
-    },
-
-    isFeedbackView() {
-      return this.$route.name === 'FeedbackView'
-    },
-
-    showRejoinSessionHeader() {
-      return this.isSessionAlive
-    },
-
-    showWaitingPeriodHeader() {
-      return this.hasCooldown
-    },
-
-    showIncentiveBannerHeader() {
-      return this.isStudent && this.isIncentiveBannerEnabled
-    },
-
-    showVerificationHeader() {
-      return !this.user.emailVerified
-    },
-  },
-}
+  return DefaultHeader
+})
 </script>
 
 <style lang="scss" scoped>

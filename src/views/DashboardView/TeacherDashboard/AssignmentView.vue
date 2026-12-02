@@ -23,11 +23,10 @@
             ><Calendar class="calendar-icon" /><strong class="bold-text"
               >Start date:</strong
             >
-            {{ this.startDate }}</span
+            {{ startDate }}</span
           >
           <span
-            ><strong class="bold-text">Due date:</strong>
-            {{ this.dueDate }}</span
+            ><strong class="bold-text">Due date:</strong> {{ dueDate }}</span
           >
         </div>
         <div class="tutoring-sessions-container">
@@ -142,8 +141,9 @@
   </div>
 </template>
 
-<script>
-import { mapActions } from 'pinia'
+<script setup lang="ts">
+import { computed, inject, ref, toValue, type MaybeRefOrGetter } from 'vue'
+import { useRoute } from 'vue-router'
 import { useAppModalStore } from '@/stores/app/modal'
 import { EVENTS } from '@/consts'
 import NetworkService from '@/services/NetworkService'
@@ -155,123 +155,124 @@ import { useClipboard } from '@vueuse/core'
 import { toastController } from '@ionic/vue'
 import CopyIcon from '@/assets/copy-icon.svg'
 import AnalyticsService from '@/services/AnalyticsService'
+import LoggerService from '@/services/LoggerService'
+import type {
+  AssignmentDocumentPublic,
+  AssignmentPublic,
+  StudentAssignmentSubmissionPublic,
+  TeacherAssignmentPublic,
+} from '@/types/assignments'
+import type { TeacherClassPublic } from '@/types/teachers'
 
 // TODO: Reuse for student assignment view as well.
-export default {
-  name: 'Assignment',
-  components: { AssignmentIcon, Calendar, Loader, CopyIcon },
 
-  inject: ['classData', 'assignments'],
-
-  data() {
-    return {
-      isLoading: true,
-      assignmentInfo: {},
-      startDate: '',
-      dueDate: '',
-      assignmentDocs: '',
-      isGettingStarted: false,
-    }
-  },
-
-  computed: {
-    assignmentId() {
-      return this.$route.params.assignmentId
-    },
-    assignment() {
-      return this.assignments?.find((a) => a.id === this.assignmentId)
-    },
-    studentAssignments() {
-      return this.assignment?.studentAssignments ?? []
-    },
-    totalStudents() {
-      return this.studentAssignments?.length ?? 0
-    },
-    completedStudents() {
-      return (
-        this.studentAssignments?.filter((student) => !!student.submittedAt)
-          .length ?? 0
-      )
-    },
-  },
-
-  async created() {
-    this.assignmentInfo = await this.getAssignmentDetails(this.assignmentId)
-    this.startDate = dayjs(this.assignmentInfo.startDate).format('MM/DD/YYYY')
-    this.dueDate = dayjs(this.assignmentInfo.dueDate).format('MM/DD/YYYY')
-    this.isGettingStarted = this.assignmentInfo.isGettingStartedAssignment
-
-    AnalyticsService.captureEvent(EVENTS.TEACHER_VIEWED_ASSIGNMENT, {
-      isGettingStartedAssignment: this.isGettingStarted,
-    })
-  },
-
-  methods: {
-    ...mapActions(useAppModalStore, { showAppModal: 'show' }),
-    async copyURL() {
-      const { copy } = useClipboard()
-      copy(`https://app.upchieve.org/join-class/${this.classData?.code}`)
-
-      const toast = await toastController.create({
-        message: 'Your unique class link has been copied!',
-        color: 'light',
-        duration: 2000,
-        position: 'top',
-      })
-      await toast.present()
-      AnalyticsService.captureEvent(
-        EVENTS.TEACHER_CLICKED_GETTING_STARTED_ASSIGNMENT_CLASS_LINK,
-        {
-          isGettingStartedAssignment: true,
-        }
-      )
-    },
-
-    goToYoutubeVideo() {
-      window.open('https://www.youtube.com/watch?v=IjK1SjHAtlc', '_blank')
-      AnalyticsService.captureEvent(
-        EVENTS.TEACHER_CLICKED_GETTING_STARTED_ASSIGNMENT_VIDEO,
-        {
-          isGettingStartedAssignment: true,
-        }
-      )
-    },
-
-    async getAssignmentDetails(assignmentId) {
-      try {
-        const {
-          data: { assignment },
-        } = await NetworkService.getAssignmentById(assignmentId)
-        this.assignmentDocs = await this.getAssignmentDocuments(
-          this.assignmentId
-        )
-        return assignment
-      } catch (err) {
-        this.error =
-          err.response.data.err ??
-          'Unable to load assignment. Please refresh the page and try again.'
-      } finally {
-        this.isLoading = false
-      }
-    },
-
-    openStudentCompletionModal() {
-      this.showAppModal({
-        component: 'StudentCompletionModal',
-        data: {
-          studentCompletion: this.studentAssignments,
-        },
-      })
-    },
-
-    async getAssignmentDocuments(assignmentId) {
-      const {
-        data: { assignmentDocuments },
-      } = await NetworkService.getAssignmentDocuments(assignmentId)
-      return assignmentDocuments
-    },
-  },
+type AssignmentWithCompletions = TeacherAssignmentPublic & {
+  studentAssignments?: StudentAssignmentSubmissionPublic[]
 }
+
+const classData =
+  inject<MaybeRefOrGetter<TeacherClassPublic | undefined>>('classData')
+const assignments =
+  inject<MaybeRefOrGetter<AssignmentWithCompletions[] | undefined>>(
+    'assignments'
+  )
+
+const route = useRoute()
+const { show: showAppModal } = useAppModalStore()
+
+const isLoading = ref(true)
+const assignmentInfo = ref<Partial<AssignmentPublic>>({})
+const startDate = ref('')
+const dueDate = ref('')
+const assignmentDocs = ref<AssignmentDocumentPublic[]>([])
+const isGettingStarted = ref<boolean | undefined>(false)
+
+const assignmentId = computed(() => String(route.params.assignmentId))
+const assignment = computed(() =>
+  toValue(assignments)?.find((a) => a.id === assignmentId.value)
+)
+const studentAssignments = computed(
+  () => assignment.value?.studentAssignments ?? []
+)
+const totalStudents = computed(() => studentAssignments.value.length)
+const completedStudents = computed(
+  () =>
+    studentAssignments.value.filter((student) => !!student.submittedAt).length
+)
+
+async function copyURL() {
+  const { copy } = useClipboard()
+  copy(`https://app.upchieve.org/join-class/${toValue(classData)?.code}`)
+
+  const toast = await toastController.create({
+    message: 'Your unique class link has been copied!',
+    color: 'light',
+    duration: 2000,
+    position: 'top',
+  })
+  await toast.present()
+  AnalyticsService.captureEvent(
+    EVENTS.TEACHER_CLICKED_GETTING_STARTED_ASSIGNMENT_CLASS_LINK,
+    {
+      isGettingStartedAssignment: true,
+    }
+  )
+}
+
+function goToYoutubeVideo() {
+  window.open('https://www.youtube.com/watch?v=IjK1SjHAtlc', '_blank')
+  AnalyticsService.captureEvent(
+    EVENTS.TEACHER_CLICKED_GETTING_STARTED_ASSIGNMENT_VIDEO,
+    {
+      isGettingStartedAssignment: true,
+    }
+  )
+}
+
+async function getAssignmentDocuments(id: string) {
+  const {
+    data: { assignmentDocuments },
+  } = await NetworkService.getAssignmentDocuments(id)
+  return assignmentDocuments
+}
+
+async function getAssignmentDetails(id: string) {
+  try {
+    const {
+      data: { assignment },
+    } = await NetworkService.getAssignmentById(id)
+    assignmentDocs.value = await getAssignmentDocuments(assignmentId.value)
+    return assignment
+  } catch (err) {
+    LoggerService.noticeError(err)
+    return undefined
+  } finally {
+    isLoading.value = false
+  }
+}
+
+function openStudentCompletionModal() {
+  showAppModal({
+    component: 'StudentCompletionModal',
+    data: {
+      studentCompletion: studentAssignments.value,
+    },
+  })
+}
+
+async function load() {
+  const info = await getAssignmentDetails(assignmentId.value)
+  if (!info) return
+  assignmentInfo.value = info
+  startDate.value = dayjs(info.startDate).format('MM/DD/YYYY')
+  dueDate.value = dayjs(info.dueDate).format('MM/DD/YYYY')
+  isGettingStarted.value = info.isGettingStartedAssignment
+
+  AnalyticsService.captureEvent(EVENTS.TEACHER_VIEWED_ASSIGNMENT, {
+    isGettingStartedAssignment: isGettingStarted.value,
+  })
+}
+load()
 </script>
 
 <style lang="scss" scoped>

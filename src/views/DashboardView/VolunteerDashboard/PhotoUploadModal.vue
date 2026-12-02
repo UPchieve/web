@@ -114,109 +114,99 @@
   </modal>
 </template>
 
-<script>
+<script setup lang="ts">
+import { onMounted, onUnmounted, ref } from 'vue'
+import { storeToRefs } from 'pinia'
+import type { AxiosError } from 'axios'
 import NetworkService from '@/services/NetworkService'
-import { mapActions, mapState as mapPiniaState } from 'pinia'
 import { useUserStore } from '@/stores/user'
-import { useAppStore } from '@/stores/app'
 import Modal from '@/components/Modal.vue'
 import LargeButton from '@/components/LargeButton.vue'
 import TrashIcon from '@/assets/trash.svg'
 import CrossIcon from '@/assets/cross.svg'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
-import Link from '@/components/Link.vue'
+import LinkComponent from '@/components/Link.vue'
 import { processImage } from '@/utils/image-pipeline'
 import { mbToBytes } from '@/utils/bytes'
 
 const MAX_ID_PHOTO_SIZE_BYTES = mbToBytes(4)
+const photoIdFaqLink =
+  'https://help.upchieve.org/en/articles/76-submitting-photo-id-to-volunteer-on-upchieve'
 
-export default {
-  name: 'volunteer-dashboard',
-  components: {
-    LinkComponent: Link,
-    Modal,
-    LargeButton,
-    TrashIcon,
-    CrossIcon,
-  },
-  props: {
-    closeModal: { type: Function, required: true },
-  },
-  data() {
-    return {
-      photo: '',
-      file: undefined,
-      error: '',
-      photoIdFaqLink:
-        'https://help.upchieve.org/en/articles/76-submitting-photo-id-to-volunteer-on-upchieve',
-    }
-  },
-  mounted() {
-    AnalyticsService.captureEvent(EVENTS.PHOTO_ID_MODAL_OPENED)
-  },
-  unmounted() {
-    AnalyticsService.captureEvent(EVENTS.PHOTO_ID_MODAL_CLOSED)
-  },
-  computed: {
-    ...mapPiniaState(useAppStore, ['mobileMode']),
-    ...mapPiniaState(useUserStore, ['user', 'isStudentVolunteer']),
-  },
-  methods: {
-    ...mapActions(useUserStore, ['addToUser']),
-    async addPhoto(event) {
-      const { files } = event.target
-      const file = files[0]
-      if (file.size > MAX_ID_PHOTO_SIZE_BYTES) {
-        this.error = 'Photo must be 4 MB or smaller.'
-        return
-      }
+const props = defineProps<{
+  closeModal: () => void
+}>()
 
-      this.error = ''
-      this.file = file
-      this.photo = URL.createObjectURL(file)
-      AnalyticsService.captureEvent(EVENTS.PHOTO_ID_SELECTED)
-    },
-    removePhoto() {
-      event.stopPropagation()
-      this.photo = ''
-      AnalyticsService.captureEvent(EVENTS.PHOTO_ID_REMOVED)
-    },
-    async submitPhoto() {
-      if (!this.photo) {
-        this.error = 'Please upload a photo before submitting.'
-        return
-      }
-      this.error = ''
+const userStore = useUserStore()
+const { user, isStudentVolunteer } = storeToRefs(userStore)
+const { addToUser } = userStore
 
-      const file = await processImage(this.file)
-      if (file.size > MAX_ID_PHOTO_SIZE_BYTES) {
-        this.error =
-          'This photo is too large to upload. Please try a smaller photo, preferably in JPEG or PNG format (4 MB or less).'
-        return
-      }
+const photo = ref('')
+const file = ref<File>()
+const error = ref('')
 
-      try {
-        await NetworkService.uploadVolunteerPhoto(file)
+onMounted(() => {
+  AnalyticsService.captureEvent(EVENTS.PHOTO_ID_MODAL_OPENED)
+})
 
-        this.addToUser({
-          photoIdStatus: 'SUBMITTED',
-        })
-        AnalyticsService.captureEvent(EVENTS.PHOTO_ID_ADDED, {
-          event: EVENTS.PHOTO_ID_ADDED,
-        })
-        if (this.isStudentVolunteer)
-          AnalyticsService.captureEvent(
-            EVENTS.ROLE_SWITCHING_USER_UPLOADED_PHOTO_ID
-          )
-        this.closeModal()
-      } catch (err) {
-        this.error =
-          err?.response?.data?.err ??
-          'Sorry, we had trouble uploading your photo.'
-      }
-    },
-  },
+onUnmounted(() => {
+  AnalyticsService.captureEvent(EVENTS.PHOTO_ID_MODAL_CLOSED)
+})
+
+function addPhoto(event: Event) {
+  const selected = (event.target as HTMLInputElement).files?.[0]
+  if (!selected) return
+  if (selected.size > MAX_ID_PHOTO_SIZE_BYTES) {
+    error.value = 'Photo must be 4 MB or smaller.'
+    return
+  }
+
+  error.value = ''
+  file.value = selected
+  photo.value = URL.createObjectURL(selected)
+  AnalyticsService.captureEvent(EVENTS.PHOTO_ID_SELECTED)
+}
+
+function removePhoto(event: Event) {
+  event.stopPropagation()
+  photo.value = ''
+  AnalyticsService.captureEvent(EVENTS.PHOTO_ID_REMOVED)
+}
+
+async function submitPhoto() {
+  if (!photo.value || !file.value) {
+    error.value = 'Please upload a photo before submitting.'
+    return
+  }
+  error.value = ''
+
+  const processed = await processImage(file.value)
+  if (processed.size > MAX_ID_PHOTO_SIZE_BYTES) {
+    error.value =
+      'This photo is too large to upload. Please try a smaller photo, preferably in JPEG or PNG format (4 MB or less).'
+    return
+  }
+
+  try {
+    await NetworkService.uploadVolunteerPhoto(processed)
+
+    addToUser({
+      photoIdStatus: 'SUBMITTED',
+    })
+    AnalyticsService.captureEvent(EVENTS.PHOTO_ID_ADDED, {
+      event: EVENTS.PHOTO_ID_ADDED,
+    })
+    if (isStudentVolunteer.value)
+      AnalyticsService.captureEvent(
+        EVENTS.ROLE_SWITCHING_USER_UPLOADED_PHOTO_ID
+      )
+    props.closeModal()
+  } catch (err) {
+    error.value =
+      ((err as AxiosError)?.response?.data as { err?: string } | undefined)
+        ?.err ?? 'Sorry, we had trouble uploading your photo.'
+  }
 }
 </script>
 

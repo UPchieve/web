@@ -21,55 +21,44 @@
   </div>
 </template>
 
-<script>
-import { mapActions, mapState as mapPiniaState } from 'pinia'
+<script setup lang="ts">
+import { storeToRefs } from 'pinia'
+import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useSubjectsStore } from '@/stores/subjects'
 import { useAppModalStore } from '@/stores/app/modal'
 import RecentSubjectCard from './RecentSubjectCard.vue'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
+import type { SubjectWithTopicPublic } from '@/types/subjects'
 
-export default {
-  name: 'recent-subjects',
-  components: { RecentSubjectCard },
-  props: {
-    disabled: {
-      type: Boolean,
-      default: false,
+withDefaults(defineProps<{ disabled?: boolean }>(), { disabled: false })
+
+const router = useRouter()
+const { subjects } = storeToRefs(useSubjectsStore())
+const { user } = storeToRefs(useUserStore())
+const { show: showAppModal } = useAppModalStore()
+
+const journeySubject = {
+  displayName: 'Your Path to College',
+  topicIconLink: 'https://cdn.upchieve.org/site-images/topic-icons/college.svg',
+}
+
+function togglePresessionSurvey(subject: SubjectWithTopicPublic) {
+  showAppModal({
+    component: 'SubjectSelectionModal',
+    data: {
+      topic: subject.topicName,
+      title: subject.displayName,
+      svg: subject.topicIconLink,
+      preSelectedSubtopic: subject.name,
     },
-  },
-  data() {
-    return {
-      journeySubject: {
-        displayName: 'Your Path to College',
-        topicIconLink:
-          'https://cdn.upchieve.org/site-images/topic-icons/college.svg',
-      },
-    }
-  },
-  computed: {
-    ...mapPiniaState(useSubjectsStore, ['subjects']),
-    ...mapPiniaState(useUserStore, ['user']),
-  },
-  methods: {
-    ...mapActions(useAppModalStore, { showAppModal: 'show' }),
-    togglePresessionSurvey(subject) {
-      this.showAppModal({
-        component: 'SubjectSelectionModal',
-        data: {
-          topic: subject.topicName,
-          title: subject.displayName,
-          svg: subject.topicIconLink,
-          preSelectedSubtopic: subject.name,
-        },
-      })
-    },
-    goToCollegeJourney() {
-      AnalyticsService.captureEvent(EVENTS.GUIDED_JOURNEY_BANNER_CLICKED)
-      this.$router.push('/journeys')
-    },
-  },
+  })
+}
+
+function goToCollegeJourney() {
+  AnalyticsService.captureEvent(EVENTS.GUIDED_JOURNEY_BANNER_CLICKED)
+  router.push('/journeys')
 }
 </script>
 

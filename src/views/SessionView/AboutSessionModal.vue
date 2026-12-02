@@ -30,7 +30,11 @@
       </div>
       <div v-if="responses && responses.length" class="session-info">
         <div class="session-info-stepper-container">
-          <stepper :totalSteps="3" class="session-info-stepper" />
+          <stepper
+            :totalSteps="3"
+            :currentStep="NO_CURRENT_STEP"
+            class="session-info-stepper"
+          />
           <div class="session-info-responses">
             <div v-for="response in responses" :key="response.displayLabel">
               <div class="session-info-title">{{ response.displayLabel }}</div>
@@ -74,73 +78,60 @@
   </modal>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed } from 'vue'
+import { storeToRefs } from 'pinia'
+import type { SimpleSurveyResponsePublic } from '@upchieve/api-contracts/surveys'
 import Modal from '@/components/Modal.vue'
 import Stepper from '@/components/Stepper.vue'
 import AlertIcon from '@/assets/blue-alert.svg'
 import CrossIcon from '@/assets/cross.svg'
-import { mapState } from 'pinia'
-import { useUserStore } from '@/stores/user'
 import { useSessionStore } from '@/stores/session'
 import AboutThisSessionSurvey from '@/components/AboutThisSessionSurvey.vue'
 import LargeButton from '@/components/LargeButton.vue'
 import { ordinalizeNumber } from '@/utils/ordinalize-number'
 
 const LOW_CONFIDENCE_THRESHOLD = 2
+// The stepper is decorative here; NaN keeps every step in the in-progress style.
+const NO_CURRENT_STEP = NaN
 
-export default {
-  name: 'about-session-modal',
-  components: {
-    AboutThisSessionSurvey,
-    Modal,
-    Stepper,
-    AlertIcon,
-    CrossIcon,
-    LargeButton,
-  },
-  props: {
-    closeModal: { type: Function, required: true },
-    responses: { type: Array, required: true },
-    totalStudentSessions: { type: Number, required: true },
-  },
-  computed: {
-    ...mapState(useUserStore, ['isVolunteer']),
-    ...mapState(useSessionStore, ['session']),
-    isNewStudent() {
-      return this.totalStudentSessions < 3
-    },
-    totalSessionsTextTitle() {
-      let display = ''
-      if (this.totalStudentSessions === 1) display = 'first'
-      if (this.totalStudentSessions === 2) display = 'second'
-      if (this.totalStudentSessions === 3) display = 'third'
+const props = defineProps<{
+  closeModal: () => void
+  responses: SimpleSurveyResponsePublic[]
+  totalStudentSessions: number
+}>()
 
-      return `This is ${this.studentsFirstName}'s ${display || ordinalizeNumber(this.totalStudentSessions)} session!`
-    },
-    studentsFirstName() {
-      return this.session.student.firstname
-    },
-    studentsGrade() {
-      return this.session.student.gradeLevel
-    },
-    /**
-     * Return the first presession survey response where the student indicated low confidence
-     * (score <= 2) to a question of the format "How do you feel about x",
-     * or undefined if no such response exists.
-     */
-    getLowConfidenceResponseIfExists() {
-      return this.responses.find(
-        (response) =>
-          response.displayLabel.startsWith('How they feel about') &&
-          response.score <= LOW_CONFIDENCE_THRESHOLD
-      )
-    },
-  },
-  methods: {
-    showImageWithResponse(label) {
-      return !label.startsWith('How well they understand the topic')
-    },
-  },
+const { session } = storeToRefs(useSessionStore())
+
+const isNewStudent = computed(() => props.totalStudentSessions < 3)
+
+const studentsFirstName = computed(() => session.value.student.firstname)
+const studentsGrade = computed(() => session.value.student.gradeLevel)
+
+const totalSessionsTextTitle = computed(() => {
+  let display = ''
+  if (props.totalStudentSessions === 1) display = 'first'
+  if (props.totalStudentSessions === 2) display = 'second'
+  if (props.totalStudentSessions === 3) display = 'third'
+
+  return `This is ${studentsFirstName.value}'s ${display || ordinalizeNumber(props.totalStudentSessions)} session!`
+})
+
+/**
+ * Return the first presession survey response where the student indicated low confidence
+ * (score <= 2) to a question of the format "How do you feel about x",
+ * or undefined if no such response exists.
+ */
+const getLowConfidenceResponseIfExists = computed(() =>
+  props.responses.find(
+    (response) =>
+      response.displayLabel.startsWith('How they feel about') &&
+      response.score <= LOW_CONFIDENCE_THRESHOLD
+  )
+)
+
+function showImageWithResponse(label: string) {
+  return !label.startsWith('How well they understand the topic')
 }
 </script>
 

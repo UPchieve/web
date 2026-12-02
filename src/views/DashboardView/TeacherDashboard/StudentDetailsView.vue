@@ -21,7 +21,7 @@
             label="Subject"
             :placeholder="subjectPlaceholder"
             :optionTextField="'displayName'"
-            :reduce="(option) => option.name"
+            :reduce="(option: { name: string }) => option.name"
             :options="[
               ...topics,
               { name: 'other', displayName: 'All Subjects' },
@@ -33,6 +33,7 @@
             <FormDateInput
               label="From"
               id="session-activity-from"
+              name="session-activity-from"
               :placeholder="filters.sessionActivityFrom"
               v-model="filters.sessionActivityFrom"
               @update:modelValue="submitFilter"
@@ -40,6 +41,7 @@
             <FormDateInput
               label="To"
               id="session-activity-to"
+              name="session-activity-to"
               :placeholder="filters.sessionActivityTo"
               v-model="filters.sessionActivityTo"
               @update:modelValue="submitFilter"
@@ -64,6 +66,7 @@
           :class="hasSessionSummary ? 'has-summary' : ''"
         >
           <div
+            data-testid="session-row"
             class="session-row"
             :class="hasSessionSummary && !session.summary ? 'summary-row' : ''"
           >
@@ -115,152 +118,141 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed, inject, ref, toValue, type MaybeRefOrGetter } from 'vue'
+import { useRoute } from 'vue-router'
+import { storeToRefs } from 'pinia'
+import type { SessionDetailPublic } from '@upchieve/api-contracts/sessions'
 import Loader from '@/components/Loader.vue'
 import FormDateInput from '@/components/FormInputs/FormDateInput.vue'
 import NetworkService from '@/services/NetworkService'
-import { mapActions, mapState as mapPiniaState } from 'pinia'
 import { useSubjectsStore } from '@/stores/subjects'
 import StudentAvatar from '@/assets/user_avatars/student-avatar.svg'
-import { dayjs } from '@/utils/time-utils'
+import { dayjs, getCurrentSchoolYearStartDate } from '@/utils/time-utils'
 import FormSelect from '@/components/FormInputs/FormSelect.vue'
 import BlueAlert from '@/assets/blue-alert.svg'
 import GenerationFeedback from '@/components/GenerationFeedback.vue'
 import { EVENTS } from '@/consts'
-import { getCurrentSchoolYearStartDate } from '@/utils/time-utils'
+import type { TeacherClassPublic } from '@/types/teachers'
 
-export default {
-  name: 'student-details',
-  components: {
-    Loader,
-    StudentAvatar,
-    FormDateInput,
-    FormSelect,
-    BlueAlert,
-    GenerationFeedback,
-  },
-
-  inject: ['classData'],
-
-  data() {
-    return {
-      studentId: '',
-      sessions: [],
-      studentFirstName: '',
-      studentLastName: '',
-      isLoading: true,
-      filters: {
-        topic: {
-          name: '',
-        },
-        sessionActivityFrom:
-          getCurrentSchoolYearStartDate().format('YYYY-MM-DD'),
-        sessionActivityTo: dayjs().format('YYYY-MM-DD'),
-      },
-      subjectPlaceholder: '',
-      hasSessionSummary: false,
-      EVENTS,
-    }
-  },
-  computed: {
-    className() {
-      return this.classData?.name ?? ''
-    },
-    ...mapPiniaState(useSubjectsStore, ['topics', 'subjects']),
-  },
-
-  async created() {
-    this.studentId = this.$route.params.studentId
-
-    await this.awaitTopics()
-    if (this.classData?.topicId) {
-      const topic = this.topics.find((t) => t.id === this.classData.topicId)
-      this.filters.topic.name = topic.name
-      this.subjectPlaceholder = topic.displayName
-    } else {
-      this.filters.topic.name = 'other'
-      this.subjectPlaceholder = 'All Subjects'
-    }
-
-    this.sessions = await this.getStudentSessionDetails()
-  },
-
-  methods: {
-    ...mapActions(useSubjectsStore, ['awaitTopics']),
-    formatTimestamp(timestamp) {
-      const date = dayjs(timestamp)
-      return date.format('MM/DD/YYYY')
-    },
-
-    async getStudentSessionDetails() {
-      this.isLoading = true
-      try {
-        const {
-          data: { sessionDetails },
-        } = await NetworkService.getStudentSessionDetails(this.studentId)
-
-        const filteredSessionDetails = sessionDetails.sort(
-          (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
-        )
-
-        if (filteredSessionDetails.length === 0) {
-          return []
-        }
-
-        this.studentFirstName = filteredSessionDetails[0].firstName
-        this.studentLastName = filteredSessionDetails[0].lastName
-        const subjects = this.subjects
-        const sessionsWithSubjects = filteredSessionDetails.map((session) => {
-          const created = new Date(session.createdAt)
-          const ended = new Date(session.endedAt)
-          const sessionLength = (ended - created) / (1000 * 60)
-          if (session.summary) this.hasSessionSummary = true
-          return {
-            ...session,
-            sessionSubject: subjects[session.name].displayName,
-            length: Math.round(sessionLength),
-          }
-        })
-        return this.filterSessions(
-          sessionsWithSubjects,
-          this.subjects,
-          this.filters
-        )
-      } catch {
-        return []
-      } finally {
-        this.isLoading = false
-      }
-    },
-
-    filterSessions(sessions, subjects, filters) {
-      const start = new Date(filters.sessionActivityFrom + 'T00:00')
-      const end = new Date(filters.sessionActivityTo + 'T23:59:59')
-      const filteredSubjects = Object.values(subjects)
-        .filter(
-          (subject) =>
-            filters.topic.name === 'other' ||
-            subject.topicName === filters.topic.name
-        )
-        .map((subject) => subject.name)
-
-      const filtered = sessions.filter((session) => {
-        const createdAt = new Date(session.createdAt)
-        return (
-          createdAt >= start &&
-          createdAt <= end &&
-          filteredSubjects.includes(session.name)
-        )
-      })
-
-      return filtered
-    },
-
-    async submitFilter() {
-      this.sessions = await this.getStudentSessionDetails()
-    },
-  },
+type SessionRow = SessionDetailPublic & {
+  sessionSubject: string
+  length: number
 }
+
+type Filters = {
+  topic: { name: string }
+  sessionActivityFrom: string
+  sessionActivityTo: string
+}
+
+const classData =
+  inject<MaybeRefOrGetter<TeacherClassPublic | undefined>>('classData')
+
+const route = useRoute()
+const subjectsStore = useSubjectsStore()
+const { topics, subjects } = storeToRefs(subjectsStore)
+const { awaitTopics } = subjectsStore
+
+const studentId = String(route.params.studentId)
+const sessions = ref<SessionRow[]>([])
+const studentFirstName = ref('')
+const studentLastName = ref('')
+const isLoading = ref(true)
+const filters = ref<Filters>({
+  topic: {
+    name: '',
+  },
+  sessionActivityFrom: getCurrentSchoolYearStartDate().format('YYYY-MM-DD'),
+  sessionActivityTo: dayjs().format('YYYY-MM-DD'),
+})
+const subjectPlaceholder = ref('')
+const hasSessionSummary = ref(false)
+
+const className = computed(() => toValue(classData)?.name ?? '')
+
+function formatTimestamp(timestamp: string) {
+  return dayjs(timestamp).format('MM/DD/YYYY')
+}
+
+function filterSessions(rows: SessionRow[]) {
+  const start = new Date(filters.value.sessionActivityFrom + 'T00:00')
+  const end = new Date(filters.value.sessionActivityTo + 'T23:59:59')
+  const filteredSubjects = Object.values(subjects.value)
+    .filter(
+      (subject) =>
+        filters.value.topic.name === 'other' ||
+        subject.topicName === filters.value.topic.name
+    )
+    .map((subject) => subject.name)
+
+  return rows.filter((session) => {
+    const createdAt = new Date(session.createdAt)
+    return (
+      createdAt >= start &&
+      createdAt <= end &&
+      filteredSubjects.includes(session.name)
+    )
+  })
+}
+
+async function getStudentSessionDetails(): Promise<SessionRow[]> {
+  isLoading.value = true
+  try {
+    const {
+      data: { sessionDetails },
+    } = await NetworkService.getStudentSessionDetails(studentId)
+
+    const filteredSessionDetails = sessionDetails.sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    )
+
+    if (filteredSessionDetails.length === 0) {
+      return []
+    }
+
+    studentFirstName.value = filteredSessionDetails[0].firstName
+    studentLastName.value = filteredSessionDetails[0].lastName
+    const sessionsWithSubjects = filteredSessionDetails.map((session) => {
+      const created = new Date(session.createdAt)
+      const ended = new Date(session.endedAt ?? 0)
+      const sessionLength = (ended.getTime() - created.getTime()) / (1000 * 60)
+      if (session.summary) hasSessionSummary.value = true
+      return {
+        ...session,
+        sessionSubject: subjects.value[session.name].displayName,
+        length: Math.round(sessionLength),
+      }
+    })
+    return filterSessions(sessionsWithSubjects)
+  } catch {
+    return []
+  } finally {
+    isLoading.value = false
+  }
+}
+
+async function submitFilter() {
+  sessions.value = await getStudentSessionDetails()
+}
+
+async function load() {
+  await awaitTopics()
+  const topicId = toValue(classData)?.topicId
+  if (topicId) {
+    const topic = topics.value.find((t) => t.id === topicId)
+    if (!topic) throw new Error(`Topic ${topicId} not found`)
+    filters.value.topic.name = topic.name
+    subjectPlaceholder.value = topic.displayName
+  } else {
+    filters.value.topic.name = 'other'
+    subjectPlaceholder.value = 'All Subjects'
+  }
+
+  sessions.value = await getStudentSessionDetails()
+}
+load()
 </script>
 
 <style lang="scss" scoped>

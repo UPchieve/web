@@ -8,15 +8,12 @@ import FormPageTemplate from '@/components/FormPageTemplate.vue'
 import LargeButton from '@/components/LargeButton.vue'
 import RecaptchaCaption from '@/components/recaptcha/RecaptchaCaption.vue'
 import VerificationForm from '@/components/Verification/VerificationForm.vue'
-import VerificationMethodSelector from '@/views/VerificationView/VerificationMethodSelector.vue'
+import VerificationMethodSelector, {
+  type VerificationInputs,
+} from '@/views/VerificationView/VerificationMethodSelector.vue'
 import AuthService from '@/services/AuthService'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS, VERIFICATION_METHOD } from '@/consts'
-
-type VerificationInputs = {
-  method: VERIFICATION_METHOD
-  phoneInputInfo: { isValid?: boolean; e164?: string }
-}
 
 const userStore = useUserStore()
 const appStore = useAppStore()

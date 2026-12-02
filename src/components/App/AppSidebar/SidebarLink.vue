@@ -16,7 +16,7 @@
     <template v-else>
       <router-link
         :class="[parentClass, { 'SidebarLink--active': isActive }]"
-        :to="to"
+        :to="to ?? ''"
         :data-testid="testId"
         tag="div"
         @click="collapse"
@@ -30,70 +30,48 @@
   </div>
 </template>
 
-<script>
-import { mapState as mapPiniaState, mapActions } from 'pinia'
+<script setup lang="ts">
+import { computed } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
 import { useAppSidebarStore } from '@/stores/app/sidebar'
 
-export default {
-  props: {
-    to: {
-      type: String,
-      required: false,
-    },
-    icon: Object,
-    text: {
-      type: String,
-      required: true,
-    },
-    testId: {
-      type: String,
-      required: false,
-    },
-    openNewTab: {
-      type: Boolean,
-      default: false,
-    },
-    onClick: {
-      type: Function,
-      required: false,
-    },
-    // When true, render the link with a prominent (blue pill) style — for
-    // hero CTAs that still belong in the nav.
-    emphasized: {
-      type: Boolean,
-      default: false,
-    },
-  },
-  computed: {
-    ...mapPiniaState(useAppSidebarStore, ['isCollapsed']),
-    ...mapPiniaState(useAppStore, ['mobileMode']),
-    size() {
-      return this.mobileMode ? '1em' : '1.5em'
-    },
-    parentClass() {
-      return {
-        SidebarLink: true,
-        'SidebarLink--desktop': !this.mobileMode,
-        'SidebarLink--emphasized': this.emphasized,
-      }
-    },
-    isActive() {
-      return (
-        this.$route.path === this.to || this.$route.path.startsWith(this.to)
-      )
-    },
-  },
-  methods: {
-    ...mapActions(useAppSidebarStore, ['collapse']),
-    navigate() {
-      this.collapse()
+const props = defineProps<{
+  to?: string
+  text: string
+  testId?: string
+  openNewTab?: boolean
+  onClick?: (event: MouseEvent) => void
+  // Renders the link with a prominent (blue pill) style, for hero CTAs that still belong in the nav.
+  emphasized?: boolean
+}>()
 
-      // necessary because router-link doesn't provide a way to set modifiers, like
-      // keydown.enter, in the event prop
-      this.$router.push(this.to)
-    },
-  },
+const route = useRoute()
+const router = useRouter()
+const { isCollapsed } = storeToRefs(useAppSidebarStore())
+const { mobileMode } = storeToRefs(useAppStore())
+const { collapse } = useAppSidebarStore()
+
+const parentClass = computed(() => ({
+  SidebarLink: true,
+  'SidebarLink--desktop': !mobileMode.value,
+  'SidebarLink--emphasized': props.emphasized,
+}))
+
+const isActive = computed(
+  () =>
+    route.path === props.to ||
+    (props.to !== undefined && route.path.startsWith(props.to))
+)
+
+function navigate() {
+  collapse()
+  if (props.to === undefined) return
+
+  // necessary because router-link doesn't provide a way to set modifiers, like
+  // keydown.enter, in the event prop
+  router.push(props.to)
 }
 </script>
 

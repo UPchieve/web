@@ -28,7 +28,7 @@
       <img
         v-else-if="!mobileMode && typeof modalData.svg === 'string'"
         :src="modalData.svg"
-        :alt="`${this.modalData.title} icon`"
+        :alt="`${modalData.title} icon`"
         class="icon"
       />
 
@@ -49,7 +49,7 @@
           @click="setSelectedSubtopic(subtopic)"
         >
           <p class="SubjectSelectionModal-subtopic-title">
-            {{ modalData.subtopicDisplayNames[subtopic] || subtopic }}
+            {{ modalData.subtopicDisplayNames?.[subtopic] || subtopic }}
           </p>
           <large-button
             v-if="mobileMode"
@@ -65,9 +65,11 @@
   </div>
 </template>
 
-<script>
-import { mapActions, mapState as mapPiniaState } from 'pinia'
-import { useUserStore } from '@/stores/user'
+<script setup lang="ts">
+import { computed, onMounted, ref, type Component } from 'vue'
+import { useRouter } from 'vue-router'
+import { storeToRefs } from 'pinia'
+import type { SurveyQueryResponsePublic } from '@upchieve/api-contracts/surveys'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useAppModalStore } from '@/stores/app/modal'
 import { useAppStore } from '@/stores/app'
@@ -78,6 +80,32 @@ import { quizRoute } from '@/utils/quiz-route'
 import RequestCoachSubjectModal from '@/components/RequestCoachSubjectModal.vue'
 import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
+import type { Subject } from '@/types/subjects'
+
+interface SubjectSelectionBaseData {
+  topic?: string
+  title?: string
+  subtitle?: string
+  acceptText?: string
+  svg?: string | Component
+  subtopics?: string[]
+  subtopicDisplayNames?: Record<string, string>
+  preSelectedSubtopic?: string
+  trainingSelect?: boolean
+  sessionArgs?: Record<string, unknown>
+  isVolunteerOffline?: boolean
+  onSubjectSelected?: (subjectName: string) => void
+}
+
+type SubjectSelectionModalData =
+  | (SubjectSelectionBaseData & {
+      volunteerSubjects?: undefined
+      volunteerName?: string
+    })
+  | (SubjectSelectionBaseData & {
+      volunteerSubjects: Subject[]
+      volunteerName: string
+    })
 
 /**
  *
@@ -87,144 +115,147 @@ import LoggerService from '@/services/LoggerService'
  *        It also serves as a modal for volunteers to start a quiz
  *
  */
-export default {
-  components: { LargeButton, PresessionSurvey, RequestCoachSubjectModal },
-  props: {
-    modalData: { type: Object, required: true },
-  },
-  data() {
-    return {
-      selectedSubtopic: this.modalData.preSelectedSubtopic || '',
-      showSurvey: this.modalData.preSelectedSubtopic ? true : false,
-      volunteerSurveys: {},
-      isLoadingSurvey: false,
-      surveyError: '',
-    }
-  },
-  computed: {
-    ...mapPiniaState(useUserStore, ['user']),
-    ...mapPiniaState(useFeatureFlagsStore, ['isAsyncEssayReviewEnabled']),
-    ...mapPiniaState(useAppStore, ['mobileMode']),
-    requestTotalSteps() {
-      const subjectName =
-        this.selectedSubtopic || this.modalData.volunteerSubjects?.[0]?.name
-      const survey = this.volunteerSurveys[subjectName]
-      if (!survey) return 0
-      return survey.survey.length + 1
-    },
-    selectedTopic() {
-      if (this.modalData.volunteerSubjects) {
-        return this.modalData.volunteerSubjects.find(
-          (subject) => subject.name === this.selectedSubtopic
-        )?.topicName
-      }
-      return this.modalData.topic
-    },
-    title() {
-      if (this.modalData.title)
-        return `Choose a${
-          this.startsWithVowel(this.modalData.title) ? 'n' : ''
-        } ${this.modalData.title} subject`
-      return ''
-    },
-    shouldShowEssayHelpModal() {
-      return (
-        this.isAsyncEssayReviewEnabled &&
-        ['applicationEssays', 'collegeList'].includes(this.selectedSubtopic)
-      )
-    },
-  },
-  emits: ['enable-accept'],
-  mounted() {
-    // when mounted, skip the presession survey for certain topics
-    // or show the presession survey for the rest of them
-    this.onAccept()
-    if (this.modalData.volunteerSubjects?.length) {
-      this.loadVolunteerSurvey(this.modalData.volunteerSubjects[0].name)
-    }
-  },
-  methods: {
-    ...mapActions(useAppModalStore, { showAppModal: 'show' }),
-    setSelectedSubtopic(subject) {
-      this.selectedSubtopic = subject
-      this.$emit('enable-accept', subject !== '')
-    },
-    handleMobileStart(subject) {
-      this.setSelectedSubtopic(subject)
+const props = defineProps<{
+  modalData: SubjectSelectionModalData
+}>()
 
-      if (this.shouldShowEssayHelpModal) {
-        this.onAccept()
-        return
-      }
+const emit = defineEmits<{
+  'enable-accept': [enabled: boolean]
+}>()
 
-      this.onAccept()
-    },
-    onAccept() {
-      if (this.selectedSubtopic === '') return
-      else if (this.modalData.trainingSelect) this.handleTrainingRedirect()
-      else if (this.shouldShowEssayHelpModal) {
-        this.showAppModal({
-          component: 'EssayHelpModal',
-          data: {
-            backText: 'Dashboard',
-            showTemplateButtons: false,
-            topic: this.selectedTopic,
-            subject: this.selectedSubtopic,
-            sessionArgs: this.modalData.sessionArgs,
-            svg: this.modalData.svg,
-          },
-        })
-      } else this.showSurvey = true
-    },
-    onSurveyCompleted() {
-      const queryParams = Object.prototype.hasOwnProperty.call(
-        this.modalData,
-        'sessionArgs'
-      )
-        ? this.modalData.sessionArgs
-        : undefined
-      startSession(
-        this.$router,
-        this.selectedTopic,
-        this.selectedSubtopic,
-        queryParams
-      )
-    },
-    startsWithVowel(word) {
-      return /[AEIOUaeiou]/i.test(word[0])
-    },
-    async selectCoachSubject(subjectName) {
-      const survey = await this.loadVolunteerSurvey(subjectName)
-      if (!survey) return
-      this.setSelectedSubtopic(subjectName)
-      if (this.modalData.onSubjectSelected) {
-        this.modalData.onSubjectSelected(subjectName)
-      }
-      this.onAccept()
-    },
-    async loadVolunteerSurvey(subjectName) {
-      if (this.volunteerSurveys[subjectName]) {
-        return this.volunteerSurveys[subjectName]
-      }
+const router = useRouter()
+const { isAsyncEssayReviewEnabled } = storeToRefs(useFeatureFlagsStore())
+const { mobileMode } = storeToRefs(useAppStore())
+const { show: showAppModal } = useAppModalStore()
 
-      this.isLoadingSurvey = true
-      this.surveyError = ''
-      try {
-        const response = await NetworkService.getPresessionSurvey(subjectName)
-        this.volunteerSurveys[subjectName] = response.data
-        return response.data
-      } catch (err) {
-        LoggerService.noticeError(err)
-        this.surveyError = `Couldn't load the form. Please try again.`
-      } finally {
-        this.isLoadingSurvey = false
-      }
-    },
-    handleTrainingRedirect() {
-      this.$router.push(quizRoute(this.selectedSubtopic))
-    },
-  },
+const selectedSubtopic = ref(props.modalData.preSelectedSubtopic || '')
+const showSurvey = ref(props.modalData.preSelectedSubtopic ? true : false)
+const volunteerSurveys = ref<Record<string, SurveyQueryResponsePublic>>({})
+const isLoadingSurvey = ref(false)
+const surveyError = ref('')
+
+const requestTotalSteps = computed(() => {
+  const subjectName =
+    selectedSubtopic.value || props.modalData.volunteerSubjects?.[0]?.name
+  if (!subjectName) return 0
+  const survey = volunteerSurveys.value[subjectName]
+  if (!survey) return 0
+  return survey.survey.length + 1
+})
+
+const selectedTopic = computed(() => {
+  if (props.modalData.volunteerSubjects) {
+    return props.modalData.volunteerSubjects.find(
+      (subject) => subject.name === selectedSubtopic.value
+    )?.topicName
+  }
+  return props.modalData.topic
+})
+
+const title = computed(() => {
+  if (props.modalData.title)
+    return `Choose a${startsWithVowel(props.modalData.title) ? 'n' : ''} ${
+      props.modalData.title
+    } subject`
+  return ''
+})
+
+const shouldShowEssayHelpModal = computed(
+  () =>
+    isAsyncEssayReviewEnabled.value &&
+    ['applicationEssays', 'collegeList'].includes(selectedSubtopic.value)
+)
+
+onMounted(() => {
+  // when mounted, skip the presession survey for certain topics
+  // or show the presession survey for the rest of them
+  onAccept()
+  if (props.modalData.volunteerSubjects?.length) {
+    loadVolunteerSurvey(props.modalData.volunteerSubjects[0].name)
+  }
+})
+
+function setSelectedSubtopic(subject: string) {
+  selectedSubtopic.value = subject
+  emit('enable-accept', subject !== '')
 }
+
+function handleMobileStart(subject: string) {
+  setSelectedSubtopic(subject)
+  onAccept()
+}
+
+function onAccept() {
+  if (selectedSubtopic.value === '') return
+  else if (props.modalData.trainingSelect) handleTrainingRedirect()
+  else if (shouldShowEssayHelpModal.value) {
+    showAppModal({
+      component: 'EssayHelpModal',
+      data: {
+        backText: 'Dashboard',
+        showTemplateButtons: false,
+        topic: selectedTopic.value,
+        subject: selectedSubtopic.value,
+        sessionArgs: props.modalData.sessionArgs,
+        svg: props.modalData.svg,
+      },
+    })
+  } else showSurvey.value = true
+}
+
+function onSurveyCompleted() {
+  const queryParams = Object.prototype.hasOwnProperty.call(
+    props.modalData,
+    'sessionArgs'
+  )
+    ? props.modalData.sessionArgs
+    : undefined
+  startSession(
+    router,
+    selectedTopic.value ?? '',
+    selectedSubtopic.value,
+    queryParams
+  )
+}
+
+function startsWithVowel(word: string) {
+  return /[AEIOUaeiou]/i.test(word[0])
+}
+
+async function selectCoachSubject(subjectName: string) {
+  const survey = await loadVolunteerSurvey(subjectName)
+  if (!survey) return
+  setSelectedSubtopic(subjectName)
+  if (props.modalData.onSubjectSelected) {
+    props.modalData.onSubjectSelected(subjectName)
+  }
+  onAccept()
+}
+
+async function loadVolunteerSurvey(subjectName: string) {
+  if (volunteerSurveys.value[subjectName]) {
+    return volunteerSurveys.value[subjectName]
+  }
+
+  isLoadingSurvey.value = true
+  surveyError.value = ''
+  try {
+    const response = await NetworkService.getPresessionSurvey(subjectName)
+    volunteerSurveys.value[subjectName] = response.data
+    return response.data
+  } catch (err) {
+    LoggerService.noticeError(err)
+    surveyError.value = `Couldn't load the form. Please try again.`
+  } finally {
+    isLoadingSurvey.value = false
+  }
+}
+
+function handleTrainingRedirect() {
+  router.push(quizRoute(selectedSubtopic.value))
+}
+
+defineExpose({ onAccept })
 </script>
 
 <style lang="scss" scoped>

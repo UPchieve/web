@@ -43,8 +43,11 @@
   </form-page-template>
 </template>
 
-<script>
-import { mapState } from 'pinia'
+<script setup lang="ts">
+import { computed, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { storeToRefs } from 'pinia'
+import type { AxiosError } from 'axios'
 import { useUserStore } from '@/stores/user'
 
 import AuthService from '@/services/AuthService'
@@ -56,60 +59,48 @@ import Loader from '@/components/Loader.vue'
 import LoggerService from '@/services/LoggerService'
 import RecaptchaCaption from '@/components/recaptcha/RecaptchaCaption.vue'
 
-export default {
-  components: {
-    RecaptchaCaption,
-    FormEmail,
-    FormPageTemplate,
-    FormPassword,
-    LargeButton,
-    Loader,
-  },
-  props: {
-    token: String,
-  },
-  data() {
-    return {
-      msg: '',
-      credentials: {
-        token: '',
-        email: '',
-        password: '',
-        newpassword: '',
-      },
-      isResettingPassword: false,
-      showSuccess: false,
-    }
-  },
-  computed: {
-    ...mapState(useUserStore, ['user']),
-    redirectText() {
-      return this.user ? 'Home' : 'Log in'
-    },
-  },
-  methods: {
-    submit() {
-      this.isResettingPassword = true
+const props = defineProps<{
+  token?: string
+}>()
 
-      AuthService.confirmReset(this, {
-        token: this.token,
-        email: this.credentials.email,
-        password: this.credentials.password,
-        newpassword: this.credentials.newpassword,
-      })
-        .then(() => {
-          this.isResettingPassword = false
-          this.showSuccess = true
-        })
-        .catch((err) => {
-          this.isResettingPassword = false
-          this.msg = err?.response?.data?.err ?? 'Failed: Please try again.'
-          if (err?.response?.status !== 422) {
-            LoggerService.noticeError(err)
-          }
-        })
+const router = useRouter()
+const { user } = storeToRefs(useUserStore())
+
+const msg = ref('')
+const credentials = reactive({
+  email: '',
+  password: '',
+  newpassword: '',
+})
+const isResettingPassword = ref(false)
+const showSuccess = ref(false)
+
+const redirectText = computed(() => (user.value ? 'Home' : 'Log in'))
+
+function submit() {
+  isResettingPassword.value = true
+
+  AuthService.confirmReset(
+    { $router: router },
+    {
+      token: props.token as string,
+      email: credentials.email,
+      password: credentials.password,
+      newpassword: credentials.newpassword,
     },
-  },
+    ''
+  )
+    .then(() => {
+      isResettingPassword.value = false
+      showSuccess.value = true
+    })
+    .catch((err: AxiosError<{ err?: string }> | undefined) => {
+      isResettingPassword.value = false
+      msg.value = err?.response?.data?.err ?? 'Failed: Please try again.'
+      if (err?.response?.status !== 422) {
+        LoggerService.noticeError(err)
+      }
+    })
 }
 </script>
 

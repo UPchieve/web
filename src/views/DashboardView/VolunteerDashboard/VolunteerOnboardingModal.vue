@@ -40,28 +40,27 @@
   </div>
 </template>
 
-<script>
-import { mapActions, mapState } from 'pinia'
+<script setup lang="ts">
+import { storeToRefs } from 'pinia'
+import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
 import { useSessionStore } from '@/stores/session'
 import LargeButton from '@/components/LargeButton.vue'
 
-export default {
-  components: { LargeButton },
-  props: {
-    modalData: { type: Object, required: true },
-  },
-  computed: {
-    ...mapState(useAppStore, ['mobileMode']),
-  },
-  methods: {
-    ...mapActions(useSessionStore, ['firstDashboardVisit']),
-    onAccept() {
-      this.firstDashboardVisit(false)
-      this.$router.push('/calendar')
-    },
-  },
+defineProps<{
+  modalData: { acceptText?: string }
+}>()
+
+const router = useRouter()
+const { mobileMode } = storeToRefs(useAppStore())
+const { firstDashboardVisit } = useSessionStore()
+
+function onAccept() {
+  firstDashboardVisit(false)
+  router.push('/calendar')
 }
+
+defineExpose({ onAccept })
 </script>
 
 <style lang="scss" scoped>

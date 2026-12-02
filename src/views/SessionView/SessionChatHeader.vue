@@ -59,9 +59,10 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useSessionStore } from '@/stores/session'
-import { mapState as mapPiniaState } from 'pinia'
 import { useUserStore } from '@/stores/user'
 // TODO: This file needs to be refactored to remove session logic from this component
 import { useAppStore } from '@/stores/app'
@@ -78,125 +79,107 @@ import ActivityDot from '@/components/ActivityDot.vue'
 import ReportSessionButton from '@/components/ReportSessionButton.vue'
 import EndSessionButton from '@/components/EndSessionButton.vue'
 
-export default {
-  data() {
-    return {
-      showTroubleMatchingModal: false,
-      showUnmatchedModal: false,
-      hasSeenTroubleMatchingModal: false,
-      isWaitingIntervalId: null,
-      volunteerJoinedAudio: new Audio(sound),
-    }
-  },
-  components: {
-    LoadingMessage,
-    TroubleMatchingModal,
-    UnmatchedModal,
-    ActivityDot,
-    ReportSessionButton,
-    EndSessionButton,
-  },
+const { mobileMode } = storeToRefs(useAppStore())
+const {
+  isPartnerOnline,
+  session,
+  sessionPartner,
+  isSessionAlive,
+  isSessionWaitingForVolunteer,
+  sessionIsEnding,
+  isSessionInProgress,
+  isSessionOver,
+} = storeToRefs(useSessionStore())
+const { isVolunteer, isStudent } = storeToRefs(useUserStore())
 
-  mounted() {
-    // Show a modal if a student has been waiting too long to get matched with a volunteer
-    if (this.isStudent) {
-      /**
-       * There's a re-render that is triggered when fetching for the current session.
-       * If the modal is shown before this re-render occurs it will not display on
-       * the screen. Set a timeout to display the modal after those initial re-renders
-       **/
-      // TODO: Why are these modals in the SessionChatHeader?
-      setTimeout(() => {
-        this.isWaitingTooLong()
-      }, 500)
+const showTroubleMatchingModal = ref(false)
+const showUnmatchedModal = ref(false)
+let hasSeenTroubleMatchingModal = false
+let isWaitingIntervalId: ReturnType<typeof setInterval> | undefined
+const volunteerJoinedAudio = new Audio(sound)
 
-      this.isWaitingIntervalId = setInterval(() => {
-        this.isWaitingTooLong()
-      }, 1000 * 60)
-    }
-  },
-  beforeUnmount() {
-    socket.emit('sessions/partner:online', false)
-  },
-  computed: {
-    ...mapPiniaState(useAppStore, ['mobileMode']),
-    ...mapPiniaState(useSessionStore, [
-      'isPartnerOnline',
-      'session',
-      'sessionPartner',
-      'isSessionAlive',
-      'isSessionWaitingForVolunteer',
-      'sessionIsEnding',
-      'isSessionInProgress',
-      'isSessionOver',
-    ]),
-    ...mapPiniaState(useUserStore, ['user', 'isVolunteer', 'isStudent']),
+const canReport = computed(() => isVolunteer.value)
+const partnerAvatar = computed(() => {
+  if (isSessionWaitingForVolunteer.value) return ChatBotIcon
+  // show the current user their partner's avatar
+  if (isVolunteer.value) return StudentIcon
+  if (isStudent.value) return VolunteerIcon
+  return ''
+})
 
-    canReport() {
-      return this.isVolunteer
-    },
-    partnerAvatar() {
-      if (this.isSessionWaitingForVolunteer) return ChatBotIcon
-      // show the current user their partner's avatar
-      if (this.isVolunteer) return StudentIcon
-      if (this.isStudent) return VolunteerIcon
-      return ''
-    },
-  },
-  methods: {
-    isWaitingTooLong() {
-      if (this.session.volunteer) {
-        clearInterval(this.isWaitingIntervalId)
-        this.showTroubleMatchingModal = false
-        this.showUnmatchedModal = false
-        return
-      }
+function isWaitingTooLong() {
+  if (session.value.volunteer) {
+    clearInterval(isWaitingIntervalId)
+    showTroubleMatchingModal.value = false
+    showUnmatchedModal.value = false
+    return
+  }
 
-      const fifteenMins = 1000 * 60 * 15
-      const fifteenMinsFromSessionStart =
-        new Date(this.session.createdAt).getTime() + fifteenMins
-      const fortyFiveMinsFromSessionStart =
-        fifteenMinsFromSessionStart + fifteenMins * 2
+  const fifteenMins = 1000 * 60 * 15
+  const fifteenMinsFromSessionStart =
+    new Date(session.value.createdAt).getTime() + fifteenMins
+  const fortyFiveMinsFromSessionStart =
+    fifteenMinsFromSessionStart + fifteenMins * 2
 
-      if (Date.now() >= fortyFiveMinsFromSessionStart) {
-        // Students must end their session after 45 minutes of waiting.
-        this.showUnmatchedModal = true
-        clearInterval(this.isWaitingIntervalId)
-      } else if (
-        Date.now() >= fifteenMinsFromSessionStart &&
-        !this.hasSeenTroubleMatchingModal
-      ) {
-        this.showTroubleMatchingModal = true
-        this.hasSeenTroubleMatchingModal = true
-      }
-    },
-  },
-  watch: {
-    // Close possibly open modals that are triggered by a long waiting period
-    // and clear the isWaiting interval when a volunteer joins the session
-    async isSessionWaitingForVolunteer(value, prevValue) {
-      if (
-        !value &&
-        prevValue &&
-        Object.keys(this.session).length &&
-        !this.session.endedAt
-      ) {
-        this.showTroubleMatchingModal = false
-        this.showUnmatchedModal = false
-        clearInterval(this.isWaitingIntervalId)
-        try {
-          await this.volunteerJoinedAudio.play()
-        } catch (error) {
-          // eslint-disable-next-line no-console
-          console.log('Unable to play audio', error)
-        }
-        sendWebNotification('We found a coach!', {
-          body: `Start chatting with ${this.sessionPartner?.firstname ?? 'the coach'} now.`,
-        })
-      }
-    },
-  },
+  if (Date.now() >= fortyFiveMinsFromSessionStart) {
+    // Students must end their session after 45 minutes of waiting.
+    showUnmatchedModal.value = true
+    clearInterval(isWaitingIntervalId)
+  } else if (
+    Date.now() >= fifteenMinsFromSessionStart &&
+    !hasSeenTroubleMatchingModal
+  ) {
+    showTroubleMatchingModal.value = true
+    hasSeenTroubleMatchingModal = true
+  }
 }
+
+onMounted(() => {
+  // Show a modal if a student has been waiting too long to get matched with a volunteer
+  if (isStudent.value) {
+    /**
+     * There's a re-render that is triggered when fetching for the current session.
+     * If the modal is shown before this re-render occurs it will not display on
+     * the screen. Set a timeout to display the modal after those initial re-renders
+     **/
+    // TODO: Why are these modals in the SessionChatHeader?
+    setTimeout(() => {
+      isWaitingTooLong()
+    }, 500)
+
+    isWaitingIntervalId = setInterval(() => {
+      isWaitingTooLong()
+    }, 1000 * 60)
+  }
+})
+
+onBeforeUnmount(() => {
+  socket.emit('sessions/partner:online', false)
+})
+
+// Close possibly open modals that are triggered by a long waiting period
+// and clear the isWaiting interval when a volunteer joins the session
+watch(isSessionWaitingForVolunteer, async (value, prevValue) => {
+  if (
+    !value &&
+    prevValue &&
+    Object.keys(session.value).length &&
+    !session.value.endedAt
+  ) {
+    showTroubleMatchingModal.value = false
+    showUnmatchedModal.value = false
+    clearInterval(isWaitingIntervalId)
+    try {
+      await volunteerJoinedAudio.play()
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.log('Unable to play audio', error)
+    }
+    sendWebNotification('We found a coach!', {
+      body: `Start chatting with ${sessionPartner.value?.firstname ?? 'the coach'} now.`,
+    })
+  }
+})
 </script>
 
 <style lang="scss" scoped>

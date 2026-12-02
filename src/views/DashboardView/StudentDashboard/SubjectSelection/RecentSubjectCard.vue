@@ -1,6 +1,7 @@
 <template>
   <button
     class="subject-card"
+    data-testid="recent-subject-card"
     :disabled="disabled"
     type="button"
     @click="handleSubjectClick"
@@ -15,36 +16,33 @@
   </button>
 </template>
 
-<script>
-import { mapState } from 'pinia'
-import { useUserStore } from '@/stores/user'
+<script
+  setup
+  lang="ts"
+  generic="
+    T extends Pick<SubjectWithTopicPublic, 'displayName' | 'topicIconLink'>
+  "
+>
 import ArrowIcon from '@/assets/arrow.svg'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
+import type { SubjectWithTopicPublic } from '@/types/subjects'
 
-export default {
-  name: 'recent-subject-card',
-  components: { ArrowIcon },
-  emits: ['subject-clicked'],
-  props: {
-    subject: {
-      type: Object,
-      required: true,
-    },
-    disabled: {
-      type: Boolean,
-      default: false,
-    },
-  },
-  computed: {
-    ...mapState(useUserStore, ['user']),
-  },
-  methods: {
-    handleSubjectClick() {
-      AnalyticsService.captureEvent(EVENTS.STUDENT_CLICKED_RECENT_SUBJECT)
-      this.$emit('subject-clicked', this.subject)
-    },
-  },
+const props = withDefaults(
+  defineProps<{
+    subject: T
+    disabled?: boolean
+  }>(),
+  { disabled: false }
+)
+
+const emit = defineEmits<{
+  'subject-clicked': [subject: T]
+}>()
+
+function handleSubjectClick() {
+  AnalyticsService.captureEvent(EVENTS.STUDENT_CLICKED_RECENT_SUBJECT)
+  emit('subject-clicked', props.subject)
 }
 </script>
 
