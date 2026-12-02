@@ -26,11 +26,14 @@ This repository is the frontend SPA only. It relies on the API server and worker
 
 ### Local Dependencies
 
-1. The recommended tool for runtime version management is [`nvm`][nvm]. We currently run on Node v24.22.3.
+1. The recommended tool for runtime version management is [`nvm`][nvm]. We currently run on Node v26.13.1.
 
  ```shell
-$ nvm install v24.22.3 && nvm use v24.22.3
+$ nvm install v26.13.1 && nvm use v26.13.1
+$ npm install -g corepack@0.36.0 && corepack enable pnpm
  ```
+
+ Node 26 ships without corepack, so the second line installs it and sets up pnpm.
 
 2. Install dependencies.
 

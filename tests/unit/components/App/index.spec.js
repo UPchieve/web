@@ -100,7 +100,8 @@ describe('App', () => {
   it('conditionally shows `AppHeader`', () => {
     const wrapper = getWrapper({ showHeader: false })
     expect(wrapper.findComponent(AppHeader).exists()).toBe(true)
-    expect(wrapper.findComponent(AppHeader).isVisible()).toBe(false)
+    // Chromium 159 computes no style for unslotted ion-content children, so isVisible() misses v-show.
+    expect(wrapper.findComponent(AppHeader).element.style.display).toBe('none')
 
     const routerViewWrapper = wrapper.find('.App-router-view-wrapper')
     expect(routerViewWrapper.classes('App-router-view-wrapper--header')).toBe(

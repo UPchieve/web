@@ -69,6 +69,8 @@ test.describe('A president can run their chapter from Chapter HQ', () => {
   test('a president can copy the invite link, tick the checklist, rename the chapter, change a role, remove a member and open Leave chapter', async ({
     page,
   }) => {
+    // Six steps across Chapter HQ; full Chromium runs past 30 s with several local workers.
+    test.slow()
     await test.step('Copy the invite link, from Home', async () => {
       await hq.goHome()
       await hq.copyButton.click()

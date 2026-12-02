@@ -31,7 +31,7 @@ const localProjects = [
   {
     name: 'Mobile Chrome',
     dependencies: ['setup subway'],
-    use: { ...devices['Pixel 5'] },
+    use: { ...devices['Pixel 5'], channel: 'chromium' },
   },
   {
     name: 'Mobile Safari',
@@ -49,11 +49,11 @@ const localProjects = [
 const ciProjects = [
   {
     name: 'Google Chrome',
-    use: { ...devices['Desktop Chrome'], channel: 'chrome' },
+    use: { ...devices['Desktop Chrome'], channel: 'chromium' },
   },
   {
     name: 'Mobile Chrome',
-    use: { ...devices['Pixel 5'], channel: 'chrome' },
+    use: { ...devices['Pixel 5'], channel: 'chromium' },
   },
 ]
 
