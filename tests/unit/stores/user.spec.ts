@@ -113,16 +113,6 @@ describe('`user` store', () => {
       )
     })
 
-    it('Sets sessionsAsTutor for coaches only', () => {
-      const propsFor = (roles: string[], sessionsAsTutor: number) =>
-        getStore({
-          roleContext: { roles },
-          sessionsAsTutor,
-        }).getUserPropsForAnalytics()
-      expect(propsFor(['volunteer'], 4).sessionsAsTutor).toBe(4)
-      expect(propsFor(['student'], 4)).not.toHaveProperty('sessionsAsTutor')
-    })
-
     it('Sets certification properties', () => {
       const actual = getStore({
         volunteerPartnerOrg: null,

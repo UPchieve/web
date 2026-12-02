@@ -208,7 +208,6 @@ export const useUserStore = defineStore('user', () => {
     if (hasVolunteerRole.value) {
       userProps.onboarded = u.isOnboarded
       userProps.approved = u.isApproved
-      userProps.sessionsAsTutor = u.sessionsAsTutor
 
       const certificationInfo = Object.entries(u.certifications ?? {}).reduce<
         Record<string, boolean>
