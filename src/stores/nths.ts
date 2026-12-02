@@ -1,10 +1,12 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { useUserStore } from '@/stores/user'
-import NetworkService, { getNTHSGroupActions } from '@/services/NetworkService'
+import NetworkService, {
+  getNTHSGroupActions,
+  isNetworkError,
+} from '@/services/NetworkService'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
-import axios from 'axios'
 import { dayjs } from '@/utils/time-utils'
 import { clearNTHSApplicationDraft } from '@/services/BrowserStorageService'
 import { nthsDestination } from '@/views/NTHS/nths-route-helpers'
@@ -235,9 +237,7 @@ export const useNthsStore = defineStore('nths', () => {
     } catch (error) {
       AnalyticsService.captureEvent(EVENTS.NTHS_CHECKLIST_LOAD_FAILED, {
         groupId,
-        httpStatus: axios.isAxiosError(error)
-          ? error.response?.status
-          : undefined,
+        httpStatus: isNetworkError(error) ? error.status : undefined,
       })
       throw error
     }

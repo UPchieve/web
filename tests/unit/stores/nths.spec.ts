@@ -9,6 +9,10 @@ import {
   setNTHSApplicationDraft,
 } from '@/services/BrowserStorageService'
 import type { NTHSChecklistPublic } from '@upchieve/api-contracts/nths-checklist'
+import {
+  actualNetworkErrorFromServer,
+  restoreIsNetworkError,
+} from '../helpers/network-error'
 
 vi.mock('@/services/NetworkService')
 vi.mock('@/services/AnalyticsService')
@@ -189,10 +193,8 @@ describe('nths dynamic checklist state', () => {
   })
 
   it('tracks a failed checklist load with its HTTP status', async () => {
-    const failure = {
-      isAxiosError: true,
-      response: { status: 503 },
-    }
+    await restoreIsNetworkError()
+    const failure = await actualNetworkErrorFromServer(503, {})
     vi.mocked(NetworkService.getNTHSChecklist).mockRejectedValueOnce(failure)
     const store = getStore()
 
