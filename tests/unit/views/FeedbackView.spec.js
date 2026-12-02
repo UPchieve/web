@@ -8,6 +8,7 @@ import { useUserStore } from '@/stores/user'
 import { vi } from 'vitest'
 import { page, userEvent } from '@vitest/browser/context'
 import FeedbackView from '@/views/FeedbackView.vue'
+import Loader from '@/components/Loader.vue'
 import NetworkService from '@/services/NetworkService'
 import {
   caresChoices,
@@ -19,6 +20,7 @@ import {
   sorryToHearQuestion,
   starGoalQuestion,
 } from '../fixtures/surveys'
+import { networkErrorFromServer } from '../helpers/network-error'
 
 const { mockedRoute, mockedRouter } = vi.hoisted(() => ({
   mockedRoute: { params: { sessionId: 'session-id' } },
@@ -362,6 +364,50 @@ describe('FeedbackView', () => {
     mountFeedback()
     await flushPromises()
     await userEvent.click(page.getByText('Somewhat'))
+
+    await userEvent.click(submitButton())
+    await flushPromises()
+
+    expect(mockedRouter.push).toHaveBeenCalledExactlyOnceWith('/dashboard')
+  })
+
+  it.each([500, 422])(
+    'shows a generic error and stays on the form when the save fails with %s',
+    async (status) => {
+      NetworkService.submitSurvey.mockRejectedValueOnce(
+        networkErrorFromServer(status, { err: 'server detail' })
+      )
+      const wrapper = mountFeedback()
+      await flushPromises()
+      await userEvent.click(page.getByText('Somewhat'))
+
+      await userEvent.click(submitButton())
+      await flushPromises()
+
+      await expect
+        .element(page.getByText('There was an error sending your feedback'))
+        .toBeVisible()
+      expect(page.getByText('server detail').elements()).toHaveLength(0)
+      expect(wrapper.findComponent(Loader).exists()).toBe(false)
+      expect(mockedRouter.push).not.toHaveBeenCalled()
+    }
+  )
+
+  it('sends the student to the dashboard when only favoriting the coach fails', async () => {
+    NetworkService.getPostsessionSurvey.mockResolvedValueOnce({
+      survey: {
+        surveyId: 33,
+        surveyTypeId: 2,
+        survey: [starGoalQuestion, favoriteQuestion],
+      },
+    })
+    NetworkService.updateFavoriteVolunteerStatus.mockRejectedValueOnce(
+      networkErrorFromServer(500, { err: 'boom' })
+    )
+    mountFeedback()
+    await flushPromises()
+    await userEvent.click(goalStar(2))
+    await userEvent.click(page.getByText('Yes', { exact: true }))
 
     await userEvent.click(submitButton())
     await flushPromises()

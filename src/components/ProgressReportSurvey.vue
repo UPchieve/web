@@ -44,6 +44,9 @@
         />
       </template>
     </div>
+    <p v-if="error && !showModal" class="progress-survey__error">
+      {{ error }}
+    </p>
 
     <modal :backText="''" v-if="showModal">
       <div v-if="step === 1" class="progress-survey__modal">
@@ -279,12 +282,8 @@ async function submitFeedback() {
     if (showModal.value && step.value === 1) step.value = 2
     generateSurvey()
     AnalyticsService.captureEvent(EVENTS.PROGRESS_REPORT_SURVEY_SUBMITTED)
-  } catch (e) {
+  } catch {
     error.value = 'There was an error sending your feedback'
-    const failure = e as { status?: number; body?: { statusText: string } }
-    if (failure.status === 422) {
-      error.value = failure.body!.statusText
-    }
   }
 
   isSubmittingFeedback.value = false
@@ -389,8 +388,10 @@ async function updateUserResponse(
       if (!response) return
 
       if (response.responseText === 'Like') await submitFeedback()
-      else if (response.responseText === 'Dislike')
+      else if (response.responseText === 'Dislike') {
+        error.value = ''
         showModal.value = !showModal.value
+      }
     }
   }
 }
@@ -445,6 +446,7 @@ async function generateSurvey() {
 function handleCloseModal() {
   // Reset responses when closed
   buildUserResponse()
+  error.value = ''
   showModal.value = false
   step.value = 1
 }

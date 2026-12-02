@@ -420,19 +420,15 @@ async function submitFeedback() {
       ? volunteerFeedbackForStudent.value
       : null,
   }
-  const requests: Promise<unknown>[] = []
-  requests.push(NetworkService.submitSurvey(surveyResponse))
-  if (isFavoritingCoach()) {
-    requests.push(
-      NetworkService.updateFavoriteVolunteerStatus(
+  const favoriteRequest = isFavoritingCoach()
+    ? NetworkService.updateFavoriteVolunteerStatus(
         currentSession.volunteer._id,
         {
           isFavorite: true,
           sessionId: currentSession._id,
         }
-      )
-    )
-  }
+      ).catch(() => undefined)
+    : undefined
 
   if (hasVolunteerFeedbackForStudent.value) {
     AnalyticsService.captureEvent(
@@ -444,21 +440,13 @@ async function submitFeedback() {
     )
   }
 
-  const responses = await Promise.allSettled(requests)
-  // if there is an error in saving, display it; don't block progression if the error is in favoriting
-  const rejectedSave = responses
-    .filter(
-      (result): result is PromiseRejectedResult => result.status === 'rejected'
-    )
-    .map((result) => result.reason)
-    .find((res) => res.url.endsWith('api/survey/save'))
+  const saved = await NetworkService.submitSurvey(surveyResponse).then(
+    () => true,
+    () => false
+  )
+  await favoriteRequest
 
-  if (rejectedSave) {
-    error.value = 'There was an error sending your feedback'
-    if (rejectedSave.status === 422) {
-      error.value = rejectedSave.body.statusText
-    }
-  } else {
+  if (saved) {
     AnalyticsService.captureEvent(EVENTS.POST_SESSION_SURVEY_SUBMITTED, {
       sessionId: currentSession.id,
       surveyNameVariant: getStudentPostSessionSurveyNameVariant.value,
@@ -466,6 +454,8 @@ async function submitFeedback() {
     localStorage.setItem('high-session-rating', String(hasGivenHighRating))
     router.push('/dashboard')
     scrollToTop()
+  } else {
+    error.value = 'There was an error sending your feedback'
   }
   isSubmitting.value = false
 }

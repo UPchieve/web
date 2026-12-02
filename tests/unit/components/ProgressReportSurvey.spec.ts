@@ -10,6 +10,7 @@ import CrossIcon from '@/assets/cross.svg'
 import NetworkService from '@/services/NetworkService'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
+import Loader from '@/components/Loader.vue'
 import { networkErrorFromServer } from '../helpers/network-error'
 
 vi.mock('@/services/NetworkService')
@@ -127,6 +128,17 @@ it('submits a Like right away and shows no follow-up form', async () => {
   expect(wrapper.text()).not.toContain('What was the problem?')
 })
 
+it('shows an error when saving a Like fails', async () => {
+  submitSurvey.mockRejectedValue(networkErrorFromServer(500, { err: 'boom' }))
+  const wrapper = await mountSurvey()
+
+  await ratingOptions(wrapper)[0].trigger('click')
+  await flushPromises()
+
+  expect(wrapper.text()).toContain('There was an error sending your feedback')
+  expect(wrapper.findComponent(Loader).exists()).toBe(false)
+})
+
 it('shows the earlier rating instead of rating options', async () => {
   vi.mocked(NetworkService.getProgressReportSurveyResponses).mockResolvedValue({
     survey: [
@@ -188,17 +200,24 @@ it('submits one answer per selected problem plus the free text', async () => {
   expect(wrapper.text()).not.toContain('Thank you for your feedback!')
 })
 
-it('shows an error and stays on the form when submitting fails', async () => {
-  submitSurvey.mockRejectedValue(networkErrorFromServer(500, { err: 'boom' }))
-  const wrapper = await openProblemForm()
+it.each([500, 422])(
+  'shows a generic error and stays on the form when submitting fails with %s',
+  async (status) => {
+    submitSurvey.mockRejectedValue(
+      networkErrorFromServer(status, { err: 'server detail' })
+    )
+    const wrapper = await openProblemForm()
 
-  await problemChips(wrapper)[0].trigger('click')
-  await submitButton(wrapper).trigger('click')
-  await flushPromises()
+    await problemChips(wrapper)[0].trigger('click')
+    await submitButton(wrapper).trigger('click')
+    await flushPromises()
 
-  expect(wrapper.text()).toContain('There was an error sending your feedback')
-  expect(wrapper.text()).not.toContain('Thank you for your feedback!')
-})
+    expect(wrapper.text()).toContain('There was an error sending your feedback')
+    expect(wrapper.text()).not.toContain('server detail')
+    expect(wrapper.text()).not.toContain('Thank you for your feedback!')
+    expect(wrapper.findComponent(Loader).exists()).toBe(false)
+  }
+)
 
 it('discards the typed answers when the form is closed', async () => {
   const wrapper = await openProblemForm()
