@@ -29,7 +29,7 @@
       <div class="row" v-if="hasStudentRole || hasVolunteerRole">
         <FormSelect
           label="Partner org"
-          id="partner-org"
+          name="partner-org"
           :options="listedPartnerOrgs"
           v-model="partnerOrg"
           option-text-field="displayName"
@@ -40,11 +40,11 @@
           </button>
         </div>
       </div>
-      <div class="row" v-if="hasStudentRole && partnerOrg && partnerOrg.sites">
+      <div class="row" v-if="hasStudentRole && partnerOrgSites">
         <FormSelect
           label="Partner Site"
-          id="partner-sites"
-          :options="partnerOrg.sites"
+          name="partner-sites"
+          :options="partnerOrgSites"
           v-model="partnerSite"
         />
       </div>
@@ -52,7 +52,7 @@
       <div class="row" v-if="hasStudentRole">
         <FormSelect
           label="Partner School"
-          id="partner-school"
+          name="partner-school"
           :options="listedPartnerSchools"
           option-text-field="displayName"
           v-model="partnerSchool"
@@ -79,7 +79,7 @@
           :options="options"
           option-text-field="text"
           v-model="isVerified"
-          :reduce="(option) => option.value"
+          :reduce="reduceOption"
         />
       </div>
       <div class="row">
@@ -91,7 +91,7 @@
           :options="banOptions"
           option-text-field="text"
           data-testid="admin-edit-user-banned"
-          :reduce="(option) => option.value"
+          :reduce="reduceOption"
         />
       </div>
       <div class="row">
@@ -102,7 +102,7 @@
           v-model="isDeactivated"
           :options="options"
           option-text-field="text"
-          :reduce="(option) => option.value"
+          :reduce="reduceOption"
         />
       </div>
       <div class="row" v-if="hasVolunteerRole">
@@ -113,7 +113,7 @@
           v-model="isApproved"
           :options="options"
           option-text-field="text"
-          :reduce="(option) => option.value"
+          :reduce="reduceOption"
         />
       </div>
       <p class="error" v-if="error">{{ error }}</p>
@@ -122,208 +122,197 @@
   </div>
 </template>
 
-<script>
-import { isEmpty } from 'lodash-es'
+<script setup lang="ts">
+import { computed, ref } from 'vue'
 import FormSchoolSearch from '@/components/FormSchoolSearch.vue'
 import Loader from '@/components/Loader.vue'
 import FormSelect from '@/components/FormInputs/FormSelect.vue'
 import NetworkService from '@/services/NetworkService'
+import type {
+  StudentPartnerOrgsResponse,
+  VolunteerPartnerOrgsResponse,
+} from '@/contracts/partner-orgs'
+import type {
+  UserBanType,
+  UserForAdminDetailWithRoleContextPublic,
+} from '@/types/users'
 import {
   isTeacherUserType,
-  hasStudentRole,
-  hasVolunteerRole,
-  isStudentVolunteer,
+  hasStudentRole as userHasStudentRole,
+  hasVolunteerRole as userHasVolunteerRole,
+  isStudentVolunteer as userIsStudentVolunteer,
 } from '@/utils/user-type'
 
-export default {
-  name: 'AdminEditUser',
-  components: { FormSchoolSearch, Loader, FormSelect },
+type StudentPartnerOrg = StudentPartnerOrgsResponse['partnerOrgs'][number]
+type PartnerOrg =
+  | StudentPartnerOrg
+  | VolunteerPartnerOrgsResponse['partnerOrgs'][number]
+type UserUpdate = Parameters<typeof NetworkService.adminUpdateUser>[1]
 
-  props: {
-    user: { type: Object, required: true },
-    toggleEditMode: { type: Function, required: true },
-    getUser: { type: Function, required: true },
-  },
+const props = defineProps<{
+  user: UserForAdminDetailWithRoleContextPublic
+  toggleEditMode: () => void
+  getUser: () => void
+}>()
 
-  data() {
-    return {
-      firstName: '',
-      lastName: '',
-      email: '',
-      partnerOrg: {},
-      partnerSchool: {},
-      partnerSite: '',
-      isVerified: false,
-      banType: null,
-      isDeactivated: false,
-      isApproved: false,
-      options: [
-        { text: 'False', value: false },
-        { text: 'True', value: true },
-      ],
-      banOptions: [],
-      listedPartnerOrgs: [],
-      listedPartnerSchools: [],
-      school: {
-        id: '',
-        name: '',
-      },
-      isLoading: false,
-      error: '',
+const options = [
+  { text: 'False', value: false },
+  { text: 'True', value: true },
+]
+
+const firstName = ref('')
+const lastName = ref<string | undefined>('')
+const email = ref('')
+const partnerOrg = ref<Partial<PartnerOrg>>({})
+const partnerSchool = ref<Partial<StudentPartnerOrg>>({})
+const partnerSite = ref('')
+const isVerified = ref(false)
+const banType = ref<UserBanType | null>(null)
+const isDeactivated = ref(false)
+const isApproved = ref<boolean | undefined>(false)
+const banOptions = ref<{ text: string; value: UserBanType | null }[]>([])
+const listedPartnerOrgs = ref<PartnerOrg[]>([])
+const listedPartnerSchools = ref<StudentPartnerOrg[]>([])
+const school = ref<{ id: string | null; name: string }>({ id: '', name: '' })
+const isLoading = ref(false)
+const error = ref('')
+
+const isTeacher = computed(() => isTeacherUserType(props.user.userType))
+const hasStudentRole = computed(() =>
+  userHasStudentRole(props.user?.roles ?? [])
+)
+const hasVolunteerRole = computed(() =>
+  userHasVolunteerRole(props.user?.roles ?? [])
+)
+const isStudentVolunteer = computed(() =>
+  userIsStudentVolunteer(props.user?.roles ?? [])
+)
+const partnerOrgSites = computed(() =>
+  'sites' in partnerOrg.value ? partnerOrg.value.sites : undefined
+)
+
+function reduceOption<T>(option: { value: T }) {
+  return option.value
+}
+
+async function loadForm() {
+  isLoading.value = true
+  try {
+    banOptions.value =
+      (hasVolunteerRole.value && !isStudentVolunteer.value) || isTeacher.value
+        ? [
+            { text: 'None', value: null },
+            { text: 'Complete Ban', value: 'complete' },
+            { text: 'Live Media Ban', value: 'live_media' },
+          ]
+        : [
+            { text: 'None', value: null },
+            { text: 'Complete Ban', value: 'complete' },
+            { text: 'Shadow Ban', value: 'shadow' },
+            { text: 'Live Media Ban', value: 'live_media' },
+          ]
+
+    let activeSchoolPartnerName = ''
+
+    if (hasVolunteerRole.value && !hasStudentRole.value) {
+      const response = await NetworkService.adminGetVolunteerPartners()
+      listedPartnerOrgs.value = response.data.partnerOrgs
+    } else if (hasStudentRole.value) {
+      const response = await NetworkService.adminGetStudentPartners()
+      const activeSchoolPartnerResponse =
+        await NetworkService.adminGetActivePartnersForStudent(props.user.id)
+
+      const orgs: StudentPartnerOrg[] = []
+      const schools: StudentPartnerOrg[] = []
+      for (const org of response.data.partnerOrgs) {
+        if (org.isSchool) schools.push(org)
+        else orgs.push(org)
+      }
+      listedPartnerOrgs.value = orgs
+      listedPartnerSchools.value = schools
+
+      for (const partner of activeSchoolPartnerResponse.data.activePartners) {
+        if (partner.schoolId) activeSchoolPartnerName = partner.name
+      }
+    } else if (isTeacher.value) {
+      const response = await NetworkService.adminGetSchool(
+        String(props.user.schoolId)
+      )
+      school.value = response.data.school
     }
-  },
 
-  computed: {
-    isTeacher() {
-      return isTeacherUserType(this.user.userType)
-    },
-    hasStudentRole() {
-      return hasStudentRole(this.user?.roles ?? [])
-    },
-    hasVolunteerRole() {
-      return hasVolunteerRole(this.user?.roles ?? [])
-    },
-    isStudentVolunteer() {
-      return isStudentVolunteer(this.user?.roles ?? [])
-    },
-  },
+    firstName.value = props.user.firstName
+    lastName.value = props.user.lastName
+    email.value = props.user.email
+    partnerSite.value = props.user.partnerSite || ''
+    isVerified.value = props.user.verified
+    banType.value = props.user.banType ?? null
+    isDeactivated.value = props.user.isDeactivated
+    isApproved.value = props.user.isApproved
+    partnerOrg.value = {}
 
-  async created() {
-    this.isLoading = true
-    try {
-      this.banOptions =
-        (this.hasVolunteerRole && !this.isStudentVolunteer) || this.isTeacher
-          ? [
-              { text: 'None', value: null },
-              { text: 'Complete Ban', value: 'complete' },
-              { text: 'Live Media Ban', value: 'live_media' },
-            ]
-          : [
-              { text: 'None', value: null },
-              { text: 'Complete Ban', value: 'complete' },
-              { text: 'Shadow Ban', value: 'shadow' },
-              { text: 'Live Media Ban', value: 'live_media' },
-            ]
-
-      let activeSchoolPartnerName = ''
-
-      if (this.hasVolunteerRole && !this.hasStudentRole) {
-        const response = await NetworkService.adminGetVolunteerPartners()
-        const {
-          data: { partnerOrgs },
-        } = response
-        this.listedPartnerOrgs = partnerOrgs
-      } else if (this.hasStudentRole) {
-        const response = await NetworkService.adminGetStudentPartners()
-        const {
-          data: { partnerOrgs },
-        } = response
-        const activeSchoolPartnerResponse =
-          await NetworkService.adminGetActivePartnersForStudent(this.user.id)
-        const {
-          data: { activePartners },
-        } = activeSchoolPartnerResponse
-
-        const listedPartnerOrgs = []
-        const listedPartnerSchools = []
-
-        for (const org of partnerOrgs) {
-          if (org.isSchool) listedPartnerSchools.push(org)
-          else listedPartnerOrgs.push(org)
-        }
-
-        this.listedPartnerOrgs = listedPartnerOrgs
-        this.listedPartnerSchools = listedPartnerSchools
-
-        for (const partner of activePartners) {
-          if (partner.schoolId) activeSchoolPartnerName = partner.name
-        }
-      } else if (this.isTeacher) {
-        const {
-          data: { school },
-        } = await NetworkService.adminGetSchool(this.user.schoolId)
-        this.school = school
-      }
-
-      this.firstName = this.user.firstName
-      this.lastName = this.user.lastName
-      this.email = this.user.email
-      this.partnerSite = this.user.partnerSite || ''
-      this.isVerified = this.user.verified
-      this.banType = this.user.banType ?? null
-      this.isDeactivated = this.user.isDeactivated
-      this.isApproved = this.user.isApproved
-      this.partnerOrg = {}
-
-      for (const org of this.listedPartnerOrgs) {
-        if (
-          org.name === this.user.studentPartnerOrg ||
-          org.name === this.user.volunteerPartnerOrg
-        ) {
-          this.partnerOrg = org
-          break
-        }
-      }
-
-      for (const org of this.listedPartnerSchools) {
-        if (activeSchoolPartnerName === org.name) {
-          this.partnerSchool = org
-          break
-        }
-      }
-    } catch {
-      this.error = 'Failed to set up component. Please refresh and try again.'
-    } finally {
-      this.isLoading = false
-    }
-  },
-
-  methods: {
-    async submitUpdate(event) {
-      this.isLoading = true
-      event.preventDefault()
-      const data = {
-        firstName: this.firstName,
-        lastName: this.lastName,
-        email: this.email,
-        partnerOrg: isEmpty(this.partnerOrg) ? '' : this.partnerOrg.key,
-        partnerSite: '',
-        isVerified: this.isVerified,
-        banType: this.banType,
-        isDeactivated: this.isDeactivated,
-        isApproved: this.isApproved,
-        partnerSchool: isEmpty(this.partnerSchool)
-          ? ''
-          : this.partnerSchool.key,
-        schoolId: this.school.id,
-      }
-
+    for (const org of listedPartnerOrgs.value) {
       if (
-        !isEmpty(this.partnerOrg) &&
-        this.partnerOrg.sites &&
-        this.partnerOrg.sites.includes(this.partnerSite)
+        org.name === props.user.studentPartnerOrg ||
+        org.name === props.user.volunteerPartnerOrg
       ) {
-        data.partnerSite = this.partnerSite
+        partnerOrg.value = org
+        break
       }
+    }
 
-      try {
-        await NetworkService.adminUpdateUser(this.user.id, data)
-        this.getUser()
-        this.toggleEditMode()
-      } catch {
-        this.error = 'There was a problem updating the user.'
-      } finally {
-        this.isLoading = false
+    for (const org of listedPartnerSchools.value) {
+      if (activeSchoolPartnerName === org.name) {
+        partnerSchool.value = org
+        break
       }
-    },
-    goBack() {
-      this.toggleEditMode()
-    },
-    clearPartnerOrg(event) {
-      event.preventDefault()
-      this.partnerOrg = {}
-    },
-  },
+    }
+  } catch {
+    error.value = 'Failed to set up component. Please refresh and try again.'
+  } finally {
+    isLoading.value = false
+  }
+}
+
+loadForm()
+
+async function submitUpdate(event: Event) {
+  isLoading.value = true
+  event.preventDefault()
+  const data: UserUpdate = {
+    firstName: firstName.value,
+    lastName: lastName.value,
+    email: email.value,
+    partnerOrg: partnerOrg.value.key ?? '',
+    partnerSite: partnerOrgSites.value?.includes(partnerSite.value)
+      ? partnerSite.value
+      : '',
+    isVerified: isVerified.value,
+    banType: banType.value,
+    isDeactivated: isDeactivated.value,
+    isApproved: isApproved.value,
+    partnerSchool: partnerSchool.value.key ?? '',
+    schoolId: school.value.id,
+  }
+
+  try {
+    await NetworkService.adminUpdateUser(props.user.id, data)
+    props.getUser()
+    props.toggleEditMode()
+  } catch {
+    error.value = 'There was a problem updating the user.'
+  } finally {
+    isLoading.value = false
+  }
+}
+
+function goBack() {
+  props.toggleEditMode()
+}
+
+function clearPartnerOrg(event: Event) {
+  event.preventDefault()
+  partnerOrg.value = {}
 }
 </script>
 

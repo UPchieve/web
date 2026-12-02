@@ -15,7 +15,9 @@
   </router-link>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { AdminSessionUserPublic } from '@upchieve/api-contracts/sessions'
 import { dayjs } from '@/utils/time-utils'
 import StudentIcon from '@/assets/user_avatars/student-icon.svg'
 import VolunteerIcon from '@/assets/user_avatars/volunteer-icon.svg'
@@ -25,40 +27,35 @@ import {
   isTeacherUserType,
 } from '@/utils/user-type'
 
-export default {
-  props: {
-    user: Object,
-  },
-  computed: {
-    isVolunteer() {
-      return isVolunteerUserType(this.user.userType)
-    },
-    isStudent() {
-      return isStudentUserType(this.user.userType)
-    },
-    isTeacher() {
-      return isTeacherUserType(this.user.userType)
-    },
-    userIcon() {
-      if (this.isVolunteer) {
-        return VolunteerIcon
-      } else if (this.isStudent) {
-        return StudentIcon
-      } else if (this.isTeacher) {
-        // TODO: TEACHER PROFILES.
-        return VolunteerIcon
-      }
-      return ''
-    },
-    userSince() {
-      return dayjs(this.user.createdAt).fromNow()
-    },
-    sessions() {
-      const count = this.user.pastSessions ? this.user.pastSessions.length : 0
-      return `${count} session${count === 1 ? '' : 's'}`
-    },
-  },
-}
+type PreviewUser = Pick<
+  AdminSessionUserPublic,
+  'id' | 'firstname' | 'createdAt' | 'pastSessions'
+> & { userType?: string }
+
+const props = defineProps<{
+  user: PreviewUser
+}>()
+
+const userType = computed(() => props.user.userType ?? '')
+
+const userIcon = computed(() => {
+  if (isVolunteerUserType(userType.value)) {
+    return VolunteerIcon
+  } else if (isStudentUserType(userType.value)) {
+    return StudentIcon
+  } else if (isTeacherUserType(userType.value)) {
+    // TODO: TEACHER PROFILES.
+    return VolunteerIcon
+  }
+  return ''
+})
+
+const userSince = computed(() => dayjs(props.user.createdAt).fromNow())
+
+const sessions = computed(() => {
+  const count = props.user.pastSessions ? props.user.pastSessions.length : 0
+  return `${count} session${count === 1 ? '' : 's'}`
+})
 </script>
 
 <style lang="scss" scoped>

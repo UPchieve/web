@@ -27,61 +27,69 @@
   </router-link>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed } from 'vue'
+import { storeToRefs } from 'pinia'
+import type {
+  AdminFilteredSessionsPublic,
+  SessionsToReviewPublic,
+} from '@upchieve/api-contracts/sessions'
 import { dayjs } from '@/utils/time-utils'
-import SessionFlags from './SessionFlags.vue'
-import { mapState as mapPiniaState } from 'pinia'
 import { useSubjectsStore } from '@/stores/subjects'
+import SessionFlags from './SessionFlags.vue'
 
-const pluralize = (num) => {
-  return num === 1 ? '' : 's'
+type AdminListSession = Pick<
+  SessionsToReviewPublic,
+  | '_id'
+  | 'createdAt'
+  | 'endedAt'
+  | 'totalMessages'
+  | 'subTopic'
+  | 'studentFirstName'
+  | 'volunteerFirstName'
+  | 'reviewReasons'
+  | 'studentRating'
+> & {
+  volunteer?:
+    | SessionsToReviewPublic['volunteer']
+    | AdminFilteredSessionsPublic['volunteer']
+  volunteerEmail?: string
 }
 
-export default {
-  name: 'SessionListItem',
-  props: {
-    session: Object,
-  },
-  components: {
-    SessionFlags,
-  },
+defineOptions({ name: 'SessionListItem' })
 
-  computed: {
-    ...mapPiniaState(useSubjectsStore, ['subjects']),
+const props = defineProps<{
+  session: AdminListSession
+}>()
 
-    createdAt() {
-      return dayjs(this.session.createdAt).format('l, h:mm a')
-    },
+const { subjects } = storeToRefs(useSubjectsStore())
 
-    status() {
-      if (!this.session?.endedAt) {
-        if (!(this.session?.volunteerEmail || this.session?.volunteer))
-          return '⌛ Student waiting'
-        else return '✅ Paired, in progress'
-      } else {
-        if (!(this.session?.volunteerEmail || this.session?.volunteer))
-          return '❌ Not paired'
-        else return '✅ Paired, ended'
-      }
-    },
+const pluralize = (num: number) => (num === 1 ? '' : 's')
 
-    messages() {
-      const numMsgs = this.session.messages
-        ? this.session.messages.length
-        : this.session.totalMessages
-      return `${numMsgs} message${pluralize(numMsgs)}`
-    },
+const createdAt = computed(() =>
+  dayjs(props.session.createdAt).format('l, h:mm a')
+)
 
-    subTopicDisplayName() {
-      const { subTopic } = this.session
-      return this.subjects[subTopic]?.displayName
-    },
+const status = computed(() => {
+  const isPaired = !!(props.session.volunteerEmail || props.session.volunteer)
+  if (!props.session.endedAt) {
+    return isPaired ? '✅ Paired, in progress' : '⌛ Student waiting'
+  }
+  return isPaired ? '✅ Paired, ended' : '❌ Not paired'
+})
 
-    studentRating() {
-      return this.session.studentRating ? this.session.studentRating : '-'
-    },
-  },
-}
+const messages = computed(() => {
+  const numMsgs = props.session.totalMessages
+  return `${numMsgs} message${pluralize(numMsgs)}`
+})
+
+const subTopicDisplayName = computed(
+  () => subjects.value[props.session.subTopic]?.displayName
+)
+
+const studentRating = computed(() =>
+  props.session.studentRating ? props.session.studentRating : '-'
+)
 </script>
 
 <style lang="scss" scoped>

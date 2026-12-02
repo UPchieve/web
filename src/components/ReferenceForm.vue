@@ -9,7 +9,7 @@
       class="questions-container"
       :class="isAdminReview && 'admin-review'"
     >
-      <fieldset :disabled="isAdminReview ? true : null">
+      <fieldset data-testid="reference-form-fieldset" :disabled="isAdminReview">
         <legend class="heading-legend" v-if="!isAdminReview">
           <h1 class="title">UPchieve Applicant Reference Evaluation</h1>
         </legend>
@@ -143,8 +143,8 @@
                 v-bind:key="subquestionIndex"
               >
                 <form-select
-                  :label="label"
                   class="uc-reference-form__select"
+                  :name="`multiple-radio-${question.qid}_${subquestionIndex}`"
                   @update:modelValue="
                     (value) =>
                       storeIndexForMultipleRadioResponse(
@@ -191,6 +191,7 @@
           <textarea
             type="text"
             id="rejection-reason"
+            data-testid="rejection-reason"
             autocomplete="off"
             class="uc-form-input"
             v-model="rejectionReason"
@@ -206,6 +207,7 @@
           <textarea
             type="text"
             id="additionalInfo"
+            data-testid="additional-info"
             autocomplete="off"
             class="uc-form-input"
             v-model="additionalInfo"
@@ -214,14 +216,17 @@
         </div>
       </fieldset>
 
-      <p class="error" v-if="error">{{ error }}</p>
+      <p class="error" data-testid="reference-form-error" v-if="error">
+        {{ error }}
+      </p>
 
       <div class="submit-button-row" v-if="!isAdminReview">
         <button
           class="submit-button"
+          data-testid="reference-form-submit"
           type="button"
           v-on:click="submitForm"
-          :disabled="!isValidForm() ? true : null"
+          :disabled="!answers"
         >
           SUBMIT
         </button>
@@ -230,197 +235,213 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useRoute } from 'vue-router'
 import NetworkService from '@/services/NetworkService'
 import AnalyticsService from '@/services/AnalyticsService'
 import FormInput from './FormInput.vue'
 import FormSelect from './FormInputs/FormSelect.vue'
 import { EVENTS } from '@/consts'
-import { mapState as mapPiniaState } from 'pinia'
 import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
+import type { ReferencePublic } from '@/types/users'
 
-export default {
-  name: 'ReferenceForm',
-  components: { FormInput, FormSelect },
-  props: {
-    isAdminReview: { type: Boolean, default: false },
-    reference: { type: Object },
+type ResponseKey =
+  | 'patient'
+  | 'positiveRoleModel'
+  | 'agreeableAndApproachable'
+  | 'communicatesEffectively'
+  | 'trustworthyWithChildren'
+
+type MultipleRadioQuestion = {
+  qid: string
+  qtype: string
+  title: string
+  secondary_title: string
+  tableTitle: string[]
+  options: string[]
+  optionsAlias: ResponseKey[]
+}
+
+const props = withDefaults(
+  defineProps<{
+    isAdminReview?: boolean
+    reference?: ReferencePublic
+  }>(),
+  { isAdminReview: false }
+)
+
+const route = useRoute()
+const { user } = storeToRefs(useUserStore())
+const { mobileMode } = storeToRefs(useAppStore())
+
+const error = ref('')
+const didSubmit = ref(false)
+const isNoLongerReference = ref(false)
+const affiliation = ref<string | undefined>('')
+const relationshipLength = ref<string | undefined>('')
+const rejectionReason = ref<string | undefined>('')
+const additionalInfo = ref<string | undefined>('')
+const multipleRadioQuestions: MultipleRadioQuestion[] = [
+  {
+    qid: '1',
+    qtype: 'multiple-radio',
+    title: 'The applicant is...',
+    secondary_title: '',
+    tableTitle: [
+      'Strongly Disagree',
+      'Somewhat Disagree',
+      'Neither Agree or Disagree',
+      'Somewhat Agree',
+      'Strongly Agree',
+      "I cannot speak to this aspect of the applicant's character",
+    ],
+    options: [
+      'patient',
+      'a positive role model',
+      'agreeable and approachable',
+      'able to communicate effectively',
+    ],
+    optionsAlias: [
+      'patient',
+      'positiveRoleModel',
+      'agreeableAndApproachable',
+      'communicatesEffectively',
+    ],
   },
-  data() {
-    return {
-      error: '',
-      didSubmit: false,
-      isNoLongerReference: false,
-      affiliation: '',
-      relationshipLength: '',
-      rejectionReason: '',
-      additionalInfo: '',
-      multipleRadioQuestions: [
-        {
-          qid: '1',
-          qtype: 'multiple-radio',
-          title: 'The applicant is...',
-          secondary_title: '',
-          tableTitle: [
-            'Strongly Disagree',
-            'Somewhat Disagree',
-            'Neither Agree or Disagree',
-            'Somewhat Agree',
-            'Strongly Agree',
-            "I cannot speak to this aspect of the applicant's character",
-          ],
-          options: [
-            'patient',
-            'a positive role model',
-            'agreeable and approachable',
-            'able to communicate effectively',
-          ],
-          optionsAlias: [
-            'patient',
-            'positiveRoleModel',
-            'agreeableAndApproachable',
-            'communicatesEffectively',
-          ],
-        },
-        {
-          qid: '2',
-          qtype: 'multiple-radio',
-          title: '',
-          secondary_title: '',
-          tableTitle: [
-            'Strongly Disagree',
-            'Somewhat Disagree',
-            'Neither',
-            'Somewhat Agree',
-            'Strongly Agree',
-          ],
-          options: [
-            'I would trust the applicant to spend time with a child alone.',
-          ],
-          optionsAlias: ['trustworthyWithChildren'],
-        },
-      ],
-      multipleRadioResponse: {
-        patient: '',
-        positiveRoleModel: '',
-        agreeableAndApproachable: '',
-        communicatesEffectively: '',
-        trustworthyWithChildren: '',
-      },
+  {
+    qid: '2',
+    qtype: 'multiple-radio',
+    title: '',
+    secondary_title: '',
+    tableTitle: [
+      'Strongly Disagree',
+      'Somewhat Disagree',
+      'Neither',
+      'Somewhat Agree',
+      'Strongly Agree',
+    ],
+    options: ['I would trust the applicant to spend time with a child alone.'],
+    optionsAlias: ['trustworthyWithChildren'],
+  },
+]
+const multipleRadioResponse = reactive<
+  Record<ResponseKey, number | '' | undefined>
+>({
+  patient: '',
+  positiveRoleModel: '',
+  agreeableAndApproachable: '',
+  communicatesEffectively: '',
+  trustworthyWithChildren: '',
+})
+
+const answers = computed(() => {
+  const {
+    patient,
+    positiveRoleModel,
+    agreeableAndApproachable,
+    communicatesEffectively,
+    trustworthyWithChildren,
+  } = multipleRadioResponse
+  if (
+    !affiliation.value ||
+    !relationshipLength.value ||
+    !rejectionReason.value ||
+    !additionalInfo.value ||
+    !patient ||
+    !positiveRoleModel ||
+    !agreeableAndApproachable ||
+    !communicatesEffectively ||
+    !trustworthyWithChildren
+  ) {
+    return null
+  }
+  return {
+    affiliation: affiliation.value,
+    relationshipLength: relationshipLength.value,
+    rejectionReason: rejectionReason.value,
+    additionalInfo: additionalInfo.value,
+    patient,
+    positiveRoleModel,
+    agreeableAndApproachable,
+    communicatesEffectively,
+    trustworthyWithChildren,
+  }
+})
+
+function getReferenceId() {
+  const { referenceId } = route.params
+  return Array.isArray(referenceId) ? referenceId[0] : referenceId
+}
+
+onMounted(async () => {
+  if (props.isAdminReview) {
+    const reference = props.reference!
+    affiliation.value = reference.affiliation
+    relationshipLength.value = reference.relationshipLength
+    rejectionReason.value = reference.rejectionReason
+    additionalInfo.value = reference.additionalInfo
+    multipleRadioResponse.patient = reference.patient
+    multipleRadioResponse.positiveRoleModel = reference.positiveRoleModel
+    multipleRadioResponse.agreeableAndApproachable =
+      reference.agreeableAndApproachable
+    multipleRadioResponse.communicatesEffectively =
+      reference.communicatesEffectively
+    multipleRadioResponse.trustworthyWithChildren =
+      reference.trustworthyWithChildren
+  } else {
+    try {
+      await NetworkService.checkReference(getReferenceId())
+    } catch {
+      isNoLongerReference.value = true
     }
-  },
-  computed: {
-    ...mapPiniaState(useUserStore, ['user']),
-    ...mapPiniaState(useAppStore, ['mobileMode']),
-  },
-  async mounted() {
-    if (this.isAdminReview) {
-      this.affiliation = this.reference.affiliation
-      this.relationshipLength = this.reference.relationshipLength
-      this.rejectionReason = this.reference.rejectionReason
-      this.additionalInfo = this.reference.additionalInfo
-      this.multipleRadioResponse.patient = this.reference.patient
-      this.multipleRadioResponse.positiveRoleModel =
-        this.reference.positiveRoleModel
-      this.multipleRadioResponse.agreeableAndApproachable =
-        this.reference.agreeableAndApproachable
-      this.multipleRadioResponse.communicatesEffectively =
-        this.reference.communicatesEffectively
-      this.multipleRadioResponse.trustworthyWithChildren =
-        this.reference.trustworthyWithChildren
-    } else {
-      try {
-        await NetworkService.checkReference(this.$route.params.referenceId)
-      } catch {
-        this.isNoLongerReference = true
-      }
-    }
-  },
+  }
+})
 
-  methods: {
-    submitForm() {
-      if (!this.isValidForm()) {
-        this.error = 'Please answer all of the questions.'
-        return
-      }
+function submitForm() {
+  const data = answers.value
+  if (!data) {
+    error.value = 'Please answer all of the questions.'
+    return
+  }
 
-      const {
-        patient,
-        positiveRoleModel,
-        agreeableAndApproachable,
-        communicatesEffectively,
-        trustworthyWithChildren,
-      } = this.multipleRadioResponse
+  const referenceId = getReferenceId()
 
-      const data = {
-        affiliation: this.affiliation,
-        relationshipLength: this.relationshipLength,
-        rejectionReason: this.rejectionReason,
-        additionalInfo: this.additionalInfo,
-        patient,
-        positiveRoleModel,
-        agreeableAndApproachable,
-        communicatesEffectively,
-        trustworthyWithChildren,
-      }
-      const referenceId = this.$route.params.referenceId
+  NetworkService.saveReferenceForm(referenceId, data)
+    .then(() => {
+      didSubmit.value = true
+      AnalyticsService.captureEvent(EVENTS.REFERENCE_FORM_SUBMITTED, {
+        event: EVENTS.REFERENCE_FORM_SUBMITTED,
+        userId: user.value.id,
+        referenceId: referenceId,
+      })
+    })
+    .catch((err) => {
+      if (err?.response?.status === 404)
+        error.value =
+          'Please verify with the applicant that you are still listed as a reference.'
+      else error.value = 'Error submitting form, please try again.'
+    })
+}
 
-      NetworkService.saveReferenceForm(referenceId, data)
-        .then(() => {
-          this.didSubmit = true
-          AnalyticsService.captureEvent(EVENTS.REFERENCE_FORM_SUBMITTED, {
-            event: EVENTS.REFERENCE_FORM_SUBMITTED,
-            userId: this.user.id,
-            referenceId: referenceId,
-          })
-        })
-        .catch((err) => {
-          if (err?.response?.status === 404)
-            this.error =
-              'Please verify with the applicant that you are still listed as a reference.'
-          else this.error = 'Error submitting form, please try again.'
-        })
-    },
-    isValidForm() {
-      const {
-        patient,
-        positiveRoleModel,
-        agreeableAndApproachable,
-        communicatesEffectively,
-        trustworthyWithChildren,
-      } = this.multipleRadioResponse
+function referenceResponseText(question: MultipleRadioQuestion, index: number) {
+  const referenceResponse = multipleRadioResponse[question.optionsAlias[index]]
+  // Ratings recorded from a reference are 1-based indexed, subtract 1 to make 0-based indexed
+  return typeof referenceResponse === 'number'
+    ? question.tableTitle[referenceResponse - 1]
+    : undefined
+}
 
-      const requiredInputs = {
-        affiliation: this.affiliation,
-        relationshipLength: this.relationshipLength,
-        rejectionReason: this.rejectionReason,
-        additionalInfo: this.additionalInfo,
-        patient,
-        positiveRoleModel,
-        agreeableAndApproachable,
-        communicatesEffectively,
-        trustworthyWithChildren,
-      }
-
-      const requiredInputValues = Object.values(requiredInputs)
-      const isValidForm = requiredInputValues.every((input) => !!input)
-
-      return isValidForm
-    },
-    referenceResponseText(question, index) {
-      const optionAlias = question.optionsAlias[index]
-      const referenceResponse = this.multipleRadioResponse[optionAlias]
-      // Ratings recorded from a reference are 1-based indexed, subtract 1 to make 0-based indexed
-      const responseRating = question.tableTitle[referenceResponse - 1]
-      return responseRating
-    },
-    // The database expects the index of the inputted value and not the value text itself
-    storeIndexForMultipleRadioResponse(value, path, possibleAnswers) {
-      // ratings recorded from a reference are 1-based index
-      this.multipleRadioResponse[path] = possibleAnswers.indexOf(value) + 1
-    },
-  },
+// The database expects the index of the inputted value and not the value text itself
+function storeIndexForMultipleRadioResponse(
+  value: string,
+  path: ResponseKey,
+  possibleAnswers: string[]
+) {
+  // ratings recorded from a reference are 1-based index
+  multipleRadioResponse[path] = possibleAnswers.indexOf(value) + 1
 }
 </script>
 

@@ -28,42 +28,29 @@
   </div>
 </template>
 
-<script>
-export default {
-  props: {
-    src: {
-      type: String,
-      required: true,
-    },
-    label: {
-      type: String,
-      default: '',
-      required: false,
-    },
-    isSelected: {
-      type: Boolean,
-      required: true,
-    },
-    responseId: {
-      type: [String, Number],
-      required: true,
-    },
-    questionId: {
-      type: [String, Number],
-      required: true,
-    },
-    readOnly: {
-      type: Boolean,
-      default: false,
-    },
-  },
-  emits: ['survey-image-click'],
-  methods: {
-    handleImageClick() {
-      if (this.readOnly) return
-      this.$emit('survey-image-click', this.questionId, this.responseId)
-    },
-  },
+<script setup lang="ts">
+const props = withDefaults(
+  defineProps<{
+    src: string
+    label?: string
+    isSelected: boolean
+    responseId: number
+    questionId: number
+    readOnly?: boolean
+  }>(),
+  {
+    label: '',
+    readOnly: false,
+  }
+)
+
+const emit = defineEmits<{
+  'survey-image-click': [questionId: number, responseId: number]
+}>()
+
+function handleImageClick() {
+  if (props.readOnly) return
+  emit('survey-image-click', props.questionId, props.responseId)
 }
 </script>
 

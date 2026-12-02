@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { describe, it, expect, vi } from 'vitest'
+import { routeLocationKey, routerKey } from 'vue-router'
 import AdminUserDetail from '@/views/Admin/AdminUserDetail.vue'
 import NetworkService from '@/services/NetworkService'
 
@@ -30,13 +31,17 @@ describe('Admin User Detail', () => {
   }
 
   const getWrapper = async () => {
+    const route = {
+      query: { page: '1' },
+      params: { userId: '12345' },
+    }
+    const router = { push: vi.fn(), go: vi.fn() }
     const wrapper = mount(AdminUserDetail, {
       global: {
-        mocks: {
-          $route: {
-            query: { page: '1' },
-            params: { userId: '12345' },
-          },
+        mocks: { $route: route, $router: router },
+        provide: {
+          [routeLocationKey]: route,
+          [routerKey]: router,
         },
       },
     })

@@ -19,39 +19,16 @@
   </div>
 </template>
 
-<script>
-import { mapState as mapPiniaState } from 'pinia'
-import { useUserStore } from '@/stores/user'
-import { useAppStore } from '@/stores/app'
+<script setup lang="ts">
+import type { ReferencePublic } from '@/types/users'
 import ReferenceForm from '@/components/ReferenceForm.vue'
 
-export default {
-  name: 'AdminReferenceView',
-  props: {
-    reference: { type: Object, required: true },
-    closeReferenceView: { type: Function, required: true },
-    updateReferenceStatus: { type: Function, required: true },
-    referenceStatusText: { type: String, required: true },
-  },
-  components: { ReferenceForm },
-  data() {
-    return {
-      hideReferenceForm: false,
-    }
-  },
-  created() {
-    this.referenceValue = this.referenceStatusText
-  },
-  computed: {
-    ...mapPiniaState(useUserStore, ['user']),
-    ...mapPiniaState(useAppStore, ['mobileMode']),
-  },
-  methods: {
-    testing() {
-      this.hideReferenceForm = true
-    },
-  },
-}
+defineProps<{
+  reference: ReferencePublic
+  closeReferenceView: () => void
+  updateReferenceStatus: (event: Event) => void
+  referenceStatusText: string
+}>()
 </script>
 
 <style lang="scss" scoped>

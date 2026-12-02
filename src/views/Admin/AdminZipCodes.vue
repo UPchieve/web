@@ -1,6 +1,6 @@
 <template>
   <div class="admin-zip-codes">
-    <div class="search-panel">
+    <div class="search-panel" @keydown="keyboardListener">
       <div class="col">
         <div class="row">
           <label for="zip-code" class="uc-form-label">Zip Code</label>
@@ -12,14 +12,14 @@
           class="uc-form-button"
           type="button"
           @click="getZipCodes"
-          :disabled="!query || query.length !== 5 ? true : null"
+          :disabled="!query || query.length !== 5"
         >
           Search
         </button>
       </div>
     </div>
 
-    <div class="zip-code__container" v-if="zipCode.zipCode">
+    <div class="zip-code__container" v-if="zipCode?.zipCode">
       <p>
         <span class="zip-code__title">Zip Code:</span> {{ zipCode.zipCode }}
       </p>
@@ -43,50 +43,33 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { ref } from 'vue'
 import NetworkService from '@/services/NetworkService'
+import type { ZipCodePublic } from '@/types/zip-codes'
 
-export default {
-  name: 'AdminZipCodes',
+const query = ref('')
+const zipCode = ref<ZipCodePublic | null>(null)
+const error = ref('')
 
-  data() {
-    return {
-      query: '',
-      zipCode: {},
-      error: '',
-    }
-  },
+async function getZipCodes() {
+  error.value = ''
+  try {
+    const {
+      data: { zipCode: found },
+    } = await NetworkService.adminGetZipCodes(query.value)
 
-  async mounted() {
-    this.$nextTick(() => {
-      document
-        .querySelector('.search-panel')
-        .addEventListener('keydown', this.keyboardListener)
-    })
-  },
+    zipCode.value = found
+  } catch {
+    zipCode.value = null
+    error.value = 'Unable to find a matching zip code'
+  }
+}
 
-  methods: {
-    async getZipCodes() {
-      this.error = ''
-      try {
-        const {
-          data: { zipCode },
-        } = await NetworkService.adminGetZipCodes(this.query)
-
-        this.zipCode = zipCode
-      } catch {
-        this.zipCode = {}
-        this.error = 'Unable to find a matching zip code'
-      }
-    },
-    keyboardListener(event) {
-      const { key, target } = event
-      const { tagName } = target
-      if (key === 'Enter' && tagName === 'INPUT') {
-        this.getZipCodes()
-      }
-    },
-  },
+function keyboardListener(event: KeyboardEvent) {
+  if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
+    getZipCodes()
+  }
 }
 </script>
 

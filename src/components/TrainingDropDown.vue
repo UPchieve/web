@@ -69,6 +69,7 @@
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useAppStore } from '@/stores/app'
+import ArrowIcon from '@/assets/arrow.svg'
 import CheckMark from '@/components/CheckMark.vue'
 import LargeButton from '@/components/LargeButton.vue'
 import { getTrainingProgress } from '@/utils/get-training-progress'

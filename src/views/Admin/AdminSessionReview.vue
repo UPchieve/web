@@ -26,81 +26,68 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import type { SessionsToReviewPublic } from '@upchieve/api-contracts/sessions'
 import AdminReviewTabs from '@/components/Admin/AdminReviewTabs.vue'
 import NetworkService from '@/services/NetworkService'
 import SessionsList from '@/components/Admin/SessionsList.vue'
 import PageControl from '@/components/Admin/PageControl.vue'
 import Loader from '@/components/Loader.vue'
 
-export default {
-  name: 'AdminSessionReview',
-  components: { SessionsList, PageControl, Loader, AdminReviewTabs },
-  data() {
-    return {
-      page: 1,
-      sessions: [],
-      isLastPage: false,
-      studentFirstName: '',
-      isLoading: true,
-    }
-  },
+const route = useRoute()
+const router = useRouter()
 
-  async created() {
-    const {
-      query: { page: pageQuery, studentFirstName },
-    } = this.$route
-    const page = parseInt(pageQuery) || this.page
-    this.studentFirstName = studentFirstName || this.studentFirstName
-    this.setPage(page)
-  },
+const page = ref(1)
+const sessions = ref<SessionsToReviewPublic[]>([])
+const isLastPage = ref(false)
+const studentFirstName = ref('')
+const isLoading = ref(true)
 
-  computed: {
-    isFirstPage() {
-      return this.page === 1
-    },
-  },
+const isFirstPage = computed(() => page.value === 1)
 
-  methods: {
-    setPage(page) {
-      this.page = page
-      this.getSessions()
-    },
+const { page: pageQuery, studentFirstName: nameQuery } = route.query
+studentFirstName.value = String(nameQuery || studentFirstName.value)
+setPage(parseInt(String(pageQuery)) || page.value)
 
-    nextPage() {
-      this.setPage(this.page + 1)
-    },
+function setPage(newPage: number) {
+  page.value = newPage
+  getSessions()
+}
 
-    previousPage() {
-      this.setPage(this.page - 1)
-    },
+function nextPage() {
+  setPage(page.value + 1)
+}
 
-    async submitFilters() {
-      this.page = 1
-      this.getSessions()
-    },
+function previousPage() {
+  setPage(page.value - 1)
+}
 
-    async getSessions() {
-      this.isLoading = true
-      const query = {
-        page: this.page,
-        studentFirstName: this.studentFirstName,
-      }
-      this.$router.replace({
-        path: '/admin/sessions/review',
-        query,
-      })
-      const {
-        data: { sessions, isLastPage },
-      } = await NetworkService.adminGetSessionsToReview(
-        this.page,
-        this.studentFirstName
-      )
-      this.sessions = sessions
-      this.isLastPage = isLastPage
-      this.isLoading = false
-    },
-  },
+async function submitFilters() {
+  page.value = 1
+  getSessions()
+}
+
+async function getSessions() {
+  isLoading.value = true
+  const query = {
+    page: page.value,
+    studentFirstName: studentFirstName.value,
+  }
+  router.replace({
+    path: '/admin/sessions/review',
+    query,
+  })
+  const {
+    data: { sessions: fetched, isLastPage: last },
+  } = await NetworkService.adminGetSessionsToReview(
+    page.value,
+    studentFirstName.value
+  )
+  sessions.value = fetched
+  isLastPage.value = last
+  isLoading.value = false
 }
 </script>
 

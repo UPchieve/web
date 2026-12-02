@@ -15,7 +15,7 @@
           class="uc-form-button"
           type="button"
           @click="addToAudience"
-          :disabled="!query ? true : null"
+          :disabled="!query"
         >
           Add To Audience
         </button>
@@ -23,7 +23,7 @@
           class="uc-form-button"
           type="button"
           @click="removeFromAudience"
-          :disabled="!query ? true : null"
+          :disabled="!query"
         >
           Remove From Audience
         </button>
@@ -32,47 +32,28 @@
   </div>
 </template>
 
-<script>
-import NetworkService from '@/services/NetworkService'
+<script setup lang="ts">
+import { ref } from 'vue'
 import Gleap from 'gleap'
+import NetworkService from '@/services/NetworkService'
 
-export default {
-  name: 'AdminTestAudience',
+const query = ref('')
+const error = ref('')
 
-  data() {
-    return {
-      query: '',
-      error: '',
-    }
-  },
-  async mounted() {},
-  computed: {},
-
-  methods: {
-    async addToAudience() {
-      this.error = ''
-      try {
-        const user = await NetworkService.adminGetUserIdFromEmail(this.query)
-        Gleap.identify(user.data.userId, {
-          value: 1,
-        })
-      } catch {
-        this.error = 'An error occurred'
-      }
-    },
-    async removeFromAudience() {
-      this.error = ''
-      try {
-        const user = await NetworkService.adminGetUserIdFromEmail(this.query)
-        Gleap.identify(user.data.userId, {
-          value: 0,
-        })
-      } catch {
-        this.error = 'An error occurred'
-      }
-    },
-  },
+async function setAudienceValue(value: number) {
+  error.value = ''
+  try {
+    const user = await NetworkService.adminGetUserIdFromEmail(query.value)
+    const { userId } = user.data
+    if (!userId) throw new Error('No user with that email')
+    Gleap.identify(userId, { value })
+  } catch {
+    error.value = 'An error occurred'
+  }
 }
+
+const addToAudience = () => setAudienceValue(1)
+const removeFromAudience = () => setAudienceValue(0)
 </script>
 
 <style lang="scss" scoped>

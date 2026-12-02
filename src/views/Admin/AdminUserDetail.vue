@@ -1,5 +1,5 @@
 <template>
-  <div v-if="user.id" class="user-detail">
+  <div v-if="user?.id" class="user-detail">
     <div class="user-detail__body">
       <div class="user-detail__buttons-section">
         <button class="back-button" @click="goBack()" type="button">
@@ -144,10 +144,9 @@
         </div>
         <div v-if="user.background.experience">
           <div class="user-detail__subtitle">
-            Experience: Tutoring: {{ user.background.experience.tutoring }},
-            College Counseling:
-            {{ user.background.experience.collegeCounseling }}, Mentoring:
-            {{ user.background.experience.mentoring }}
+            Experience: Tutoring: {{ experienceDetails.tutoring }}, College
+            Counseling: {{ experienceDetails.collegeCounseling }}, Mentoring:
+            {{ experienceDetails.mentoring }}
           </div>
         </div>
         <div v-if="user.background.languages">
@@ -163,16 +162,18 @@
       :isLastPage="isLastPage"
       @nextPage="nextPage"
       @previousPage="previousPage"
-      :showPageNumber="user.pastSessions.length > 0"
+      :showPageNumber="sortedPastSessions.length > 0"
     />
     <sessions-list
-      v-if="user.pastSessions.length"
+      v-if="sortedPastSessions.length"
       :sessions="sortedPastSessions"
     />
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed, ref, shallowRef } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { dayjs } from '@/utils/time-utils'
 import NetworkService from '@/services/NetworkService'
 import SessionsList from '@/components/Admin/SessionsList.vue'
@@ -182,8 +183,15 @@ import PageControl from '@/components/Admin/PageControl.vue'
 import {
   isVolunteerUserType,
   isStudentUserType,
-  hasVolunteerRole,
+  hasVolunteerRole as userHasVolunteerRole,
 } from '@/utils/user-type'
+import type { UserForAdminDetailWithRoleContextPublic } from '@/types/users'
+
+// The endpoint's contract omits isAdmin and isFakeUser, but the labels below read them.
+type AdminDetailUser = UserForAdminDetailWithRoleContextPublic & {
+  isAdmin?: boolean
+  isFakeUser?: boolean
+}
 
 const ROLE_CHIPS = [
   { role: 'volunteer', label: 'Volunteer' },
@@ -192,107 +200,86 @@ const ROLE_CHIPS = [
   { role: 'admin', label: 'Admin' },
 ]
 
-const getUser = async (userId, page) => {
-  const { data } = await NetworkService.adminGetUser(userId, page)
-  return data
+const PAGE_LIMIT = 10
+
+const route = useRoute()
+const router = useRouter()
+
+const user = shallowRef<AdminDetailUser | null>(null)
+const isEditMode = ref(false)
+const page = ref(parseInt(String(route.query.page)) || 1)
+const isLastPage = ref(false)
+
+const hasVolunteerRole = computed(() =>
+  userHasVolunteerRole(user.value?.roles ?? [])
+)
+const readyToReviewId = computed(
+  () => hasVolunteerRole.value && !user.value?.isApproved
+)
+const roleChips = computed(() => {
+  const roles: string[] = user.value?.roles ?? []
+  return ROLE_CHIPS.filter((chip) => roles.includes(chip.role))
+})
+const createdAt = computed(() =>
+  dayjs(user.value?.createdAt).format('l, h:mm a')
+)
+const partnerOrg = computed(() => {
+  if (!user.value) return ''
+  if (isVolunteerUserType(user.value.userType))
+    return user.value.volunteerPartnerOrg
+  if (isStudentUserType(user.value.userType))
+    return user.value.studentPartnerOrg
+  return ''
+})
+const isFirstPage = computed(() => page.value === 1)
+const sortedPastSessions = computed(() =>
+  [...(user.value?.pastSessions ?? [])].reverse()
+)
+const experienceDetails = computed(() => {
+  const value = user.value?.background.experience
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value
+    : {}
+})
+
+function toggleEditMode() {
+  isEditMode.value = !isEditMode.value
 }
 
-export default {
-  name: 'AdminUserDetail',
+async function getUser() {
+  const { data } = await NetworkService.adminGetUser(
+    String(route.params.userId),
+    page.value
+  )
+  user.value = data
+  isLastPage.value = PAGE_LIMIT * page.value >= data.numPastSessions
 
-  components: {
-    AdminPendingVolunteerDetail,
-    SessionsList,
-    AdminEditUser,
-    PageControl,
-  },
-
-  data() {
-    return {
-      user: {},
-      isEditMode: false,
-      page: 1,
-    }
-  },
-
-  async created() {
-    const { page } = this.$route.query
-    this.page = parseInt(page) || this.page
-    this.getUser()
-  },
-
-  computed: {
-    readyToReviewId() {
-      return this.hasVolunteerRole && !this.user.isApproved
-    },
-    roleChips() {
-      const roles = this.user?.roles ?? []
-      return ROLE_CHIPS.filter((chip) => roles.includes(chip.role))
-    },
-    hasVolunteerRole() {
-      return hasVolunteerRole(this.user?.roles ?? [])
-    },
-    isVolunteer() {
-      return isVolunteerUserType(this.user.userType)
-    },
-    isStudent() {
-      return isStudentUserType(this.user.userType)
-    },
-
-    createdAt() {
-      return dayjs(this.user.createdAt).format('l, h:mm a')
-    },
-
-    partnerOrg() {
-      if (this.isVolunteer) return this.user.volunteerPartnerOrg
-      else if (this.isStudent) return this.user.studentPartnerOrg
-
-      return ''
-    },
-    isFirstPage() {
-      return this.page === 1
-    },
-    sortedPastSessions() {
-      const descendingPastSessions = []
-      for (let i = this.user.pastSessions.length - 1; i >= 0; i--) {
-        const session = this.user.pastSessions[i]
-        descendingPastSessions.push(session)
-      }
-
-      return descendingPastSessions
-    },
-  },
-  methods: {
-    toggleEditMode() {
-      this.isEditMode = !this.isEditMode
-    },
-    setPage(page) {
-      this.page = page
-      this.getUser()
-    },
-    nextPage() {
-      this.setPage(this.page + 1)
-    },
-    previousPage() {
-      this.setPage(this.page - 1)
-    },
-    goBack() {
-      this.$router.go(-1)
-    },
-    async getUser() {
-      const pageLimit = 10
-      this.user = await getUser(this.$route.params.userId, this.page)
-      this.isLastPage = pageLimit * this.page >= this.user.numPastSessions
-
-      // show page query in the url if the user has had past sessions
-      if (this.user.numPastSessions > 0)
-        this.$router.push({
-          path: `/admin/users/${this.user.id}`,
-          query: { page: this.page },
-        })
-    },
-  },
+  // show page query in the url if the user has had past sessions
+  if (data.numPastSessions > 0)
+    router.push({
+      path: `/admin/users/${data.id}`,
+      query: { page: page.value },
+    })
 }
+
+function setPage(newPage: number) {
+  page.value = newPage
+  getUser()
+}
+
+function nextPage() {
+  setPage(page.value + 1)
+}
+
+function previousPage() {
+  setPage(page.value - 1)
+}
+
+function goBack() {
+  router.go(-1)
+}
+
+getUser()
 </script>
 
 <style lang="scss" scoped>

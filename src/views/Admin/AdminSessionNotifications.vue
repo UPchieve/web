@@ -5,7 +5,7 @@
     </div>
     <div
       v-for="notif in notifications"
-      :key="notif._id"
+      :key="notif.id"
       class="session-notifications__notif"
     >
       <notification-preview :notification="notif" />
@@ -13,37 +13,32 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import NetworkService from '@/services/NetworkService'
+import type { SessionNotificationsResponse } from '@upchieve/api-contracts/sessions'
 import NotificationPreview from '@/components/Admin/NotificationPreview.vue'
 
-export default {
-  name: 'AdminSessionNotifications',
+const route = useRoute()
+const router = useRouter()
 
-  components: { NotificationPreview },
+const notifications = ref<SessionNotificationsResponse['notifications']>([])
 
-  data() {
-    return {
-      notifications: [],
-    }
-  },
-
-  methods: {
-    goBack() {
-      this.$router.go(-1)
-    },
-  },
-
-  async created() {
-    const {
-      data: { notifications },
-    } = await NetworkService.adminGetSessionNotifications(
-      this.$route.params.sessionId
-    )
-
-    this.notifications = notifications
-  },
+function goBack() {
+  router.go(-1)
 }
+
+async function loadNotifications() {
+  const {
+    data: { notifications: loaded },
+  } = await NetworkService.adminGetSessionNotifications(
+    String(route.params.sessionId)
+  )
+  notifications.value = loaded
+}
+
+loadNotifications()
 </script>
 
 <style lang="scss" scoped>

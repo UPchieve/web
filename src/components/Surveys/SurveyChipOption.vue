@@ -7,37 +7,28 @@
   />
 </template>
 
-<script>
+<script setup lang="ts">
 import Chip from '@/components/Chip.vue'
-export default {
-  name: 'SurveyChipOption',
-  props: {
-    label: {
-      type: String,
-      default: '',
-      required: false,
-    },
-    isSelected: {
-      type: Boolean,
-      default: false,
-      required: false,
-    },
-    responseId: {
-      type: [String, Number],
-      required: true,
-    },
-    questionId: {
-      type: [String, Number],
-      required: true,
-    },
-  },
-  components: { Chip },
-  emits: ['chip-click'],
-  methods: {
-    handleChipClick() {
-      this.$emit('chip-click', this.questionId, this.responseId)
-    },
-  },
+
+const props = withDefaults(
+  defineProps<{
+    label?: string
+    isSelected?: boolean
+    responseId: number
+    questionId: number
+  }>(),
+  {
+    label: '',
+    isSelected: false,
+  }
+)
+
+const emit = defineEmits<{
+  'chip-click': [questionId: number, responseId: number]
+}>()
+
+function handleChipClick() {
+  emit('chip-click', props.questionId, props.responseId)
 }
 </script>
 

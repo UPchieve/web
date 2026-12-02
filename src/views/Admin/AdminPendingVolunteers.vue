@@ -26,60 +26,46 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import NetworkService from '@/services/NetworkService'
 import PendingVolunteerListItem from '@/components/Admin/PendingVolunteerListItem.vue'
 import PageControl from '@/components/Admin/PageControl.vue'
+import type { VolunteerToReviewPublic } from '@/types/volunteers'
 
-const getVolunteersToReview = async (page) => {
+const route = useRoute()
+const router = useRouter()
+
+const page = ref(1)
+const volunteers = ref<VolunteerToReviewPublic[]>([])
+const isLastPage = ref(false)
+
+const isFirstPage = computed(() => page.value === 1)
+
+async function setPage(newPage: number) {
+  page.value = newPage
+  volunteers.value = []
+  router.replace({
+    path: '/admin/volunteers/review',
+    query: { page: newPage },
+  })
   const {
-    data: { volunteers, isLastPage },
-  } = await NetworkService.adminGetVolunteersToReview(page)
-
-  return { volunteers, isLastPage }
+    data: { volunteers: loaded, isLastPage: lastPage },
+  } = await NetworkService.adminGetVolunteersToReview(newPage)
+  volunteers.value = loaded
+  isLastPage.value = lastPage
 }
 
-export default {
-  name: 'AdminPendingVolunteers',
-  components: { PendingVolunteerListItem, PageControl },
-  data() {
-    return {
-      page: 1,
-      volunteers: [],
-      isLastPage: false,
-    }
-  },
-  async created() {
-    const page = parseInt(this.$route.query.page) || this.page
-    this.setPage(page)
-  },
-  computed: {
-    isFirstPage() {
-      return this.page === 1
-    },
-  },
-  methods: {
-    async setPage(page) {
-      this.page = page
-      this.volunteers = []
-      this.$router.replace({
-        path: '/admin/volunteers/review',
-        query: { page },
-      })
-      const { volunteers, isLastPage } = await getVolunteersToReview(page)
-      this.volunteers = volunteers
-      this.isLastPage = isLastPage
-    },
-
-    nextPage() {
-      this.setPage(this.page + 1)
-    },
-
-    previousPage() {
-      this.setPage(this.page - 1)
-    },
-  },
+function nextPage() {
+  setPage(page.value + 1)
 }
+
+function previousPage() {
+  setPage(page.value - 1)
+}
+
+setPage(parseInt(String(route.query.page)) || page.value)
 </script>
 
 <style lang="scss" scoped>

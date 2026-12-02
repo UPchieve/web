@@ -59,12 +59,12 @@
         <div class="session-activity-container">
           <FormDateInput
             label="from"
-            id="session-activity-from"
+            name="session-activity-from"
             v-model="filters.sessionActivityFrom"
           />
           <FormDateInput
             label="to"
-            id="session-activity-to"
+            name="session-activity-to"
             v-model="filters.sessionActivityTo"
           />
         </div>
@@ -157,131 +157,117 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import type { AdminFilteredSessionsPublic } from '@upchieve/api-contracts/sessions'
 import NetworkService from '@/services/NetworkService'
 import SessionsList from '@/components/Admin/SessionsList.vue'
 import PageControl from '@/components/Admin/PageControl.vue'
 import FormDateInput from '@/components/FormInputs/FormDateInput.vue'
 import { dayjs } from '@/utils/time-utils'
 
-const getSessions = async (filters) => {
+type SessionFilters = {
+  showBannedUsers: string
+  showTestUsers: string
+  sessionActivityFrom: string
+  sessionActivityTo: string
+  minMessagesSent: number | ''
+  minSessionLength: number | ''
+  studentRating: string
+  volunteerRating: string
+  firstTimeStudent: string
+  firstTimeVolunteer: string
+  isReported: string
+}
+
+const route = useRoute()
+const router = useRouter()
+
+const page = ref(1)
+const sessions = ref<AdminFilteredSessionsPublic[]>([])
+const isLastPage = ref(false)
+const filters = reactive<SessionFilters>({
+  showBannedUsers: '',
+  showTestUsers: '',
+  sessionActivityFrom: dayjs().subtract(7, 'days').format('YYYY-MM-DD'),
+  sessionActivityTo: dayjs().format('YYYY-MM-DD'),
+  minMessagesSent: 0,
+  minSessionLength: 1, // in minutes
+  studentRating: '',
+  volunteerRating: '',
+  firstTimeStudent: '',
+  firstTimeVolunteer: '',
+  isReported: '',
+})
+
+const isFirstPage = computed(() => page.value === 1)
+
+function stringifyQuery(value: unknown) {
+  return value ? String(value) : ''
+}
+
+async function getSessions() {
+  router.replace({
+    path: '/admin/sessions',
+    query: {
+      page: page.value,
+      ...filters,
+    },
+  })
+
   const {
-    data: { sessions, isLastPage },
-  } = await NetworkService.adminGetSessions(filters)
-
-  return { sessions, isLastPage }
+    data: { sessions: loaded, isLastPage: last },
+  } = await NetworkService.adminGetSessions({
+    page: page.value,
+    ...filters,
+  })
+  sessions.value = loaded
+  isLastPage.value = last
 }
 
-export default {
-  name: 'AdminSessions',
-
-  components: { SessionsList, PageControl, FormDateInput },
-
-  data() {
-    return {
-      page: 1,
-      sessions: [],
-      isLastPage: false,
-      filters: {
-        showBannedUsers: '',
-        showTestUsers: '',
-        sessionActivityFrom: dayjs().subtract(7, 'days').format('YYYY-MM-DD'),
-        sessionActivityTo: dayjs().format('YYYY-MM-DD'),
-        minMessagesSent: 0,
-        minSessionLength: 1, // in minutes,
-        studentRating: '',
-        volunteerRating: '',
-        firstTimeStudent: '',
-        firstTimeVolunteer: '',
-        isReported: '',
-      },
-    }
-  },
-
-  async created() {
-    const {
-      query: {
-        page: pageQuery,
-        showBannedUsers,
-        showTestUsers,
-        sessionActivityFrom,
-        sessionActivityTo,
-        minMessagesSent,
-        minSessionLength,
-        studentRating,
-        volunteerRating,
-        firstTimeStudent,
-        firstTimeVolunteer,
-        isReported,
-      },
-    } = this.$route
-    const page = parseInt(pageQuery) || this.page
-    this.filters.showBannedUsers =
-      showBannedUsers || this.filters.showBannedUsers
-    this.filters.showTestUsers = showTestUsers || this.filters.showTestUsers
-    this.filters.sessionActivityFrom =
-      sessionActivityFrom || this.filters.sessionActivityFrom
-    this.filters.sessionActivityTo =
-      sessionActivityTo || this.filters.sessionActivityTo
-    this.filters.minMessagesSent =
-      parseInt(minMessagesSent) || this.filters.minMessagesSent
-    this.filters.minSessionLength =
-      parseInt(minSessionLength) || this.filters.minSessionLength
-    this.filters.studentRating = studentRating || this.filters.studentRating
-    this.filters.volunteerRating =
-      volunteerRating || this.filters.volunteerRating
-    this.filters.firstTimeStudent =
-      firstTimeStudent || this.filters.firstTimeStudent
-    this.filters.firstTimeVolunteer =
-      firstTimeVolunteer || this.filters.firstTimeVolunteer
-    this.filters.isReported = isReported || this.filters.isReported
-    this.setPage(page)
-  },
-
-  computed: {
-    isFirstPage() {
-      return this.page === 1
-    },
-  },
-
-  methods: {
-    setPage(page) {
-      this.page = page
-      this.sessions = []
-      this.getSessions()
-    },
-
-    nextPage() {
-      this.setPage(this.page + 1)
-    },
-
-    previousPage() {
-      this.setPage(this.page - 1)
-    },
-
-    async submitFilters() {
-      this.page = 1
-      this.getSessions()
-    },
-
-    async getSessions() {
-      this.$router.replace({
-        path: '/admin/sessions',
-        query: {
-          page: this.page,
-          ...this.filters,
-        },
-      })
-
-      const { sessions, isLastPage } = await getSessions({
-        page: this.page,
-        ...this.filters,
-      })
-      this.sessions = sessions
-      this.isLastPage = isLastPage
-    },
-  },
+function setPage(newPage: number) {
+  page.value = newPage
+  sessions.value = []
+  getSessions()
 }
+
+function nextPage() {
+  setPage(page.value + 1)
+}
+
+function previousPage() {
+  setPage(page.value - 1)
+}
+
+function submitFilters() {
+  page.value = 1
+  getSessions()
+}
+
+const query = route.query
+filters.showBannedUsers =
+  stringifyQuery(query.showBannedUsers) || filters.showBannedUsers
+filters.showTestUsers =
+  stringifyQuery(query.showTestUsers) || filters.showTestUsers
+filters.sessionActivityFrom =
+  stringifyQuery(query.sessionActivityFrom) || filters.sessionActivityFrom
+filters.sessionActivityTo =
+  stringifyQuery(query.sessionActivityTo) || filters.sessionActivityTo
+filters.minMessagesSent =
+  parseInt(stringifyQuery(query.minMessagesSent)) || filters.minMessagesSent
+filters.minSessionLength =
+  parseInt(stringifyQuery(query.minSessionLength)) || filters.minSessionLength
+filters.studentRating =
+  stringifyQuery(query.studentRating) || filters.studentRating
+filters.volunteerRating =
+  stringifyQuery(query.volunteerRating) || filters.volunteerRating
+filters.firstTimeStudent =
+  stringifyQuery(query.firstTimeStudent) || filters.firstTimeStudent
+filters.firstTimeVolunteer =
+  stringifyQuery(query.firstTimeVolunteer) || filters.firstTimeVolunteer
+filters.isReported = stringifyQuery(query.isReported) || filters.isReported
+setPage(parseInt(stringifyQuery(query.page)) || page.value)
 </script>
 
 <style lang="scss" scoped>

@@ -4,11 +4,13 @@
       <div class="col">
         <div class="filter-panel__row">
           <FormDateInput
+            name="joined-after"
             label="Joined after"
             v-model="joinedAfter"
             placeholder="mm/dd/yyyy"
           />
           <FormDateInput
+            name="joined-before"
             label="Joined before"
             v-model="joinedBefore"
             placeholder="mm/dd/yyyy"
@@ -19,13 +21,13 @@
       <div class="col">
         <div class="filter-panel__row">
           <FormDateInput
-            id="session-range-from"
+            name="session-range-from"
             label="Session From"
             v-model="sessionRangeFrom"
             placeholder="mm/dd/yyyy"
           />
           <FormDateInput
-            id="session-range-to"
+            name="session-range-to"
             label="Session to"
             v-model="sessionRangeTo"
             placeholder="mm/dd/yyyy"
@@ -36,7 +38,7 @@
       <div class="col">
         <div>
           <FormSelect
-            id="student-partner-org"
+            name="student-partner-org"
             class="filter-panel__partner-select"
             :options="studentPartnerOrgs"
             label="Student partner org"
@@ -44,9 +46,9 @@
             option-text-field="name"
           />
         </div>
-        <div class="col" v-if="studentPartnerOrg && studentPartnerOrg.sites">
+        <div class="col" v-if="studentPartnerOrg?.sites">
           <FormSelect
-            id="partner-sites"
+            name="partner-sites"
             label="Partner Site"
             class="filter-panel__partner-select"
             :options="partnerSites"
@@ -57,7 +59,7 @@
       <div class="col">
         <div>
           <FormSelect
-            id="sponsor-org"
+            name="sponsor-org"
             class="filter-panel__partner-select"
             option-text-field="name"
             :options="sponsorOrgs"
@@ -80,29 +82,33 @@
       </div>
     </div>
 
-    <p class="error">{{ error }}</p>
+    <p class="error" data-testid="report-error">{{ error }}</p>
     <Loader v-if="isGeneratingReport" />
 
     <button
       type="button"
       class="report-btn"
+      data-testid="session-report-button"
       @click="generateSessionReport"
-      :disabled="isGeneratingReport ? true : null"
+      :disabled="isGeneratingReport"
     >
       Generate Session Report
     </button>
     <button
       type="button"
       class="report-btn"
+      data-testid="usage-report-button"
       @click="generateUsageReport"
-      :disabled="isGeneratingReport ? true : null"
+      :disabled="isGeneratingReport"
     >
       Generate Usage Report
     </button>
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { isAxiosError } from 'axios'
 import NetworkService from '@/services/NetworkService'
 import SchoolList from '@/components/SchoolList.vue'
 import Loader from '@/components/Loader.vue'
@@ -110,193 +116,185 @@ import { dayjs } from '@/utils/time-utils'
 import exportToCsv from '@/utils/export-to-csv'
 import FormDateInput from '@/components/FormInputs/FormDateInput.vue'
 import FormSelect from '@/components/FormInputs/FormSelect.vue'
+import type { SchoolPublic } from '@/contracts/eligibility'
+import type {
+  SponsorOrgPublic,
+  StudentPartnerOrgPublic,
+} from '@/contracts/partner-orgs'
 
-export default {
-  name: 'AdminReports',
-  components: { SchoolList, Loader, FormDateInput, FormSelect },
+const joinedBefore = ref('')
+const joinedAfter = ref('')
+const sessionRangeFrom = ref('')
+const sessionRangeTo = ref('')
+const highSchool = ref<SchoolPublic | null>(null)
+const studentPartnerOrg = ref<Partial<StudentPartnerOrgPublic> | null>({})
+const studentPartnerSite = ref('')
+const error = ref('')
+const isGeneratingReport = ref(false)
+const studentPartnerOrgs = ref<StudentPartnerOrgPublic[]>([])
+const sponsorOrgs = ref<SponsorOrgPublic[]>([])
+const sponsorOrg = ref<SponsorOrgPublic | ''>('')
 
-  data() {
-    return {
-      joinedBefore: '',
-      joinedAfter: '',
-      sessionRangeFrom: '',
-      sessionRangeTo: '',
-      highSchool: '',
-      studentPartnerOrg: {},
-      studentPartnerSite: '',
-      error: '',
-      isGeneratingReport: false,
-      studentPartnerOrgs: [],
-      sponsorOrgs: [],
-      sponsorOrg: '',
-    }
-  },
-  async mounted() {
-    const [partnerOrgResponse, sponsorOrgResponse] = await Promise.all([
-      await NetworkService.adminGetStudentPartners(),
-      await NetworkService.adminGetSponsorOrgs(),
-    ])
+onMounted(async () => {
+  const [partnerOrgResponse, sponsorOrgResponse] = await Promise.all([
+    await NetworkService.adminGetStudentPartners(),
+    await NetworkService.adminGetSponsorOrgs(),
+  ])
 
+  studentPartnerOrgs.value = partnerOrgResponse.data.partnerOrgs
+  sponsorOrgs.value = sponsorOrgResponse.data.sponsorOrgs
+})
+
+const todaysDate = computed(() => dayjs().format('MMMM_D'))
+
+const isValidPartnerSite = computed(() =>
+  Boolean(studentPartnerOrg.value?.sites?.includes(studentPartnerSite.value))
+)
+
+const fileTitle = computed(() => {
+  let title = ''
+  if (highSchool.value?.name) title = highSchool.value.name
+  if (studentPartnerOrg.value?.name) title = studentPartnerOrg.value?.name
+  if (sponsorOrg.value && sponsorOrg.value.name) title = sponsorOrg.value.name
+  if (isValidPartnerSite.value) title = studentPartnerSite.value
+
+  return title
+})
+
+const partnerSites = computed(() => {
+  if (studentPartnerOrg.value?.sites)
+    return ['All sites', ...studentPartnerOrg.value.sites]
+  return []
+})
+
+function setHighSchool(school: SchoolPublic | Event | undefined) {
+  highSchool.value = school && 'id' in school ? school : null
+}
+
+function formatDate(date: string) {
+  return dayjs(date).utc().startOf('day').format('MM-DD-YYYY')
+}
+
+function isValidDateFormat(date: string) {
+  return dayjs(date, 'MM-DD-YYYY', undefined, true).isValid()
+}
+
+function getQuery() {
+  return {
+    joinedBefore: formatDate(joinedBefore.value),
+    joinedAfter: formatDate(joinedAfter.value),
+    sessionRangeFrom: formatDate(sessionRangeFrom.value),
+    sessionRangeTo: formatDate(sessionRangeTo.value),
+    highSchoolId: highSchool.value?.id ? highSchool.value.id : '',
+    studentPartnerOrg: studentPartnerOrg.value?.key
+      ? studentPartnerOrg.value?.key
+      : '',
+    studentPartnerSite: isValidPartnerSite.value
+      ? studentPartnerSite.value
+      : '',
+    sponsorOrg:
+      sponsorOrg.value && sponsorOrg.value.key ? sponsorOrg.value.key : '',
+  }
+}
+
+function validSessionDateRanges(query: ReturnType<typeof getQuery>) {
+  if (!isValidDateFormat(query.sessionRangeFrom))
+    throw new Error('Please enter a date for "Session from"')
+  if (!isValidDateFormat(query.sessionRangeTo))
+    throw new Error('Please enter a date for "Session to"')
+}
+
+function validJoinedDateRanges(query: ReturnType<typeof getQuery>) {
+  if (!isValidDateFormat(query.joinedAfter))
+    throw new Error('Please enter a date for "Joined after"')
+  if (!isValidDateFormat(query.joinedBefore))
+    throw new Error('Please enter a date for "Joined before"')
+}
+
+function sessionReportQuery() {
+  const query = getQuery()
+  validSessionDateRanges(query)
+  return query
+}
+
+function usageReportQuery() {
+  const query = getQuery()
+  validJoinedDateRanges(query)
+  validSessionDateRanges(query)
+  return query
+}
+
+function errorHandler(errorMessage = '') {
+  isGeneratingReport.value = false
+  error.value = errorMessage
+    ? errorMessage
+    : 'There was a problem with retrieving the report'
+}
+
+function handleReportFailure(err: unknown) {
+  if (isAxiosError<{ err: string }>(err) && err.status === 422)
+    errorHandler(err.response?.data.err)
+  else errorHandler()
+}
+
+async function generateSessionReport() {
+  if (isGeneratingReport.value) return
+  isGeneratingReport.value = true
+  error.value = ''
+
+  let query
+  try {
+    query = sessionReportQuery()
+  } catch (err) {
+    errorHandler(err instanceof Error ? err.message : undefined)
+    return
+  }
+
+  try {
     const {
-      data: { partnerOrgs: studentPartnerOrgs },
-    } = partnerOrgResponse
-    const {
-      data: { sponsorOrgs },
-    } = sponsorOrgResponse
-
-    this.studentPartnerOrgs = studentPartnerOrgs
-    this.sponsorOrgs = sponsorOrgs
-  },
-  methods: {
-    async generateSessionReport() {
-      if (this.isGeneratingReport) return
-      this.isGeneratingReport = true
-      this.error = ''
-
-      let query
-      try {
-        query = this.sessionReportQuery()
-      } catch (error) {
-        this.errorHandler(error.message)
-        return
-      }
-
-      try {
-        const {
-          data: { sessions },
-        } = await NetworkService.adminGetSessionReport(query)
-        if (sessions.length === 0) this.error = 'No sessions meet the criteria'
-        else
-          exportToCsv(
-            `${this.fileTitle}_Session_Report_${this.todaysDate}.csv`,
-            sessions
-          )
-
-        this.isGeneratingReport = false
-      } catch (error) {
-        if (error.status === 422) this.errorHandler(error.response.data.err)
-        else this.errorHandler()
-      }
-    },
-
-    async generateUsageReport() {
-      if (this.isGeneratingReport) return
-      this.isGeneratingReport = true
-      this.error = ''
-
-      let query
-      try {
-        query = this.usageReportQuery()
-      } catch (error) {
-        this.errorHandler(error.message)
-        return
-      }
-
-      try {
-        const {
-          data: { students },
-        } = await NetworkService.adminGetUsageReport(query)
-        if (students.length === 0) this.error = 'No students meet the criteria'
-        else
-          exportToCsv(
-            `${this.fileTitle}_Usage_Report_${this.todaysDate}.csv`,
-            students
-          )
-
-        this.isGeneratingReport = false
-      } catch (error) {
-        if (error.status === 422) this.errorHandler(error.response.data.err)
-        else this.errorHandler()
-      }
-    },
-    setHighSchool(highSchool) {
-      this.highSchool = highSchool
-    },
-    formatDate(date) {
-      return dayjs(date).utc().startOf('day').format('MM-DD-YYYY')
-    },
-    isValidDateFormat(date) {
-      return dayjs(date, 'MM-DD-YYYY', undefined, true).isValid()
-    },
-    getQuery() {
-      return {
-        joinedBefore: this.formatDate(this.joinedBefore),
-        joinedAfter: this.formatDate(this.joinedAfter),
-        sessionRangeFrom: this.formatDate(this.sessionRangeFrom),
-        sessionRangeTo: this.formatDate(this.sessionRangeTo),
-        highSchoolId: this.highSchool.id ? this.highSchool.id : '',
-        studentPartnerOrg: this.isValidStudentPartnerOrg
-          ? this.studentPartnerOrg.key
-          : '',
-        studentPartnerSite: this.isValidPartnerSite
-          ? this.studentPartnerSite
-          : '',
-        sponsorOrg: this.isValidSponsorOrg ? this.sponsorOrg.key : '',
-      }
-    },
-    validSessionDateRanges(query) {
-      if (!this.isValidDateFormat(query.sessionRangeFrom))
-        throw new Error('Please enter a date for "Session from"')
-      if (!this.isValidDateFormat(query.sessionRangeTo))
-        throw new Error('Please enter a date for "Session to"')
-    },
-    validJoinedDateRanges(query) {
-      if (!this.isValidDateFormat(query.joinedAfter))
-        throw new Error('Please enter a date for "Joined after"')
-      if (!this.isValidDateFormat(query.joinedBefore))
-        throw new Error('Please enter a date for "Joined before"')
-    },
-    sessionReportQuery() {
-      const query = this.getQuery()
-      this.validSessionDateRanges(query)
-      return query
-    },
-    usageReportQuery() {
-      const query = this.getQuery()
-      this.validJoinedDateRanges(query)
-      this.validSessionDateRanges(query)
-      return query
-    },
-    errorHandler(errorMessage = '') {
-      this.isGeneratingReport = false
-      this.error = errorMessage
-        ? errorMessage
-        : 'There was a problem with retrieving the report'
-    },
-  },
-  computed: {
-    todaysDate() {
-      return dayjs().format('MMMM_D')
-    },
-    fileTitle() {
-      let title = ''
-      if (this.highSchool.name) title = this.highSchool.name
-      if (this.studentPartnerOrg && this.studentPartnerOrg.name)
-        title = this.studentPartnerOrg.name
-      if (this.sponsorOrg && this.sponsorOrg.name) title = this.sponsorOrg.name
-      if (this.isValidPartnerSite) title = this.studentPartnerSite
-
-      return title
-    },
-    partnerSites() {
-      if (this.studentPartnerOrg && this.studentPartnerOrg.sites)
-        return ['All sites', ...this.studentPartnerOrg.sites]
-      return []
-    },
-    isValidPartnerSite() {
-      return (
-        this.studentPartnerOrg &&
-        this.studentPartnerOrg.sites &&
-        this.studentPartnerOrg.sites.includes(this.studentPartnerSite)
+      data: { sessions },
+    } = await NetworkService.adminGetSessionReport(query)
+    if (sessions.length === 0) error.value = 'No sessions meet the criteria'
+    else
+      exportToCsv(
+        `${fileTitle.value}_Session_Report_${todaysDate.value}.csv`,
+        sessions
       )
-    },
-    isValidStudentPartnerOrg() {
-      return this.studentPartnerOrg && this.studentPartnerOrg.key
-    },
-    isValidSponsorOrg() {
-      return this.sponsorOrg && this.sponsorOrg.key
-    },
-  },
+
+    isGeneratingReport.value = false
+  } catch (err) {
+    handleReportFailure(err)
+  }
+}
+
+async function generateUsageReport() {
+  if (isGeneratingReport.value) return
+  isGeneratingReport.value = true
+  error.value = ''
+
+  let query
+  try {
+    query = usageReportQuery()
+  } catch (err) {
+    errorHandler(err instanceof Error ? err.message : undefined)
+    return
+  }
+
+  try {
+    const {
+      data: { students },
+    } = await NetworkService.adminGetUsageReport(query)
+    if (students.length === 0) error.value = 'No students meet the criteria'
+    else
+      exportToCsv(
+        `${fileTitle.value}_Usage_Report_${todaysDate.value}.csv`,
+        students
+      )
+
+    isGeneratingReport.value = false
+  } catch (err) {
+    handleReportFailure(err)
+  }
 }
 </script>
 

@@ -6,7 +6,7 @@
       tabindex="-1"
       :id="id"
       :value="radioValue"
-      :name="name"
+      :name="String(name)"
       :checked="checked"
       :disabled="readOnly"
     />
@@ -19,7 +19,7 @@
         type="text"
         tabindex="-1"
         @input="handleOpenResponse"
-        :disabled="isOpenResponseDisabled || readOnly ? true : null"
+        :disabled="isOpenResponseDisabled || readOnly"
         :value="openResponseValue"
         :placeholder="isOpenResponseDisabled || readOnly ? '' : placeholder"
         autocomplete="off"
@@ -28,75 +28,53 @@
   </div>
 </template>
 
-<script>
-export default {
-  props: {
-    id: {
-      type: String,
-      required: true,
-    },
-    radioValue: {
-      types: [String, Number],
-      required: true,
-    },
-    name: {
-      type: [String, Number],
-      required: true,
-    },
-    checked: {
-      type: Boolean,
-      required: true,
-    },
-    label: {
-      type: String,
-      required: true,
-    },
-    questionId: {
-      type: [String, Number],
-      required: true,
-    },
-    responseId: {
-      type: [String, Number],
-      required: true,
-    },
-    isOpenResponseDisabled: {
-      type: Boolean,
-      default: true,
-      required: false,
-    },
-    openResponseValue: {
-      type: String,
-      default: '',
-    },
-    placeholder: {
-      type: String,
-      default: '',
-    },
-    readOnly: {
-      type: Boolean,
-      default: false,
-    },
-  },
-  emits: ['survey-radio-input'],
-  methods: {
-    handleRadioSelection() {
-      this.$emit('survey-radio-input', this.questionId, this.responseId, '')
-    },
-    handleOpenResponse(event) {
-      this.$emit(
-        'survey-radio-input',
-        this.questionId,
-        this.responseId,
-        event.target.value
-      )
-    },
-  },
+<script setup lang="ts">
+import { computed } from 'vue'
 
-  computed: {
-    showOpenResponse() {
-      return this.label === 'Other'
-    },
-  },
+const props = withDefaults(
+  defineProps<{
+    id: string
+    radioValue: number
+    name: number
+    checked: boolean
+    label: string
+    questionId: number
+    responseId: number
+    isOpenResponseDisabled?: boolean
+    openResponseValue?: string
+    placeholder?: string
+    readOnly?: boolean
+  }>(),
+  {
+    isOpenResponseDisabled: true,
+    openResponseValue: '',
+    placeholder: '',
+    readOnly: false,
+  }
+)
+
+const emit = defineEmits<{
+  'survey-radio-input': [
+    questionId: number,
+    responseId: number,
+    response: string,
+  ]
+}>()
+
+const showOpenResponse = computed(() => props.label === 'Other')
+
+function handleRadioSelection() {
+  emit('survey-radio-input', props.questionId, props.responseId, '')
+}
+
+function handleOpenResponse(event: Event) {
+  if (!(event.target instanceof HTMLInputElement)) return
+  emit(
+    'survey-radio-input',
+    props.questionId,
+    props.responseId,
+    event.target.value
+  )
 }
 </script>
 

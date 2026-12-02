@@ -5,13 +5,13 @@
         <div class="filter-panel__row">
           <FormDateInput
             label="From"
-            id="volunteer-report-from"
+            name="volunteer-report-from"
             v-model="startDate"
             placeholder="mm/dd/yyyy"
           />
           <FormDateInput
             label="To"
-            id="volunteer-reports-to"
+            name="volunteer-reports-to"
             v-model="endDate"
             placeholder="mm/dd/yyyy"
           />
@@ -21,7 +21,7 @@
       <div class="col">
         <div>
           <FormSelect
-            id="volunteer-partner-org"
+            name="volunteer-partner-org"
             class="filter-panel__partner-select"
             :options="volunteerPartnerOrgs"
             label="Volunteer partner org"
@@ -39,7 +39,7 @@
       type="button"
       class="report-btn"
       @click="generatePartnerAnalyticsReport"
-      :disabled="isGeneratingReport ? true : null"
+      :disabled="isGeneratingReport"
     >
       Generate Corporate Partner Analytics Report
     </button>
@@ -48,241 +48,114 @@
       type="button"
       class="report-btn"
       @click="generateTelecomReport"
-      :disabled="isGeneratingReport ? true : null"
+      :disabled="isGeneratingReport"
     >
       Generate Telecom Report
     </button>
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { isAxiosError } from 'axios'
 import NetworkService from '@/services/NetworkService'
 import Loader from '@/components/Loader.vue'
 import { dayjs } from '@/utils/time-utils'
 import exportToCsv from '@/utils/export-to-csv'
-import { ANALYTICS_REPORT_ROW, ANALYTICS_REPORT_SUMMARY } from '@/consts'
 import fileDownload from '@/utils/file-download'
 import FormDateInput from '@/components/FormInputs/FormDateInput.vue'
 import FormSelect from '@/components/FormInputs/FormSelect.vue'
+import type { VolunteerPartnerOrgPublic } from '@/contracts/partner-orgs'
 
-export default {
-  name: 'AdminReports',
-  components: { Loader, FormDateInput, FormSelect },
+const error = ref('')
+const isGeneratingReport = ref(false)
+const volunteerPartnerOrgs = ref<VolunteerPartnerOrgPublic[]>([])
+const volunteerPartnerOrg = ref<Partial<VolunteerPartnerOrgPublic>>({})
+const startDate = ref('')
+const endDate = ref('')
 
-  data() {
-    return {
-      error: '',
-      isGeneratingReport: false,
-      volunteerPartnerOrgs: [],
-      volunteerPartnerOrg: {},
-      startDate: '',
-      endDate: '',
-    }
-  },
-  async mounted() {
+const todaysDate = computed(() => dayjs().format('MMMM_D'))
+
+onMounted(async () => {
+  const {
+    data: { partnerOrgs },
+  } = await NetworkService.adminGetVolunteerPartners()
+  volunteerPartnerOrgs.value = partnerOrgs
+})
+
+async function generatePartnerAnalyticsReport() {
+  if (isGeneratingReport.value) return
+  isGeneratingReport.value = true
+  error.value = ''
+
+  const query = getQuery()
+
+  try {
+    const response = await NetworkService.adminGetPartnerAnalyticsReport(query)
+    fileDownload(
+      response.data,
+      `${volunteerPartnerOrg.value.name}-analytics-report.xlsx`
+    )
+    isGeneratingReport.value = false
+  } catch (e) {
+    if (!isAxiosError<ArrayBuffer>(e) || !e.response) throw e
+    const data = convertBufferToObject(e.response.data)
+    if (e.status === 422) {
+      errorHandler(
+        typeof data === 'object' &&
+          data !== null &&
+          'err' in data &&
+          typeof data.err === 'string'
+          ? data.err
+          : undefined
+      )
+    } else errorHandler()
+  }
+}
+
+async function generateTelecomReport() {
+  if (isGeneratingReport.value) return
+  isGeneratingReport.value = true
+  error.value = ''
+
+  const query = getQuery()
+  try {
     const {
-      data: { partnerOrgs: volunteerPartnerOrgs },
-    } = await NetworkService.adminGetVolunteerPartners()
-    this.volunteerPartnerOrgs = volunteerPartnerOrgs
-  },
-  methods: {
-    async generatePartnerAnalyticsReport() {
-      if (this.isGeneratingReport) return
-      this.isGeneratingReport = true
-      this.error = ''
+      data: { data },
+    } = await NetworkService.adminGetVolunteerTelecomReport(query)
 
-      const query = this.getQuery()
+    if (data.length === 0)
+      error.value = 'Unable to find any data that meets your request'
+    else {
+      exportToCsv(
+        `${volunteerPartnerOrg.value.name}_Telecom_Report_${todaysDate.value}`,
+        data
+      )
+    }
+    isGeneratingReport.value = false
+  } catch {
+    errorHandler()
+  }
+}
 
-      try {
-        const response =
-          await NetworkService.adminGetPartnerAnalyticsReport(query)
-        fileDownload(
-          response.data,
-          `${this.volunteerPartnerOrg.name}-analytics-report.xlsx`
-        )
-        this.isGeneratingReport = false
-      } catch (error) {
-        const data = this.convertBufferToObject(error.response.data)
-        if (error.status === 422) this.errorHandler(data.err)
-        else this.errorHandler()
-      }
-    },
-    async generateTelecomReport() {
-      if (this.isGeneratingReport) return
-      this.isGeneratingReport = true
-      this.error = ''
+function getQuery() {
+  return {
+    startDate: dayjs(startDate.value).utc().startOf('day').format('MM-DD-YYYY'),
+    endDate: dayjs(endDate.value).utc().startOf('day').format('MM-DD-YYYY'),
+    partnerOrg: volunteerPartnerOrg.value.key || '',
+  }
+}
 
-      const query = this.getQuery()
-      try {
-        const {
-          data: { data },
-        } = await NetworkService.adminGetVolunteerTelecomReport(query)
+function errorHandler(errorMessage = '') {
+  isGeneratingReport.value = false
+  error.value = errorMessage
+    ? errorMessage
+    : 'There was a problem with retrieving the report'
+}
 
-        if (data.length === 0)
-          this.error = 'Unable to find any data that meets your request'
-        else {
-          exportToCsv(
-            `${this.volunteerPartnerOrg.name}_Telecom_Report_${this.todaysDate}`,
-            data
-          )
-        }
-        this.isGeneratingReport = false
-      } catch {
-        this.errorHandler()
-      }
-    },
-    getQuery() {
-      return {
-        startDate: dayjs(this.startDate)
-          .utc()
-          .startOf('day')
-          .format('MM-DD-YYYY'),
-        endDate: dayjs(this.endDate).utc().startOf('day').format('MM-DD-YYYY'),
-        partnerOrg: this.isValidVolunteerPartnerOrg
-          ? this.volunteerPartnerOrg.key
-          : '',
-      }
-    },
-    errorHandler(errorMessage = '') {
-      this.isGeneratingReport = false
-      this.error = errorMessage
-        ? errorMessage
-        : 'There was a problem with retrieving the report'
-    },
-    convertBufferToObject(buffer) {
-      const decoder = new TextDecoder('utf8')
-      return JSON.parse(decoder.decode(buffer))
-    },
-    mapAnalyticsReportHeaders(report) {
-      return report.map((row) => {
-        // Use a Map to preserve key insertion order
-        return new Map([
-          [ANALYTICS_REPORT_ROW.FIRST_NAME, row.firstName],
-          [ANALYTICS_REPORT_ROW.LAST_NAME, row.lastName],
-          [ANALYTICS_REPORT_ROW.EMAIL, row.email],
-          [ANALYTICS_REPORT_ROW.STATE, row.state],
-          [ANALYTICS_REPORT_ROW.ONBOARDING_STATUS, row.onboardingStatus],
-          [ANALYTICS_REPORT_ROW.DATE_ACCOUNT_CREATED, row.dateAccountCreated],
-          [ANALYTICS_REPORT_ROW.DATE_ONBOARDED, row.dateOnboarded],
-          [ANALYTICS_REPORT_ROW.DATE_FIRST_SESSION, row.dateFirstSession],
-          [
-            ANALYTICS_REPORT_ROW.CERTIFICATIONS_RECEIVED,
-            row.certificationsReceived,
-          ],
-          [ANALYTICS_REPORT_ROW.MATH_CERTS_RECEIVED, row.mathCertsReceived],
-          [
-            ANALYTICS_REPORT_ROW.SCIENCE_CERTS_RECEIVED,
-            row.scienceCertsReceived,
-          ],
-          [
-            ANALYTICS_REPORT_ROW.COLLEGE_CERTS_RECEIVED,
-            row.collegeCertsReceived,
-          ],
-          [ANALYTICS_REPORT_ROW.TOTAL_TEXTS_RECEIVED, row.totalTextsReceived],
-          [
-            ANALYTICS_REPORT_ROW.TOTAL_SESSIONS_COMPLETED,
-            row.totalSessionsCompleted,
-          ],
-          [
-            ANALYTICS_REPORT_ROW.TOTAL_UNIQUE_STUDENTS_HELPED,
-            row.totalUniqueStudentsHelped,
-          ],
-          [ANALYTICS_REPORT_ROW.TOTAL_TUTORING_HOURS, row.totalTutoringHours],
-          [ANALYTICS_REPORT_ROW.TOTAL_TRAINING_HOURS, row.totalTrainingHours],
-          [
-            ANALYTICS_REPORT_ROW.TOTAL_ELAPSED_AVAILABILITY_HOURS,
-            row.totalElapsedAvailabilityHours,
-          ],
-          [ANALYTICS_REPORT_ROW.TOTAL_VOLUNTEER_HOURS, row.totalVolunteerHours],
-          [
-            ANALYTICS_REPORT_ROW.DATE_RANGE_TEXTS_RECEIVED,
-            row.dateRangeTextsReceived,
-          ],
-          [
-            ANALYTICS_REPORT_ROW.DATE_RANGE_SESSIONS_COMPLETED,
-            row.dateRangeSessionsCompleted,
-          ],
-          [
-            ANALYTICS_REPORT_ROW.DATE_RANGE_UNIQUE_STUDENTS_HELPED,
-            row.dateRangeUniqueStudentsHelped,
-          ],
-          [
-            ANALYTICS_REPORT_ROW.DATE_RANGE_TUTORING_HOURS,
-            row.dateRangeTutoringHours,
-          ],
-          [
-            ANALYTICS_REPORT_ROW.DATE_RANGE_TRAINING_HOURS,
-            row.dateRangeTrainingHours,
-          ],
-          [
-            ANALYTICS_REPORT_ROW.DATE_RANGE_ELAPSED_AVAILABILITY_HOURS,
-            row.dateRangeElapsedAvailabilityHours,
-          ],
-          [
-            ANALYTICS_REPORT_ROW.DATE_RANGE_VOLUNTEER_HOURS,
-            row.dateRangeVolunteerHours,
-          ],
-        ])
-      })
-    },
-    mapAnalyticsSummaryHeaders(summary) {
-      // Use a Map to preserve key insertion order
-      return summary.map((row) => {
-        return new Map([
-          [ANALYTICS_REPORT_SUMMARY.DATE_RANGE_SIGN_UPS, row.dateRangeSignUps],
-          [
-            ANALYTICS_REPORT_SUMMARY.DATE_RANGE_VOLUNTEERS_ONBOARDED,
-            row.dateRangeVolunteersOnboarded,
-          ],
-          [
-            ANALYTICS_REPORT_SUMMARY.DATE_RANGE_TEXT_RECEIVED,
-            row.dateRangeTextsReceived,
-          ],
-          [
-            ANALYTICS_REPORT_SUMMARY.DATE_RANGE_SESSIONS_COMPLETED,
-            row.dateRangeSessionsCompleted,
-          ],
-          [
-            ANALYTICS_REPORT_SUMMARY.DATE_RANGE_VOLUNTEER_HOURS,
-            row.dateRangeVolunteerHours,
-          ],
-          [
-            ANALYTICS_REPORT_SUMMARY.DATE_RANGE_UNIQUE_STUDENTS_HELPED,
-            row.dateRangeUniqueStudentsHelped,
-          ],
-          [ANALYTICS_REPORT_SUMMARY.TOTAL_SIGN_UPS, row.totalSignUps],
-          [
-            ANALYTICS_REPORT_SUMMARY.TOTAL_VOLUNTEERS_ONBORDED,
-            row.totalVolunteersOnboarded,
-          ],
-          [
-            ANALYTICS_REPORT_SUMMARY.TOTAL_TEXTS_RECEIVED,
-            row.totalTextsReceived,
-          ],
-          [
-            ANALYTICS_REPORT_SUMMARY.TOTAL_SESSIONS_COMPLETED,
-            row.totalSessionsCompleted,
-          ],
-          [
-            ANALYTICS_REPORT_SUMMARY.TOTAL_VOLUNTEER_HOURS,
-            row.totalVolunteerHours,
-          ],
-          [
-            ANALYTICS_REPORT_SUMMARY.TOTAL_UNIQUE_STUDENTS_HELPED,
-            row.totalUniqueStudentsHelped,
-          ],
-        ])
-      })
-    },
-  },
-  computed: {
-    todaysDate() {
-      return dayjs().format('MMMM_D')
-    },
-    isValidVolunteerPartnerOrg() {
-      return this.volunteerPartnerOrg && this.volunteerPartnerOrg.key
-    },
-  },
+function convertBufferToObject(buffer: ArrayBuffer): unknown {
+  const decoder = new TextDecoder('utf8')
+  return JSON.parse(decoder.decode(buffer))
 }
 </script>
 

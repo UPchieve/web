@@ -26,8 +26,8 @@
           name="state"
           placeholder="School State"
           optionTextField="label"
-          :options="states"
-          :reduce="(option) => option.value"
+          :options="STATES_WITH_ABBREVIATIONS"
+          :reduce="reduceOption"
         />
         <FormSelect
           v-model="isPartner"
@@ -36,7 +36,7 @@
           placeholder="Is Partner School"
           optionTextField="label"
           :options="isPartnerOptions"
-          :reduce="(option) => option.value"
+          :reduce="reduceOption"
         />
 
         <button class="uc-form-button" type="submit" @click="submitQuery">
@@ -77,7 +77,9 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { ref, computed } from 'vue'
+import { useRoute, useRouter, type LocationQueryValue } from 'vue-router'
 import { toastController } from '@ionic/vue'
 import NetworkService from '@/services/NetworkService'
 import FormInput from '@/components/FormInput.vue'
@@ -87,114 +89,105 @@ import Loader from '@/components/Loader.vue'
 import PageControl from '@/components/Admin/PageControl.vue'
 import SchoolListItem from '@/components/Admin/SchoolListItem.vue'
 import { STATES_WITH_ABBREVIATIONS } from '@/consts'
+import type { AdminSchool } from '@/types/schools'
 
-export default {
-  name: 'AdminSchools',
-  components: {
-    FormInput,
-    FormSearchableSelect,
-    FormSelect,
-    Loader,
-    PageControl,
-    SchoolListItem,
-  },
+type Option = { label: string; value: string }
 
-  data() {
-    return {
-      isLoading: false,
-      page: 1,
-      limit: 15,
-      totalCount: undefined,
-      isLastPage: true,
-      schools: [],
-      name: '',
-      city: '',
-      ncesId: '',
-      state: '',
-      isPartner: '',
-      isPartnerOptions: [
-        { label: 'True', value: 'true' },
-        { label: 'False', value: 'false' },
-        { label: 'All', value: '' },
-      ],
+const route = useRoute()
+const router = useRouter()
+
+const limit = 15
+const isPartnerOptions: Option[] = [
+  { label: 'True', value: 'true' },
+  { label: 'False', value: 'false' },
+  { label: 'All', value: '' },
+]
+
+const isLoading = ref(false)
+const page = ref(1)
+const totalCount = ref<number>()
+const isLastPage = ref(true)
+const schools = ref<AdminSchool[]>([])
+const name = ref('')
+const city = ref('')
+const ncesId = ref('')
+const state = ref('')
+const isPartner = ref('')
+
+const isFirstPage = computed(() => page.value === 1)
+
+function reduceOption(option: Option) {
+  return option.value
+}
+
+function stringQueryOrFallback(
+  value: LocationQueryValue | LocationQueryValue[] | undefined,
+  fallback: string
+) {
+  return typeof value === 'string' ? value : fallback
+}
+
+const { query } = route
+page.value = parseInt(stringQueryOrFallback(query.page, String(page.value)))
+name.value = stringQueryOrFallback(query.name, name.value)
+city.value = stringQueryOrFallback(query.city, city.value)
+ncesId.value = stringQueryOrFallback(query.ncesId, ncesId.value)
+state.value = stringQueryOrFallback(query.state, state.value)
+isPartner.value = stringQueryOrFallback(query.isPartner, isPartner.value)
+
+getSchools()
+
+function setPage(newPage: number) {
+  page.value = newPage
+  schools.value = []
+  getSchools()
+}
+
+function nextPage() {
+  setPage(page.value + 1)
+}
+
+function previousPage() {
+  setPage(page.value - 1)
+}
+
+function submitQuery() {
+  page.value = 1
+  getSchools()
+}
+
+async function getSchools() {
+  isLoading.value = true
+
+  try {
+    const queryData = {
+      name: name.value,
+      city: city.value,
+      state: state.value,
+      ncesId: ncesId.value,
+      isPartner: isPartner.value,
+      page: page.value,
     }
-  },
-  async created() {
-    const {
-      query: { page: pageQuery, name, city, ncesId, state, isPartner },
-    } = this.$route
-    this.page = parseInt(pageQuery ?? this.page)
-    this.name = name ?? this.name
-    this.city = city ?? this.city
-    this.ncesId = ncesId ?? this.ncesId
-    this.state = state ?? this.state
-    this.isPartner = isPartner ?? this.isPartner
+    router.replace({
+      path: '/admin/schools',
+      query: queryData,
+    })
 
-    await this.getSchools()
-  },
-  computed: {
-    isFirstPage() {
-      return this.page === 1
-    },
-    states() {
-      return STATES_WITH_ABBREVIATIONS
-    },
-  },
-  methods: {
-    setPage(page) {
-      this.page = page
-      this.schools = []
-      this.getSchools()
-    },
-    nextPage() {
-      this.setPage(this.page + 1)
-    },
-    previousPage() {
-      this.setPage(this.page - 1)
-    },
-    submitQuery() {
-      this.page = 1
-      this.getSchools()
-    },
-    async getSchools() {
-      this.isLoading = true
-
-      try {
-        const queryData = {
-          name: this.name,
-          city: this.city,
-          state: this.state,
-          ncesId: this.ncesId,
-          isPartner: this.isPartner,
-          page: this.page,
-        }
-        this.$router.replace({
-          path: '/admin/schools',
-          query: queryData,
-        })
-
-        const {
-          data: { totalCount, schools, isLastPage },
-        } = await NetworkService.adminGetSchools({
-          ...queryData,
-          limit: this.limit,
-        })
-        this.totalCount = totalCount
-        this.schools = schools
-        this.isLastPage = isLastPage
-      } catch {
-        const toast = await toastController.create({
-          message: 'Failed to get schools.',
-          color: 'danger',
-          duration: 2000,
-          position: 'bottom',
-        })
-        await toast.present()
-      } finally {
-        this.isLoading = false
-      }
-    },
-  },
+    const { data } = await NetworkService.adminGetSchools(queryData)
+    totalCount.value = data.totalCount
+    schools.value = data.schools
+    isLastPage.value = data.isLastPage
+  } catch {
+    const toast = await toastController.create({
+      message: 'Failed to get schools.',
+      color: 'danger',
+      duration: 2000,
+      position: 'bottom',
+    })
+    await toast.present()
+  } finally {
+    isLoading.value = false
+  }
 }
 </script>
 

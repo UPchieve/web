@@ -16,41 +16,45 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { SessionNotificationPublic } from '@upchieve/api-contracts/notifications'
+import type { Uuid } from '@/types/shared'
 import { dayjs } from '@/utils/time-utils'
 
-export default {
-  name: 'NotificationPreview',
-
-  props: {
-    notification: Object,
-  },
-
-  computed: {
-    volunteer() {
-      return this.notification ? this.notification.volunteer : {}
-    },
-
-    status() {
-      if (this.notification.wasSuccessful) return `✅ ${this.notification.type}`
-      return `❌ ${this.notification.type}`
-    },
-
-    sentAt() {
-      return dayjs(this.notification.sentAt).format('l, h:mm:ss a')
-    },
-
-    organization() {
-      return this.volunteer.volunteerPartnerOrg || 'regular'
-    },
-
-    priorityGroup() {
-      return this.notification.priorityGroup
-        ? this.notification.priorityGroup
-        : 'No priority group stored'
-    },
-  },
+type NotificationWithVolunteerId = Omit<
+  SessionNotificationPublic,
+  'volunteer'
+> & {
+  volunteer: SessionNotificationPublic['volunteer'] & { _id?: Uuid }
 }
+
+defineOptions({ name: 'NotificationPreview' })
+
+const props = defineProps<{
+  notification: NotificationWithVolunteerId
+}>()
+
+const volunteer = computed(() => props.notification.volunteer)
+
+const status = computed(() => {
+  if (props.notification.wasSuccessful) return `✅ ${props.notification.type}`
+  return `❌ ${props.notification.type}`
+})
+
+const sentAt = computed(() =>
+  dayjs(props.notification.sentAt).format('l, h:mm:ss a')
+)
+
+const organization = computed(
+  () => volunteer.value.volunteerPartnerOrg || 'regular'
+)
+
+const priorityGroup = computed(() =>
+  props.notification.priorityGroup
+    ? props.notification.priorityGroup
+    : 'No priority group stored'
+)
 </script>
 
 <style lang="scss" scoped>

@@ -1,6 +1,6 @@
 <template>
-  <div v-if="session._id" class="session-detail">
-    <div class="page-control__button" @click="goBack">
+  <div v-if="session?._id" class="session-detail">
+    <div class="page-control__button" data-testid="back" @click="goBack">
       <span>← Back</span>
     </div>
     <div class="session-detail__title">{{ session.subTopic }} session</div>
@@ -10,7 +10,7 @@
 
     <section class="session-detail__section" v-if="session.toReview">
       <h3 class="session-detail__section-title">Review Session</h3>
-      <p v-if="reviewError" class="error">
+      <p v-if="reviewError" class="error" data-testid="review-error">
         There was an issue submitting your review for this session.
       </p>
 
@@ -18,6 +18,7 @@
         <input
           id="session-detail__review"
           type="checkbox"
+          data-testid="review-checkbox"
           @click="toggleReviewedSession($event)"
         />
         <label
@@ -44,7 +45,9 @@
         <div class="session-detail__section-title">Started</div>
         <div>{{ createdAt }}</div>
         <div v-if="session.userAgent" class="session-detail__section--device">
-          <div>{{ devicePlatform }} - {{ session.userAgent.device }}</div>
+          <div data-testid="device">
+            {{ devicePlatform }} - {{ session.userAgent.device }}
+          </div>
           <div>
             {{ session.userAgent.browser }}:
             {{ session.userAgent.browserVersion }}
@@ -61,7 +64,9 @@
       <div>{{ volunteerJoinedAt }}</div>
     </div>
     <div v-if="endedAt" class="session-detail__section">
-      <div class="session-detail__section-title">Ended by {{ endedBy }}</div>
+      <div class="session-detail__section-title" data-testid="ended-by">
+        Ended by {{ endedBy }}
+      </div>
       <div>{{ endedAt }}</div>
     </div>
     <div class="session-detail__section">
@@ -139,7 +144,7 @@
       </div>
       <survey-response-preview :response="volunteerPostsessionSurvey" />
     </div>
-    <div v-if="session.photos.length > 0" class="session-detail__section">
+    <div v-if="session.photos?.length" class="session-detail__section">
       <div class="session-detail__section-title">Photos</div>
       <img
         v-for="(image, index) in session.photos"
@@ -154,14 +159,18 @@
       class="session-detail__section session-detail__section--document"
     >
       <h2 class="session-detail__section-title">Document</h2>
-      <div class="quill-container"></div>
+      <div ref="quillContainer" class="quill-container"></div>
     </div>
     <div
       v-if="isWhiteboardSession"
       class="session-detail__section session-detail__section--whiteboard"
     >
       <h2 class="session-detail__section-title">Whiteboard</h2>
-      <p v-if="loadingWhiteboardError" class="error">
+      <p
+        v-if="loadingWhiteboardError"
+        class="error"
+        data-testid="whiteboard-error"
+      >
         {{ loadingWhiteboardError }}
       </p>
       <div id="zwibbler-container" ref="zwibblerContainer"></div>
@@ -169,230 +178,206 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import type { AdminSessionPublic } from '@upchieve/api-contracts/sessions'
 import { dayjs } from '@/utils/time-utils'
 import NetworkService from '@/services/NetworkService'
 import UserPreview from '@/components/Admin/UserPreview.vue'
 import ChatLog from '@/components/Admin/ChatLog/index.vue'
 import FeedbackPreview from '@/components/Admin/FeedbackPreview.vue'
 import SurveyResponsePreview from '@/components/Admin/SurveyResponsePreview.vue'
-import Quill from 'quill'
+import Quill, { type Op } from 'quill'
 import SessionFlags from '@/components/Admin/SessionFlags.vue'
 import Separator from '@/components/Separator.vue'
 import config from '@/config'
 import { loadZwibblerScript } from '@/utils/third-party-loader'
 import { SESSION_TOOL_TYPES } from '@/consts'
-import { markRaw } from 'vue'
+import type { ZwibblerContext } from '@/types/zwibbler'
 
-export default {
-  name: 'AdminSessionDetail',
+type QuillDelta = { ops?: Op[] }
 
-  components: {
-    UserPreview,
-    ChatLog,
-    FeedbackPreview,
-    SurveyResponsePreview,
-    SessionFlags,
-    Separator,
-  },
+const CHUNK_SIZE = 1000
+const TIME_FORMAT = 'l, h:mm:ss a'
 
-  data() {
-    return {
-      session: {},
-      quillEditor: null,
-      zwibblerCtx: null,
-      reviewError: false,
-      loadingWhiteboardError: '',
-    }
-  },
+const route = useRoute()
+const router = useRouter()
 
-  computed: {
-    createdAt() {
-      return dayjs(this.session.createdAt).format('l, h:mm:ss a')
-    },
-    volunteerJoinedAt() {
-      return dayjs(this.session.volunteerJoinedAt).format('l, h:mm:ss a')
-    },
-    endedAt() {
-      if (!this.session.endedAt) return null
-      return dayjs(this.session.endedAt).format('l, h:mm:ss a')
-    },
-    endedBy() {
-      const isStudent = this.session.endedBy === this.session.student.id
-      const isVolunteer = this.session.endedBy === this.session.volunteer?.id
-      if (!this.session.endedBy || (!isStudent && !isVolunteer))
-        return 'System or Admin'
-      return isStudent
-        ? `${this.session.student.firstName} (Student)`
-        : `${this.session.volunteer?.firstName} (Volunteer)`
-    },
-    // pre-context sharing feedback
-    legacyStudentFeedback() {
-      return this.session.feedbacks &&
-        (this.session.feedbacks.studentTutoringFeedback ||
-          this.session.feedbacks.studentCounselingFeedback)
-        ? this.session.feedbacks
-        : null
-    },
-    // pre-context sharing feedback
-    legacyVolunteerFeedback() {
-      return this.session.feedbacks && this.session.feedbacks.volunteerFeedback
-        ? this.session.feedbacks
-        : null
-    },
-    presessionSurvey() {
-      return this.session.surveyResponses &&
-        this.session.surveyResponses.presessionSurvey
-        ? this.session.surveyResponses.presessionSurvey
-        : null
-    },
-    studentPostsessionSurvey() {
-      return this.session.surveyResponses &&
-        this.session.surveyResponses.studentPostsessionSurvey
-        ? this.session.surveyResponses.studentPostsessionSurvey
-        : null
-    },
-    volunteerPostsessionSurvey() {
-      return this.session.surveyResponses &&
-        this.session.surveyResponses.volunteerPostsessionSurvey
-        ? this.session.surveyResponses.volunteerPostsessionSurvey
-        : null
-    },
-    devicePlatform() {
-      if (
-        this.session.userAgent.browser === 'Chrome WebView' ||
-        this.session.userAgent.browser === 'WebKit'
-      )
-        return 'Mobile app'
+const session = ref<AdminSessionPublic | null>(null)
+const reviewError = ref(false)
+const loadingWhiteboardError = ref('')
+const quillContainer = useTemplateRef<HTMLElement>('quillContainer')
+const zwibblerContainer = useTemplateRef<HTMLElement>('zwibblerContainer')
 
-      if (
-        this.session.userAgent.device === 'Apple' ||
-        this.session.userAgent.operatingSystem === 'Android'
-      )
-        return 'Mobile web'
+let zwibblerCtx: ZwibblerContext | null = null
 
-      return 'Desktop'
-    },
-    isWhiteboardSession() {
-      return this.session.toolType === SESSION_TOOL_TYPES.WHITEBOARD
-    },
-    isDocEditorSession() {
-      return this.session.toolType === SESSION_TOOL_TYPES.DOCUMENT_EDITOR
-    },
-  },
+const createdAt = computed(() =>
+  dayjs(session.value?.createdAt).format(TIME_FORMAT)
+)
+const volunteerJoinedAt = computed(() =>
+  dayjs(session.value?.volunteerJoinedAt).format(TIME_FORMAT)
+)
+const endedAt = computed(() => {
+  if (!session.value?.endedAt) return null
+  return dayjs(session.value.endedAt).format(TIME_FORMAT)
+})
+const endedBy = computed(() => {
+  const current = session.value
+  if (!current) return 'System or Admin'
+  const isStudent = current.endedBy === current.student.id
+  const isVolunteer = current.endedBy === current.volunteer?.id
+  if (!current.endedBy || (!isStudent && !isVolunteer)) return 'System or Admin'
+  return isStudent
+    ? `${current.student.firstName} (Student)`
+    : `${current.volunteer?.firstName} (Volunteer)`
+})
+// pre-context sharing feedback
+const legacyStudentFeedback = computed(() =>
+  session.value?.feedbacks &&
+  (session.value.feedbacks.studentTutoringFeedback ||
+    session.value.feedbacks.studentCounselingFeedback)
+    ? session.value.feedbacks
+    : null
+)
+// pre-context sharing feedback
+const legacyVolunteerFeedback = computed(() =>
+  session.value?.feedbacks?.volunteerFeedback ? session.value.feedbacks : null
+)
+const presessionSurvey = computed(
+  () => session.value?.surveyResponses?.presessionSurvey || null
+)
+const studentPostsessionSurvey = computed(
+  () => session.value?.surveyResponses?.studentPostsessionSurvey || null
+)
+const volunteerPostsessionSurvey = computed(
+  () => session.value?.surveyResponses?.volunteerPostsessionSurvey || null
+)
+const devicePlatform = computed(() => {
+  const userAgent = session.value?.userAgent
+  if (
+    userAgent?.browser === 'Chrome WebView' ||
+    userAgent?.browser === 'WebKit'
+  )
+    return 'Mobile app'
 
-  async created() {
-    const {
-      data: { session },
-    } = await NetworkService.adminGetSession(this.$route.params.sessionId)
-    this.session = session
+  if (userAgent?.device === 'Apple' || userAgent?.operatingSystem === 'Android')
+    return 'Mobile web'
 
-    // Set quill document after the DOM has been updated to show session div
-    this.$nextTick(async () => {
-      if (this.isDocEditorSession) {
-        const container = document.querySelector('.quill-container')
-        this.quillEditor = new Quill(container)
-        this.quillEditor.enable(false)
+  return 'Desktop'
+})
+const isWhiteboardSession = computed(
+  () => session.value?.toolType === SESSION_TOOL_TYPES.WHITEBOARD
+)
+const isDocEditorSession = computed(
+  () => session.value?.toolType === SESSION_TOOL_TYPES.DOCUMENT_EDITOR
+)
 
-        let delta = this.session.quillDoc
-        // If it's a string, parse once
-        if (typeof delta === 'string') delta = JSON.parse(delta)
-        // If it was double-encoded, parse again
-        if (typeof delta === 'string') delta = JSON.parse(delta)
-        this.setQuillContentInChunks(delta)
-      }
-
-      if (this.isWhiteboardSession) {
-        try {
-          await loadZwibblerScript()
-        } catch {
-          this.loadingWhiteboardError = 'Failed to load the whiteboard.'
-          return
-        }
-        if (!this.$refs.zwibblerContainer) return
-        this.zwibblerCtx = markRaw(
-          window.Zwibbler.create('zwibbler-container', {
-            showToolbar: false,
-            showColourPanel: false,
-            collaborationServer: `${config.websocketRoot}/whiteboard/admin/{name}`,
-            readOnly: true,
-          })
-        )
-
-        try {
-          await this.zwibblerCtx.joinSharedSession(this.session.id, false)
-        } catch {
-          this.loadingWhiteboardError = 'Failed to load the whiteboard.'
-        }
-
-        this.zwibblerCtx.on('connected', () => {
-          if (this.zwibblerCtx.getDocumentProperty('useInfiniteWhiteboard')) {
-            this.zwibblerCtx.setZoom('page')
-            this.zwibblerCtx.setConfig('allowZoom', true)
-          } else {
-            try {
-              this.zwibblerCtx.setViewRectangle(
-                this.zwibblerCtx.getBoundingRectangle(
-                  this.zwibblerCtx.getAllNodes()
-                )
-              )
-            } catch {
-              this.zwibblerCtx.setViewRectangle({
-                x: 0,
-                y: 0,
-                width: 1,
-                height: 1,
-              })
-            }
-          }
-          this.zwibblerCtx.usePanTool()
-        })
-      }
-    })
-  },
-
-  methods: {
-    setQuillContentInChunks(delta) {
-      for (const op of delta.ops ?? []) {
-        if (typeof op.insert === 'string') {
-          const CHUNK_SIZE = 1000
-          const text = op.insert
-
-          for (let i = 0; i < text.length; i += CHUNK_SIZE) {
-            const chunk = text.substring(i, i + CHUNK_SIZE)
-            this.quillEditor.insertText(this.quillEditor.getLength(), chunk)
-          }
-        } else {
-          this.quillEditor.updateContents(op)
-        }
-      }
-    },
-
-    async toggleReviewedSession(event) {
-      const {
-        target: { checked },
-      } = event
-      this.reviewError = false
-      const sessionId = this.session._id
-      const data = { reviewed: checked, toReview: !checked }
-
-      try {
-        await NetworkService.adminUpdateSession(sessionId, data)
-      } catch {
-        this.reviewError = true
-      }
-    },
-
-    goBack() {
-      this.$router.go(-1)
-    },
-  },
-
-  async beforeUnmount() {
-    await this.zwibblerCtx?.leaveSharedSession()
-    this.zwibblerCtx?.destroy()
-  },
+function parseQuillDoc(quillDoc: string | undefined): QuillDelta {
+  let delta: string | QuillDelta | undefined = quillDoc
+  // If it's a string, parse once
+  if (typeof delta === 'string') delta = JSON.parse(delta)
+  // If it was double-encoded, parse again
+  if (typeof delta === 'string') delta = JSON.parse(delta)
+  if (delta === undefined || delta === null)
+    throw new TypeError('Session has no quillDoc')
+  return delta as QuillDelta
 }
+
+function setQuillContentInChunks(editor: Quill, delta: QuillDelta) {
+  for (const op of delta.ops ?? []) {
+    if (typeof op.insert === 'string') {
+      const text = op.insert
+
+      for (let i = 0; i < text.length; i += CHUNK_SIZE) {
+        const chunk = text.substring(i, i + CHUNK_SIZE)
+        editor.insertText(editor.getLength(), chunk)
+      }
+    }
+  }
+}
+
+async function setUpZwibbler(current: AdminSessionPublic) {
+  try {
+    await loadZwibblerScript()
+  } catch {
+    loadingWhiteboardError.value = 'Failed to load the whiteboard.'
+    return
+  }
+  if (!window.Zwibbler || !zwibblerContainer.value) return
+  const ctx = window.Zwibbler.create('zwibbler-container', {
+    showToolbar: false,
+    showColourPanel: false,
+    collaborationServer: `${config.websocketRoot}/whiteboard/admin/{name}`,
+    readOnly: true,
+  })
+  zwibblerCtx = ctx
+
+  try {
+    await ctx.joinSharedSession(current.id, false)
+  } catch {
+    loadingWhiteboardError.value = 'Failed to load the whiteboard.'
+  }
+
+  ctx.on('connected', () => {
+    if (ctx.getDocumentProperty('useInfiniteWhiteboard')) {
+      ctx.setZoom('page')
+      ctx.setConfig('allowZoom', true)
+    } else {
+      try {
+        ctx.setViewRectangle(ctx.getBoundingRectangle(ctx.getAllNodes()))
+      } catch {
+        ctx.setViewRectangle({ x: 0, y: 0, width: 1, height: 1 })
+      }
+    }
+    ctx.usePanTool()
+  })
+}
+
+async function loadSession() {
+  const {
+    data: { session: loaded },
+  } = await NetworkService.adminGetSession(String(route.params.sessionId))
+  session.value = loaded
+
+  // Set quill document after the DOM has been updated to show session div
+  nextTick(async () => {
+    if (isDocEditorSession.value && quillContainer.value) {
+      const quillEditor = new Quill(quillContainer.value)
+      quillEditor.enable(false)
+      setQuillContentInChunks(quillEditor, parseQuillDoc(loaded.quillDoc))
+    }
+
+    if (isWhiteboardSession.value) {
+      await setUpZwibbler(loaded)
+    }
+  })
+}
+
+async function toggleReviewedSession(event: Event) {
+  if (!(event.target instanceof HTMLInputElement) || !session.value) return
+  const { checked } = event.target
+  reviewError.value = false
+  const sessionId = session.value._id
+  const data = { reviewed: checked, toReview: !checked }
+
+  try {
+    await NetworkService.adminUpdateSession(sessionId, data)
+  } catch {
+    reviewError.value = true
+  }
+}
+
+function goBack() {
+  router.go(-1)
+}
+
+loadSession()
+
+onBeforeUnmount(async () => {
+  await zwibblerCtx?.leaveSharedSession()
+  zwibblerCtx?.destroy()
+})
 </script>
 
 <style lang="scss" scoped>

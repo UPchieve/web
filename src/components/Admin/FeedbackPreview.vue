@@ -45,180 +45,151 @@
   </div>
 </template>
 
-<script>
-import { get, isEmpty } from 'lodash-es'
+<script setup lang="ts">
+import { computed } from 'vue'
+import { get } from 'lodash-es'
+import type { FeedbackPublic } from '@upchieve/api-contracts/surveys'
 
-export default {
-  name: 'FeedbackPreview',
+const props = defineProps<{
+  feedback: FeedbackPublic & { versionNumber?: number }
+  userType: string
+}>()
 
-  props: {
-    feedback: Object,
-    userType: {
-      type: String,
-      required: true,
-    },
-  },
+const isStudentFeedback = computed(() => props.userType === 'student')
 
-  computed: {
-    sessionRating() {
-      const sessionRatingKeys = [
-        // todo: clear out these extra properties when postsession survey flag is flipped
-        'studentCounselingFeedback.rate-session.rating',
-        'responseData.rate-session.rating',
-        'studentTutoringFeedback.session-goal',
-        'volunteerFeedback.session-enjoyable',
-      ]
-      for (const sessionRatingKey of sessionRatingKeys) {
-        const sessionRating = get(this.feedback, sessionRatingKey, null)
-        if (sessionRating) return sessionRating
-      }
-
-      return ''
-    },
-
-    isStudentFeedback() {
-      return this.userType === 'student'
-    },
-
-    writtenFeedback() {
-      let otherFeedback
-      const studentFeedbackKeys = [
-        'studentTutoringFeedback.other-feedback',
-        'studentCounselingFeedback.other-feedback',
-      ]
-      const volunteerFeedbackKeys = ['volunteerFeedback.other-feedback']
-      const legacyFeedbackKeys = ['responseData.other-feedback']
-      if (this.isStudentFeedback)
-        otherFeedback = this.getOtherFeedback([
-          ...studentFeedbackKeys,
-          ...legacyFeedbackKeys,
-        ])
-      else
-        otherFeedback = this.getOtherFeedback([
-          ...volunteerFeedbackKeys,
-          ...legacyFeedbackKeys,
-        ])
-
-      return otherFeedback
-    },
-
-    coachFeedback() {
-      return get(this.feedback, 'studentTutoringFeedback.coach-feedback', null)
-    },
-
-    subjectUnderstanding() {
-      const subjectUnderstandingDisplay = [
-        'I don’t know how to do this at all.',
-        'I think I know how to do it, but I need help.',
-        'I can do this with help.',
-        'I can do this on my own.',
-        'I’m very confident',
-      ]
-      const path = get(
-        this.feedback,
-        'studentTutoringFeedback.subject-understanding',
-        null
-      )
-      if (path) return subjectUnderstandingDisplay[path]
-      return ''
-    },
-
-    partnerRatings() {
-      let path = ''
-      if (this.isStudentFeedback) {
-        if (this.feedback.versionNumber === 1)
-          path = 'responseData.coach-ratings'
-        else if (this.feedback.versionNumber === 2)
-          path = 'studentCounselingFeedback.coach-ratings'
-      } else path = 'responseData.session-experience'
-      let ratings = get(this.feedback, path, {})
-
-      if (this.isStudentFeedback && isEmpty(ratings)) {
-        let updatedPath = 'responseData'
-        if (
-          this.feedback.versionNumber === 2 &&
-          this.feedback.type !== 'college'
-        )
-          updatedPath = 'studentTutoringFeedback'
-        else if (
-          this.feedback.versionNumber === 2 &&
-          this.feedback.type === 'college'
-        )
-          updatedPath = 'studentCounselingFeedback'
-        ratings = get(this.feedback, updatedPath, {})
-      }
-
-      if (isEmpty(ratings)) return []
-
-      return Object.keys(ratings).map((r) => ({
-        name: r,
-        value: ratings[r],
-      }))
-    },
-
-    volunteerFeedback() {
-      if (this.feedback.volunteerFeedback) {
-        const feedbackData = Object.entries(this.feedback.volunteerFeedback)
-        const formattedFeedbackData = feedbackData.map(([key, value]) => {
-          if (key === 'session-obstacles')
-            return { key, value: this.volunteerSessionObstacles }
-          if (key === 'student-understanding')
-            return { key, value: this.volunteerStudentUnderstanding }
-          if (key === 'other-feedback') return {}
-          return {
-            key,
-            value,
-          }
-        })
-
-        return formattedFeedbackData
-      }
-      return []
-    },
-
-    volunteerSessionObstacles() {
-      const options = [
-        'Website/app didn’t fully work',
-        'We ran out of time',
-        'The student was too far behind',
-        'The student didn’t want to participate',
-        'The student requested the wrong subject',
-        'There was a gap in my own knowledge',
-        'The student was rude or inappropriate',
-        'The student was only looking for answers',
-      ]
-      return options
-        .filter((_, index) =>
-          this.feedback.volunteerFeedback['session-obstacles'].includes(
-            index + 1
-          )
-        )
-        .join('. ')
-    },
-
-    volunteerStudentUnderstanding() {
-      const options = [
-        "They don't know how to do this at all",
-        'They have a sense of how to do it, but they still need some help.',
-        'They can do this on their own, but they don’t fully understand it.',
-        'They are very comfortable with the topic.',
-        'N/A - I couldn’t tell.',
-      ]
-      return options[
-        this.feedback.volunteerFeedback['student-understanding'] - 1
-      ]
-    },
-  },
-  methods: {
-    getOtherFeedback(otherFeedbackKeys) {
-      for (const feedbackKey of otherFeedbackKeys) {
-        const otherFeedback = get(this.feedback, feedbackKey, null)
-        if (otherFeedback) return otherFeedback
-      }
-      return ''
-    },
-  },
+function getOtherFeedback(otherFeedbackKeys: string[]): string {
+  for (const feedbackKey of otherFeedbackKeys) {
+    const otherFeedback: unknown = get(props.feedback, feedbackKey, null)
+    if (otherFeedback && typeof otherFeedback === 'string') return otherFeedback
+  }
+  return ''
 }
+
+function getRatingEntries(path: string): [string, unknown][] {
+  const ratings: unknown = get(props.feedback, path, {})
+  return ratings && typeof ratings === 'object' ? Object.entries(ratings) : []
+}
+
+const sessionRating = computed(() => {
+  const sessionRatingKeys = [
+    // todo: clear out these extra properties when postsession survey flag is flipped
+    'studentCounselingFeedback.rate-session.rating',
+    'responseData.rate-session.rating',
+    'studentTutoringFeedback.session-goal',
+    'volunteerFeedback.session-enjoyable',
+  ]
+  for (const sessionRatingKey of sessionRatingKeys) {
+    const rating: unknown = get(props.feedback, sessionRatingKey, null)
+    if (rating && (typeof rating === 'number' || typeof rating === 'string'))
+      return rating
+  }
+
+  return ''
+})
+
+const writtenFeedback = computed(() => {
+  const studentFeedbackKeys = [
+    'studentTutoringFeedback.other-feedback',
+    'studentCounselingFeedback.other-feedback',
+  ]
+  const volunteerFeedbackKeys = ['volunteerFeedback.other-feedback']
+  const legacyFeedbackKeys = ['responseData.other-feedback']
+  if (isStudentFeedback.value)
+    return getOtherFeedback([...studentFeedbackKeys, ...legacyFeedbackKeys])
+  return getOtherFeedback([...volunteerFeedbackKeys, ...legacyFeedbackKeys])
+})
+
+const coachFeedback = computed(
+  () => props.feedback.studentTutoringFeedback?.['coach-feedback'] ?? null
+)
+
+const subjectUnderstanding = computed(() => {
+  const subjectUnderstandingDisplay = [
+    'I don’t know how to do this at all.',
+    'I think I know how to do it, but I need help.',
+    'I can do this with help.',
+    'I can do this on my own.',
+    'I’m very confident',
+  ]
+  const path: unknown = get(
+    props.feedback,
+    'studentTutoringFeedback.subject-understanding',
+    null
+  )
+  if (path) return subjectUnderstandingDisplay[Number(path)]
+  return ''
+})
+
+const partnerRatings = computed(() => {
+  let path = ''
+  if (isStudentFeedback.value) {
+    if (props.feedback.versionNumber === 1) path = 'responseData.coach-ratings'
+    else if (props.feedback.versionNumber === 2)
+      path = 'studentCounselingFeedback.coach-ratings'
+  } else path = 'responseData.session-experience'
+  let ratings = getRatingEntries(path)
+
+  if (isStudentFeedback.value && !ratings.length) {
+    let updatedPath = 'responseData'
+    if (props.feedback.versionNumber === 2 && props.feedback.type !== 'college')
+      updatedPath = 'studentTutoringFeedback'
+    else if (
+      props.feedback.versionNumber === 2 &&
+      props.feedback.type === 'college'
+    )
+      updatedPath = 'studentCounselingFeedback'
+    ratings = getRatingEntries(updatedPath)
+  }
+
+  return ratings.map(([name, value]) => ({ name, value }))
+})
+
+const volunteerSessionObstacles = computed(() => {
+  const options = [
+    'Website/app didn’t fully work',
+    'We ran out of time',
+    'The student was too far behind',
+    'The student didn’t want to participate',
+    'The student requested the wrong subject',
+    'There was a gap in my own knowledge',
+    'The student was rude or inappropriate',
+    'The student was only looking for answers',
+  ]
+  const obstacles =
+    props.feedback.volunteerFeedback?.['session-obstacles'] ?? []
+  return options.filter((_, index) => obstacles.includes(index + 1)).join('. ')
+})
+
+const volunteerStudentUnderstanding = computed(() => {
+  const options = [
+    "They don't know how to do this at all",
+    'They have a sense of how to do it, but they still need some help.',
+    'They can do this on their own, but they don’t fully understand it.',
+    'They are very comfortable with the topic.',
+    'N/A - I couldn’t tell.',
+  ]
+  return options[
+    Number(props.feedback.volunteerFeedback?.['student-understanding']) - 1
+  ]
+})
+
+const volunteerFeedback = computed<{ key?: string; value?: unknown }[]>(() => {
+  if (props.feedback.volunteerFeedback) {
+    const feedbackData = Object.entries(props.feedback.volunteerFeedback)
+    return feedbackData.map(([key, value]) => {
+      if (key === 'session-obstacles')
+        return { key, value: volunteerSessionObstacles.value }
+      if (key === 'student-understanding')
+        return { key, value: volunteerStudentUnderstanding.value }
+      if (key === 'other-feedback') return {}
+      return {
+        key,
+        value,
+      }
+    })
+  }
+  return []
+})
 </script>
 
 <style lang="scss" scoped>

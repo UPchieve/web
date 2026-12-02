@@ -22,7 +22,7 @@
           :options="states"
           label="label"
           :searchable="true"
-          :reduce="(option) => option.value"
+          :reduce="(option: (typeof states)[number]) => option.value"
         />
       </div>
       <div class="edit-school__input-row">
@@ -49,60 +49,50 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { ref } from 'vue'
 import NetworkService from '@/services/NetworkService'
-import { STATES_WITH_ABBREVIATIONS } from '@/consts'
+import { STATES_WITH_ABBREVIATIONS as states } from '@/consts'
+import type { AdminSchool } from '@/types/schools'
 
-export default {
-  name: 'AdminEditSchool',
+const props = defineProps<{
+  school: AdminSchool
+  toggleEditMode: () => void
+  getSchool: () => void
+}>()
 
-  props: {
-    school: { type: Object, required: true },
-    toggleEditMode: { type: Function, required: true },
-    getSchool: { type: Function, required: true },
-  },
+const name = ref(props.school.name)
+const city = ref(props.school.city)
+const zip = ref(props.school.zip)
+const state = ref(props.school.state)
+// The select's string option values replace this boolean once the admin changes it.
+const isAdminApproved = ref<boolean | string>(props.school.isAdminApproved)
+const error = ref('')
 
-  data() {
-    return {
-      name: this.school.name,
-      city: this.school.city,
-      zip: this.school.zip,
-      state: this.school.state,
-      isAdminApproved: this.school.isAdminApproved,
-      error: '',
-    }
-  },
+async function submitUpdate(event: Event) {
+  event.preventDefault()
 
-  methods: {
-    async submitUpdate(event) {
-      event.preventDefault()
+  const data = {
+    name: name.value,
+    city: city.value,
+    state: state.value,
+    // The API accepts a missing zip, and the select writes 'true'/'false' strings.
+    zip: zip.value as string,
+    isApproved: isAdminApproved.value as boolean,
+  }
 
-      const data = {
-        name: this.name,
-        city: this.city,
-        state: this.state,
-        zip: this.zip,
-        isApproved: this.isAdminApproved,
-      }
+  try {
+    await NetworkService.adminUpdateSchool(props.school.id, data)
 
-      try {
-        await NetworkService.adminUpdateSchool(this.school.id, data)
+    props.getSchool()
+    props.toggleEditMode()
+  } catch {
+    error.value = 'There was a problem updating the school.'
+  }
+}
 
-        this.getSchool()
-        this.toggleEditMode()
-      } catch {
-        this.error = 'There was a problem updating the school.'
-      }
-    },
-    goBack() {
-      this.toggleEditMode()
-    },
-  },
-  computed: {
-    states() {
-      return STATES_WITH_ABBREVIATIONS
-    },
-  },
+function goBack() {
+  props.toggleEditMode()
 }
 </script>
 

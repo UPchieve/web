@@ -21,7 +21,7 @@
         </thead>
         <ineligible-student-list-item
           v-for="student in ineligibleStudents"
-          :key="student._id"
+          :key="student.email"
           :student="student"
         />
       </table>
@@ -29,63 +29,45 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import NetworkService from '@/services/NetworkService'
 import IneligibleStudentListItem from '@/components/Admin/IneligibleStudentListItem.vue'
 import PageControl from '@/components/Admin/PageControl.vue'
+import type { IneligibleStudentsWithSchoolInfoPublic } from '@/types/students'
 
-const getIneligibleStudents = async (page) => {
+const route = useRoute()
+const router = useRouter()
+
+const page = ref(1)
+const ineligibleStudents = ref<IneligibleStudentsWithSchoolInfoPublic[]>([])
+const isLastPage = ref(false)
+
+const isFirstPage = computed(() => page.value === 1)
+
+async function setPage(newPage: number) {
+  page.value = newPage
+  router.replace({
+    path: '/admin/ineligible-students',
+    query: { page: newPage },
+  })
   const {
-    data: { ineligibleStudents, isLastPage },
-  } = await NetworkService.adminGetIneligibleStudents(page)
-  return { ineligibleStudents, isLastPage }
+    data: { ineligibleStudents: students, isLastPage: lastPage },
+  } = await NetworkService.adminGetIneligibleStudents(newPage)
+  ineligibleStudents.value = students
+  isLastPage.value = lastPage
 }
 
-export default {
-  name: 'AdminIneligibleStudents',
-  components: { PageControl, IneligibleStudentListItem },
-
-  data() {
-    return {
-      page: 1,
-      ineligibleStudents: [],
-      isLastPage: false,
-    }
-  },
-
-  async created() {
-    const page = parseInt(this.$route.query.page) || this.page
-    this.setPage(page)
-  },
-
-  computed: {
-    isFirstPage() {
-      return this.page === 1
-    },
-  },
-
-  methods: {
-    async setPage(page) {
-      this.page = page
-      this.$router.replace({
-        path: '/admin/ineligible-students',
-        query: { page },
-      })
-      const { ineligibleStudents, isLastPage } =
-        await getIneligibleStudents(page)
-      this.ineligibleStudents = ineligibleStudents
-      this.isLastPage = isLastPage
-    },
-
-    nextPage() {
-      this.setPage(this.page + 1)
-    },
-
-    previousPage() {
-      this.setPage(this.page - 1)
-    },
-  },
+function nextPage() {
+  setPage(page.value + 1)
 }
+
+function previousPage() {
+  setPage(page.value - 1)
+}
+
+setPage(parseInt(String(route.query.page)) || page.value)
 </script>
 
 <style lang="scss" scoped>

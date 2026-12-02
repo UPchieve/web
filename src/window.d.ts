@@ -1,4 +1,5 @@
 declare interface Window {
+  Zwibbler?: import('@/types/zwibbler').ZwibblerGlobal
   grecaptcha: {
     ready: (callback: () => void) => void
     execute: (siteKey: string, options: { action: string }) => Promise<string>
@@ -25,5 +26,4 @@ declare interface Window {
     ) => void
     noticeError: (err: unknown, customAttributes?: unknown) => void
   }
-  Zwibbler?: any
 }

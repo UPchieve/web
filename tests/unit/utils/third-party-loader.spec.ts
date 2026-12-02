@@ -21,7 +21,7 @@ describe('loadZwibblerScript', () => {
     const second = loadZwibblerScript()
 
     expect(zwibblerScripts()).toHaveLength(1)
-    window.Zwibbler = {}
+    window.Zwibbler = { create: vi.fn() }
     zwibblerScripts()[0].dispatchEvent(new Event('load'))
     await expect(Promise.all([first, second])).resolves.toEqual([
       undefined,

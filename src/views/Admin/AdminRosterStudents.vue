@@ -61,7 +61,7 @@
     <form @submit.prevent="submit()" autocomplete="off">
       <div class="uc-form-element">
         <FormSelect
-          id="partnerSchool"
+          name="partnerSchool"
           class="uc-form-select-input"
           label="School"
           placeholder="Select the partner school"
@@ -74,7 +74,7 @@
 
       <div v-if="showPartnerSiteSelection()" class="uc-form-element">
         <FormSelect
-          id="partnerSite"
+          name="partnerSite"
           class="uc-form-select-input"
           placeholder="Select the partner site"
           v-model="partnerSite"
@@ -97,11 +97,7 @@
         />
       </div>
 
-      <button
-        class="uc-form-button"
-        type="submit"
-        :disabled="disableSubmit() ? true : null"
-      >
+      <button class="uc-form-button" type="submit" :disabled="disableSubmit()">
         Submit
       </button>
     </form>
@@ -110,107 +106,107 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import type { AxiosError } from 'axios'
 import NetworkService from '@/services/NetworkService'
 import FormSelect from '@/components/FormInputs/FormSelect.vue'
 import Loader from '@/components/Loader.vue'
+import type { PartnerSchool } from '@/types/schools'
 
-export default {
-  name: 'AdminRosterStudents',
-  components: {
-    Loader,
-    FormSelect,
-  },
-  data() {
-    return {
-      isSubmitting: false,
-      msg: '',
-      isError: false,
-      isWarning: false,
-      partnerSchools: [],
-      partnerSchool: null,
-      partnerSite: null,
-      studentDataFile: null,
+const isSubmitting = ref(false)
+const msg = ref('')
+const isError = ref(false)
+const isWarning = ref(false)
+const partnerSchools = ref<PartnerSchool[]>([])
+const partnerSchool = ref<PartnerSchool>()
+const partnerSite = ref<string>()
+const studentDataFile = ref<File>()
+
+onMounted(async () => {
+  const { data } = await NetworkService.adminGetPartnerSchools()
+  // The comparator never returns a negative, so the resulting order is
+  // engine-dependent (API order in V8).
+  partnerSchools.value = data.sort((a, b) =>
+    Number(a.schoolName > b.schoolName)
+  )
+})
+
+function clearData() {
+  partnerSchool.value = undefined
+  partnerSite.value = undefined
+  studentDataFile.value = undefined
+}
+
+function getPartnerSites() {
+  return partnerSchool.value?.partnerSites ?? []
+}
+
+function showPartnerSiteSelection() {
+  return getPartnerSites().length > 0
+}
+
+function disableSubmit() {
+  return !partnerSchool.value || !studentDataFile.value || isSubmitting.value
+}
+
+function updateFile(event: Event) {
+  if (!(event.target instanceof HTMLInputElement)) return
+  const files = event.target.files
+  if (files?.length) {
+    studentDataFile.value = files[0]
+  }
+}
+
+async function submit() {
+  if (!partnerSchool.value || !studentDataFile.value) return
+
+  isSubmitting.value = true
+  msg.value = ''
+  isError.value = false
+  isWarning.value = false
+
+  const formData = new FormData()
+  formData.append('studentsFile', studentDataFile.value)
+  formData.append('schoolId', partnerSchool.value.schoolId)
+  formData.append('partnerKey', String(partnerSchool.value.partnerKey))
+  if (partnerSite.value) {
+    formData.append('partnerSite', partnerSite.value)
+  }
+
+  try {
+    const { data } = await NetworkService.adminUploadRosterStudents(formData)
+
+    const segments = []
+    if (data.created?.length) {
+      segments.push(`Created: ${data.created.map((u) => u.email).join(', ')}`)
     }
-  },
-  async mounted() {
-    const { data } = await NetworkService.adminGetPartnerSchools()
-    this.partnerSchools = data.sort((a, b) => a.schoolName > b.schoolName)
-  },
-  methods: {
-    clearData() {
-      this.partnerSchool = null
-      this.partnerSite = null
-      this.studentDataFile = null
-    },
-    getPartnerSites() {
-      return this.partnerSchool?.partnerSites ?? []
-    },
-    showPartnerSiteSelection() {
-      return this.getPartnerSites().length > 0
-    },
-    disableSubmit() {
-      return !this.partnerSchool || !this.studentDataFile || this.isSubmitting
-    },
-    updateFile(event) {
-      if (event.target.files.length) {
-        this.studentDataFile = event.target.files[0]
-      }
-    },
-    async submit() {
-      this.isSubmitting = true
-      this.msg = ''
-      this.isError = false
-      this.isWarning = false
+    if (data.updated?.length) {
+      segments.push(`Updated: ${data.updated.map((u) => u.email).join(', ')}`)
+    }
+    if (data.deactivated?.length) {
+      segments.push(
+        `Deactivated: ${data.deactivated.map((u) => u.email).join(', ')}`
+      )
+    }
+    if (data.failed?.length) {
+      isWarning.value = true
+      const entries = data.failed
+        .map((u) => (u.reason ? `${u.email} (${u.reason})` : u.email))
+        .join(', ')
+      segments.push(`Failed: ${entries}`)
+    }
 
-      const formData = new FormData()
-      formData.append('studentsFile', this.studentDataFile)
-      formData.append('schoolId', this.partnerSchool.schoolId)
-      formData.append('partnerKey', this.partnerSchool.partnerKey)
-      if (this.partnerSite) {
-        formData.append('partnerSite', this.partnerSite)
-      }
-
-      try {
-        const { data } =
-          await NetworkService.adminUploadRosterStudents(formData)
-
-        const segments = []
-        if (data.created?.length) {
-          segments.push(
-            `Created: ${data.created.map((u) => u.email).join(', ')}`
-          )
-        }
-        if (data.updated?.length) {
-          segments.push(
-            `Updated: ${data.updated.map((u) => u.email).join(', ')}`
-          )
-        }
-        if (data.deactivated?.length) {
-          segments.push(
-            `Deactivated: ${data.deactivated.map((u) => u.email).join(', ')}`
-          )
-        }
-        if (data.failed?.length) {
-          this.isWarning = true
-          const entries = data.failed
-            .map((u) => (u.reason ? `${u.email} (${u.reason})` : u.email))
-            .join(', ')
-          segments.push(`Failed: ${entries}`)
-        }
-
-        this.msg = [this.isWarning ? 'Warning!' : 'Success!', ...segments].join(
-          '\n'
-        )
-      } catch (error) {
-        this.msg = error.response.data.err
-        this.isError = true
-      } finally {
-        this.clearData()
-        this.isSubmitting = false
-      }
-    },
-  },
+    msg.value = [isWarning.value ? 'Warning!' : 'Success!', ...segments].join(
+      '\n'
+    )
+  } catch (error) {
+    msg.value = (error as AxiosError<{ err: string }>).response?.data.err ?? ''
+    isError.value = true
+  } finally {
+    clearData()
+    isSubmitting.value = false
+  }
 }
 </script>
 

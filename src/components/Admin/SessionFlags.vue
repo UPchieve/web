@@ -10,11 +10,11 @@
   </ul>
 </template>
 
-<script>
+<script setup lang="ts">
 import Case from 'case'
 import Chip from '@/components/Chip.vue'
 
-const SESSION_FLAGS_CLASS = {
+const SESSION_FLAGS_CLASS: Record<string, string> = {
   absentStudent: 'flags-item--absent',
   absentVolunteer: 'flags-item--absent',
   commentFromStudent: 'flags-item--comment',
@@ -31,19 +31,14 @@ const SESSION_FLAGS_CLASS = {
   studentInDistress: 'flags-item--student-in-distress',
 }
 
-export default {
-  name: 'SessionFlags',
-  props: {
-    flags: Array,
-  },
-  methods: {
-    getFlagColor(flag) {
-      return (
-        SESSION_FLAGS_CLASS[Case.camel(flag)] || SESSION_FLAGS_CLASS.reported
-      )
-    },
-  },
-  components: { Chip },
+defineOptions({ name: 'SessionFlags' })
+
+defineProps<{
+  flags?: string[]
+}>()
+
+function getFlagColor(flag: string) {
+  return SESSION_FLAGS_CLASS[Case.camel(flag)] || SESSION_FLAGS_CLASS.reported
 }
 </script>
 

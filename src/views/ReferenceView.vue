@@ -11,13 +11,8 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
 import ReferenceForm from '@/components/ReferenceForm.vue'
-
-export default {
-  name: 'ReferenceView',
-  components: { ReferenceForm },
-}
 </script>
 
 <style lang="scss" scoped>

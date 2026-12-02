@@ -7,42 +7,36 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed } from 'vue'
 import ClockIcon from '@/assets/clock.svg'
 
-export default {
-  name: 'Cell',
-  components: { ClockIcon },
-  emits: ['click'],
-  props: {
-    content: {
-      type: String,
-      default: '',
-    },
-    selectable: {
-      type: Boolean,
-      default: true,
-    },
-    selected: {
-      type: Boolean,
-      default: false,
-    },
-    flagged: {
-      type: Boolean,
-      default: false,
-    },
-  },
+const props = withDefaults(
+  defineProps<{
+    content?: string
+    selectable?: boolean
+    selected?: boolean
+    flagged?: boolean
+  }>(),
+  {
+    content: '',
+    selectable: true,
+    selected: false,
+    flagged: false,
+  }
+)
 
-  computed: {
-    cellClasses() {
-      const base = `Cell-${this.selectable ? 'selectable' : 'unselectable'}`
-      return {
-        [base]: true,
-        [`${base}--selected`]: this.selected,
-      }
-    },
-  },
-}
+defineEmits<{
+  click: []
+}>()
+
+const cellClasses = computed(() => {
+  const base = `Cell-${props.selectable ? 'selectable' : 'unselectable'}`
+  return {
+    [base]: true,
+    [`${base}--selected`]: props.selected,
+  }
+})
 </script>
 
 <style lang="scss" scoped>

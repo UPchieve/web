@@ -7,7 +7,7 @@ import type {
   SaveCalendarResponse,
   WaitTimeHeatMapResponse,
 } from '@/types/availability'
-import type { SendReferralLinkResponse } from '@/types/users'
+import type { SendReferralLinkResponse, UserBanType } from '@/types/users'
 import type {
   AggregateAvailabilitiesResponse,
   LastHoursUpdatedResponse,
@@ -734,17 +734,17 @@ type ProfileUpdate = {
 }
 
 type AdminUserUpdate = {
-  firstName: string
-  lastName: string
+  firstName?: string
+  lastName?: string
   email: string
-  partnerOrg: string
-  partnerSite: string
+  partnerOrg?: string
+  partnerSite?: string
   isVerified: boolean
-  banType: string
+  banType: UserBanType | null
   isDeactivated: boolean
-  isApproved: boolean
-  partnerSchool: string
-  schoolId: string
+  isApproved?: boolean
+  partnerSchool?: string
+  schoolId?: string | null
 }
 
 type ReferenceFormData = Required<

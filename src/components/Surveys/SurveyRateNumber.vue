@@ -22,42 +22,28 @@
   </label>
 </template>
 
-<script>
-export default {
-  name: 'SurveyRateNumber',
-  props: {
-    rating: {
-      type: String,
-      required: true,
-    },
-    isSelected: {
-      type: Boolean,
-      required: true,
-    },
-    responseId: {
-      type: [String, Number],
-      required: true,
-    },
-    questionId: {
-      type: [String, Number],
-      required: true,
-    },
-    label: {
-      type: String,
-      default: '',
-      required: false,
-    },
-    readOnly: {
-      type: Boolean,
-      default: false,
-    },
-  },
-  emits: ['survey-rate-click'],
-  methods: {
-    handleRateClick() {
-      this.$emit('survey-rate-click', this.questionId, this.responseId)
-    },
-  },
+<script setup lang="ts">
+const props = withDefaults(
+  defineProps<{
+    rating: string
+    isSelected: boolean
+    responseId: number
+    questionId: number
+    label?: string
+    readOnly?: boolean
+  }>(),
+  {
+    label: '',
+    readOnly: false,
+  }
+)
+
+const emit = defineEmits<{
+  'survey-rate-click': [questionId: number, responseId: number]
+}>()
+
+function handleRateClick() {
+  emit('survey-rate-click', props.questionId, props.responseId)
 }
 </script>
 <style lang="scss" scoped>

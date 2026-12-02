@@ -1,6 +1,6 @@
 <template>
   <div class="admin-users">
-    <div class="search-panel">
+    <div class="search-panel" @keydown="keyboardListener">
       <div class="col">
         <div class="row">
           <label for="user-id" class="uc-form-label">User ID</label>
@@ -80,151 +80,129 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { isEqual } from 'lodash-es'
 import NetworkService from '@/services/NetworkService'
 import PageControl from '@/components/Admin/PageControl.vue'
 import UserListItem from '@/components/Admin/UserListItem.vue'
 import FormSelect from '@/components/FormInputs/FormSelect.vue'
-import { isEmpty, isEqual } from 'lodash-es'
+import type {
+  StudentPartnerOrgsResponse,
+  VolunteerPartnerOrgsResponse,
+} from '@/contracts/partner-orgs'
+import type { UserForAdminPublic } from '@/types/users'
 
-const getUsers = async (userData) => {
-  const {
-    data: { users, isLastPage },
-  } = await NetworkService.adminGetUsers(userData)
+type PartnerOrgOption = (
+  | StudentPartnerOrgsResponse
+  | VolunteerPartnerOrgsResponse
+)['partnerOrgs'][number]
 
-  return { users, isLastPage }
+const route = useRoute()
+const router = useRouter()
+
+const page = ref(1)
+const isLastPage = ref(true)
+const users = ref<UserForAdminPublic[]>([])
+const userId = ref('')
+const firstName = ref('')
+const lastName = ref('')
+const email = ref('')
+const listedPartnerOrgs = ref<PartnerOrgOption[]>([])
+const partnerOrg = ref<Partial<PartnerOrgOption>>({})
+const school = ref('')
+
+const isFirstPage = computed(() => page.value === 1)
+
+function stringifyQuery(value: unknown) {
+  return value ? String(value) : ''
 }
 
-export default {
-  name: 'AdminUsers',
-
-  components: { UserListItem, PageControl, FormSelect },
-
-  data() {
-    return {
-      page: 1,
-      isLastPage: true,
-      users: [],
-      userId: '',
-      firstName: '',
-      lastName: '',
-      email: '',
-      listedPartnerOrgs: [],
-      partnerOrg: {},
-      partnerSite: '',
-      school: '',
-    }
-  },
-
-  async created() {
-    const {
-      query: {
-        page: pageQuery,
-        userId,
-        firstName,
-        lastName,
-        email,
-        partnerOrg,
-        school,
-      },
-    } = this.$route
-    const page = parseInt(pageQuery)
-    this.page = page || this.page
-    this.userId = userId || this.userId
-    this.firstName = firstName || this.firstName
-    this.lastName = lastName || this.lastName
-    this.email = email || this.email
-    this.school = school || this.school
-
-    const [studentPartnersResponse, volunteerPartnersResponse] =
-      await Promise.all([
-        NetworkService.adminGetVolunteerPartners(),
-        NetworkService.adminGetStudentPartners(),
-      ])
-
-    const {
-      data: { partnerOrgs: studentPartnerOrgs },
-    } = studentPartnersResponse
-    const {
-      data: { partnerOrgs: volunteerPartnerOrgs },
-    } = volunteerPartnersResponse
-
-    this.listedPartnerOrgs = [...studentPartnerOrgs, ...volunteerPartnerOrgs]
-    if (partnerOrg) {
-      for (const org of this.listedPartnerOrgs) {
-        if (org.key === partnerOrg) {
-          this.partnerOrg = org
-          break
-        }
-      }
-    }
-
-    this.$nextTick(() => {
-      document
-        .querySelector('.search-panel')
-        .addEventListener('keydown', this.keyboardListener)
+async function getUsers() {
+  const data = {
+    userId: userId.value,
+    firstName: firstName.value,
+    lastName: lastName.value,
+    email: email.value,
+    partnerOrg: partnerOrg.value.key ?? '',
+    school: school.value,
+    page: page.value.toString(),
+  }
+  if (!isEqual(data, route.query)) {
+    router.replace({
+      path: '/admin/users',
+      query: data,
     })
-  },
-  mounted() {
-    const anyFieldHasData =
-      this.userId ||
-      this.firstName ||
-      this.lastName ||
-      this.email ||
-      (this.partnerOrg.length && this.partnerOrg.length > 0) ||
-      this.school
-    if (anyFieldHasData) this.getUsers()
-  },
-  computed: {
-    isFirstPage() {
-      return this.page === 1
-    },
-  },
-
-  methods: {
-    setPage(page) {
-      this.page = page
-      this.users = []
-      this.getUsers()
-    },
-
-    nextPage() {
-      this.setPage(this.page + 1)
-    },
-
-    previousPage() {
-      this.setPage(this.page - 1)
-    },
-
-    async getUsers() {
-      const data = {
-        userId: this.userId,
-        firstName: this.firstName,
-        lastName: this.lastName,
-        email: this.email,
-        partnerOrg: isEmpty(this.partnerOrg) ? '' : this.partnerOrg.key,
-        school: this.school,
-        page: this.page.toString(),
-      }
-      if (!isEqual(data, this.$route.query)) {
-        this.$router.replace({
-          path: '/admin/users',
-          query: data,
-        })
-      }
-      const { users, isLastPage } = await getUsers(data)
-      this.users = users
-      this.isLastPage = isLastPage
-    },
-    keyboardListener(event) {
-      const { key, target } = event
-      const { tagName } = target
-      if (key === 'Enter' && tagName === 'INPUT') {
-        this.getUsers()
-      }
-    },
-  },
+  }
+  const {
+    data: { users: loaded, isLastPage: last },
+  } = await NetworkService.adminGetUsers(data)
+  users.value = loaded
+  isLastPage.value = last
 }
+
+function setPage(newPage: number) {
+  page.value = newPage
+  users.value = []
+  getUsers()
+}
+
+function nextPage() {
+  setPage(page.value + 1)
+}
+
+function previousPage() {
+  setPage(page.value - 1)
+}
+
+function keyboardListener(event: KeyboardEvent) {
+  if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
+    getUsers()
+  }
+}
+
+async function loadPartnerOrgs(selectedKey: string) {
+  const [studentPartnersResponse, volunteerPartnersResponse] =
+    await Promise.all([
+      NetworkService.adminGetVolunteerPartners(),
+      NetworkService.adminGetStudentPartners(),
+    ])
+
+  const {
+    data: { partnerOrgs: studentPartnerOrgs },
+  } = studentPartnersResponse
+  const {
+    data: { partnerOrgs: volunteerPartnerOrgs },
+  } = volunteerPartnersResponse
+
+  listedPartnerOrgs.value = [...studentPartnerOrgs, ...volunteerPartnerOrgs]
+  if (selectedKey) {
+    const selected = listedPartnerOrgs.value.find(
+      (org) => org.key === selectedKey
+    )
+    if (selected) partnerOrg.value = selected
+  }
+}
+
+const query = route.query
+page.value = parseInt(stringifyQuery(query.page)) || page.value
+userId.value = stringifyQuery(query.userId) || userId.value
+firstName.value = stringifyQuery(query.firstName) || firstName.value
+lastName.value = stringifyQuery(query.lastName) || lastName.value
+email.value = stringifyQuery(query.email) || email.value
+school.value = stringifyQuery(query.school) || school.value
+loadPartnerOrgs(stringifyQuery(query.partnerOrg))
+
+onMounted(() => {
+  const anyFieldHasData =
+    userId.value ||
+    firstName.value ||
+    lastName.value ||
+    email.value ||
+    school.value
+  if (anyFieldHasData) getUsers()
+})
 </script>
 
 <style lang="scss" scoped>

@@ -29,7 +29,6 @@
             alt="volunteer photo id"
           />
         </div>
-        <div>{{ volunteer.photoId }}</div>
       </div>
       <div class="user-detail__section">
         <div class="user-detail__section-title">
@@ -54,67 +53,51 @@
   </div>
 </template>
 
-<script>
-import { dayjs } from '@/utils/time-utils'
+<script setup lang="ts">
+import { computed, ref } from 'vue'
 import NetworkService from '@/services/NetworkService'
+import type { UserForAdminDetailWithRoleContextPublic } from '@/types/users'
 import LargeButton from '@/components/LargeButton.vue'
 import BackgroundInfo from '@/components/Admin/BackgroundInfo.vue'
 
-export default {
-  name: 'AdminPendingVolunteerDetail',
-  components: { LargeButton, BackgroundInfo },
-  props: {
-    volunteer: { type: Object, required: true },
-  },
-  data() {
-    return {
-      error: '',
-      photoIdStatus: '',
-    }
-  },
-  async created() {
-    this.photoIdStatus = this.volunteer.photoIdStatus
-  },
-  methods: {
-    async handleSubmit() {
-      this.error = ''
+const props = defineProps<{
+  volunteer: UserForAdminDetailWithRoleContextPublic
+}>()
 
-      const data = {
-        photoIdStatus: this.photoIdStatus,
-        volunteerId: this.volunteer.id,
-      }
-      try {
-        await NetworkService.adminReviewPendingVolunteer({
-          volunteerId: this.volunteer.id,
-          data,
-        })
-      } catch {
-        this.error = "There was an error updating the volunteer's status."
-      }
-    },
-    statusText(status) {
-      if (status === 'SUBMITTED') return 'WAITING FOR REVIEW'
-      return status
-    },
-    statusColor(status) {
-      if (status === 'SUBMITTED' || status === 'PENDING')
-        return 'user-detail__status--pending'
-      if (status === 'APPROVED') return 'user-detail__status--approved'
-      if (status === 'REJECTED') return 'user-detail__status--rejected'
-    },
-  },
-  computed: {
-    createdAt() {
-      return dayjs(this.volunteer.createdAt).format('l, h:mm a')
-    },
-    hasCompletedBackgroundInfo() {
-      return (
-        this.volunteer.occupation &&
-        this.volunteer.occupation.length > 0 &&
-        this.volunteer.country
-      )
-    },
-  },
+const error = ref('')
+const photoIdStatus = ref(props.volunteer.photoIdStatus)
+
+const hasCompletedBackgroundInfo = computed(
+  () => !!(props.volunteer.occupation?.length && props.volunteer.country)
+)
+
+async function handleSubmit() {
+  error.value = ''
+
+  const data = {
+    photoIdStatus: photoIdStatus.value as string,
+    volunteerId: props.volunteer.id,
+  }
+  try {
+    await NetworkService.adminReviewPendingVolunteer({
+      volunteerId: props.volunteer.id,
+      data,
+    })
+  } catch {
+    error.value = "There was an error updating the volunteer's status."
+  }
+}
+
+function statusText(status: string | undefined) {
+  if (status === 'SUBMITTED') return 'WAITING FOR REVIEW'
+  return status
+}
+
+function statusColor(status: string | undefined) {
+  if (status === 'SUBMITTED' || status === 'PENDING')
+    return 'user-detail__status--pending'
+  if (status === 'APPROVED') return 'user-detail__status--approved'
+  if (status === 'REJECTED') return 'user-detail__status--rejected'
 }
 </script>
 

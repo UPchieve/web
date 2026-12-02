@@ -59,7 +59,7 @@
 
 <script lang="ts" setup>
 import { IonSelect, IonSelectOption } from '@ionic/vue'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, type PropType } from 'vue'
 import { useVuelidate } from '@vuelidate/core'
 import { helpers, requiredIf } from '@vuelidate/validators'
 
@@ -89,7 +89,10 @@ const props = defineProps({
     default: false,
   },
   modelValue: {
-    type: [String, Number, Array, Object],
+    // Boolean goes after String so Vue never casts an empty-string value to true.
+    type: [String, Number, Array, Object, Boolean] as PropType<
+      string | number | boolean | Record<string, unknown> | unknown[] | null
+    >,
     default: null,
   },
   disabled: {

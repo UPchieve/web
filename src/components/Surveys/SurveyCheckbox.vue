@@ -11,48 +11,29 @@
   />
 </template>
 
-<script>
+<script setup lang="ts">
 import FormCheckBox from '@/components/FormCheckBox.vue'
 
-export default {
-  components: { FormCheckBox },
-  props: {
-    id: {
-      type: String,
-      required: true,
-    },
-    checkboxValue: {
-      types: [String, Number],
-      required: true,
-    },
-    name: {
-      type: [String, Number],
-      required: true,
-    },
-    checked: {
-      type: Boolean,
-      default: false,
-      required: true,
-    },
-    label: {
-      type: String,
-      required: true,
-    },
-    questionId: {
-      type: [String, Number],
-      required: true,
-    },
-    responseId: {
-      type: [String, Number],
-      required: true,
-    },
-  },
-  emits: ['survey-checkbox-input'],
-  methods: {
-    handleCheckboxSelection() {
-      this.$emit('survey-checkbox-input', this.questionId, this.responseId, '')
-    },
-  },
+const props = defineProps<{
+  id: string
+  checkboxValue: number
+  name: number
+  checked: boolean
+  label: string
+  questionId: number
+  responseId: number
+}>()
+
+const emit = defineEmits<{
+  'survey-checkbox-input': [
+    questionId: number,
+    responseId: number,
+    response: string,
+  ]
+}>()
+
+function handleCheckboxSelection() {
+  emit('survey-checkbox-input', props.questionId, props.responseId, '')
 }
 </script>
 

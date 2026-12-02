@@ -50,10 +50,6 @@
   </div>
 </template>
 
-<script>
-export default {}
-</script>
-
 <style lang="scss" scoped>
 .admin-directory {
   padding: 60px 30px;

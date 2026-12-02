@@ -1,5 +1,5 @@
 <template>
-  <div v-if="school.id" class="school-detail">
+  <div v-if="school?.id" class="school-detail">
     <admin-edit-school
       v-if="isEditMode"
       :school="school"
@@ -97,87 +97,79 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import NetworkService from '@/services/NetworkService'
+import type { AdminSchool } from '@/types/schools'
 import AdminEditSchool from '@/views/Admin/AdminEditSchool.vue'
 
-export default {
-  name: 'AdminSchoolDetail',
+const route = useRoute()
+const router = useRouter()
 
-  components: { AdminEditSchool },
+const school = ref<AdminSchool | null>(null)
+const toggleSchoolApprovedError = ref('')
+const toggleSchoolPartnerError = ref('')
+const isEditMode = ref(false)
 
-  data() {
-    return {
-      school: {},
-      toggleSchoolApprovedError: '',
-      toggleSchoolPartnerError: '',
-      isEditMode: false,
-    }
-  },
+getSchool()
 
-  async created() {
-    this.getSchool()
-  },
+function goBack() {
+  router.go(-1)
+}
 
-  methods: {
-    goBack() {
-      this.$router.go(-1)
-    },
-    async toggleSchoolApproved(event) {
-      this.toggleSchoolApprovedError = ''
+async function toggleSchoolApproved(event: Event) {
+  toggleSchoolApprovedError.value = ''
 
-      const {
-        target: { checked },
-      } = event
+  if (!school.value || !(event.target instanceof HTMLInputElement)) return
+  const { checked } = event.target
 
-      const data = {
-        schoolId: this.school.id,
-        isApproved: checked,
-      }
+  const data = {
+    schoolId: school.value.id,
+    isApproved: checked,
+  }
 
-      try {
-        await NetworkService.adminUpdateSchoolApproval(data)
-        this.school.isAdminApproved = checked
-      } catch {
-        this.toggleSchoolApprovedError =
-          "There was an error updating the school's approval status"
-      }
-    },
-    async toggleSchoolPartner(event) {
-      this.toggleSchoolPartnerError = ''
+  try {
+    await NetworkService.adminUpdateSchoolApproval(data)
+    school.value.isAdminApproved = checked
+  } catch {
+    toggleSchoolApprovedError.value =
+      "There was an error updating the school's approval status"
+  }
+}
 
-      const {
-        target: { checked },
-      } = event
+async function toggleSchoolPartner(event: Event) {
+  toggleSchoolPartnerError.value = ''
 
-      const data = {
-        schoolId: this.school.id,
-        isPartner: checked,
-      }
+  if (!school.value || !(event.target instanceof HTMLInputElement)) return
+  const { checked } = event.target
 
-      try {
-        await NetworkService.adminUpdateSchoolPartnerStatus(data)
-        this.school.isPartner = checked
-      } catch {
-        this.toggleSchoolPartnerError =
-          "There was an error updating the school's partner status"
-      }
-    },
+  const data = {
+    schoolId: school.value.id,
+    isPartner: checked,
+  }
 
-    toggleEditMode() {
-      this.isEditMode = !this.isEditMode
-    },
+  try {
+    await NetworkService.adminUpdateSchoolPartnerStatus(data)
+    school.value.isPartner = checked
+  } catch {
+    toggleSchoolPartnerError.value =
+      "There was an error updating the school's partner status"
+  }
+}
 
-    async getSchool() {
-      const schoolId = this.$route.params.schoolId
+function toggleEditMode() {
+  isEditMode.value = !isEditMode.value
+}
 
-      const {
-        data: { school },
-      } = await NetworkService.adminGetSchool(schoolId)
+async function getSchool() {
+  const schoolId = String(route.params.schoolId)
 
-      this.school = school
-    },
-  },
+  const {
+    data: { school: loaded },
+  } = await NetworkService.adminGetSchool(schoolId)
+
+  school.value = loaded
 }
 </script>
 
