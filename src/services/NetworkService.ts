@@ -240,6 +240,7 @@ export class NetworkError extends Error {
   clientMessage?: string
   clientTitle?: string
   code?: string
+  responseData?: unknown
 
   constructor(
     message: string,
@@ -249,12 +250,14 @@ export class NetworkError extends Error {
       clientMessage,
       clientTitle,
       code,
+      responseData,
     }: {
       status?: number
       serverMessage?: string
       clientMessage?: string
       clientTitle?: string
       code?: string
+      responseData?: unknown
     } = {}
   ) {
     super(message)
@@ -264,6 +267,13 @@ export class NetworkError extends Error {
     this.clientMessage = clientMessage
     this.clientTitle = clientTitle
     this.code = code
+    // Non-enumerable so JSON.stringify(err) omits the server body.
+    Object.defineProperty(this, 'responseData', {
+      value: responseData,
+      enumerable: false,
+      writable: true,
+      configurable: true,
+    })
   }
 }
 
@@ -376,19 +386,22 @@ export function toNetworkError(err: unknown): NetworkError {
 
   if (axios.isAxiosError(err)) {
     const status = err.response?.status
-    const clientMessage = err.response?.data?.clientMessage
-    const clientTitle = err.response?.data?.clientTitle
-    const code = err.response?.data?.code
-    const message =
-      clientMessage ??
-      err.response?.data?.err ??
-      err.message ??
-      'An unexpected error occurred.'
+    const data = err.response?.data
+    const body: Record<string, unknown> =
+      typeof data === 'object' && data !== null ? data : {}
+    const str = (v: unknown) => (typeof v === 'string' ? v : undefined)
+    const clientMessage = str(body.clientMessage)
+    const clientTitle = str(body.clientTitle)
+    const code = str(body.code)
+    const serverText = clientMessage ?? str(body.err)
+    const message = serverText ?? err.message ?? 'An unexpected error occurred.'
     return new NetworkError(message, {
       status,
+      serverMessage: serverText,
       clientMessage,
       clientTitle,
       code,
+      responseData: data,
     })
   }
 
@@ -430,6 +443,19 @@ export async function httpPut<TResponse, TRequest = object>(
   }
 }
 
+export async function httpPatch<TResponse, TRequest = object>(
+  path: string,
+  body: TRequest,
+  config?: AxiosRequestConfig
+): Promise<TResponse> {
+  try {
+    const response = await axiosInstance.patch<TResponse>(path, body, config)
+    return response.data
+  } catch (error) {
+    throw toNetworkError(error)
+  }
+}
+
 export async function httpDelete<T>(path: string, config?: AxiosRequestConfig) {
   try {
     const response = await axiosInstance.delete<T>(path, config)
@@ -437,6 +463,20 @@ export async function httpDelete<T>(path: string, config?: AxiosRequestConfig) {
   } catch (error) {
     throw toNetworkError(error)
   }
+}
+
+// TODO: Update to follow new HTTP pattern
+export async function httpPostDeprecatedKeepAlive<T>(
+  path: string,
+  data: object
+) {
+  return axiosFetchInstance.post<T>(path, data, {
+    headers: axiosInstance.defaults.headers.common,
+    fetchOptions: {
+      credentials: 'include',
+      keepalive: true,
+    },
+  })
 }
 
 /*
@@ -451,18 +491,22 @@ export async function httpDelete<T>(path: string, config?: AxiosRequestConfig) {
  * we could switch our default axios instance to use the `fetch` adapter but
  * it seems a little risky and out of scope for this current change.
  */
-// TODO: Update to follow new HTTP pattern
-export async function httpPostDeprecatedKeepAlive<T>(
+export async function httpPostKeepAlive<TResponse, TRequest = object>(
   path: string,
-  data: object
-) {
-  return axiosFetchInstance.post<T>(path, data, {
-    headers: axiosInstance.defaults.headers.common,
-    fetchOptions: {
-      credentials: 'include',
-      keepalive: true,
-    },
-  })
+  body: TRequest
+): Promise<TResponse> {
+  try {
+    const response = await axiosFetchInstance.post<TResponse>(path, body, {
+      headers: axiosInstance.defaults.headers.common,
+      fetchOptions: {
+        credentials: 'include',
+        keepalive: true,
+      },
+    })
+    return response.data
+  } catch (error) {
+    throw toNetworkError(error)
+  }
 }
 
 export function getBootstrappedFeatureFlags() {
