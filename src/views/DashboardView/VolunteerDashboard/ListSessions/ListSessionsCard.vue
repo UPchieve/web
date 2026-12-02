@@ -8,7 +8,7 @@ export function getShowLockedSessionKey(userId?: string) {
 import TaskCard from '@/components/TaskCard.vue'
 import WebNotificationsButton from '@/components/WebNotificationsButton.vue'
 import ListSessions from '@/views/DashboardView/VolunteerDashboard/ListSessions/ListSessions.vue'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { computed, onBeforeMount, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import MenuContent from '@/views/DashboardView/VolunteerDashboard/ListSessions/MenuContent.vue'
@@ -19,13 +19,15 @@ import GearIcon from '@/assets/icons/gear.svg'
 import QueueButton from '@/views/DashboardView/VolunteerDashboard/QueueButton.vue'
 import { useSessionOfferStore } from '@/stores/session-offer'
 import { useVolunteerStore } from '@/stores/volunteer'
+import { useSessionStore } from '@/stores/session'
 import { storeToRefs } from 'pinia'
 
-const store = useStore()
+const userStore = useUserStore()
 const volunteerStore = useVolunteerStore()
+const sessionStore = useSessionStore()
 const router = useRouter()
-const isSessionAlive = computed(() => store.getters['user/isSessionAlive'])
-const sessionPath = computed(() => store.getters['user/sessionPath'])
+const isSessionAlive = computed(() => sessionStore.isSessionAlive)
+const sessionPath = computed(() => sessionStore.sessionPath)
 const { isQueueEligible } = storeToRefs(useSessionOfferStore())
 
 const props = defineProps<{
@@ -35,7 +37,7 @@ const props = defineProps<{
 
 const showLockedSessions = ref<boolean>(true)
 const showLockedSessionsKey = computed(() => {
-  return getShowLockedSessionKey(store.state.user.user?.id)
+  return getShowLockedSessionKey(userStore.user?.id)
 })
 const shouldShowLockedSessions = computed(() => {
   const localStorageValue: string | null = localStorage.getItem(
@@ -58,14 +60,15 @@ onBeforeMount(() => {
 })
 
 function rejoinHelpSession() {
+  const role = sessionStore.roleInCurrentSession
+  if (!role) return
   rejoinSession(
     {
       $router: router,
-      $store: store,
     },
     sessionPath.value,
-    store.getters['user/userType'],
-    store.getters['user/roleInCurrentSession']
+    userStore.userType,
+    role
   )
 }
 

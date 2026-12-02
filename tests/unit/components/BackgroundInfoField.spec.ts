@@ -4,9 +4,14 @@ import FormSchoolSearch from '@/components/FormSchoolSearch.vue'
 import { VolunteerOccupations } from '@/services/VolunteerService'
 import { it, describe, expect } from 'vitest'
 import { mount, VueWrapper } from '@vue/test-utils'
-import { createStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 
 function getWrapper(props = {}, { hasExistingStudentSchool = false } = {}) {
+  useUserStore().setUser(
+    hasExistingStudentSchool
+      ? { roleContext: { roles: ['student'] }, studentSchoolId: 'school-1' }
+      : {}
+  )
   return mount(BackgroundInfoField, {
     props: {
       modelValue: [],
@@ -20,21 +25,6 @@ function getWrapper(props = {}, { hasExistingStudentSchool = false } = {}) {
       state: '',
       country: '',
       ...props,
-    },
-    global: {
-      plugins: [
-        createStore({
-          modules: {
-            user: {
-              namespaced: true,
-              state: { user: {} },
-              getters: {
-                hasExistingStudentSchool: () => hasExistingStudentSchool,
-              },
-            },
-          },
-        }),
-      ],
     },
   })
 }

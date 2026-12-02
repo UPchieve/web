@@ -7,7 +7,7 @@ import { EVENTS, SHARE_INFO_FIELDS } from '@/consts'
 import TutorInfoCard from '@/components/TutorInfoCard.vue'
 import { it, describe, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import { createStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 
 const ALL_FIELDS = SHARE_INFO_FIELDS.map((field) => field.key)
 
@@ -15,24 +15,7 @@ function getWrapper(
   { occupations = [] as string[], publicProfileKeys = undefined as any } = {},
   props = {}
 ) {
-  const store = createStore({
-    modules: {
-      user: {
-        namespaced: true,
-        state: { user: { publicProfileKeys } },
-        mutations: {
-          updateUser(state, updates) {
-            state.user = { ...state.user, ...updates }
-          },
-        },
-        actions: {
-          addToUser({ commit }, updates) {
-            commit('updateUser', updates)
-          },
-        },
-      },
-    },
-  })
+  useUserStore().setUser({ publicProfileKeys })
   return mount(ShareInfoFieldsForm, {
     props: {
       info: {
@@ -43,7 +26,6 @@ function getWrapper(
       },
       ...props,
     },
-    global: { plugins: [store] },
   })
 }
 
@@ -54,8 +36,8 @@ async function clickSave(wrapper: ReturnType<typeof getWrapper>) {
 
 describe('ShareInfoFieldsForm', () => {
   beforeEach(() => {
-    vi.spyOn(UserService, 'setProfile').mockImplementation((data, store) =>
-      store.dispatch('user/addToUser', data)
+    vi.spyOn(UserService, 'setProfile').mockImplementation(async (data) =>
+      useUserStore().addToUser(data)
     )
     ;(UserService.setProfile as any).mockClear()
   })
@@ -72,10 +54,9 @@ describe('ShareInfoFieldsForm', () => {
         .attributes('aria-hidden')
     ).toBe('true')
     await clickSave(wrapper)
-    expect(UserService.setProfile).toHaveBeenCalledWith(
-      { publicProfileKeys: ALL_FIELDS },
-      expect.anything()
-    )
+    expect(UserService.setProfile).toHaveBeenCalledWith({
+      publicProfileKeys: ALL_FIELDS,
+    })
   })
 
   it('starts an undecided high school coach with everything off with opt-in defaults', async () => {
@@ -93,10 +74,9 @@ describe('ShareInfoFieldsForm', () => {
       'Nothing will be shared with your student.'
     )
     await clickSave(wrapper)
-    expect(UserService.setProfile).toHaveBeenCalledWith(
-      { publicProfileKeys: [] },
-      expect.anything()
-    )
+    expect(UserService.setProfile).toHaveBeenCalledWith({
+      publicProfileKeys: [],
+    })
   })
 
   it('lets a high school coach turn everything on at once', async () => {
@@ -110,10 +90,9 @@ describe('ShareInfoFieldsForm', () => {
     await selectAll.trigger('click')
     expect(selectAll.attributes('aria-hidden')).toBe('true')
     await clickSave(wrapper)
-    expect(UserService.setProfile).toHaveBeenCalledWith(
-      { publicProfileKeys: ALL_FIELDS },
-      expect.anything()
-    )
+    expect(UserService.setProfile).toHaveBeenCalledWith({
+      publicProfileKeys: ALL_FIELDS,
+    })
   })
 
   it('starts an undecided coach with everything off without opt-in defaults', async () => {
@@ -140,10 +119,9 @@ describe('ShareInfoFieldsForm', () => {
       ).toBe(true)
       expect(wrapper.findComponent(TutorInfoCard).exists()).toBe(false)
       await clickSave(wrapper)
-      expect(UserService.setProfile).toHaveBeenCalledWith(
-        { publicProfileKeys: ['onlineStatus'] },
-        expect.anything()
-      )
+      expect(UserService.setProfile).toHaveBeenCalledWith({
+        publicProfileKeys: ['onlineStatus'],
+      })
     })
 
     it('starts an undecided high school coach with everything off', () => {
@@ -167,10 +145,9 @@ describe('ShareInfoFieldsForm', () => {
       )
 
       await clickSave(wrapper)
-      expect(UserService.setProfile).toHaveBeenCalledWith(
-        { publicProfileKeys: ['occupation'] },
-        expect.anything()
-      )
+      expect(UserService.setProfile).toHaveBeenCalledWith({
+        publicProfileKeys: ['occupation'],
+      })
     })
   })
 
@@ -184,10 +161,9 @@ describe('ShareInfoFieldsForm', () => {
     )
 
     await clickSave(wrapper)
-    expect(UserService.setProfile).toHaveBeenCalledWith(
-      { publicProfileKeys: ['occupation'] },
-      expect.anything()
-    )
+    expect(UserService.setProfile).toHaveBeenCalledWith({
+      publicProfileKeys: ['occupation'],
+    })
   })
 
   it("saves an empty choice once when the coach picks Don't share anything", async () => {
@@ -202,10 +178,9 @@ describe('ShareInfoFieldsForm', () => {
     await wrapper.find('.secondary-button').trigger('click')
     await flushPromises()
 
-    expect(UserService.setProfile).toHaveBeenCalledWith(
-      { publicProfileKeys: [] },
-      expect.anything()
-    )
+    expect(UserService.setProfile).toHaveBeenCalledWith({
+      publicProfileKeys: [],
+    })
     expect(
       captureEvent.mock.calls.filter(
         ([event]) => event === EVENTS.VOLUNTEER_OPTED_OUT_OF_SHARE_INFO
@@ -244,10 +219,9 @@ describe('ShareInfoFieldsForm', () => {
     expect(wrapper.find('[role="alert"]').exists()).toBe(true)
 
     await clickSave(wrapper)
-    expect(UserService.setProfile).toHaveBeenLastCalledWith(
-      { publicProfileKeys: ALL_FIELDS },
-      expect.anything()
-    )
+    expect(UserService.setProfile).toHaveBeenLastCalledWith({
+      publicProfileKeys: ALL_FIELDS,
+    })
   })
 
   it('ignores a repeat click while the save is in flight', async () => {
@@ -305,10 +279,9 @@ describe('ShareInfoFieldsForm', () => {
         .setValue(true)
       await clickSave(wrapper)
 
-      expect(UserService.setProfile).toHaveBeenCalledWith(
-        { publicProfileKeys: ['occupation', 'onlineStatus'] },
-        expect.anything()
-      )
+      expect(UserService.setProfile).toHaveBeenCalledWith({
+        publicProfileKeys: ['occupation', 'onlineStatus'],
+      })
     })
 
     it('previews online status on its own when nothing else is shared', () => {

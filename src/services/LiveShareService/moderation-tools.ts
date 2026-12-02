@@ -2,7 +2,7 @@ import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { ref } from 'vue'
 import ModerationService from '@/services/ModerationService'
 import LoggerService from '@/services/LoggerService'
-import store from '@/store'
+import { useSessionStore } from '@/stores/session'
 import pixelmatch from 'pixelmatch'
 
 // This is the max file size we can send to rekognition for moderation
@@ -75,7 +75,7 @@ async function moderateFrame(
       lastModeratedFrameBuffer.value = frameToModerate.imageData.data
       const formData = new FormData()
       formData.append('frame', frameToModerate.binary)
-      formData.append('sessionId', store.state.user.session.id)
+      formData.append('sessionId', useSessionStore().session.id)
       // For now, subway will log when a frame is flagged. We won't do anything with the response.
       await ModerationService.checkIfVideoFrameIsClean(formData)
     }

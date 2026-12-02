@@ -13,7 +13,7 @@ import type {
   StepStatus,
 } from '@/views/TrainingCourseView/SideNavigation.vue'
 import TrainingBanner from '@/views/TrainingCourseView/TrainingBanner.vue'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import TrainingQuiz from '@/views/TrainingCourseView/Quizzes/TrainingQuiz.vue'
 import LoggerService from '@/services/LoggerService'
@@ -26,7 +26,7 @@ import { EVENTS } from '@/consts'
 import { getTrainingProgress } from '@/utils/get-training-progress'
 import { UpchieveTrainingCourseKeyEnum } from '@/views/TrainingCourseView/types'
 
-const store = useStore()
+const userStore = useUserStore()
 const appStore = useAppStore()
 const router = useRouter()
 const trainingCourseDefinition = ref<UpchieveTrainingCourse | null>(null)
@@ -69,7 +69,7 @@ const hasPassedModuleQuiz = computed(
 )
 
 function hasModuleCertification(module: string | undefined): boolean {
-  return store.getters['user/hasCertification'](module)
+  return module !== undefined && userStore.hasCertification(module)
 }
 
 export type StepType =
@@ -151,7 +151,7 @@ const isTrainingComplete = computed(() => {
   const requiredCerts =
     trainingCourseDefinition.value.requiredCertifications ?? []
   const unlockedCerts = requiredCerts.filter((cert) =>
-    store.getters['user/hasCertification'](cert)
+    userStore.hasCertification(cert)
   )
   return requiredCerts.length === unlockedCerts.length
 })
@@ -254,7 +254,7 @@ const navigationSteps = computed((): NavigationStep[] => {
     }
     const isQuizComplete =
       !module.quizKey ||
-      (module.quizKey && store.getters['user/hasCertification'](module.quizKey))
+      (module.quizKey && userStore.hasCertification(module.quizKey))
     const isMaterialComplete = completedMaterials.value?.includes(
       module.materials[0].materialKey
     )

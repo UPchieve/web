@@ -8,14 +8,13 @@ import {
 } from 'vitest'
 import JourneysView from '@/views/JourneysView.vue'
 import router from '@/router'
-import store from '@/store'
 import { useSessionStore } from '@/stores/session'
 import { mount, VueWrapper, flushPromises } from '@vue/test-utils'
 
 function getWrapper() {
   return mount(JourneysView, {
     global: {
-      plugins: [store, router],
+      plugins: [router],
     },
   })
 }

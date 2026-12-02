@@ -2,6 +2,7 @@ import type { Properties } from 'posthog-js'
 import config from '@/config'
 import { EVENTS } from '@/consts'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import { useUserStore } from '@/stores/user'
 
 const GLEAP_TRACK_EVENTS = new Set([
   EVENTS.STUDENT_SHOWN_ONBOARDING_MODAL,
@@ -54,7 +55,6 @@ class AnalyticsService {
     }
 
     // Update the Gleap posthogFeatureFlags person property as feature flags are updated
-    const { default: store } = await import('@/store')
     useFeatureFlagsStore().$onAction(({ name, store: flagsStore, after }) => {
       if (name !== 'updateFlags') return
       after(() => {
@@ -68,8 +68,9 @@ class AnalyticsService {
           posthogFeatureFlags[`${keyPrefix}${key}`] =
             flagsStore.multivariantFlags[key]
         }
-        if (Gleap) {
-          Gleap.identify(store.state.user.user.id, {
+        const userId = useUserStore().user.id
+        if (Gleap && userId) {
+          Gleap.identify(userId, {
             customData: posthogFeatureFlags,
           })
         }

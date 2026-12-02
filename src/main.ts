@@ -5,7 +5,6 @@ import vSelect from 'vue-select'
 import VueStarRating from 'vue-star-rating'
 import App from './components/App/index.vue'
 import router from './router'
-import store from './store'
 import NetworkService, { axiosInstance } from './services/NetworkService'
 import AnalyticsService from './services/AnalyticsService'
 import FeatureFlagService from './services/FeatureFlagService'
@@ -26,7 +25,7 @@ useSocketStore(pinia).bindEvents()
 
 function afterMount() {
   loadThirdPartyScripts()
-  initActivityTracking(store)
+  initActivityTracking()
   AnalyticsService.init()
 }
 
@@ -40,7 +39,6 @@ async function main() {
     // Create Vue instance
     const app = createApp(App)
     app.use(pinia)
-    app.use(store)
     app.use(IonicVue)
     app.use(router)
     app.use(vuetify)

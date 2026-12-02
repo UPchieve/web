@@ -1,15 +1,15 @@
 import UserAvatarMenu from '@/components/UserAvatarMenu/index.vue'
 import UserModeToggle from '@/components/UserAvatarMenu/UserModeToggle.vue'
 import { it, describe, expect, vi, afterEach } from 'vitest'
-import { createStore } from 'vuex'
 import vuetify from '@/plugins/vuetify'
-import { storeOptions } from '@/store'
+import { useUserStore } from '@/stores/user'
 import router from '@/router'
 import { mount, DOMWrapper, VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { useAppStore } from '@/stores/app'
 import { useAppSidebarStore } from '@/stores/app/sidebar'
 import { useSessionOfferStore } from '@/stores/session-offer'
+import { useSessionStore, type SessionState } from '@/stores/session'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 import UserService from '@/services/UserService'
@@ -18,13 +18,6 @@ describe('Navigation', () => {
   const DEFAULT_USER_STATE = {
     userType: 'student',
     firstName: 'J',
-  }
-  const DEFAULT_USER_GETTERS = {
-    userType: () => 'student',
-    isVolunteer: () => false,
-    isSessionAlive: () => false,
-    // Real getter, so the test covers how the status is derived from the other getters.
-    sessionStatus: storeOptions.modules.user.getters.sessionStatus,
   }
 
   // Tests query the whole document, so a component left mounted by an earlier test would
@@ -42,10 +35,7 @@ describe('Navigation', () => {
     isMenuOpen?: boolean
     isMobileMode?: boolean
     isStudentCoachModeBlocked?: boolean
-    user?: {
-      getters?: Record<string, (state: never, getters: never) => unknown>
-      state?: Record<string, unknown>
-    }
+    user?: Record<string, unknown>
   }
 
   function getWrapper(options: WrapperOptions = {}) {
@@ -53,24 +43,9 @@ describe('Navigation', () => {
       POSTHOG_FEATURE_FLAGS.BLOCK_STUDENT_COACH_MODE
     ] = options?.isStudentCoachModeBlocked ?? false
     useAppStore().mobileMode = options?.isMobileMode ?? false
-    const store = createStore({
-      ...storeOptions,
-      modules: {
-        ...storeOptions.modules,
-        user: {
-          namespaced: true,
-          getters: {
-            ...DEFAULT_USER_GETTERS,
-            ...(options?.user?.getters ?? {}),
-          },
-          state: {
-            user: {
-              ...DEFAULT_USER_STATE,
-              ...(options?.user?.state ?? {}),
-            },
-          },
-        },
-      },
+    useUserStore().setUser({
+      ...DEFAULT_USER_STATE,
+      ...(options?.user ?? {}),
     })
 
     const wrapper = mount(UserAvatarMenu, {
@@ -79,7 +54,7 @@ describe('Navigation', () => {
         isMenuOpen: options?.isMenuOpen ?? false,
       },
       global: {
-        plugins: [store, router, vuetify],
+        plugins: [router, vuetify],
       },
     })
     mounted = wrapper
@@ -95,7 +70,6 @@ describe('Navigation', () => {
       setProps: (args: any) => wrapper.setProps(args),
       wrapper: new DOMWrapper(document.body),
       component: wrapper,
-      store,
     }
   }
 
@@ -138,7 +112,7 @@ describe('Navigation', () => {
     const { component } = getWrapper({
       isMenuOpen: true,
       isMobileMode: true,
-      user: { getters: { isStudentVolunteer: () => true } },
+      user: { roleContext: { roles: ['student', 'volunteer'] } },
     })
     const modeToggle = () => component.findComponent(UserModeToggle)
     await vi.waitFor(() => expect(modeToggle().exists()).toBe(true))
@@ -147,7 +121,7 @@ describe('Navigation', () => {
     modeToggle().vm.$emit('switchMode')
 
     await vi.waitFor(() => expect(isDrawerCollapsed()).toBe(true))
-    expect(switchSpy).toHaveBeenCalledWith(expect.anything(), 'volunteer')
+    expect(switchSpy).toHaveBeenCalledWith('volunteer')
     expect(component.emitted('update:isMenuOpen')).toContainEqual([false])
   })
 
@@ -155,10 +129,8 @@ describe('Navigation', () => {
     const COACH_OPTIONS = {
       isMenuOpen: true,
       user: {
-        getters: {
-          isStudentVolunteer: () => true,
-          userType: () => 'volunteer',
-        },
+        userType: 'volunteer',
+        roleContext: { roles: ['student', 'volunteer'] },
       },
     }
 
@@ -214,7 +186,7 @@ describe('Navigation', () => {
 
       await wrapper.find('[data-testid="leave-queue-confirm"]').trigger('click')
 
-      expect(switchSpy).toHaveBeenCalledWith(expect.anything(), 'student')
+      expect(switchSpy).toHaveBeenCalledWith('student')
       await vi.waitFor(() =>
         expect(component.emitted('update:isMenuOpen')).toContainEqual([false])
       )
@@ -237,7 +209,7 @@ describe('Navigation', () => {
   it('hides the mode toggle when coach mode is blocked', async () => {
     const { component } = getWrapper({
       isMenuOpen: true,
-      user: { getters: { isStudentVolunteer: () => true } },
+      user: { roleContext: { roles: ['student', 'volunteer'] } },
       isStudentCoachModeBlocked: true,
     })
 
@@ -265,10 +237,7 @@ describe('Navigation', () => {
   it("Shows the user's first name and session status", async () => {
     const { wrapper } = getWrapper({
       isMenuOpen: true,
-      user: {
-        state: { firstName: 'Alice', userType: 'student' },
-        getters: DEFAULT_USER_GETTERS,
-      },
+      user: { firstName: 'Alice', userType: 'student' },
     })
     await nextTick()
 
@@ -284,13 +253,11 @@ describe('Navigation', () => {
     ).toContain('Ready to chat')
   })
 
-  it('Shows the session status from the user store', async () => {
+  it('Shows the session status from the session store', async () => {
+    useSessionStore().session = { createdAt: new Date() } as SessionState
     const { wrapper } = getWrapper({
       isMenuOpen: true,
-      user: {
-        state: { firstName: 'Alice', userType: 'student' },
-        getters: { ...DEFAULT_USER_GETTERS, isSessionAlive: () => true },
-      },
+      user: { firstName: 'Alice', userType: 'student' },
     })
     await nextTick()
 

@@ -39,7 +39,8 @@
 </template>
 
 <script>
-import { mapState, mapGetters } from 'vuex'
+import { mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import Modal from '@/components/Modal.vue'
 import LargeButton from '@/components/LargeButton.vue'
 import HyperlinkButton from '@/components/HyperlinkButton.vue'
@@ -61,13 +62,7 @@ export default {
     handleNotificationButton: { type: Function },
   },
   computed: {
-    ...mapGetters({
-      isVolunteer: 'user/isVolunteer',
-      isStudent: 'user/isStudent',
-    }),
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
+    ...mapPiniaState(useUserStore, ['user', 'isVolunteer', 'isStudent']),
     description() {
       if (this.isVolunteer)
         return "Turn on browser notifications so we can let you know when a student requests help or sends a message during a session — even if you're on another tab. You can update this anytime in your profile."

@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { mount, shallowMount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { createStore } from 'vuex'
-import { storeOptions } from '@/store'
 import { useNthsStore } from '@/stores/nths'
+import { useUserStore } from '@/stores/user'
 import VolunteerDashboard from '@/views/DashboardView/VolunteerDashboard/index.vue'
 import NameChapterCard from '@/views/DashboardView/VolunteerDashboard/NameChapterCard.vue'
 
@@ -14,25 +13,15 @@ const approved = {
 }
 
 function mountDashboard(nths: Record<string, unknown>, isOnboarded = true) {
-  const store = createStore({
-    modules: {
-      ...storeOptions.modules,
-      user: {
-        ...storeOptions.modules.user,
-        state: {
-          ...storeOptions.modules.user.state,
-          user: {
-            id: 'u1',
-            isApproved: true,
-            isOnboarded,
-            trainingCourses: { upchieve101: {} },
-          },
-        },
-      },
-    },
+  setActivePinia(createPinia())
+  useUserStore().setUser({
+    id: 'u1',
+    isApproved: true,
+    isOnboarded,
+    trainingCourses: { upchieve101: {} },
   })
   Object.assign(useNthsStore(), { NTHSGroups: [], ...nths })
-  return shallowMount(VolunteerDashboard, { global: { plugins: [store] } })
+  return shallowMount(VolunteerDashboard)
 }
 
 function mountCard(approvalExpiresAt: string | null) {

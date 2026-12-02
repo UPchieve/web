@@ -5,13 +5,13 @@ import NetworkService from '@/services/NetworkService'
 import { debounce } from 'lodash-es'
 import { secondsInMs } from '@/utils/time-utils'
 import LoggerService from '@/services/LoggerService'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import FormSelect from '@/components/FormInputs/FormSelect.vue'
 import FormInput from '@/components/FormInput.vue'
 
-const store = useStore()
+const userStore = useUserStore()
 const userTutoringLanguages = computed(
-  (): string[] => store.state.user.user.tutoringLanguages ?? []
+  (): string[] => userStore.user.tutoringLanguages ?? []
 )
 const OTHER = 'Other'
 const languageOptions = computed((): string[] => {
@@ -64,7 +64,7 @@ async function updateTutoringLanguages() {
     emit('success')
     lastConfirmedSelections.value = selectedOptions.value
     lastConfirmedOtherLanguage.value = otherLanguage.value
-    await store.dispatch('user/addToUser', {
+    userStore.addToUser({
       tutoringLanguages: selectedLanguages.value,
     })
   } catch (err) {

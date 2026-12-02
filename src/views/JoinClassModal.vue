@@ -29,7 +29,7 @@
 </template>
 
 <script lang="ts" setup>
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { useRouter } from 'vue-router'
 import { computed, ref } from 'vue'
 import useVuelidate from '@vuelidate/core'
@@ -40,12 +40,12 @@ import NetworkService from '@/services/NetworkService'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
 
-const $store = useStore()
+const userStore = useUserStore()
 const $router = useRouter()
 
 const classCode = ref<string>('')
-const gradeLevel = ref<string>($store.state.user.user?.gradeLevel)
-const email = ref<string>($store.state.user.user?.email)
+const gradeLevel = ref<string>(userStore.user?.gradeLevel)
+const email = ref<string>(userStore.user?.email)
 
 const errorMessage = ref<string>('')
 

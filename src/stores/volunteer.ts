@@ -2,7 +2,7 @@ import { computed, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
 import type { Router } from 'vue-router'
 import Case from 'case'
-import vuexStore from '@/store'
+import { useUserStore } from '@/stores/user'
 import sendWebNotification from '@/utils/send-web-notification'
 import StudentIcon from '@/assets/user_avatars/student-icon.svg?component'
 import * as AmericaCountsVolunteerService from '@/services/AmericaCountsVolunteerService'
@@ -14,6 +14,7 @@ import { useNotificationsStore } from '@/stores/notifications'
 import { useAppStore } from '@/stores/app'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useAmericaCountsVolunteerStore } from '@/stores/america-counts-volunteer'
+import { useSessionStore } from '@/stores/session'
 
 type RouterContext = { $router: Router }
 type VolunteerFacingStats = Awaited<
@@ -37,16 +38,12 @@ export const useVolunteerStore = defineStore('volunteer', () => {
   }
 
   const isOnboardedAndApproved = computed(() => {
-    const user = vuexStore.state.user.user
-    return (
-      vuexStore.getters['user/isVolunteer'] &&
-      user.isOnboarded &&
-      user.isApproved
-    )
+    const user = useUserStore().user
+    return useUserStore().isVolunteer && user.isOnboarded && user.isApproved
   })
 
   const isReadyToTutor = computed(() => {
-    const user = vuexStore.state.user.user
+    const user = useUserStore().user
     return (
       isOnboardedAndApproved.value &&
       user.banType !== 'complete' &&
@@ -56,7 +53,7 @@ export const useVolunteerStore = defineStore('volunteer', () => {
 
   const availableSessions = computed((): Session[] => {
     if (isReadyToTutor.value) {
-      const unlockedSubjects = vuexStore.state.user.user.subjects ?? []
+      const unlockedSubjects = useUserStore().user.subjects ?? []
       return allOpenSessions.value.filter(
         (session) =>
           unlockedSubjects.includes(session.subTopic) && !session.isExclusive
@@ -68,13 +65,13 @@ export const useVolunteerStore = defineStore('volunteer', () => {
 
   const lockedOpenSessions = computed((): Session[] => {
     if (isReadyToTutor.value) {
-      const unlockedSubjects = vuexStore.state.user.user.subjects ?? []
+      const unlockedSubjects = useUserStore().user.subjects ?? []
       return allOpenSessions.value.filter(
         (session) =>
           !unlockedSubjects.includes(session.subTopic) && !session.isExclusive
       )
     } else {
-      const userId = vuexStore.state.user.user.id
+      const userId = useUserStore().user.id
       return allOpenSessions.value.filter(
         (session) =>
           !session.isExclusive || session.requestedVolunteerId === userId
@@ -84,8 +81,8 @@ export const useVolunteerStore = defineStore('volunteer', () => {
 
   const exclusiveSessions = computed((): Session[] => {
     if (isReadyToTutor.value) {
-      const unlockedSubjects = vuexStore.state.user.user.subjects ?? []
-      const userId = vuexStore.state.user.user.id
+      const unlockedSubjects = useUserStore().user.subjects ?? []
+      const userId = useUserStore().user.id
       return allOpenSessions.value.filter(
         (session) =>
           unlockedSubjects.includes(session.subTopic) &&
@@ -134,7 +131,7 @@ export const useVolunteerStore = defineStore('volunteer', () => {
     if (type && subTopic && id) {
       context.$router.push(path)
     } else {
-      vuexStore.dispatch('user/clearSession')
+      useSessionStore().clearSession()
     }
   }
 
@@ -261,7 +258,7 @@ export const useVolunteerStore = defineStore('volunteer', () => {
     context: RouterContext
     sessions: Session[]
   }) {
-    const user = vuexStore.state.user.user as Record<string, any> & {
+    const user = useUserStore().user as Record<string, any> & {
       subjects: string[]
     }
 
@@ -357,14 +354,14 @@ export const useVolunteerStore = defineStore('volunteer', () => {
       ? alertableSessions[alertableSessions.length - 1]
       : null
 
-    const volunteerIsNotInSession = !vuexStore.getters['user/isSessionAlive']
+    const volunteerIsNotInSession = !useSessionStore().isSessionAlive
     if (volunteerIsNotInSession && newSession) {
       alertVolunteer({ context, session: newSession })
     }
 
     if (
       useAmericaCountsVolunteerStore().isAmericaCountsVolunteer &&
-      !vuexStore.state.user.session?.id
+      !useSessionStore().session?.id
     ) {
       AmericaCountsVolunteerService.maybeAutoJoinOldestSession(
         autoJoinableSessions.value

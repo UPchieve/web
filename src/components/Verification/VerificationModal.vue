@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import Modal from '@/components/Modal.vue'
 import VerificationForm from '@/components/Verification/VerificationForm.vue'
 import AnalyticsService from '@/services/AnalyticsService'
@@ -12,8 +12,8 @@ const props = defineProps<{
   closeModal: (isSuccess: boolean) => void
 }>()
 
-const store = useStore()
-const user = computed(() => store.state.user.user)
+const userStore = useUserStore()
+const user = computed(() => userStore.user)
 
 const verificationComplete = ref(false)
 
@@ -48,7 +48,7 @@ async function onVerified({ sendTo }: { sendTo: string }) {
   const updates = isSms.value
     ? { phoneVerified: true, phone: sendTo }
     : { emailVerified: true, email: sendTo }
-  await store.dispatch('user/addToUser', updates)
+  userStore.addToUser(updates)
   verificationComplete.value = true
 }
 </script>

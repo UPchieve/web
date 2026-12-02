@@ -2,8 +2,9 @@
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useLiveMediaStore } from '@/stores/live-media'
 import { useSocketStore } from '@/stores/socket'
+import { useSessionStore } from '@/stores/session'
 import { computed, markRaw, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import Quill from 'quill'
 import QuillCursors from 'quill-cursors'
 import { QuillBinding } from 'y-quill'
@@ -91,8 +92,9 @@ const emit = defineEmits<{
   (event: 'clickedShareScreen'): void
 }>()
 
-const store = useStore()
+const userStore = useUserStore()
 const socketStore = useSocketStore()
+const sessionStore = useSessionStore()
 
 const fileDialog = ref<InstanceType<typeof FileDialog> | null>(null)
 const quillContainer = ref<HTMLDivElement | null>(null)
@@ -108,16 +110,13 @@ const text = ref('')
 const selectedText = ref('')
 const uploadingImageTimeout = ref<ReturnType<typeof setTimeout> | null>(null)
 
-const currentSession = computed(() => store.state.user.session)
-const isSessionConnectionAlive = computed(
-  () => store.state.user.isSessionConnectionAlive
-)
+const currentSession = computed(() => sessionStore.session)
 const isConnected = computed(() => socketStore.isConnected)
-const isSessionEnded = computed(() => !!store.state.user.session?.endedAt)
+const isSessionEnded = computed(() => !!sessionStore.session?.endedAt)
 
-const isStudent = computed<boolean>(() => store.getters['user/isStudent'])
-const isBanned = computed(() => store.getters['user/banType'])
-const userType = computed(() => store.getters['user/userType'])
+const isStudent = computed<boolean>(() => userStore.isStudent)
+const isBanned = computed(() => userStore.banType)
+const userType = computed(() => userStore.userType)
 const blockSessionImageUpload = computed<boolean>(
   () => useFeatureFlagsStore().blockSessionImageUpload
 )
@@ -495,19 +494,6 @@ watch(partnerImageUploadStatus, (newValue, oldValue) => {
         loadingText.value = null
         break
     }
-  }
-})
-
-watch(isSessionConnectionAlive, (newValue, oldValue) => {
-  const isReconnected = !oldValue && newValue
-  if (isReconnected && !isSessionEnded.value) {
-    // socket.io just reconnected and the session isn't over, allow edits to the document editor
-    quillEditor?.enable()
-    loadingText.value = null
-  } else {
-    clearUploadImageTimeout()
-    quillEditor?.disable()
-    loadingText.value = 'Attempting to connect the document editor'
   }
 })
 

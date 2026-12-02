@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import CrossIcon from '@/assets/cross.svg'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import { onMounted } from 'vue'
 import AnalyticsService from '@/services/AnalyticsService'
@@ -17,7 +17,7 @@ import TextIcon from '@/assets/social_sharing_icons/text_icon.svg'
 import Modal from '@/components/Modal.vue'
 import QRCodeStyling, { type DotType } from 'qr-code-styling'
 
-const store = useStore()
+const userStore = useUserStore()
 const appStore = useAppStore()
 
 const emit = defineEmits<{
@@ -29,8 +29,8 @@ defineProps({
   closeModal: { type: Function, required: true },
 })
 
-const user = computed(() => store.state.user.user)
-const firstName = computed(() => store.getters['user/firstName'])
+const user = computed(() => userStore.user)
+const firstName = computed(() => userStore.firstName)
 const copyText = ref('Copy')
 const sendText = ref('Send Text')
 const phoneNumber = ref('')

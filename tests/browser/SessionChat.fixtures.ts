@@ -1,4 +1,4 @@
-import { createStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { useSessionAudioStore } from '@/stores/live-media/session-audio'
 
 /**
@@ -7,32 +7,15 @@ import { useSessionAudioStore } from '@/stores/live-media/session-audio'
 const now = () => new Date().toISOString()
 
 /**
- * Creates a mock Vuex store for SessionChat voice chat tests.
+ * Sets up the user and session audio stores for SessionChat voice chat tests.
  * Includes in-progress caption messages for testing voice chat UI.
- *
- * @param overrides - Partial state/getters to override defaults
- * @returns Configured Vuex store instance
  */
-export function createVoiceChatMockStore(
-  overrides: {
-    state?: Record<string, any>
-    getters?: Record<string, any>
-  } = {}
-) {
-  const defaultState = {
-    user: {
-      user: { id: 'user-1', firstName: 'Test' },
-      unreadChatMessageIndices: [],
-    },
-  }
-
-  const defaultGetters = {
-    'user/isVolunteer': () => false,
-    'user/isStudent': () => true,
-    'user/isSessionWaitingForVolunteer': () => false,
-    'user/numberOfUnreadChatMessages': () => 0,
-    'user/sessionPartner': () => ({ id: 'partner-1', firstName: 'Partner' }),
-  }
+export function setUpVoiceChatStore() {
+  useUserStore().setUser({
+    id: 'user-1',
+    firstName: 'Test',
+    userType: 'student',
+  })
 
   const sessionAudio = useSessionAudioStore()
   sessionAudio.myInProgressCaptionMessage = {
@@ -47,11 +30,6 @@ export function createVoiceChatMockStore(
     userType: 'volunteer',
     user: 'partner-1',
   }
-
-  return createStore({
-    state: { ...defaultState, ...overrides.state },
-    getters: { ...defaultGetters, ...overrides.getters },
-  })
 }
 
 /**

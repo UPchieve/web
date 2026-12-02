@@ -1,11 +1,12 @@
 import type { UpchieveTrainingCourse } from '@/views/TrainingCourseView/types'
 
-import store from '@/store'
+import { useUserStore } from '@/stores/user'
 
 export function isTrainingComplete(): boolean {
+  const userStore = useUserStore()
   return (
-    store.getters['user/hasCompletedVolunteerTraining'] ||
-    store.getters['user/hasCertification']()
+    userStore.hasCompletedVolunteerTraining ||
+    userStore.hasCertification(undefined as unknown as string)
   )
 }
 
@@ -32,8 +33,9 @@ export function getTrainingProgress(
     [] as string[]
   )
   const totalSteps = requiredCerts.length + requiredMaterials.length
+  const userStore = useUserStore()
   const completedCerts = requiredCerts.filter((cert) =>
-    store.getters['user/hasCertification'](cert)
+    userStore.hasCertification(cert)
   )
   return Math.floor(
     ((completedCerts.length + completedMaterials.length) / totalSteps) * 100.0

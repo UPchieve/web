@@ -1,8 +1,6 @@
 import { it, expect, vi, describe, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { createStore } from 'vuex'
 import { createPinia, setActivePinia } from 'pinia'
-import { storeOptions } from '@/store'
 import QueueButton from '@/views/DashboardView/VolunteerDashboard/QueueButton.vue'
 import {
   useSessionOfferStore,
@@ -28,10 +26,8 @@ function getWrapper(
   const captureEvent = vi
     .spyOn(AnalyticsService, 'captureEvent')
     .mockImplementation(() => {})
-  const store = createStore(storeOptions)
   const wrapper = mount(QueueButton, {
     global: {
-      plugins: [store],
       stubs: { QueueRing: true },
     },
   })

@@ -86,7 +86,6 @@
     "vue-select": "^4.0.0-beta.6",
     "vue-star-rating": "^2.1.0",
     "vuetify": "^4.1.9",
-    "vuex": "^4.1.0",
     "xstate": "^5.19.2",
     "y-quill": "^1.0.0",
     "yjs": "^13.6.32"

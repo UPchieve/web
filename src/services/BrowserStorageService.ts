@@ -1,4 +1,4 @@
-import store from '@/store'
+import { useUserStore } from '@/stores/user'
 import { getUserCacheKey } from '@/utils/cache-keys'
 import type { NTHSApplicationDraft } from '@/services/NTHSApplicationService'
 
@@ -26,7 +26,7 @@ export function setGradeLevelTaskInStorage(): void {
 }
 
 function getGradeLevelTaskKey(): string {
-  return `GRADE_LEVEL_DASHBOARD_TASK-${store.state.user.user.id}`
+  return `GRADE_LEVEL_DASHBOARD_TASK-${useUserStore().user.id}`
 }
 
 export function setHasSeenVolunteerHours(userId: string) {

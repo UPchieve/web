@@ -263,7 +263,9 @@
 <script>
 import { useSessionStore } from '@/stores/session'
 import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import { useDirectMessagesStore } from '@/stores/direct-messages'
 import { useAppModalStore } from '@/stores/app/modal'
 import ChatLog from '@/components/ChatLog.vue'
 import FavoritingToggle from '@/components/FavoritingToggle.vue'
@@ -284,7 +286,6 @@ import StudentIcon from '@/assets/user_avatars/student-icon.svg?skipsvgo'
 import VolunteerIcon from '@/assets/user_avatars/volunteer-icon.svg?skipsvgo'
 import { dayjs } from '@/utils/time-utils'
 import Quill from 'quill'
-import { mapGetters, mapState } from 'vuex'
 import { useAppStore } from '@/stores/app'
 import { useVolunteerStore } from '@/stores/volunteer'
 import { useSocketStore } from '@/stores/socket'
@@ -317,22 +318,18 @@ export default {
   },
   computed: {
     ...mapPiniaState(useAppStore, ['mobileMode']),
-    ...mapState({
-      user: (state) => state.user.user,
-      recapSession: (state) => state.user.recapSession,
-      currentSession: (state) => state.user.session,
-    }),
     ...mapPiniaState(useSocketStore, ['socketJoinedRoom', 'isConnected']),
+    ...mapPiniaState(useDirectMessagesStore, ['recapSession']),
     ...mapPiniaState(useFeatureFlagsStore, [
       'isSessionSummaryEnabled',
       'isDirectMessagesEnabled',
       'isStudentRequestSpecificVolunteerSessionsEnabled',
     ]),
-    ...mapGetters({
-      isVolunteer: 'user/isVolunteer',
-      isStudent: 'user/isStudent',
+    ...mapPiniaState(useUserStore, ['user', 'isVolunteer', 'isStudent']),
+    ...mapPiniaState(useSessionStore, {
+      hasCooldown: 'hasCooldown',
+      currentSession: 'session',
     }),
-    ...mapPiniaState(useSessionStore, ['hasCooldown']),
     ...mapPiniaState(useVolunteerStore, ['exclusiveSessions']),
     canRequestSessionWithSameTutor() {
       return (
@@ -410,7 +407,7 @@ export default {
         this.markRecapDmsAsSeen()
       }
       this.sessionSummary = response.data.summary
-      this.$store.dispatch('user/fetchRecapSessionForDms', this.session.id)
+      this.fetchRecapSessionForDms(this.session.id)
 
       if (this.isStudent) await this.getProgressReportForSession()
     } catch (error) {
@@ -495,7 +492,7 @@ export default {
   },
   async beforeUnmount() {
     socket.emit('sessions/recap:leave', { sessionId: this.session.id })
-    this.$store.commit('user/setRecapSession', {})
+    this.setRecapSession({})
     await this.zwibblerCtx?.leaveSharedSession()
     this.zwibblerCtx?.destroy()
   },
@@ -512,7 +509,7 @@ export default {
           this.session.id,
           this.user.id
         )
-        this.$store.dispatch('user/fetchUnreadDMs')
+        this.fetchUnreadDMs()
       } catch (error) {
         LoggerService.noticeError(error)
       }
@@ -539,6 +536,11 @@ export default {
       }
     },
     ...mapActions(useAppModalStore, { showAppModal: 'show' }),
+    ...mapActions(useDirectMessagesStore, [
+      'fetchRecapSessionForDms',
+      'fetchUnreadDMs',
+      'setRecapSession',
+    ]),
     joinExclusiveRequest() {
       if (!this.exclusiveRequest) return
       const { id, type, subTopic } = this.exclusiveRequest

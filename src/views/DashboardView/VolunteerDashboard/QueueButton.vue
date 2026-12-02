@@ -2,8 +2,8 @@
 import QueueRing from '@/assets/dashboard_icons/volunteer/queue-button-ring.svg'
 import { computed, onMounted } from 'vue'
 import { storeToRefs } from 'pinia'
-import { useStore } from 'vuex'
 import { useAppStore } from '@/stores/app'
+import { useSessionStore } from '@/stores/session'
 import TimeCounter from '@/components/TimeCounter.vue'
 import {
   useSessionOfferStore,
@@ -12,7 +12,7 @@ import {
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
 
-const store = useStore()
+const sessionStore = useSessionStore()
 const appStore = useAppStore()
 const sessionOfferStore = useSessionOfferStore()
 const { queueJoiningState, inQueueSince } = storeToRefs(sessionOfferStore)
@@ -25,9 +25,7 @@ const isPending = computed(
     queueJoiningState.value === 'joining' ||
     queueJoiningState.value === 'leaving'
 )
-const isSessionAlive = computed(
-  (): boolean => store.getters['user/isSessionAlive']
-)
+const isSessionAlive = computed((): boolean => sessionStore.isSessionAlive)
 const isDisabled = computed(() => isPending.value || isSessionAlive.value)
 
 type QueueState = QueueJoiningState | 'disabled'

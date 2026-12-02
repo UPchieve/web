@@ -1,18 +1,12 @@
 import { describe, expect, test } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { createStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import StudentAssignments from '@/components/StudentAssignments.vue'
 
 function getWrapper(assignments: object[]) {
+  useUserStore().setUser({ userType: 'student' })
   return mount(StudentAssignments, {
     props: { assignments },
-    global: {
-      plugins: [
-        createStore({
-          modules: { user: { state: { user: { userType: 'student' } } } },
-        }),
-      ],
-    },
   })
 }
 

@@ -4,8 +4,8 @@ import NetworkService from '@/services/NetworkService'
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { h } from 'vue'
-import { createStore } from 'vuex'
 import { useNthsStore } from '@/stores/nths'
+import { useUserStore } from '@/stores/user'
 
 const push = vi.fn()
 
@@ -34,23 +34,13 @@ const mountView = (
   userOnServer: Record<string, unknown> = {}
 ) => {
   vi.spyOn(useNthsStore(), 'fetchNthsData').mockResolvedValue([])
+  const userStore = useUserStore()
+  userStore.setUser(user)
+  vi.spyOn(userStore, 'fetchUser').mockImplementation(async () => {
+    userStore.setUser(userOnServer)
+  })
   return mount(JoinNTHSGroupView, {
     global: {
-      plugins: [
-        createStore({
-          modules: {
-            user: {
-              namespaced: true,
-              state: { user },
-              actions: {
-                fetchUser({ state }) {
-                  state.user = userOnServer
-                },
-              },
-            },
-          },
-        }),
-      ],
       stubs: {
         FormPageTemplate: {
           render() {

@@ -44,8 +44,8 @@
 </template>
 
 <script>
-import { mapState } from 'vuex'
 import { mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import CheckMark from '@/components/CheckMark.vue'
 
@@ -74,9 +74,7 @@ export default {
 
   computed: {
     ...mapPiniaState(useAppStore, ['windowWidth']),
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
+    ...mapPiniaState(useUserStore, ['user']),
     isSmallDevice() {
       const largeScreenBreakpoint = 992
 

@@ -1,42 +1,27 @@
 import { it, expect, vi, beforeEach, describe } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { createStore } from 'vuex'
-import { storeOptions } from '@/store'
 import PhotoUploadModal from '@/views/DashboardView/VolunteerDashboard/PhotoUploadModal.vue'
 import NetworkService from '@/services/NetworkService'
 import * as ImagePipeline from '@/utils/image-pipeline'
+import { useUserStore } from '@/stores/user'
 
 vi.mock('@/services/NetworkService')
 vi.mock('@/utils/image-pipeline')
 
-const DEFAULT_USER_STATE = {
-  user: {
-    photoIdStatus: null,
-    roleContext: {
-      roles: ['volunteer'],
-    },
+const DEFAULT_USER = {
+  photoIdStatus: null,
+  roleContext: {
+    roles: ['volunteer'],
   },
 }
 function getWrapper(
   overrides: { user?: { state?: { user?: Record<string, unknown> } } } = {}
 ) {
-  const store = createStore({
-    ...storeOptions,
-    modules: {
-      user: {
-        ...storeOptions.modules.user,
-        state: {
-          ...DEFAULT_USER_STATE,
-          ...(overrides?.user?.state ?? {}),
-        },
-      },
-    },
+  useUserStore().setUser({
+    ...DEFAULT_USER,
+    ...(overrides?.user?.state?.user ?? {}),
   })
-  return mount(PhotoUploadModal, {
-    global: {
-      plugins: [store],
-    },
-  })
+  return mount(PhotoUploadModal)
 }
 
 it.each([null, 'empty'])(

@@ -395,8 +395,8 @@
 <script>
 import { useSessionStore } from '@/stores/session'
 import { socket } from '@/socket'
-import { mapGetters } from 'vuex'
 import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import { useLiveMediaStore } from '@/stores/live-media'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
@@ -607,14 +607,12 @@ export default {
       'partnerImageUploadError',
       'partnerImageUploadStatus',
     ]),
-    ...mapGetters({
-      userType: 'user/userType',
-      isStudent: 'user/isStudent',
-      isVolunteer: 'user/isVolunteer',
-      sessionPartner: 'user/sessionPartner',
-      isBanned: 'user/banType',
-      roleInCurrentSession: 'user/roleInCurrentSession',
+    ...mapPiniaState(useUserStore, {
+      userType: 'userType',
+      isStudent: 'isStudent',
+      isBanned: 'banType',
     }),
+    ...mapPiniaState(useSessionStore, ['sessionPartner']),
     allowSessionImageUpload() {
       return !this.blockSessionImageUpload
     },

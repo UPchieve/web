@@ -40,7 +40,8 @@
 </template>
 
 <script>
-import { mapState } from 'vuex'
+import { mapState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { dayjs } from '@/utils/time-utils'
 import AssignmentIcon from '@/assets/AssignmentIcon.svg'
 import { getIncompleteAssignments } from '@/utils/student-assignments-utils'
@@ -60,9 +61,7 @@ export default {
   },
 
   computed: {
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
+    ...mapState(useUserStore, ['user']),
     filterStudentAssignments() {
       return getIncompleteAssignments(this.assignments).slice(0, 3)
     },

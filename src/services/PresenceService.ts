@@ -1,19 +1,16 @@
 import { createActor } from 'xstate'
 import NetworkService from './NetworkService'
 import { activityMachine } from './PresenceService/machine'
-import type { RootState } from '@/store'
-import { Store } from 'vuex'
 
 const DEFAULT_TRACKING_INTERVAL = 1000 * 15
 let actor: ReturnType<typeof createActor>
 export function initActivityTracking(
-  store: Store<RootState>,
   trackingInterval = DEFAULT_TRACKING_INTERVAL
 ) {
   if (actor) return actor
 
   actor = createActor(activityMachine, {
-    input: { getStore: () => store, trackingInterval },
+    input: { trackingInterval },
   })
   actor.start()
   return actor

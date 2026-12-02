@@ -60,7 +60,8 @@
 </template>
 
 <script>
-import { mapState } from 'vuex'
+import { mapActions, mapState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 
 import { isEmpty, isEqual } from 'lodash-es'
 import { dayjs } from '@/utils/time-utils'
@@ -92,9 +93,7 @@ export default {
     }
   },
   computed: {
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
+    ...mapState(useUserStore, ['user']),
     saveButtonClass() {
       return ['save-button', 'save-button--' + this.saveState]
     },
@@ -132,6 +131,7 @@ export default {
     this.initWaitTimeData()
   },
   methods: {
+    ...mapActions(useUserStore, ['addToUser']),
     tzChanged() {
       this.updateLocalWaitTimes()
       this.someThingChanged()
@@ -288,7 +288,6 @@ export default {
       // Calculate the hour difference from the user's timezone to Eastern time
       const offset = (estUtcOffset - userUtcOffset) / 60
       CalendarService.updateSchedule(
-        this,
         this.convertAvailability(this.availability, offset),
         this.selectedTz
       ).then((response) => {
@@ -298,7 +297,7 @@ export default {
             event: EVENTS.AVAILABILITY_UPDATED,
           })
 
-          this.$store.dispatch('user/addToUser', {
+          this.addToUser({
             availabilityLastModifiedAt: new Date().toISOString(),
           })
         } else {

@@ -2,10 +2,9 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { h } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { createStore } from 'vuex'
 import { createPinia, setActivePinia } from 'pinia'
-import { storeOptions } from '@/store'
 import { useNthsStore } from '@/stores/nths'
+import { useUserStore } from '@/stores/user'
 import NetworkService from '@/services/NetworkService'
 import ModalService from '@/services/ModalService'
 import RenewalBanner from '@/components/NTHS/Renewal/RenewalBanner.vue'
@@ -43,21 +42,10 @@ async function mountBanner(
   closesOn = '2027-09-30',
   userId = 'user-1'
 ) {
-  const store = createStore<any>({
-    modules: {
-      ...storeOptions.modules,
-      user: {
-        ...(storeOptions.modules as any).user,
-        state: {
-          ...(storeOptions.modules as any).user.state,
-          user: { id: userId },
-        },
-      },
-    },
-  })
   // A test can mount several banners, each needing its own chapter.
   const pinia = createPinia()
   setActivePinia(pinia)
+  useUserStore().setUser({ id: userId })
   const nths = useNthsStore()
   nths.NTHSGroups = [
     {
@@ -78,7 +66,7 @@ async function mountBanner(
   await router.push('/groups/home')
   const wrapper = mount(RenewalBanner, {
     props: { groupId },
-    global: { plugins: [store, pinia, router] },
+    global: { plugins: [pinia, router] },
   })
   await flushPromises()
   return { wrapper, router }

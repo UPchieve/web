@@ -6,15 +6,16 @@
 </template>
 
 <script>
-import { mapGetters } from 'vuex'
+import { mapState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 
 export default {
   props: {
     subheader: String,
   },
   computed: {
-    ...mapGetters({
-      name: 'user/firstName',
+    ...mapState(useUserStore, {
+      name: 'firstName',
     }),
   },
 }

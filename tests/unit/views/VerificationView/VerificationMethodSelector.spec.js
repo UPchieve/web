@@ -1,6 +1,5 @@
 import { mount } from '@vue/test-utils'
 import VerificationMethodSelector from '@/views/VerificationView/VerificationMethodSelector.vue'
-import store from '@/store'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { POSTHOG_FEATURE_FLAGS, VERIFICATION_METHOD } from '@/consts'
 
@@ -11,9 +10,6 @@ describe('VerificationMethodSelector', () => {
 
   const getWrapper = (email = 'testEmail@gmail.com', { phone = '' } = {}) => {
     return mount(VerificationMethodSelector, {
-      global: {
-        plugins: [store],
-      },
       props: {
         email,
         phone,

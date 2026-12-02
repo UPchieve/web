@@ -1,6 +1,5 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { createStore, type Store } from 'vuex'
-import { storeOptions, type RootState } from '@/store'
+import { useUserStore } from '@/stores/user'
 import AuthService from '@/services/AuthService'
 import VerificationView from '@/views/VerificationView/index.vue'
 import { vi, describe, expect, afterEach, beforeEach, it } from 'vitest'
@@ -25,42 +24,18 @@ describe('VerificationView', () => {
     )
   })
 
-  let store: Store<RootState>
-
   const getWrapper = (
-    overrides: {
-      user?: {
-        state?: { user?: Record<string, unknown> }
-        getters?: Record<string, unknown>
-      }
-    } = {}
+    overrides: { user?: { state?: { user?: Record<string, unknown> } } } = {}
   ) => {
-    store = createStore({
-      modules: {
-        ...storeOptions.modules,
-        user: {
-          ...storeOptions.modules.user,
-          state: {
-            ...storeOptions.modules.user.state,
-            user: {
-              email: 'testEmail@gmail.com',
-              phone: null,
-              emailVerified: false,
-              phoneVerified: false,
-              verified: false,
-              ...(overrides?.user?.state?.user ?? {}),
-            },
-          },
-          getters: {
-            ...storeOptions.modules.user.getters,
-            ...(overrides?.user?.getters ?? {}),
-          },
-        },
-      },
+    useUserStore().setUser({
+      email: 'testEmail@gmail.com',
+      phone: null,
+      emailVerified: false,
+      phoneVerified: false,
+      verified: false,
+      ...(overrides?.user?.state?.user ?? {}),
     })
-    return mount(VerificationView, {
-      global: { plugins: [store] },
-    })
+    return mount(VerificationView)
   }
 
   describe('Rendering the VerificationMethodSelector', () => {
@@ -83,7 +58,7 @@ describe('VerificationView', () => {
       await wrapper.find('[data-testid="verify-code-btn"]').trigger('click')
       await flushPromises()
 
-      expect(store.state.user.user).toMatchObject({
+      expect(useUserStore().user).toMatchObject({
         verified: true,
         emailVerified: true,
         phoneVerified: false,
@@ -104,7 +79,7 @@ describe('VerificationView', () => {
       await wrapper.find('[data-testid="verify-code-btn"]').trigger('click')
       await flushPromises()
 
-      expect(store.state.user.user).toMatchObject({
+      expect(useUserStore().user).toMatchObject({
         verified: true,
         phoneVerified: true,
         phone: '+18605551234',

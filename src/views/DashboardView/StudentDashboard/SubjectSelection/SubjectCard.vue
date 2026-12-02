@@ -87,8 +87,8 @@
 
 <script>
 import { mapActions, mapState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { useAppModalStore } from '@/stores/app/modal'
-import { mapGetters } from 'vuex'
 import { useAppStore } from '@/stores/app'
 import DropdownList from '@/components/DropdownList.vue'
 import HyperlinkButton from '@/components/HyperlinkButton.vue'
@@ -132,9 +132,7 @@ export default {
   },
   computed: {
     ...mapState(useAppStore, ['mobileMode']),
-    ...mapGetters({
-      showDashboardRedesign: 'user/showDashboardRedesign',
-    }),
+    ...mapState(useUserStore, ['showDashboardRedesign']),
     metadata() {
       const numSubtopics = this.subtopics.length
       const pluralization = numSubtopics === 1 ? '' : 's'

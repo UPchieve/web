@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { computed, onBeforeMount, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import axios from 'axios'
 import { EVENTS } from '@/consts'
 import AnalyticsService from '@/services/AnalyticsService'
@@ -17,11 +17,11 @@ import Loader from '@/components/Loader.vue'
 import useVuelidate from '@vuelidate/core'
 import { getAcademicYear } from '@/utils/academic-year'
 
-const $store = useStore()
+const userStore = useUserStore()
 const $route = useRoute()
 const $router = useRouter()
 
-const authenticatedUserEmail = ref<string>($store.state.user.user?.email)
+const authenticatedUserEmail = ref<string>(userStore.user?.email)
 const verifyUser = ref<boolean>(!!authenticatedUserEmail.value)
 
 const errorMessage = ref<string>('')
@@ -59,7 +59,6 @@ async function removeUser() {
   await AuthService.logout(
     {
       router: $router,
-      store: $store,
     },
     `/join-class/${classCode.value ?? ''}`
   )

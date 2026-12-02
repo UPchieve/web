@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import vuexStore from '@/store'
+import { useUserStore } from '@/stores/user'
 import { useVolunteerStore } from '@/stores/volunteer'
 import * as AmericaCountsVolunteerService from '@/services/AmericaCountsVolunteerService'
 
@@ -10,7 +10,7 @@ export const useAmericaCountsVolunteerStore = defineStore(
     const cooldownId = ref<ReturnType<typeof setTimeout> | null>(null)
 
     const isAmericaCountsVolunteer = computed(() =>
-      vuexStore.state.user.user?.sponsorships?.some(
+      useUserStore().user?.sponsorships?.some(
         (sponsorship: { key: string }) => sponsorship.key === 'america-counts'
       )
     )

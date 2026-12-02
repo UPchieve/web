@@ -2,11 +2,10 @@ import { faker } from '@faker-js/faker'
 import { describe, expect, test, vi } from 'vitest'
 import { dayjs } from '@/utils/time-utils'
 import { mount, VueWrapper, flushPromises } from '@vue/test-utils'
-import { createStore } from 'vuex'
 
 import router from '@/router'
-import userModule from '@/store/modules/user'
 import { useSubjectsStore } from '@/stores/subjects'
+import { useUserStore } from '@/stores/user'
 import NetworkService from '@/services/NetworkService'
 import StudentClassesView from '@/views/StudentClassesView.vue'
 
@@ -39,24 +38,11 @@ const SUBJECTS: { [subjectName: string]: any } = {
 
 function getWrapper(classId?: string) {
   useSubjectsStore().subjects = SUBJECTS
+  useUserStore().setUser({ ...DEFAULT_USER })
   return mount(StudentClassesView, {
     props: { classId },
     global: {
-      plugins: [
-        router,
-        createStore({
-          modules: {
-            user: {
-              ...userModule,
-              state: {
-                user: {
-                  ...DEFAULT_USER,
-                },
-              },
-            },
-          },
-        }),
-      ],
+      plugins: [router],
     },
   })
 }

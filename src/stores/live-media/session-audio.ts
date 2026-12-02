@@ -1,7 +1,9 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
-import vuexStore from '@/store'
+import { useUserStore } from '@/stores/user'
 import { socket } from '@/socket'
+import { useSessionStore } from '@/stores/session'
+import type { PendingMessage } from '@/types/sessions'
 
 export type CaptionMessage = {
   text: string
@@ -51,8 +53,8 @@ export const useSessionAudioStore = defineStore('session-audio', () => {
   function inProgressCaptionMessage(payload: TranscriptResult) {
     const { transcript, items } = payload.alternatives[0]
     const userId = items[0].attendee.externalUserId
-    const isPartnerMessage = userId !== vuexStore.state.user.user.id
-    const userType: string = vuexStore.getters['user/userType']
+    const isPartnerMessage = userId !== useUserStore().user.id
+    const userType: string = useUserStore().userType
     if (isPartnerMessage) {
       partnerInProgressCaptionMessage.value = {
         text: transcript,
@@ -75,29 +77,29 @@ export const useSessionAudioStore = defineStore('session-audio', () => {
   async function setCaptionMessage(payload: FinalTranscriptResult) {
     const { transcript, items } = payload.alternatives[0]
     const userId = items[0].attendee.externalUserId
-    const { user } = vuexStore.state.user
+    const { user } = useUserStore()
     const isPartnerMessage = userId !== user.id
     if (isPartnerMessage) {
       partnerCurrentMessageId.value = payload.resultId
-      await vuexStore.dispatch('user/addPendingMessage', {
+      useSessionStore().addPendingMessage({
         contents: transcript,
         type: 'audio-transcription',
         user: userId,
         userType: user.type === 'student' ? 'volunteer' : 'student',
         msgId: payload.resultId,
-      })
+      } as PendingMessage)
       partnerInProgressCaptionMessage.value = null
     } else {
       currentMessageId.value = payload.resultId
-      await vuexStore.dispatch('user/addPendingMessage', {
+      useSessionStore().addPendingMessage({
         contents: transcript,
         type: 'audio-transcription',
         user: userId,
         userType: user.userType,
         msgId: payload.resultId,
-      })
+      } as PendingMessage)
       socket.emit('message', {
-        sessionId: vuexStore.state.user.session.id,
+        sessionId: useSessionStore().session.id,
         // `userIdentity` doesn't come back in this payload :/
         // co-op displayName as our userId
         user: { id: userId, _id: userId },

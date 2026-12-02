@@ -5,20 +5,20 @@ import { onMounted, ref } from 'vue'
 import { getAcademicYear } from '@/utils/academic-year'
 import LoggerService from '@/services/LoggerService'
 import UserService from '@/services/UserService'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import Loader from '@/components/Loader.vue'
 import AnalyticsService from '@/services/AnalyticsService'
 import CrossIcon from '@/assets/cross.svg'
 import GradeLevelSelect from '@/components/GradeLevelSelect.vue'
 
-const store = useStore()
+const userStore = useUserStore()
 const isSaving = ref<boolean>(false)
 const isError = ref<boolean>(false)
 const updated = ref<boolean>(false)
 
 onMounted(() => {
   AnalyticsService.captureEvent(EVENTS.SAW_GRADE_LEVEL_DASHBOARD_TASK, {
-    userType: store.getters['user/userType'],
+    userType: userStore.userType,
   })
 })
 
@@ -26,18 +26,15 @@ async function saveGradeLevel() {
   try {
     isError.value = false
     isSaving.value = true
-    await UserService.setProfile(
-      {
-        gradeLevel: selectedGradeLevel.value,
-      },
-      store
-    )
+    await UserService.setProfile({
+      gradeLevel: selectedGradeLevel.value,
+    })
     AnalyticsService.captureEvent(EVENTS.UPDATED_GRADE_LEVEL, {
-      userType: store.getters['user/userType'],
+      userType: userStore.userType,
       gradeLevel: selectedGradeLevel.value,
     })
     updated.value = true
-    await store.dispatch('user/addToUser', {
+    userStore.addToUser({
       gradeLevel: selectedGradeLevel.value,
     })
   } catch (err) {

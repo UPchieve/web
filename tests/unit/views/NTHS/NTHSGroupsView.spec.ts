@@ -5,12 +5,10 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ModalService from '@/services/ModalService'
 import LoggerService from '@/services/LoggerService'
-import userModule, { type UserStoreState } from '@/store/modules/user'
-import { createStore, type Store } from 'vuex'
-import vuexStore from '@/store'
 import { h } from 'vue'
 import { useAppModalStore } from '@/stores/app/modal'
 import { useNthsStore } from '@/stores/nths'
+import { useUserStore } from '@/stores/user'
 import { impact } from '../../fixtures/nths'
 import { injectChapterImpact } from '@/composables/useChapterImpact'
 
@@ -53,39 +51,26 @@ function storeFor(roleName: string, userOverrides: UserOverrides = {}) {
   ]
   vi.spyOn(nths, 'fetchNthsData').mockImplementation(fetchNthsData)
   vi.spyOn(nths, 'refreshNTHSGroups').mockImplementation(refreshNTHSGroups)
-  // The volunteer store reads the app's global Vuex store.
-  vuexStore.commit('user/setUser', {
+  useUserStore().setUser({
+    id: 'user-1',
+    referralCode: 'PERSON123',
     userType: 'volunteer',
     isOnboarded: userOverrides.isOnboardedAndApproved ?? true,
     isApproved: true,
+    // A member who isn't a high-school student or isn't ready to tutor has
+    // the whole tab strip hidden behind a callout, which is a separate gate
+    // from admin/member tab visibility - keep it out of the way here.
+    occupation:
+      userOverrides.occupation === undefined
+        ? [VolunteerOccupations.HIGH_SCHOOL_STUDENT]
+        : userOverrides.occupation,
   })
-  return createStore({
-    state: {
-      // A member who isn't a high-school student or isn't ready to tutor has
-      // the whole tab strip hidden behind a callout, which is a separate gate
-      // from admin/member tab visibility - keep it out of the way here.
-      user: {
-        user: {
-          id: 'user-1',
-          referralCode: 'PERSON123',
-          occupation:
-            userOverrides.occupation === undefined
-              ? [VolunteerOccupations.HIGH_SCHOOL_STUDENT]
-              : userOverrides.occupation,
-        },
-      },
-    },
-    getters: {
-      'user/isVolunteerInHighSchool': (state) =>
-        userModule.getters.isVolunteerInHighSchool(
-          state.user as unknown as UserStoreState
-        ),
-    },
-    mutations: {
-      setOccupation(state, occupation) {
-        state.user.user.occupation = occupation
-      },
-    },
+}
+
+function setOccupation(occupation: string[]) {
+  useUserStore().setUser({
+    ...useUserStore().user,
+    occupation,
   })
 }
 
@@ -133,18 +118,15 @@ async function getWrapper(
   router.push(initialPath)
   await router.isReady()
 
+  storeFor(roleName, userOverrides)
   const wrapper = mount(NTHSGroupsView, {
-    global: { plugins: [storeFor(roleName, userOverrides), router] },
+    global: { plugins: [router] },
   })
   await flushPromises()
   return wrapper
 }
 
 enableAutoUnmount(afterEach)
-
-afterEach(() => {
-  vuexStore.commit('user/setUser', {})
-})
 
 describe('NTHSGroupsView', () => {
   beforeEach(() => {
@@ -267,8 +249,7 @@ describe('NTHSGroupsView', () => {
       const wrapper = await getWrapper('/groups/home', 'member')
       expect(wrapper.find('[data-testid="standing-chip"]').exists()).toBe(true)
 
-      const { $store } = wrapper.vm as unknown as { $store: Store<unknown> }
-      $store.commit('setOccupation', [])
+      setOccupation([])
       await flushPromises()
 
       expect(wrapper.find('[data-testid="hide-page-content"]').exists()).toBe(
@@ -350,8 +331,7 @@ describe('NTHSGroupsView', () => {
       expect(wrapper.find('[data-testid="hide-page-content"]').exists()).toBe(
         true
       )
-      const { $store } = wrapper.vm as unknown as { $store: Store<unknown> }
-      $store.commit('setOccupation', [VolunteerOccupations.HIGH_SCHOOL_STUDENT])
+      setOccupation([VolunteerOccupations.HIGH_SCHOOL_STUDENT])
       await flushPromises()
 
       expect(wrapper.find('[data-testid="hide-page-content"]').exists()).toBe(
@@ -433,12 +413,12 @@ describe('NTHSGroupsView', () => {
       const shown = await getWrapper('/groups/home', 'admin', {
         renewalPrompt: 'confirm-reminder',
       })
+      expect(shown.find('[data-testid="renewal-banner"]').exists()).toBe(true)
+
       const gated = await getWrapper('/groups/home', 'admin', {
         renewalPrompt: 'confirm-reminder',
         occupation: [],
       })
-
-      expect(shown.find('[data-testid="renewal-banner"]').exists()).toBe(true)
       expect(gated.find('[data-testid="renewal-banner"]').exists()).toBe(false)
     })
   })

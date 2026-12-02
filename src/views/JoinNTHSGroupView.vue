@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { computed, onBeforeMount, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import axios from 'axios'
 import { useNthsStore } from '@/stores/nths'
 import AnalyticsService from '@/services/AnalyticsService'
@@ -17,12 +17,12 @@ import Loader from '@/components/Loader.vue'
 import useVuelidate from '@vuelidate/core'
 import { EVENTS } from '@/consts'
 
-const $store = useStore()
+const userStore = useUserStore()
 const nths = useNthsStore()
 const $route = useRoute()
 const $router = useRouter()
 
-const authenticatedUserEmail = ref<string>($store.state.user.user?.email)
+const authenticatedUserEmail = ref<string>(userStore.user?.email)
 const verifyUser = ref<boolean>(!!authenticatedUserEmail.value)
 
 const errorMessage = ref<string>('')
@@ -35,7 +35,7 @@ const askForInviteCode = ref<boolean>(!inviteCode.value)
 const isLoading = ref(true)
 const isFormerMember = ref(false)
 const team = ref<{ name: string; closedAt?: string | null }>({ name: '' })
-const isSignedIn = computed(() => !!$store.state.user.user?.id)
+const isSignedIn = computed(() => !!userStore.user?.id)
 
 const v$ = useVuelidate()
 const isDisabled = computed(() => {
@@ -49,12 +49,12 @@ onBeforeMount(async () => {
 
   // The router checks auth only on protected routes, so opening an invite link
   // directly arrives without the signed-in user.
-  if (!$store.state.user.user?.id) {
+  if (!userStore.user?.id) {
     try {
       const { authenticated } = await getStatus()
       if (authenticated) {
-        await $store.dispatch('user/fetchUser')
-        authenticatedUserEmail.value = $store.state.user.user?.email
+        await userStore.fetchUser()
+        authenticatedUserEmail.value = userStore.user?.email
         verifyUser.value = !!authenticatedUserEmail.value
       }
     } catch (err) {
@@ -64,7 +64,7 @@ onBeforeMount(async () => {
 
   // ensure we have a user before making this call,
   // otherwise we get `Not Authorized` and are redirected to /login
-  if ($store.state.user.user.id) {
+  if (userStore.user.id) {
     // Redirect to group page if user is already in a group
     await nths.fetchNthsData()
   }
@@ -110,7 +110,6 @@ async function removeUser() {
   await AuthService.logout(
     {
       router: $router,
-      store: $store,
     },
     `/join-team/${inviteCode.value ?? ''}`
   )

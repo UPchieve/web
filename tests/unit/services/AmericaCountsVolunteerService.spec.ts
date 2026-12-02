@@ -1,14 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { cloneDeep } from 'lodash-es'
-import { toRaw } from 'vue'
-import store from '@/store'
 import router from '@/router'
 import AnalyticsService from '@/services/AnalyticsService'
 import { maybeAutoJoinOldestSession } from '@/services/AmericaCountsVolunteerService'
 import { EVENTS } from '@/consts'
 import { useAmericaCountsVolunteerStore } from '@/stores/america-counts-volunteer'
 import { useVolunteerStore } from '@/stores/volunteer'
+import { useUserStore } from '@/stores/user'
 
 vi.mock('@/router', async () => {
   const { createMemoryHistory, createRouter } = await import('vue-router')
@@ -42,7 +40,6 @@ vi.mock('@/services/NetworkService', async (importOriginal) => {
 
 const NOW = new Date('2026-01-01T12:00:00.000Z')
 const ONE_MINUTE = 1000 * 60
-const initialState = cloneDeep(toRaw(store.state))
 
 function makeSession({ id, minutesAgo }: { id: string; minutesAgo: number }) {
   return {
@@ -64,8 +61,7 @@ beforeEach(async () => {
   vi.useFakeTimers()
   vi.setSystemTime(NOW)
 
-  store.replaceState(cloneDeep(initialState))
-  store.commit('user/setUser', {
+  useUserStore().setUser({
     id: 'volunteer-1',
     userType: 'volunteer',
     isOnboarded: true,
@@ -87,7 +83,6 @@ afterEach(async () => {
   vi.clearAllTimers()
   vi.useRealTimers()
   vi.restoreAllMocks()
-  store.replaceState(cloneDeep(initialState))
 })
 
 describe('maybeAutoJoinOldestSession', () => {
@@ -231,8 +226,8 @@ describe('maybeAutoJoinOldestSession', () => {
     useVolunteerStore().allOpenSessions = [
       makeSession({ id: 's1', minutesAgo: 5 }),
     ]
-    store.commit('user/setUser', {
-      ...store.state.user.user,
+    useUserStore().setUser({
+      ...useUserStore().user,
       sponsorships: [],
     })
 

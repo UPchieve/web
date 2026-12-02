@@ -1,24 +1,11 @@
 import { shallowMount } from '@vue/test-utils'
-import { createStore } from 'vuex'
-import { storeOptions } from '@/store'
+import { useUserStore } from '@/stores/user'
 import DashboardBanner from '@/views/DashboardView/DashboardBanner.vue'
 
 const getWrapper = (firstName = 'Tester', subheader) => {
-  const store = createStore({
-    modules: {
-      ...storeOptions.modules,
-      user: {
-        ...storeOptions.modules.user,
-        getters: {
-          ...storeOptions.modules.user.getters,
-          firstName: () => firstName,
-        },
-      },
-    },
-  })
+  useUserStore().setUser({ firstname: firstName })
 
   return shallowMount(DashboardBanner, {
-    global: { plugins: [store] },
     props: { subheader },
   })
 }

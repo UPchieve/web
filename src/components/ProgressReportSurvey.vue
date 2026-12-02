@@ -127,7 +127,8 @@
 </template>
 
 <script>
-import { mapState } from 'vuex'
+import { mapState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import NetworkService from '@/services/NetworkService'
 import AnalyticsService from '@/services/AnalyticsService'
 import LargeButton from '@/components/LargeButton.vue'
@@ -175,9 +176,7 @@ export default {
     }
   },
   computed: {
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
+    ...mapState(useUserStore, ['user']),
     questions() {
       return this.allQuestions.map((q) => q.question)
     },

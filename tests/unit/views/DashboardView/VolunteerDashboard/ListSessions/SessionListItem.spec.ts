@@ -1,5 +1,3 @@
-import { storeOptions } from '@/store'
-import { createStore } from 'vuex'
 import { mount } from '@vue/test-utils'
 import SessionListItem from '@/views/DashboardView/VolunteerDashboard/ListSessions/SessionListItem.vue'
 import type { SessionListItemProps } from '@/views/DashboardView/VolunteerDashboard/ListSessions/SessionListItem.vue'
@@ -30,11 +28,7 @@ const getDefaultProps = (): SessionListItemProps => ({
 })
 
 const getWrapper = (overrides: Overrides = {}) => {
-  const store = createStore(storeOptions)
   return mount(SessionListItem, {
-    global: {
-      plugins: [store],
-    },
     props: merge(getDefaultProps(), overrides.props ?? {}),
   })
 }

@@ -1,7 +1,6 @@
 import { mount } from '@vue/test-utils'
-import { createStore } from 'vuex'
-import { storeOptions } from '@/store'
 import AboutSessionModal from '@/views/SessionView/AboutSessionModal.vue'
+import { useSessionStore } from '@/stores/session'
 import { vi } from 'vitest'
 
 describe('AboutSessionModal', () => {
@@ -25,23 +24,9 @@ describe('AboutSessionModal', () => {
    * @param overrides - May have property 'props'
    */
   const getWrapper = (overrides = {}) => {
-    const store = createStore({
-      modules: {
-        ...storeOptions.modules,
-        user: {
-          ...storeOptions.modules.user,
-          state: {
-            session: {
-              ...DEFAULT_SESSION,
-            },
-          },
-        },
-      },
-    })
-
+    useSessionStore().session = { ...DEFAULT_SESSION }
     return mount(AboutSessionModal, {
       global: {
-        plugins: [store],
         mocks: {
           $route: {
             params: { sessionId: '12345' },

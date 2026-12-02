@@ -2,7 +2,7 @@
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useSubjectsStore } from '@/stores/subjects'
 import { computed, ref } from 'vue'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import LargeButton from './LargeButton.vue'
 import { useAppModalStore } from '@/stores/app/modal'
 import { useSessionStore } from '@/stores/session'
@@ -36,7 +36,7 @@ const props = withDefaults(
   }
 )
 
-const store = useStore()
+const userStore = useUserStore()
 const subjectsStore = useSubjectsStore()
 const sessionStore = useSessionStore()
 const modal = useAppModalStore()
@@ -45,11 +45,11 @@ const error = ref('')
 
 const canRequest = computed(
   () =>
-    store.getters['user/isStudent'] &&
+    userStore.isStudent &&
     useFeatureFlagsStore().isStudentRequestSpecificVolunteerSessionsEnabled &&
     props.volunteerId &&
     props.volunteerName &&
-    !store.state.user.session?.id &&
+    !sessionStore.session?.id &&
     !sessionStore.hasCooldown
 )
 

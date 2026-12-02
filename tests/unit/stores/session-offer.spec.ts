@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import vuexStore from '@/store'
+import { useUserStore } from '@/stores/user'
 import { useSessionOfferStore } from '@/stores/session-offer'
+import { useSessionStore, type SessionState } from '@/stores/session'
 import { useNotificationsStore } from '@/stores/notifications'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { socket } from '@/socket'
@@ -24,7 +25,6 @@ const webNotification = { close: vi.fn() }
 beforeEach(() => {
   vi.resetAllMocks()
   setActivePinia(createPinia())
-  vuexStore.commit('user/setSession', {})
   vi.mocked(sendWebNotification).mockReturnValue(
     webNotification as unknown as Notification
   )
@@ -88,7 +88,7 @@ describe('show', () => {
   })
 
   it('does not show while the coach is in a live session', () => {
-    vuexStore.commit('user/setSession', { createdAt: new Date() })
+    useSessionStore().setSession({ createdAt: new Date() } as SessionState)
 
     useSessionOfferStore().show(buildOffer())
 
@@ -347,7 +347,7 @@ describe('queue', () => {
 
     // a ready-to-tutor coach, not in a session, targeted by the flag
     beforeEach(() => {
-      vuexStore.commit('user/setUser', readyCoach)
+      useUserStore().setUser(readyCoach)
       setSessionOffersFlag('test')
     })
 
@@ -360,7 +360,7 @@ describe('queue', () => {
       ['not approved', { isApproved: false }],
       ['not a volunteer', { userType: 'student' }],
     ])('Returns false if the coach is not ready to tutor (%s)', (_, user) => {
-      vuexStore.commit('user/setUser', { ...readyCoach, ...user })
+      useUserStore().setUser({ ...readyCoach, ...user })
 
       expect(getStore().isQueueEligible).toBe(false)
     })
@@ -368,14 +368,14 @@ describe('queue', () => {
     it.each([USER_BAN_TYPES.COMPLETE, USER_BAN_TYPES.SHADOW])(
       'Returns false if the coach is %s-banned',
       (banType) => {
-        vuexStore.commit('user/setUser', { ...readyCoach, banType })
+        useUserStore().setUser({ ...readyCoach, banType })
 
         expect(getStore().isQueueEligible).toBe(false)
       }
     )
 
     it('Is still true for a live media-banned coach', () => {
-      vuexStore.commit('user/setUser', {
+      useUserStore().setUser({
         ...readyCoach,
         banType: USER_BAN_TYPES.LIVE_MEDIA,
       })
@@ -384,16 +384,16 @@ describe('queue', () => {
     })
 
     it('Returns false if the coach is in a session', () => {
-      vuexStore.commit('user/setSession', { createdAt: new Date() })
+      useSessionStore().setSession({ createdAt: new Date() } as SessionState)
 
       expect(getStore().isQueueEligible).toBe(false)
     })
 
     it('Is true again once the session has ended', () => {
-      vuexStore.commit('user/setSession', {
+      useSessionStore().setSession({
         createdAt: new Date(),
         endedAt: new Date(),
-      })
+      } as SessionState)
 
       expect(getStore().isQueueEligible).toBe(true)
     })

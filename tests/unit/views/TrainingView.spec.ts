@@ -1,18 +1,11 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import { createStore } from 'vuex'
 
 import router from '@/router'
-import userModule from '@/store/modules/user'
+import { useUserStore } from '@/stores/user'
 import NetworkService from '@/services/NetworkService'
 import { dayjs } from '@/utils/time-utils'
 import TrainingView from '@/views/TrainingView.vue'
-
-// The real one reads the app's global store, which these tests leave empty
-vi.mock('@/utils/get-training-progress', async (importOriginal) => ({
-  ...(await importOriginal()),
-  isTrainingComplete: () => false,
-}))
 
 vi.mock('exponential-backoff', () => ({
   backOff: (request: () => unknown) => request(),
@@ -40,24 +33,12 @@ const CERTIFIED_VOLUNTEER = {
 }
 
 function getWrapper(user = CERTIFIED_VOLUNTEER) {
+  useUserStore().setUser({ ...user })
   return mount(TrainingView, {
     global: {
       // Production Vue logs a render error and renders nothing in its place
       config: { errorHandler: () => {} },
-      plugins: [
-        router,
-        createStore({
-          modules: {
-            user: {
-              ...userModule,
-              state: {
-                ...userModule.state,
-                user: { ...user },
-              },
-            },
-          },
-        }),
-      ],
+      plugins: [router],
       stubs: {
         TrainingDropDown: true,
         SubjectCertsDropDown: true,

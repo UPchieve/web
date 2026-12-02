@@ -90,8 +90,8 @@
 </template>
 
 <script>
-import { mapGetters } from 'vuex'
-import { mapActions } from 'pinia'
+import { mapState, mapActions } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import NetworkService from '@/services/NetworkService'
 import LargeButton from '@/components/LargeButton.vue'
@@ -140,14 +140,11 @@ export default {
     }
   },
   computed: {
-    ...mapGetters({
-      isAuthenticated: 'user/isAuthenticated',
-      isVerified: 'user/isVerified',
-    }),
+    ...mapState(useUserStore, ['user', 'isAuthenticated', 'isVerified']),
     hasValidEmail() {
       if (!this.isAuthenticated) return false
 
-      return this.isValidEmail(this.$store.state.user.user.email)
+      return this.isValidEmail(this.user.email)
     },
   },
   watch: {
@@ -169,10 +166,10 @@ export default {
         this.sendState = this.sendStates.ERROR
       } else {
         if (this.hasValidEmail) {
-          this.contactFormData.userEmail = this.$store.state.user.user.email
+          this.contactFormData.userEmail = this.user.email
         }
         if (this.isAuthenticated) {
-          this.contactFormData.userId = this.$store.state.user.user.id
+          this.contactFormData.userId = this.user.id
         }
 
         // there's not much a user can do at this point

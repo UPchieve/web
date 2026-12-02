@@ -236,8 +236,8 @@ import AnalyticsService from '@/services/AnalyticsService'
 import FormInput from './FormInput.vue'
 import FormSelect from './FormInputs/FormSelect.vue'
 import { EVENTS } from '@/consts'
-import { mapState } from 'vuex'
 import { mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 
 export default {
@@ -311,9 +311,7 @@ export default {
     }
   },
   computed: {
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
+    ...mapPiniaState(useUserStore, ['user']),
     ...mapPiniaState(useAppStore, ['mobileMode']),
   },
   async mounted() {

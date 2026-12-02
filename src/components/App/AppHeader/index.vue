@@ -18,9 +18,10 @@
 
 <script>
 import { useSessionStore } from '@/stores/session'
-import { mapGetters, mapState } from 'vuex'
 import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
+import { useProgressReportsStore } from '@/stores/progress-reports'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useAppHeaderStore } from '@/stores/app/header'
 import ActivityDot from '@/components/ActivityDot.vue'
@@ -51,17 +52,12 @@ export default {
   },
   computed: {
     ...mapPiniaState(useAppStore, ['mobileMode']),
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
-    ...mapPiniaState(useSessionStore, ['hasCooldown']),
+    ...mapPiniaState(useSessionStore, ['hasCooldown', 'isSessionAlive']),
+    ...mapPiniaState(useProgressReportsStore, [
+      'hasUnreadProgressOverviewReports',
+    ]),
     ...mapPiniaState(useFeatureFlagsStore, ['isIncentiveBannerEnabled']),
-    ...mapGetters({
-      isSessionAlive: 'user/isSessionAlive',
-      isStudent: 'user/isStudent',
-      hasVolunteerRole: 'user/hasVolunteerRole',
-      hasUnreadProgressOverviewReports: 'user/hasUnreadProgressOverviewReports',
-    }),
+    ...mapPiniaState(useUserStore, ['user', 'isStudent', 'hasVolunteerRole']),
 
     headerComponent() {
       if (this.showBannedHeader) {

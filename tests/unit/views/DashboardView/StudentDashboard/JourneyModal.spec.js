@@ -1,7 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { createStore } from 'vuex'
 import { createRouter, createMemoryHistory } from 'vue-router'
-import { storeOptions } from '@/store'
 import JourneyModal from '@/views/DashboardView/StudentDashboard/JourneyModal.vue'
 import { vi } from 'vitest'
 
@@ -19,14 +17,8 @@ describe('JourneyModal', () => {
   })
 
   const getWrapper = (overrides = {}) => {
-    const store = createStore({
-      modules: {
-        ...storeOptions.modules,
-      },
-    })
-
     return mount(JourneyModal, {
-      global: { plugins: [store, router] },
+      global: { plugins: [router] },
       props: {
         closeModal: vi.fn(),
         ...overrides.props,

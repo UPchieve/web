@@ -25,17 +25,17 @@
 
 <script lang="ts" setup>
 import { computed } from 'vue'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { useLiveMediaStore } from '@/stores/live-media'
 import { capitalize } from 'lodash-es'
 import Modal from '@/components/Modal.vue'
 import LargeButton from '@/components/LargeButton.vue'
 import UnlockIcon from '@/assets/unlock.svg'
 
-const store = useStore()
+const userStore = useUserStore()
 const liveMediaStore = useLiveMediaStore()
 
-const partner = store.getters['user/isStudent'] ? 'coach' : 'student'
+const partner = userStore.isStudent ? 'coach' : 'student'
 const upperCasePartner = capitalize(partner)
 
 const didPartnerAckLiveMediaBan = computed(

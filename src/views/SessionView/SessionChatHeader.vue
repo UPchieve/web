@@ -10,7 +10,7 @@
         />
 
         <div class="info">
-          <loading-message v-if="isSessionEnding" message="Ending session" />
+          <loading-message v-if="sessionIsEnding" message="Ending session" />
           <loading-message
             v-else-if="isSessionWaitingForVolunteer"
             message="Contacting coaches"
@@ -62,8 +62,8 @@
 <script>
 import { useSessionStore } from '@/stores/session'
 import { mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 // TODO: This file needs to be refactored to remove session logic from this component
-import { mapState, mapGetters } from 'vuex'
 import { useAppStore } from '@/stores/app'
 import StudentIcon from '@/assets/user_avatars/student-icon.svg'
 import VolunteerIcon from '@/assets/user_avatars/volunteer-icon.svg'
@@ -120,21 +120,17 @@ export default {
   },
   computed: {
     ...mapPiniaState(useAppStore, ['mobileMode']),
-    ...mapState({
-      user: (state) => state.user.user,
-      session: (state) => state.user.session,
-    }),
-    ...mapPiniaState(useSessionStore, ['isPartnerOnline']),
-    ...mapGetters({
-      isVolunteer: 'user/isVolunteer',
-      isStudent: 'user/isStudent',
-      sessionPartner: 'user/sessionPartner',
-      isSessionAlive: 'user/isSessionAlive',
-      isSessionWaitingForVolunteer: 'user/isSessionWaitingForVolunteer',
-      isSessionEnding: 'user/isSessionEnding',
-      isSessionInProgress: 'user/isSessionInProgress',
-      isSessionOver: 'user/isSessionOver',
-    }),
+    ...mapPiniaState(useSessionStore, [
+      'isPartnerOnline',
+      'session',
+      'sessionPartner',
+      'isSessionAlive',
+      'isSessionWaitingForVolunteer',
+      'sessionIsEnding',
+      'isSessionInProgress',
+      'isSessionOver',
+    ]),
+    ...mapPiniaState(useUserStore, ['user', 'isVolunteer', 'isStudent']),
 
     canReport() {
       return this.isVolunteer

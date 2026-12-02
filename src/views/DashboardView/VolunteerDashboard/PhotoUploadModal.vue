@@ -116,8 +116,8 @@
 
 <script>
 import NetworkService from '@/services/NetworkService'
-import { mapState, mapGetters } from 'vuex'
-import { mapState as mapPiniaState } from 'pinia'
+import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import Modal from '@/components/Modal.vue'
 import LargeButton from '@/components/LargeButton.vue'
@@ -160,14 +160,10 @@ export default {
   },
   computed: {
     ...mapPiniaState(useAppStore, ['mobileMode']),
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
-    ...mapGetters({
-      isStudentVolunteer: 'user/isStudentVolunteer',
-    }),
+    ...mapPiniaState(useUserStore, ['user', 'isStudentVolunteer']),
   },
   methods: {
+    ...mapActions(useUserStore, ['addToUser']),
     async addPhoto(event) {
       const { files } = event.target
       const file = files[0]
@@ -203,7 +199,7 @@ export default {
       try {
         await NetworkService.uploadVolunteerPhoto(file)
 
-        this.$store.dispatch('user/addToUser', {
+        this.addToUser({
           photoIdStatus: 'SUBMITTED',
         })
         AnalyticsService.captureEvent(EVENTS.PHOTO_ID_ADDED, {

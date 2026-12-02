@@ -7,7 +7,7 @@ import AnalyticsService from '@/services/AnalyticsService'
 import { computed, ref, watch } from 'vue'
 import NetworkService from '@/services/NetworkService.js'
 import config from '@/config.js'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { hoursToHoursAndMinutes } from '@/utils/time-utils'
 import { flow, reduce, get, isBoolean } from 'lodash-es'
 import Loader from '@/components/Loader.vue'
@@ -32,12 +32,12 @@ interface ImpactStats {
 // (1) Hours selected
 const userHasSchedule = flow([get, isBoolean])
 
-const store = useStore()
+const userStore = useUserStore()
 const subjectsStore = useSubjectsStore()
 
 const isLoadingImpactSummary = ref(true)
 const lastUpdated = ref('')
-const user = computed(() => store.state.user.user)
+const user = computed(() => userStore.user)
 const isCustomVolunteerPartner = computed(() => {
   return config.customVolunteerPartnerOrgs.some(
     (org: string) => org === user.value.volunteerPartnerOrg

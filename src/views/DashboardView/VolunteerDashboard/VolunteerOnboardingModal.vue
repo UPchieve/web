@@ -41,8 +41,9 @@
 </template>
 
 <script>
-import { mapState } from 'pinia'
+import { mapActions, mapState } from 'pinia'
 import { useAppStore } from '@/stores/app'
+import { useSessionStore } from '@/stores/session'
 import LargeButton from '@/components/LargeButton.vue'
 
 export default {
@@ -54,8 +55,9 @@ export default {
     ...mapState(useAppStore, ['mobileMode']),
   },
   methods: {
+    ...mapActions(useSessionStore, ['firstDashboardVisit']),
     onAccept() {
-      this.$store.dispatch('user/firstDashboardVisit', false)
+      this.firstDashboardVisit(false)
       this.$router.push('/calendar')
     },
   },

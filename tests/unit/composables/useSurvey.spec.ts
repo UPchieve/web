@@ -7,7 +7,7 @@ import { SURVEY_TYPES } from '@/services/SurveyService'
 import { useSurvey } from '@/composables/useSurvey'
 import { useProductFlagsStore } from '@/stores/product-flags'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
-import store from '@/store'
+import { useUserStore } from '@/stores/user'
 import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 import { axiosResponse } from '../fixtures/axios-response'
 import type { ImpactStudyCampaign } from '@/types'
@@ -36,7 +36,7 @@ beforeEach(() => {
 
 describe('useSurvey', () => {
   it('keeps the other impact study campaigns when a survey is submitted', async () => {
-    store.state.user.user.id = 'student-1'
+    useUserStore().addToUser({ id: 'student-1' })
     vi.spyOn(FeatureFlagService, 'getFeatureFlagPayload').mockImplementation(
       (flag) =>
         flag === POSTHOG_FEATURE_FLAGS.IMPACT_STUDY_SURVEY
@@ -48,7 +48,7 @@ describe('useSurvey', () => {
       'campaign-a': campaign('campaign-a'),
       'campaign-b': campaign('campaign-b'),
     })
-    const app = createApp({}).use(store)
+    const app = createApp({})
     const survey = app.runWithContext(() =>
       useSurvey({
         surveyType: SURVEY_TYPES.IMPACT_STUDY,

@@ -2,7 +2,7 @@
 import { useAppModalStore } from '@/stores/app/modal'
 import LargeButton from '@/components/LargeButton.vue'
 import { computed } from 'vue'
-import { useStore } from 'vuex'
+import { useSessionStore } from '@/stores/session'
 
 const props = defineProps({
   variant: {
@@ -15,10 +15,10 @@ const props = defineProps({
   },
 })
 
-const store = useStore()
+const sessionStore = useSessionStore()
 
 const modalStore = useAppModalStore()
-const session = computed(() => store.state.user.session)
+const session = computed(() => sessionStore.session)
 
 const reportSession = () => {
   modalStore.show({

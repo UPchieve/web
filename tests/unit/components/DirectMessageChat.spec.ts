@@ -5,16 +5,21 @@ import LoggerService from '@/services/LoggerService'
 import type { DirectMessage } from '@/types/direct-messages'
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createStore } from 'vuex'
+import { createPinia, setActivePinia } from 'pinia'
+import { useDirectMessagesStore } from '@/stores/direct-messages'
+import { useUserStore } from '@/stores/user'
 import { dayjs } from '@/utils/time-utils'
 
-vi.mock('@/services/NetworkService', () => ({
+vi.mock('@/services/NetworkService', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/services/NetworkService')>()),
   default: {
     getOrCreateConversation: vi.fn(),
     getDirectMessages: vi.fn(),
     markConversationSeen: vi.fn(),
   },
 }))
+
+vi.mock('@/services/SessionService', () => ({ default: {} }))
 
 // Keeps the listeners the chat registers so tests can fire server events
 const socketListeners = vi.hoisted(
@@ -46,16 +51,7 @@ vi.mock('@/services/LoggerService', () => ({
 const mockedNetworkService = vi.mocked(NetworkService)
 const mockedSocket = vi.mocked(socket)
 const mockedLoggerService = vi.mocked(LoggerService)
-const removeUnreadDirectMessageSender = vi.fn()
-const setActiveDirectMessagePartnerId = vi.fn(
-  (
-    state: { activeDirectMessagePartnerId: string | null },
-    id: string | null
-  ) => {
-    state.activeDirectMessagePartnerId = id
-  }
-)
-let store: ReturnType<typeof createStore>
+let directMessages: ReturnType<typeof useDirectMessagesStore>
 
 const USER_ID = 'student-1'
 const PARTNER_ID = 'coach-1'
@@ -73,25 +69,16 @@ function directMessage(overrides: Partial<DirectMessage> = {}): DirectMessage {
 }
 
 function mountChat() {
-  store = createStore({
-    modules: {
-      user: {
-        namespaced: true,
-        state: { user: { id: USER_ID }, activeDirectMessagePartnerId: null },
-        mutations: {
-          removeUnreadDirectMessageSender,
-          setActiveDirectMessagePartnerId,
-        },
-      },
-    },
-  })
+  setActivePinia(createPinia())
+  directMessages = useDirectMessagesStore()
+  directMessages.setUnreadDirectMessageSenderIds([PARTNER_ID, 'coach-2'])
+  useUserStore().setUser({ id: USER_ID })
   return mount(DirectMessageChat, {
     props: {
       partnerId: PARTNER_ID,
       partnerName: 'Alex',
     },
     global: {
-      plugins: [store],
       stubs: { Loader: true },
     },
   })
@@ -373,9 +360,7 @@ describe('DirectMessageChat', () => {
 
   describe('tracking the open chat', () => {
     function activePartnerId() {
-      return (
-        store.state as { user: { activeDirectMessagePartnerId: string | null } }
-      ).user.activeDirectMessagePartnerId
+      return directMessages.activeDirectMessagePartnerId
     }
 
     it('marks the partner as the open chat when it mounts', async () => {
@@ -402,7 +387,7 @@ describe('DirectMessageChat', () => {
 
     it('leaves another open chat alone when closed', async () => {
       const wrapper = await mountWithNoMessages()
-      store.commit('user/setActiveDirectMessagePartnerId', 'coach-2')
+      directMessages.setActiveDirectMessagePartnerId('coach-2')
 
       wrapper.unmount()
 
@@ -412,16 +397,19 @@ describe('DirectMessageChat', () => {
 
   describe('marking the conversation seen', () => {
     it('marks it seen and clears the partner from unread once it loads', async () => {
-      await mountWithNoMessages()
+      mockedNetworkService.getDirectMessages.mockResolvedValue({ messages: [] })
+      mountChat()
+      const removeSender = vi.spyOn(
+        directMessages,
+        'removeUnreadDirectMessageSender'
+      )
+      await flushPromises()
 
       expect(mockedNetworkService.markConversationSeen).toHaveBeenCalledWith(
         CONVERSATION_ID
       )
-      expect(removeUnreadDirectMessageSender).toHaveBeenCalledTimes(1)
-      expect(removeUnreadDirectMessageSender).toHaveBeenCalledWith(
-        expect.anything(),
-        PARTNER_ID
-      )
+      expect(removeSender).toHaveBeenCalledTimes(1)
+      expect(directMessages.unreadDirectMessageSenderIds).toEqual(['coach-2'])
     })
 
     it('does not mark it seen when the messages fail to load', async () => {
@@ -437,16 +425,14 @@ describe('DirectMessageChat', () => {
     it('marks it seen again when a new message from the partner arrives', async () => {
       await mountWithNoMessages()
       vi.clearAllMocks()
+      directMessages.addUnreadDirectMessageSender(PARTNER_ID)
 
       await receive('direct-message:new', directMessage())
 
       expect(mockedNetworkService.markConversationSeen).toHaveBeenCalledWith(
         CONVERSATION_ID
       )
-      expect(removeUnreadDirectMessageSender).toHaveBeenCalledWith(
-        expect.anything(),
-        PARTNER_ID
-      )
+      expect(directMessages.unreadDirectMessageSenderIds).toEqual(['coach-2'])
     })
 
     it("does not mark it seen for the user's own new messages", async () => {
@@ -467,7 +453,7 @@ describe('DirectMessageChat', () => {
       const wrapper = await mountWithNoMessages()
 
       expect(mockedLoggerService.noticeError).toHaveBeenCalledWith(error)
-      expect(removeUnreadDirectMessageSender).not.toHaveBeenCalled()
+      expect(directMessages.unreadDirectMessageSenderIds).toContain(PARTNER_ID)
       expect(wrapper.find('[data-testid="load-error"]').exists()).toBe(false)
     })
   })

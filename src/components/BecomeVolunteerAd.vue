@@ -11,14 +11,14 @@ import LoggerService from '@/services/LoggerService'
 import { isNetworkError } from '@/services/NetworkService'
 import { EVENTS } from '@/consts'
 import { toastController } from '@ionic/vue'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { useRouter } from 'vue-router'
 import { computed, onMounted } from 'vue'
 
-const store = useStore()
+const userStore = useUserStore()
 const router = useRouter()
-const user = computed(() => store.state.user.user)
-const hasVolunteerRole = computed(() => store.getters['user/hasVolunteerRole'])
+const user = computed(() => userStore.user)
+const hasVolunteerRole = computed(() => userStore.hasVolunteerRole)
 const isHonorSocietyVariant = computed(
   () =>
     useFeatureFlagsStore().studentToVolunteerHoursPageVariant ===
@@ -64,7 +64,7 @@ const becomeAVolunteer = async () => {
 }
 const switchRole = async () => {
   try {
-    await UserService.switchActiveRole({ $store: store }, 'volunteer')
+    await UserService.switchActiveRole('volunteer')
     await router.replace('/dashboard')
   } catch (err) {
     LoggerService.noticeError(

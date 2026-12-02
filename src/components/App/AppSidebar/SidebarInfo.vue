@@ -1,11 +1,11 @@
 <script lang="ts" setup>
 import { ref, computed } from 'vue'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import UserAvatarMenu from '@/components/UserAvatarMenu/index.vue'
 
-const $store = useStore()
+const userStore = useUserStore()
 
-const isAuthenticated = computed(() => $store.getters['user/isAuthenticated'])
+const isAuthenticated = computed(() => userStore.isAuthenticated)
 const isUserMenuOpen = ref<boolean>(false)
 function toggleIsUserMenuOpen() {
   isUserMenuOpen.value = !isUserMenuOpen.value

@@ -2,7 +2,7 @@ import { shallowMount, flushPromises } from '@vue/test-utils'
 import SessionHistoryView from '@/views/SessionHistoryView.vue'
 import { describe, beforeEach, it, vi } from 'vitest'
 import NetworkService from '@/services/NetworkService'
-import { createStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { nextTick } from 'vue'
 import { axiosResponse } from '../fixtures/axios-response'
 
@@ -29,23 +29,9 @@ function getWrapper(
     path: ROUTE_PATH,
     query: DEFAULT_ROUTE_QUERY,
   }
+  useUserStore().setUser({ userType: 'volunteer' })
   return shallowMount(SessionHistoryView, {
     global: {
-      plugins: [
-        createStore({
-          modules: {
-            user: {
-              namespaced: true,
-              getters: {
-                isVolunteer: () => true,
-                sessionPartner: () => ({
-                  firstname: 'Louise',
-                }),
-              },
-            },
-          },
-        }),
-      ],
       mocks: {
         $route: {
           ...defaultRoute,

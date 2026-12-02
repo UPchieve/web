@@ -14,7 +14,8 @@
 </template>
 
 <script>
-import { mapGetters, mapState } from 'vuex'
+import { mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
 import config from '@/config'
@@ -26,12 +27,7 @@ export default {
     }
   },
   computed: {
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
-    ...mapGetters({
-      userType: 'user/userType',
-    }),
+    ...mapPiniaState(useUserStore, ['user', 'userType']),
     referralLink() {
       const { referralCode } = this.user
       if (import.meta.env.NODE_ENV === 'development') {

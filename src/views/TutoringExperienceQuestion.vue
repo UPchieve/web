@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import NetworkService from '@/services/NetworkService'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import LoggerService from '@/services/LoggerService'
 
 const EXPERIENCE_LEVELS = [
@@ -21,10 +21,10 @@ type ExperienceLevel = (typeof EXPERIENCE_LEVELS)[number]
 type Skill = (typeof SKILLS)[number]['key']
 type SkillExperienceMap = Record<Skill, ExperienceLevel | null>
 
-const store = useStore()
+const userStore = useUserStore()
 const userExperience = computed(
   () =>
-    store.state.user.user.experience ?? {
+    userStore.user.experience ?? {
       [SKILLS[0].key]: null,
       [SKILLS[1].key]: null,
       [SKILLS[2].key]: null,
@@ -46,7 +46,7 @@ async function updateSelection(skill: Skill, level: ExperienceLevel) {
       experience: selections.value,
     })
     experience.value = selections.value
-    store.dispatch('user/addToUser', {
+    userStore.addToUser({
       experience: experience.value,
     })
     emit('success')

@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { computed, ref, watch } from 'vue'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import LargeButton from '@/components/LargeButton.vue'
 import AnalyticsService from '@/services/AnalyticsService.js'
 import { EVENTS } from '@/consts'
@@ -12,7 +12,7 @@ const MS_PER_WEEK = 1000 * 60 * 60 * 24 * 7
 const AVG_WEEKS_PER_MONTH = 52 / 12
 const AVG_SESSION_LENGTH_MINUTES = 35
 
-const store = useStore()
+const userStore = useUserStore()
 const router = useRouter()
 const props = defineProps<{
   requiredHours: number | null
@@ -22,9 +22,9 @@ const props = defineProps<{
   targetYear: number
 }>()
 const error = ref<string>('')
-const user = computed(() => store.state.user.user)
-const hasVolunteerRole = computed(() => store.getters['user/hasVolunteerRole'])
-const isVolunteer = computed(() => store.getters['user/isVolunteer'])
+const user = computed(() => userStore.user)
+const hasVolunteerRole = computed(() => userStore.hasVolunteerRole)
+const isVolunteer = computed(() => userStore.isVolunteer)
 
 const hoursRemaining = computed(() => {
   if (props.requiredHours === null) return null
@@ -133,7 +133,7 @@ watch(
 
 const switchRole = async () => {
   try {
-    await UserService.switchActiveRole({ $store: store }, 'volunteer')
+    await UserService.switchActiveRole('volunteer')
     await router.replace('/dashboard')
   } catch (err) {
     LoggerService.noticeError(

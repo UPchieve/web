@@ -13,7 +13,6 @@ vi.mock('@/router', () => ({
     },
   },
 }))
-vi.mock('@/store', () => ({ default: { dispatch: vi.fn(), state: {} } }))
 
 const student = { id: 'student-1' }
 const volunteer = { id: 'volunteer-1' }

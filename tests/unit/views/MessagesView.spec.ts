@@ -5,8 +5,9 @@ import type { PastStudent } from '@/types/volunteers'
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
-import { createStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import { useDirectMessagesStore } from '@/stores/direct-messages'
 import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 
 const router = vi.hoisted(() => ({
@@ -56,24 +57,14 @@ function mountView({
   isDirectMessagesEnabled = true,
   banType = null as string | null,
 } = {}) {
+  useDirectMessagesStore().setUnreadDirectMessageSenderIds(
+    unreadDirectMessageSenderIds
+  )
   useFeatureFlagsStore().toggleFlags[POSTHOG_FEATURE_FLAGS.DIRECT_MESSAGES] =
     isDirectMessagesEnabled
+  useUserStore().setUser({ banType })
   return mount(MessagesView, {
     global: {
-      plugins: [
-        createStore({
-          modules: {
-            user: {
-              namespaced: true,
-              getters: {
-                unreadDirectMessageSenderIds: () =>
-                  unreadDirectMessageSenderIds,
-                banType: () => banType,
-              },
-            },
-          },
-        }),
-      ],
       stubs: {
         Loader: true,
         DirectMessagePanel: true,

@@ -1,9 +1,9 @@
 import { test, vi, describe, expect } from 'vitest'
 import { shallowMount, flushPromises } from '@vue/test-utils'
-import { createStore } from 'vuex'
 import SessionChat from '@/views/SessionView/SessionChat/index.vue'
-import { storeOptions } from '@/store'
+import { useUserStore } from '@/stores/user'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import { useSessionStore } from '@/stores/session'
 import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 import ModerationService from '@/services/ModerationService'
 import NetworkService from '@/services/NetworkService'
@@ -19,31 +19,12 @@ describe('SessionChat', () => {
   function getWrapper(overrides = {}) {
     useFeatureFlagsStore().toggleFlags[POSTHOG_FEATURE_FLAGS.PENDING_MESSAGES] =
       overrides.isPendingMessagesEnabled ?? false
-    const store = createStore({
-      modules: {
-        ...storeOptions.modules,
-        user: {
-          ...storeOptions.modules.user,
-          state: {
-            user: {
-              ...(overrides?.user?.state ?? {}),
-            },
-            unreadChatMessageIndices: [],
-          },
-          getters: {
-            ...storeOptions.modules.user.getters,
-            isVolunteer: () => overrides?.user?.isVolunteer,
-            isStudent: () => overrides?.user?.isStudent,
-            isSessionWaitingForVolunteer: () => true,
-            numberOfUnreadChatMessages: () => 0,
-          },
-        },
-      },
+    useSessionStore().session = { createdAt: new Date() }
+    useUserStore().setUser({
+      ...(overrides?.user?.state ?? {}),
+      userType: overrides?.user?.userType,
     })
     return shallowMount(SessionChat, {
-      global: {
-        plugins: [store],
-      },
       propsData: {
         isSessionAlive: true,
         isSocketConnected: true,
@@ -100,8 +81,7 @@ describe('SessionChat', () => {
         })
         const wrapper = getWrapper({
           user: {
-            isVolunteer: true,
-            isStudent: false,
+            userType: 'volunteer',
           },
         })
         const message = await sendMessage(wrapper)
@@ -140,8 +120,7 @@ describe('SessionChat', () => {
       })
       const wrapper = getWrapper({
         user: {
-          isStudent: true,
-          isVolunteer: false,
+          userType: 'student',
         },
       })
       const message = await sendMessage(wrapper)
@@ -180,8 +159,7 @@ describe('SessionChat', () => {
       const wrapper = getWrapper({
         user: {
           state: { id: 'volunteer-id' },
-          isVolunteer: true,
-          isStudent: false,
+          userType: 'volunteer',
         },
         currentSession: {
           id: '000',
@@ -215,8 +193,7 @@ describe('SessionChat', () => {
       const wrapper = getWrapper({
         user: {
           state: { id: 'current-user-id' },
-          isVolunteer: true,
-          isStudent: false,
+          userType: 'volunteer',
         },
         currentSession: {
           id: '111',
@@ -256,8 +233,7 @@ describe('SessionChat', () => {
       const wrapper = getWrapper({
         user: {
           state: { id: 'current-user-id' },
-          isVolunteer: true,
-          isStudent: false,
+          userType: 'volunteer',
         },
         currentSession: {
           id: '222',
@@ -292,8 +268,7 @@ describe('SessionChat', () => {
       const wrapper = getWrapper({
         user: {
           state: { id: 'current-user-id' },
-          isVolunteer: true,
-          isStudent: false,
+          userType: 'volunteer',
         },
         currentSession: {
           id: '333',
@@ -329,8 +304,7 @@ describe('SessionChat', () => {
       const wrapper = getWrapper({
         user: {
           state: { id: 'current-user-id' },
-          isVolunteer: true,
-          isStudent: false,
+          userType: 'volunteer',
         },
         currentSession: {
           id: '444',

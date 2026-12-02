@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { computed, watch } from 'vue'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { VolunteerOccupations } from '@/services/VolunteerService'
 import FormCheckBox from '@/components/FormCheckBox.vue'
 import FormInput from '@/components/FormInput.vue'
@@ -17,8 +17,8 @@ type BackgroundInfoFieldProps = {
 
 const props = defineProps<BackgroundInfoFieldProps>()
 
-const store = useStore()
-const user = computed(() => store.state.user.user)
+const userStore = useUserStore()
+const user = computed(() => userStore.user)
 
 // Named models make existing profile/background values immediately visible when
 // this field is mounted, while keeping each value editable by the parent.
@@ -57,7 +57,7 @@ const isInUnitedStates = computed(
 )
 
 const hasExistingStudentSchool = computed(
-  () => store.getters['user/hasExistingStudentSchool']
+  () => userStore.hasExistingStudentSchool
 )
 
 const isUsHighSchooler = computed(

@@ -166,8 +166,8 @@
 
 <script>
 import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { useSubjectsStore } from '@/stores/subjects'
-import { mapState, mapGetters } from 'vuex'
 import AccordionItem from '@/components/AccordionItem.vue'
 import TrainingDropDown from '@/components/TrainingDropDown.vue'
 import SubjectCertsDropDown from '@/components/SubjectCertsDropDown.vue'
@@ -230,14 +230,12 @@ export default {
       isFetchingTraining: 'isFetchingTraining',
       training: 'activeTraining',
     }),
-    ...mapGetters({
-      isVolunteer: 'user/isVolunteer',
-      hasCompletedVolunteerTraining: 'user/hasCompletedVolunteerTraining',
-      hasASubjectCertification: 'user/hasASubjectCertification',
-    }),
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
+    ...mapPiniaState(useUserStore, [
+      'user',
+      'isVolunteer',
+      'hasCompletedVolunteerTraining',
+      'hasASubjectCertification',
+    ]),
     currentSectionRef() {
       if (this.openToSubject && this.currentSubject) {
         if (

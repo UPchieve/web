@@ -45,7 +45,7 @@
 import { computed } from 'vue'
 import { toastController } from '@ionic/vue'
 import { closeCircleOutline } from 'ionicons/icons'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { useLiveMediaStore } from '@/stores/live-media'
 import { capitalize } from 'lodash-es'
 import { socket } from '@/socket'
@@ -55,12 +55,12 @@ import Link from '@/components/Link.vue'
 import LoggerService from '@/services/LoggerService'
 import Warning from '@/assets/warning.svg'
 
-const store = useStore()
+const userStore = useUserStore()
 const liveMediaStore = useLiveMediaStore()
 
-const partner = store.getters['user/isStudent'] ? 'coach' : 'student'
+const partner = userStore.isStudent ? 'coach' : 'student'
 
-const policyLink = store.getters['user/isStudent']
+const policyLink = userStore.isStudent
   ? 'https://help.upchieve.org/en/articles/24-coach-community-guidelines'
   : 'https://help.upchieve.org/en/articles/25-student-community-guidelines'
 

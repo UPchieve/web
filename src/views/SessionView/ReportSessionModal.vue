@@ -41,13 +41,13 @@
 </template>
 
 <script>
-import { mapActions } from 'pinia'
+import { mapState as mapPiniaState, mapActions } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { useAppModalStore } from '@/stores/app/modal'
 import NetworkService from '@/services/NetworkService'
 import AnalyticsService from '@/services/AnalyticsService'
 import LargeButton from '@/components/LargeButton.vue'
 import FormSelect from '@/components/FormInputs/FormSelect.vue'
-import { mapState, mapGetters } from 'vuex'
 import {
   EVENTS,
   volunteerReportReasonOptions,
@@ -94,13 +94,7 @@ export default {
       )
   },
   computed: {
-    ...mapGetters({
-      isVolunteer: 'user/isVolunteer',
-      isStudent: 'user/isStudent',
-    }),
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
+    ...mapPiniaState(useUserStore, ['user', 'isVolunteer', 'isStudent']),
     isFormComplete() {
       return !!this.reportReason
     },

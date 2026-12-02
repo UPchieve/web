@@ -41,7 +41,8 @@
 import getChatAvatar from '@/utils/get-chat-avatar'
 import StudentIcon from '@/assets/user_avatars/student-icon.svg?skipsvgo'
 import VolunteerIcon from '@/assets/user_avatars/volunteer-icon.svg?skipsvgo'
-import { mapState, mapGetters } from 'vuex'
+import { mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { dayjs } from '@/utils/time-utils'
 import VoiceMessage from '@/components/VoiceMessaging/VoiceMessage.vue'
 import { renderLatex } from '@/utils/chatbot-utils'
@@ -55,12 +56,7 @@ export default {
   name: 'chat-log',
   components: { StudentIcon, VolunteerIcon, VoiceMessage },
   computed: {
-    ...mapGetters({
-      isVolunteer: 'user/isVolunteer',
-    }),
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
+    ...mapPiniaState(useUserStore, ['user', 'isVolunteer']),
   },
   data() {
     return {

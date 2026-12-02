@@ -1,16 +1,16 @@
 import { computed } from 'vue'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import ModalService from '@/services/ModalService'
 import type { GroupMember } from '@/services/NTHSGroupService'
 import { useNthsStore } from '@/stores/nths'
 
 export function useChapterContext() {
-  const store = useStore()
+  const userStore = useUserStore()
   const nths = useNthsStore()
   const group = computed(() => nths.NTHSGroups?.[0])
   const groupId = computed(() => group.value?.groupInfo?.id)
-  const currentUserId = computed(() => store.state.user.user.id)
-  const referralCode = computed(() => store.state.user.user.referralCode)
+  const currentUserId = computed(() => userStore.user.id)
+  const referralCode = computed(() => userStore.user.referralCode)
 
   // The members list is refused to gated members, so the self member comes from the store.
   function leaveChapter() {

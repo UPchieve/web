@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
+import { useDirectMessagesStore } from '@/stores/direct-messages'
 import { socket } from '@/socket'
 import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
@@ -29,8 +30,9 @@ const emit = defineEmits<{
   'conversation-ready': [conversationId: string | null]
 }>()
 
-const store = useStore()
-const userId = computed<string>(() => store.state.user.user.id)
+const userStore = useUserStore()
+const directMessages = useDirectMessagesStore()
+const userId = computed<string>(() => userStore.user.id)
 
 const conversationId = ref<string | null>(null)
 const messages = ref<ChatMessage[]>([])
@@ -80,7 +82,7 @@ async function markConversationSeen() {
   if (!conversationId.value) return
   try {
     await NetworkService.markConversationSeen(conversationId.value)
-    store.commit('user/removeUnreadDirectMessageSender', props.partnerId)
+    directMessages.removeUnreadDirectMessageSender(props.partnerId)
   } catch (err) {
     LoggerService.noticeError(err)
   }
@@ -205,7 +207,7 @@ async function resizeComposer() {
 // Let the store know whose chat is open so new messages from them don't
 // show up as unread
 function setActivePartner(partnerId: string) {
-  store.commit('user/setActiveDirectMessagePartnerId', partnerId)
+  directMessages.setActiveDirectMessagePartnerId(partnerId)
 }
 
 watch(() => props.partnerId, setActivePartner, { immediate: true })
@@ -220,8 +222,8 @@ onMounted(() => {
 onUnmounted(() => {
   socket.off('direct-message:new', handleNewMessage)
   socket.off('direct-message:error', handleSendError)
-  if (store.state.user.activeDirectMessagePartnerId === props.partnerId)
-    store.commit('user/setActiveDirectMessagePartnerId', null)
+  if (directMessages.activeDirectMessagePartnerId === props.partnerId)
+    directMessages.setActiveDirectMessagePartnerId(null)
 })
 </script>
 

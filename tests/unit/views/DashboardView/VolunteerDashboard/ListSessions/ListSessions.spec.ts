@@ -1,13 +1,11 @@
-import vuexStore, { storeOptions } from '@/store'
 import router from '@/router'
-import { createStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { useSubjectsStore } from '@/stores/subjects'
 import { useVolunteerStore } from '@/stores/volunteer'
 import { mount, VueWrapper } from '@vue/test-utils'
 import ListSessions from '@/views/DashboardView/VolunteerDashboard/ListSessions/ListSessions.vue'
 import { dayjs } from '@/utils/time-utils'
 import { it, describe, vi, expect, beforeEach } from 'vitest'
-import { merge } from 'lodash-es'
 import { nextTick, type DefineComponent } from 'vue'
 
 vi.mock('@/services/PresenceService')
@@ -19,7 +17,6 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  vuexStore.commit('user/setUser', {})
   if (wrapper) {
     wrapper?.unmount()
   }
@@ -66,10 +63,7 @@ const sessions = [
   },
 ]
 type Overrides = {
-  user?: {
-    state?: { user?: Record<string, unknown> }
-    getters?: Record<string, () => unknown>
-  }
+  user?: { state?: { user?: Record<string, unknown> } }
   subjects?: Record<string, unknown>
   sessions?: unknown[]
   props?: Record<string, unknown>
@@ -87,29 +81,16 @@ const getWrapper = async (overrides: Overrides = {}) => {
     ].map((name) => [name, { name, isComputedUnlock: false }])
   ) as never
   Object.assign(useSubjectsStore().subjects, overrides.subjects ?? {})
-  const store = createStore(
-    merge({}, storeOptions, {
-      modules: {
-        user: {
-          state: {
-            user: {
-              id: USER_ID,
-              userType: 'volunteer',
-              subjects: ['algebraOne', 'algebraTwo', 'biology'],
-              mutedSubjectAlerts: [],
-              isApproved: true,
-              isOnboarded: true,
-              isBanned: false,
-              ...(overrides.user?.state?.user ?? {}),
-            },
-          },
-          getters: {
-            ...(overrides.user?.getters ?? {}),
-          },
-        },
-      },
-    })
-  )
+  useUserStore().setUser({
+    id: USER_ID,
+    userType: 'volunteer',
+    subjects: ['algebraOne', 'algebraTwo', 'biology'],
+    mutedSubjectAlerts: [],
+    isApproved: true,
+    isOnboarded: true,
+    isBanned: false,
+    ...(overrides.user?.state?.user ?? {}),
+  })
   const mockVueContext = {
     $router: {
       currentRoute: {
@@ -120,8 +101,6 @@ const getWrapper = async (overrides: Overrides = {}) => {
       query: {},
     },
   }
-  // The volunteer store reads the app's global Vuex store.
-  vuexStore.commit('user/setUser', store.state.user.user)
   await useVolunteerStore().handleIncomingSessions({
     context: mockVueContext as never,
     sessions: overrides.sessions ?? sessions,
@@ -130,7 +109,7 @@ const getWrapper = async (overrides: Overrides = {}) => {
   return mount(ListSessions, {
     attachTo: window.document.body,
     global: {
-      plugins: [router, store],
+      plugins: [router],
     },
     propsData: {
       showLockedSessions: false,
@@ -195,12 +174,6 @@ describe('Dashboard with banned students', () => {
 describe('Empty state', () => {
   it('Should show the Become an Ambassador CTA when there are no students waiting', async () => {
     wrapper = await getWrapper({
-      user: {
-        getters: {
-          isVolunteer: () => true,
-          isAmbassador: () => false,
-        },
-      },
       sessions: [],
     })
     expect(
@@ -212,28 +185,20 @@ describe('Empty state', () => {
   })
 
   it.each([
-    { isVolunteer: true, isAmbassador: true },
-    { isVolunteer: false, isAmbassador: false },
-  ])(
-    'Should not show the Become an Ambassador CTA for %o',
-    async ({ isVolunteer, isAmbassador }) => {
-      wrapper = await getWrapper({
-        user: {
-          getters: {
-            isVolunteer: () => isVolunteer,
-            isAmbassador: () => isAmbassador,
-          },
-        },
-        sessions: [],
-      })
-      expect(
-        wrapper.find('[data-testid="no-students-waiting-message"]').exists()
-      ).toBeTruthy()
-      expect(
-        wrapper.find('[data-testid="no-students-ambassador-message"]').exists()
-      ).toBeFalsy()
-    }
-  )
+    { userType: 'volunteer', numReferredVolunteers: 5 },
+    { userType: 'student', numReferredVolunteers: 0 },
+  ])('Should not show the Become an Ambassador CTA for %o', async (user) => {
+    wrapper = await getWrapper({
+      user: { state: { user } },
+      sessions: [],
+    })
+    expect(
+      wrapper.find('[data-testid="no-students-waiting-message"]').exists()
+    ).toBeTruthy()
+    expect(
+      wrapper.find('[data-testid="no-students-ambassador-message"]').exists()
+    ).toBeFalsy()
+  })
 })
 
 describe('Locked sessions', () => {

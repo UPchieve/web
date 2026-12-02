@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import vuexStore from '@/store'
+import { useUserStore } from '@/stores/user'
 import { useNthsStore } from '@/stores/nths'
 import NetworkService from '@/services/NetworkService'
 import AnalyticsService from '@/services/AnalyticsService'
@@ -18,7 +18,7 @@ describe('fetchNthsData', () => {
 
   beforeEach(() => {
     localStorage.clear()
-    vuexStore.commit('user/setUser', {})
+    useUserStore().setUser({})
   })
 
   it.each([
@@ -34,7 +34,7 @@ describe('fetchNthsData', () => {
         { data: { eligible: false } } as never
       )
       const store = getStore()
-      vuexStore.commit('user/setUser', { id: USER_ID })
+      useUserStore().setUser({ id: USER_ID })
       setNTHSApplicationDraft(USER_ID, {
         schoolId: 'school-1',
         schoolName: 'Riverside High',
@@ -99,7 +99,7 @@ describe('fetchNthsData', () => {
     'sends the NTHS status of $who to Gleap',
     async ({ memberInfo, isNthsAdmin, isNthsPresident }) => {
       mockGroups([{ memberInfo }])
-      vuexStore.commit('user/setUser', { id: USER_ID })
+      useUserStore().setUser({ id: USER_ID })
 
       await getStore().fetchNthsData()
 

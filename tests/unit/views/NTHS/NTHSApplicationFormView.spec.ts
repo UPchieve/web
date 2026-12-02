@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import router from '@/router'
-import store from '@/store'
 import { useNthsStore } from '@/stores/nths'
+import { useUserStore } from '@/stores/user'
 import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
 import NTHSApplicationFormView from '@/views/NTHS/NTHSApplicationFormView.vue'
@@ -25,7 +25,7 @@ vi.mock('@/services/LoggerService', () => ({
 // required answer is missing.
 async function mountAtQuestions(heardAbout?: string) {
   const wrapper = mount(NTHSApplicationFormView, {
-    global: { plugins: [store, router] },
+    global: { plugins: [router] },
   })
   await wrapper.vm.$nextTick()
   const vm = wrapper.vm as any
@@ -69,7 +69,7 @@ describe('NTHSApplicationFormView submit', () => {
   beforeEach(() => {
     vi.mocked(LoggerService.noticeError).mockClear()
     useNthsStore().setNTHSCandidateApplicationStatus(undefined)
-    store.commit('user/setUser', { id: USER_ID })
+    useUserStore().setUser({ id: USER_ID })
     localStorage.clear()
   })
 
@@ -95,7 +95,7 @@ describe('NTHSApplicationFormView submit', () => {
     })
 
     const wrapper = mount(NTHSApplicationFormView, {
-      global: { plugins: [store, router] },
+      global: { plugins: [router] },
     })
     await flushPromises()
     const vm = wrapper.vm as any
@@ -126,7 +126,7 @@ describe('NTHSApplicationFormView submit', () => {
     })
 
     const wrapper = mount(NTHSApplicationFormView, {
-      global: { plugins: [store, router] },
+      global: { plugins: [router] },
     })
     await flushPromises()
 
@@ -221,14 +221,13 @@ describe('NTHSApplicationFormView submit', () => {
       data: { user: { id: USER_ID, occupation: ['A high school student'] } },
     } as never)
     const replace = vi.spyOn(router, 'replace').mockResolvedValue()
-    const commit = vi.spyOn(store, 'commit')
 
     const vm = await mountAtQuestions()
     await vm.submit()
     await flushPromises()
 
     expect(vm.error).toEqual('')
-    expect(commit).toHaveBeenCalledWith('user/updateUser', {
+    expect(useUserStore().user).toEqual({
       id: USER_ID,
       occupation: ['A high school student'],
     })
@@ -246,7 +245,7 @@ describe('NTHSApplicationFormView submit', () => {
     'enables Continue on step one with the grade %j: %s',
     async (grade, enabled) => {
       const wrapper = mount(NTHSApplicationFormView, {
-        global: { plugins: [store, router] },
+        global: { plugins: [router] },
       })
       await flushPromises()
       const vm = wrapper.vm as any
@@ -260,7 +259,7 @@ describe('NTHSApplicationFormView submit', () => {
 describe('NTHSApplicationFormView step two exits', () => {
   beforeEach(() => {
     useNthsStore().setNTHSCandidateApplicationStatus(undefined)
-    store.commit('user/setUser', { id: USER_ID })
+    useUserStore().setUser({ id: USER_ID })
     localStorage.clear()
   })
 
@@ -307,9 +306,9 @@ describe('NTHSApplicationFormView unlisted school', () => {
   })
 
   async function mountForm(country?: string) {
-    store.commit('user/setUser', { id: USER_ID, country })
+    useUserStore().setUser({ id: USER_ID, country })
     const wrapper = mount(NTHSApplicationFormView, {
-      global: { plugins: [store, router] },
+      global: { plugins: [router] },
     })
     await flushPromises()
     const vm = wrapper.vm as any
@@ -335,7 +334,7 @@ describe('NTHSApplicationFormView unlisted school', () => {
   ])(
     'restores a draft with country %s onto profile country %s as %s',
     async (draftCountry, profileCountry, expected) => {
-      store.commit('user/setUser', { id: USER_ID, country: profileCountry })
+      useUserStore().setUser({ id: USER_ID, country: profileCountry })
       setNTHSApplicationDraft(USER_ID, {
         schoolId: null,
         schoolName: '',
@@ -354,7 +353,7 @@ describe('NTHSApplicationFormView unlisted school', () => {
       })
 
       const wrapper = mount(NTHSApplicationFormView, {
-        global: { plugins: [store, router] },
+        global: { plugins: [router] },
       })
       await flushPromises()
       const vm = wrapper.vm as any
@@ -400,7 +399,7 @@ describe('NTHSApplicationFormView unlisted school', () => {
       const submitSpy = vi
         .spyOn(NetworkService, 'submitNTHSApplication')
         .mockRejectedValue({})
-      store.commit('user/setUser', { id: USER_ID, country })
+      useUserStore().setUser({ id: USER_ID, country })
       const vm = await mountAtQuestions()
       Object.assign(vm.school, {
         schoolId: null,

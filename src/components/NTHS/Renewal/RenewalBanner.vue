@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { computed, ref, watch } from 'vue'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { useRoute, useRouter } from 'vue-router'
 import Callout from '@/components/Callout.vue'
 import LargeButton from '@/components/LargeButton.vue'
@@ -26,7 +26,7 @@ import type {
 const props = defineProps<{ groupId: string }>()
 const router = useRouter()
 const route = useRoute()
-const store = useStore()
+const userStore = useUserStore()
 const { renewal, chapterName, isSubmitting, errorMessage, accept } =
   useRenewalAccept(
     () => props.groupId,
@@ -54,7 +54,7 @@ watch(
   [() => props.groupId, handoffYear],
   ([groupId, year]) => {
     handoffDismissed.value = hasDismissedNTHSRenewalHandoff(
-      store.state.user.user.id,
+      userStore.user.id,
       groupId,
       year
     )
@@ -65,7 +65,7 @@ watch(
 function dismissHandoff() {
   handoffDismissed.value = true
   setDismissedNTHSRenewalHandoff(
-    store.state.user.user.id,
+    userStore.user.id,
     props.groupId,
     handoffYear.value
   )

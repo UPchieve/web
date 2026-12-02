@@ -1,25 +1,19 @@
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-  type Mock,
-} from 'vitest'
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import vuexStore, { storeOptions } from '@/store'
 import { socket } from '@/socket'
 import router from '@/router'
 import LoggerService from '@/services/LoggerService'
 import AnalyticsService from '@/services/AnalyticsService'
 import { useBotConversationsStore } from '@/stores/bot-conversations'
 import { useCelebrationsStore } from '@/stores/celebrations'
+import { useDirectMessagesStore } from '@/stores/direct-messages'
+import { useProgressReportsStore } from '@/stores/progress-reports'
 import { useLiveMediaStore, type ScreenShareActor } from '@/stores/live-media'
-import { useSessionStore } from '@/stores/session'
+import { useSessionStore, type SessionState } from '@/stores/session'
 import { useSessionOfferStore } from '@/stores/session-offer'
 import { useSocketStore } from '@/stores/socket'
 import { useVolunteerStore } from '@/stores/volunteer'
+import { useUserStore } from '@/stores/user'
 import {
   IMAGE_UPLOAD_EVENTS,
   PARTNER_IMAGE_UPLOAD_STATUS,
@@ -91,17 +85,7 @@ type Setup = {
 const adapter = (() => {
   let spies: Record<string, Mock> = {}
 
-  // Taken before any test runs, since the app store mutates the module's state object.
-  const initialUserState = JSON.parse(
-    JSON.stringify(storeOptions.modules.user.state)
-  )
-  const stubbedUserActions = [
-    'updateSession',
-    'addMessage',
-    'fetchUnreadDMs',
-    'getProgressReportOverviewSubjectStats',
-  ]
-  const realDispatch = vuexStore.dispatch
+  const stubbedSessionActions = ['updateSession', 'addMessage'] as const
 
   const callsTo = (name: string) => spies[name].mock.calls
 
@@ -112,7 +96,9 @@ const adapter = (() => {
       fakeSocket.io.on.mockClear()
       setActivePinia(createPinia())
       const names = [
-        ...stubbedUserActions,
+        ...stubbedSessionActions,
+        'fetchUnreadDMs',
+        'getProgressReportOverviewSubjectStats',
         'handleIncomingSessions',
         'partnerBannedFromLiveMedia',
         'bannedFromLiveMedia',
@@ -127,40 +113,35 @@ const adapter = (() => {
         'loadQueueStatus',
       ]
       spies = Object.fromEntries(names.map((n) => [n, vi.fn()]))
-      vi.spyOn(vuexStore, 'dispatch').mockImplementation(((
-        type: string,
-        payload?: unknown
-      ) => {
-        const name = type.replace(/^user\//, '')
-        if (type.startsWith('user/') && stubbedUserActions.includes(name)) {
-          return spies[name](payload)
-        }
-        return realDispatch(type, payload)
-      }) as typeof vuexStore.dispatch)
+      const session = useSessionStore()
+      for (const name of stubbedSessionActions) {
+        vi.spyOn(session, name).mockImplementation(spies[name])
+      }
+      session.session = {
+        volunteer: { id: 'volunteer-id' },
+        messages: [],
+      } as unknown as SessionState
 
       // The volunteer store reads the same user, so it is an approved volunteer
       // unless the setup overrides it.
-      vuexStore.replaceState({
-        ...vuexStore.state,
-        user: {
-          ...JSON.parse(JSON.stringify(initialUserState)),
-          activeDirectMessagePartnerId:
-            setup.activeDirectMessagePartnerId ?? null,
-          unreadDirectMessageSenderIds: [],
-          session: {
-            volunteer: { id: 'volunteer-id' },
-            messages: [],
-          },
-          user: {
-            id: 'user-id',
-            userType: 'volunteer',
-            isApproved: true,
-            isOnboarded: true,
-            subjects: ['algebraOne'],
-            ...(setup.user ?? {}),
-          },
-        },
+      useUserStore().setUser({
+        id: 'user-id',
+        userType: 'volunteer',
+        isApproved: true,
+        isOnboarded: true,
+        subjects: ['algebraOne'],
+        ...(setup.user ?? {}),
       })
+      const directMessages = useDirectMessagesStore()
+      directMessages.activeDirectMessagePartnerId =
+        setup.activeDirectMessagePartnerId ?? null
+      vi.spyOn(directMessages, 'fetchUnreadDMs').mockImplementation(
+        spies.fetchUnreadDMs
+      )
+      vi.spyOn(
+        useProgressReportsStore(),
+        'getProgressReportOverviewSubjectStats'
+      ).mockImplementation(spies.getProgressReportOverviewSubjectStats)
       const volunteer = useVolunteerStore()
       volunteer.allOpenSessions = [
         { id: 'a', subTopic: 'algebraOne' },
@@ -213,9 +194,9 @@ const adapter = (() => {
       partnerImageUploadError: () => useSocketStore().partnerImageUploadError,
       isPartnerOnline: () => useSessionStore().isPartnerOnline,
       unreadDirectMessageSenderIds: () =>
-        vuexStore.state.user.unreadDirectMessageSenderIds as string[],
+        useDirectMessagesStore().unreadDirectMessageSenderIds,
       volunteerPublicProfileStats: () =>
-        (vuexStore.state.user.session as any).volunteer.publicProfileStats,
+        (useSessionStore().session as any).volunteer.publicProfileStats,
       botConversationMessages: () =>
         (useBotConversationsStore().currentConversation as any).messages,
     },
@@ -282,10 +263,6 @@ const visibility = () => ({ pageVisibility: document.visibilityState })
 describe('Socket store', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-  })
-
-  afterEach(() => {
-    vuexStore.commit('user/setUser', {})
   })
 
   describe('connection lifecycle', () => {
@@ -413,7 +390,7 @@ describe('Socket store', () => {
   })
 
   describe('session events', () => {
-    it('session-change forwards session data to user/updateSession', () => {
+    it('session-change forwards session data to useSessionStore updateSession', () => {
       adapter.build()
       const sessionData = { id: 'session-id', endedAt: null }
       getHandler('session-change')(sessionData)
@@ -449,7 +426,7 @@ describe('Socket store', () => {
       })
     })
 
-    it('messageSend stores message data and forwards to user/addMessage', () => {
+    it('messageSend stores message data and forwards to useSessionStore addMessage', () => {
       adapter.build()
       const data = { contents: 'hi', user: 'user-id' }
       getHandler('messageSend')(data)

@@ -42,8 +42,8 @@
 
 <script>
 import { useSessionStore } from '@/stores/session'
-import { mapState as mapPiniaState } from 'pinia'
-import { mapGetters, mapState } from 'vuex'
+import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import ChatBotIcon from '@/assets/chat-bot-icon.svg'
 import LoggerService from '@/services/LoggerService'
 import NetworkService from '@/services/NetworkService'
@@ -78,15 +78,13 @@ export default {
   },
 
   computed: {
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
     ...mapPiniaState(useSessionStore, ['latestSession']),
-    ...mapGetters({
-      firstName: 'user/firstName',
-      isStudent: 'user/isStudent',
-      isVolunteer: 'user/isVolunteer',
-    }),
+    ...mapPiniaState(useUserStore, [
+      'user',
+      'firstName',
+      'isStudent',
+      'isVolunteer',
+    ]),
     canSendDms() {
       return this.isVolunteer || this.isStudent
     },
@@ -177,6 +175,7 @@ export default {
   },
   emits: ['new-bot-message', 'recap-eligible', 'loading-chatbot-message'],
   methods: {
+    ...mapActions(useSessionStore, ['addMessage']),
     showBotMessage() {
       const newMessage = this.unsentBotMessages.shift()
 
@@ -215,7 +214,7 @@ export default {
           this.isFetchingIsSessionRecapEligible = false
           if (response.data.isEligible) {
             this.$emit('recap-eligible')
-            this.$store.dispatch('user/addMessage', {
+            this.addMessage({
               sessionId: this.currentSession.id,
               contents: this.dmsSystemMessage,
               createdAt: new Date().toISOString(),
@@ -229,7 +228,7 @@ export default {
               sessionId: this.currentSession.id,
             })
           } else {
-            this.$store.dispatch('user/addMessage', {
+            this.addMessage({
               sessionId: this.currentSession.id,
               contents: getSessionEndedMessage(this.isSessionStudent),
               createdAt: new Date().toISOString(),

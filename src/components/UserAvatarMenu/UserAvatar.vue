@@ -1,16 +1,18 @@
 <script lang="ts" setup>
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import QuestionIcon from '@/assets/question-mark-icon.svg'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
+import { useSessionStore } from '@/stores/session'
 import { computed } from 'vue'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
 import Case from 'case'
 import SwitchModeIcon from '@/assets/arrow-right-left.svg'
 
-const store = useStore()
+const userStore = useUserStore()
 const appStore = useAppStore()
+const sessionStore = useSessionStore()
 const emit = defineEmits(['animationend'])
 
 const props = withDefaults(
@@ -28,25 +30,18 @@ const props = withDefaults(
   }
 )
 
-const avatar = computed(
-  (): {
-    id: string
-    component: any
-  } => store.getters['user/avatar']
-)
+const avatar = computed(() => userStore.avatar)
 const isMobileMode = computed(() => appStore.mobileMode)
-const user = computed(() => store.state.user.user)
-const sessionStatus = computed(() => store.getters['user/sessionStatus'])
+const user = computed(() => userStore.user)
+const sessionStatus = computed(() => sessionStore.sessionStatus)
 
 // Student-volunteer accounts
-const isStudentVolunteer = computed(
-  () => store.getters['user/isStudentVolunteer']
-)
+const isStudentVolunteer = computed(() => userStore.isStudentVolunteer)
 const isStudentCoachModeBlocked = computed(
   () => useFeatureFlagsStore().isStudentCoachModeBlocked
 )
 const userTypeDisplayName = computed(() => {
-  const userType = store.getters['user/userType']
+  const userType = userStore.userType
   if (userType === 'volunteer') return 'coach'
   if (userType === 'teacher') return 'teacher'
   return 'student'
@@ -60,11 +55,9 @@ const statusColor = computed(() => {
 })
 
 // Ambassador logic
-const showAmbassadorTitle = computed(
-  () => store.getters['user/showAmbassadorTitle']
-)
+const showAmbassadorTitle = computed(() => userStore.showAmbassadorTitle)
 const isInAmbassadorProgram = computed(
-  () => store.getters['user/isVolunteerProgramAmbassador']
+  () => userStore.isVolunteerProgramAmbassador
 )
 const ambassadorTooltipText = computed(() => {
   return isInAmbassadorProgram.value

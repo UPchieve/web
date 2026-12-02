@@ -2,7 +2,8 @@
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { reactive, ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
+import { useDirectMessagesStore } from '@/stores/direct-messages'
 import { useAppStore } from '@/stores/app'
 import { debounce } from 'lodash-es'
 import UnreadFilterChip from '@/components/UnreadFilterChip.vue'
@@ -43,15 +44,16 @@ function toLastSession(student: PastStudent): LastSession {
 
 const $route = useRoute()
 const $router = useRouter()
-const store = useStore()
+const userStore = useUserStore()
 const appStore = useAppStore()
+const directMessages = useDirectMessagesStore()
 
 const mobileMode = computed(() => appStore.mobileMode)
 const isDirectMessagesEnabled = computed(
   () => useFeatureFlagsStore().isDirectMessagesEnabled
 )
-const unreadDirectMessageSenderIds = computed<string[]>(
-  () => store.getters['user/unreadDirectMessageSenderIds']
+const unreadDirectMessageSenderIds = computed(
+  () => directMessages.unreadDirectMessageSenderIds
 )
 
 function hasUnreadMessages(student: Student) {
@@ -64,7 +66,7 @@ function messageButtonLabel(student: Student) {
     : `Message ${student.firstName}`
 }
 
-const isBanned = computed(() => store.getters['user/banType'] === 'complete')
+const isBanned = computed(() => userStore.banType === 'complete')
 
 function canMessage(student: Student) {
   return !isBanned.value && student.canDirectMessage

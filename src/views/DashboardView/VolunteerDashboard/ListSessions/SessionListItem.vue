@@ -1,10 +1,10 @@
 <script lang="ts" setup>
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { useSubjectsStore } from '@/stores/subjects'
 import { computed } from 'vue'
 import CaretIcon from '@/assets/right-caret.svg'
 
-const store = useStore()
+const userStore = useUserStore()
 const subjectsStore = useSubjectsStore()
 const iconLink = computed(
   () => subjectsStore.subjectIconLinksBySubject[props.session.subject]
@@ -32,7 +32,7 @@ export type SessionListItemProps = {
 
 const props = defineProps<SessionListItemProps>()
 
-const isAdmin = computed(() => store.state.user.user?.isAdmin)
+const isAdmin = computed(() => userStore.user?.isAdmin)
 // Anonymize the student's name for locked sessions
 const studentName = computed(() =>
   props.session.isLocked

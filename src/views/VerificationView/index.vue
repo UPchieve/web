@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { useStore } from 'vuex'
 import { useRouter } from 'vue-router'
+import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
+import { useSessionStore } from '@/stores/session'
 import FormPageTemplate from '@/components/FormPageTemplate.vue'
 import LargeButton from '@/components/LargeButton.vue'
 import RecaptchaCaption from '@/components/recaptcha/RecaptchaCaption.vue'
@@ -17,11 +18,12 @@ type VerificationInputs = {
   phoneInputInfo: { isValid?: boolean; e164?: string }
 }
 
-const store = useStore()
+const userStore = useUserStore()
 const appStore = useAppStore()
+const sessionStore = useSessionStore()
 const router = useRouter()
 
-const user = computed(() => store.state.user.user)
+const user = computed(() => userStore.user)
 
 const verificationInputs = ref<VerificationInputs>({
   method: VERIFICATION_METHOD.EMAIL,
@@ -76,17 +78,17 @@ async function onVerified({
     method === VERIFICATION_METHOD.SMS
       ? { verified: true, phoneVerified: true, phone: sendTo }
       : { verified: true, emailVerified: true }
-  if (!store.getters['user/isStudentVolunteer']) {
-    await store.dispatch('user/firstDashboardVisit', true)
+  if (!userStore.isStudentVolunteer) {
+    sessionStore.firstDashboardVisit(true)
   }
 
-  await store.dispatch('user/addToUser', userUpdates)
+  userStore.addToUser(userUpdates)
 
-  await router.push(store.getters['user/isAutoFlowUser'] ? '/welcome' : '/')
+  await router.push(userStore.isAutoFlowUser ? '/welcome' : '/')
 }
 
 function logout() {
-  AuthService.logout({ router, store })
+  AuthService.logout({ router })
 }
 </script>
 

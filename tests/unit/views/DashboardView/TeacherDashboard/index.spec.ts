@@ -1,11 +1,9 @@
-import { createStore } from 'vuex'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import '@/store'
-import userModule from '@/store/modules/user'
 import { useSubjectsStore } from '@/stores/subjects'
+import { useUserStore } from '@/stores/user'
 import NetworkService from '@/services/NetworkService'
 import TeacherDashboard from '@/views/DashboardView/TeacherDashboard/index.vue'
 
@@ -106,24 +104,14 @@ const router = createRouter({
 
 const getWrapper = async (overrides = {}) => {
   useSubjectsStore().topics = topics as never
-  const store = createStore({
-    modules: {
-      user: {
-        ...userModule,
-        state: {
-          user: {
-            ...userModule.state,
-            id: 'userId',
-            firstName: 'Teacher',
-            userType: 'teacher',
-          },
-        },
-      },
-    },
+  useUserStore().setUser({
+    id: 'userId',
+    firstName: 'Teacher',
+    userType: 'teacher',
   })
 
   const wrapper = mount(TeacherDashboard, {
-    global: { plugins: [store, router] },
+    global: { plugins: [router] },
   })
 
   wrapper.setData({

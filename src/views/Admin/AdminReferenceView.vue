@@ -20,8 +20,8 @@
 </template>
 
 <script>
-import { mapState } from 'vuex'
 import { mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import ReferenceForm from '@/components/ReferenceForm.vue'
 
@@ -43,9 +43,7 @@ export default {
     this.referenceValue = this.referenceStatusText
   },
   computed: {
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
+    ...mapPiniaState(useUserStore, ['user']),
     ...mapPiniaState(useAppStore, ['mobileMode']),
   },
   methods: {

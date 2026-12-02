@@ -152,13 +152,14 @@
 
 <script>
 import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { useSubjectsStore } from '@/stores/subjects'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useAppModalStore } from '@/stores/app/modal'
 import { useNthsStore } from '@/stores/nths'
 import { nthsDestination } from '@/views/NTHS/nths-route-helpers'
 import NameChapterCard from './NameChapterCard.vue'
-import { mapState, mapGetters } from 'vuex'
+import { useSessionStore } from '@/stores/session'
 import PhotoUploadModal from './PhotoUploadModal.vue'
 import NextTaskModal from './NextTaskModal.vue'
 import VolunteerWelcomeModal from '@/views/DashboardView/VolunteerDashboard/VolunteerWelcomeModal.vue'
@@ -281,16 +282,18 @@ export default {
       productFlags: 'flags',
       productFlagsLoaded: 'isLoaded',
     }),
-    ...mapState({
-      user: (state) => state.user.user,
-      isFirstDashboardVisit: (state) => state.user.isFirstDashboardVisit,
-      hasSharedMilestone: (state) => state.user.hasSharedMilestone,
-      availabilityLastModifiedAt: (state) =>
-        state.user.user?.availabilityLastModifiedAt,
-      hasSeenShareInfoModal() {
-        return this.user.publicProfileKeys != null
-      },
+    ...mapPiniaState(useUserStore, {
+      user: 'user',
+      hasSharedMilestone: 'hasSharedMilestone',
+      hasSelectedAvailability: 'hasSelectedAvailability',
+      hasCompletedVolunteerTraining: 'hasCompletedVolunteerTraining',
+      hasASubjectCertification: 'hasASubjectCertification',
+      availabilityLastModifiedAt: (store) =>
+        store.user?.availabilityLastModifiedAt,
     }),
+    hasSeenShareInfoModal() {
+      return this.user.publicProfileKeys != null
+    },
     ...mapPiniaState(useNthsStore, {
       group: (store) => store.NTHSGroups?.[0],
     }),
@@ -306,13 +309,11 @@ export default {
       'isComputedUnlockSubject',
       'quizSubjectToUnlock',
     ]),
-    ...mapGetters({
-      isSessionAlive: 'user/isSessionAlive',
-      sessionPath: 'user/sessionPath',
-      hasSelectedAvailability: 'user/hasSelectedAvailability',
-      hasCompletedVolunteerTraining: 'user/hasCompletedVolunteerTraining',
-      hasASubjectCertification: 'user/hasASubjectCertification',
-    }),
+    ...mapPiniaState(useSessionStore, [
+      'isFirstDashboardVisit',
+      'isSessionAlive',
+      'sessionPath',
+    ]),
     shouldShowNotificationsCard() {
       return (
         !this.notificationsCardWasDismissed &&
@@ -702,6 +703,7 @@ export default {
   },
   methods: {
     ...mapActions(useAppModalStore, { showAppModal: 'show' }),
+    ...mapActions(useUserStore, ['setHasSharedMilestone']),
     async loadPendingAsyncReviewCount() {
       try {
         const response = await NetworkService.getPendingAsyncReviewCount()
@@ -818,7 +820,7 @@ export default {
     },
     handleMilestoneModalClose() {
       localStorage.setItem('hasSharedMilestone', 'true')
-      this.$store.commit('user/sharedMilestone', true)
+      this.setHasSharedMilestone(true)
       this.hasSeenMilestoneModal = true
     },
     togglePhotoUploadModal() {

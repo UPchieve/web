@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { computed, onMounted, ref } from 'vue'
 import { IonToast, toastController } from '@ionic/vue'
 import { checkmarkCircleOutline, closeCircleOutline } from 'ionicons/icons'
@@ -16,7 +16,7 @@ import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
 
 const vuelidate = useVuelidate()
-const store = useStore()
+const userStore = useUserStore()
 
 const toastMsTimeout = 7000
 
@@ -27,15 +27,13 @@ const updateSchoolConfig = computed(
 )
 
 const localStorageKey = computed(() => {
-  const userId = store.state.user.user.id
+  const userId = userStore.user.id
   return updateSchoolConfig.value
     ? `update-school-modal-${userId}-${updateSchoolConfig.value.id}`
     : ''
 })
 
-const userHadASession = computed(
-  () => store.state.user.user.pastSessions.length >= 1
-)
+const userHadASession = computed(() => userStore.user.pastSessions.length >= 1)
 
 const isValidPeriod = computed(() => {
   const startDate = dayjs(updateSchoolConfig.value.startDate)
@@ -47,7 +45,7 @@ const isValidPeriod = computed(() => {
 
 const didStudentCreateAcctRecently = computed(() => {
   const threshold = dayjs(updateSchoolConfig.value.studentAcctCreationThreshold)
-  const studentSignUpDate = dayjs(store.state.user.user.createdAt)
+  const studentSignUpDate = dayjs(userStore.user.createdAt)
 
   return studentSignUpDate >= threshold
 })
@@ -64,7 +62,7 @@ const showUpdateSchoolModal = computed(() => {
   )
 })
 
-const currentSchool = computed(() => store.state.user.user.schoolName)
+const currentSchool = computed(() => userStore.user.schoolName)
 
 const { currentStep, nextStep, prevStep, goToStep } = useStepper(ref<number>(3))
 onMounted(() => {
@@ -79,13 +77,10 @@ const STEP_TO_SUCCESS_MESSAGES = {
 async function handleLastStep() {
   if (currentStep.value === 2) {
     try {
-      await UserService.setProfile(
-        {
-          userId: store.state.user.user.id,
-          schoolId: schoolId.value,
-        },
-        store
-      )
+      await UserService.setProfile({
+        userId: userStore.user.id,
+        schoolId: schoolId.value,
+      })
       AnalyticsService.captureEvent(EVENTS.UPDATE_SCHOOL_MODAL_CHANGED, {
         previousSchool: currentSchool.value,
         newSchoolId: schoolId.value,

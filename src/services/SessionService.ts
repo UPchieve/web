@@ -1,13 +1,13 @@
 import { backOff } from 'exponential-backoff'
 import { EVENTS } from '@/consts'
 import router from '@/router'
-import store from '@/store'
 import AnalyticsService from './AnalyticsService'
 import NetworkService, { isNetworkError } from './NetworkService'
 import errorFromHttpResponse from '@/utils/error-from-http-response.js'
 import ModalService from './ModalService'
 import { useAppModalStore } from '@/stores/app/modal'
 import { useSessionStore } from '@/stores/session'
+import { useUserStore } from '@/stores/user'
 import { useAmericaCountsVolunteerStore } from '@/stores/america-counts-volunteer'
 import LoggerService from './LoggerService'
 import Case from 'case'
@@ -52,7 +52,7 @@ export default {
     if (type && subTopic && id) {
       await router.push(path)
     } else {
-      await store.dispatch('user/clearSession')
+      useSessionStore().clearSession()
     }
   },
 
@@ -64,6 +64,7 @@ export default {
     joinedFrom?: string,
     requestedVolunteerId?: string
   ) {
+    const sessionStore = useSessionStore()
     const {
       data: { isValid },
     } = await NetworkService.getIsSubjectValid(subTopic, topic)
@@ -77,7 +78,7 @@ export default {
       const {
         data: { session, isZwibserveSession },
       } = await NetworkService.joinSession({ sessionId, joinedFrom })
-      await store.dispatch('user/updateSession', {
+      sessionStore.updateSession({
         ...session,
         type: topic,
         subTopic,
@@ -86,9 +87,8 @@ export default {
       return { session, isZwibserveSession }
     }
 
-    const presessionSurvey = Object.keys(store.state.user.presessionSurvey)
-      .length
-      ? (store.state.user.presessionSurvey as NonNullable<
+    const presessionSurvey = Object.keys(sessionStore.presessionSurvey).length
+      ? (sessionStore.presessionSurvey as NonNullable<
           Parameters<typeof NetworkService.newSession>[0]['presessionSurvey']
         >)
       : undefined
@@ -116,16 +116,14 @@ export default {
         ? { isExclusiveRequest: true, requestedVolunteerId }
         : {}),
     })
-    await Promise.all([
-      store.dispatch('user/updateSession', {
-        ...session,
-        type: topic,
-        subTopic,
-        _id: session.id,
-      }),
-      store.dispatch('user/clearPresessionSurvey'),
-    ])
-    await router.replace(store.getters['user/sessionPath'])
+    sessionStore.updateSession({
+      ...session,
+      type: topic,
+      subTopic,
+      _id: session.id,
+    })
+    sessionStore.clearPresessionSurvey()
+    await router.replace(sessionStore.sessionPath)
     return {
       session,
       isZwibserveSession,
@@ -133,19 +131,20 @@ export default {
   },
 
   async endSession(sessionId: string, subTopic: string) {
+    const sessionStore = useSessionStore()
     try {
-      const currentSession = store.state.user.session
+      const currentSession = sessionStore.session
       const endSessionResponse = await NetworkService.endSession({ sessionId })
       const updatedSession = {
         ...currentSession,
         ...endSessionResponse.data.session,
       }
-      useSessionStore().setLatestSession(updatedSession) // @TODO - Eventually remove duplicate state in latestSession
-      store.commit('user/setSession', updatedSession)
+      sessionStore.setLatestSession(updatedSession) // @TODO - Eventually remove duplicate state in latestSession
+      sessionStore.setSession(updatedSession)
       const isSessionStudent =
-        store.state.user.user.id === currentSession.student.id
+        useUserStore().user.id === currentSession.student.id
       if (isSessionStudent) {
-        useSessionStore().startCooldownInterval()
+        sessionStore.startCooldownInterval()
       }
       useAmericaCountsVolunteerStore().startCooldown()
       AnalyticsService.captureEvent(EVENTS.SESSION_ENDED, {
@@ -162,23 +161,24 @@ export default {
   },
 
   async endAndExitSession() {
-    if (store.state.user.sessionIsEnding) return
-    store.commit('user/setSessionIsEnding', true)
+    const sessionStore = useSessionStore()
+    if (sessionStore.sessionIsEnding) return
+    sessionStore.setSessionIsEnding(true)
 
-    const endedSession = { ...store.state.user.session }
+    const endedSession = { ...sessionStore.session }
     try {
       await this.endSession(endedSession.id, endedSession.subTopic)
 
       // Students always go directly to the post-session feedback flow on End.
       // Volunteers stay in the session to leave DMs (existing behavior).
-      const canInitiateDms = store.getters['user/isVolunteer']
+      const canInitiateDms = useUserStore().isVolunteer
       if (!canInitiateDms) {
         this.postSessionRedirect(endedSession)
       }
     } catch {
       ModalService.showAlert('Error', 'Could not end session')
     } finally {
-      store.commit('user/setSessionIsEnding', false)
+      sessionStore.setSessionIsEnding(false)
       useAppModalStore().hide()
     }
   },

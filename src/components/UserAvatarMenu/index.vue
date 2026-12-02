@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { useAppSidebarStore } from '@/stores/app/sidebar'
 import { computed, nextTick, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
@@ -13,6 +13,7 @@ import LoggerService from '@/services/LoggerService'
 import UserAvatar from '@/components/UserAvatarMenu/UserAvatar.vue'
 import UserModeToggle from '@/components/UserAvatarMenu/UserModeToggle.vue'
 import { useSessionOfferStore } from '@/stores/session-offer'
+import { useSessionStore } from '@/stores/session'
 import { IonToast } from '@ionic/vue'
 
 const props = withDefaults(
@@ -28,20 +29,21 @@ const props = withDefaults(
   }
 )
 
-const store = useStore()
+const userStore = useUserStore()
 const appStore = useAppStore()
 const sidebarStore = useAppSidebarStore()
 const router = useRouter()
+const sessionStore = useSessionStore()
 
-const sessionStatus = computed(() => store.getters['user/sessionStatus'])
+const sessionStatus = computed(() => sessionStore.sessionStatus)
 const isMobileMode = computed(() => appStore.mobileMode)
-const isStudentVolunteer = computed(
-  () => store.getters['user/isStudentVolunteer']
-)
+const isStudentVolunteer = computed(() => userStore.isStudentVolunteer)
 const isStudentCoachModeBlocked = computed(
   () => useFeatureFlagsStore().isStudentCoachModeBlocked
 )
-const isS2VThemingEnabled = useFeatureFlagsStore().isS2VThemingEnabled
+const isS2VThemingEnabled = computed(
+  () => useFeatureFlagsStore().isS2VThemingEnabled
+)
 
 // Menu
 function closeMenu() {
@@ -59,7 +61,7 @@ function goTo(path: string) {
 
 function logout() {
   closeMenu()
-  AuthService.logout({ router, store })
+  AuthService.logout({ router })
 }
 
 const emit = defineEmits<{
@@ -90,7 +92,7 @@ function onSwitchModeError(message: string) {
 }
 
 const { isInQueue } = storeToRefs(useSessionOfferStore())
-const userType = computed(() => store.getters['user/userType'])
+const userType = computed(() => userStore.userType)
 const isConfirmingLeaveQueue = ref(false)
 const stayButton = ref<HTMLButtonElement>()
 
@@ -120,7 +122,7 @@ async function switchMode() {
   const targetMode = userType.value === 'student' ? 'volunteer' : 'student'
   const isOnDashboard = router.currentRoute.value.path === '/dashboard'
   try {
-    await UserService.switchActiveRole({ $store: store }, targetMode)
+    await UserService.switchActiveRole(targetMode)
     if (!isOnDashboard) {
       await router.push('/dashboard')
     }

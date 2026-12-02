@@ -1,17 +1,16 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
-import { useStore } from 'vuex'
-import type { SessionStatus } from '@/store/modules/user'
+import { useUserStore } from '@/stores/user'
+import { useSessionStore } from '@/stores/session'
 
-const store = useStore()
-const userType = computed(() => store.getters['user/userType'])
+const userStore = useUserStore()
+const userType = computed(() => userStore.userType)
 const emit = defineEmits<{
   (e: 'switchMode'): void
 }>()
 
-const sessionStatus = computed(
-  (): SessionStatus => store.getters['user/sessionStatus']
-)
+const sessionStore = useSessionStore()
+const sessionStatus = computed(() => sessionStore.sessionStatus)
 </script>
 
 <template>

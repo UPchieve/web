@@ -8,17 +8,14 @@
 </template>
 
 <script>
-import { mapGetters } from 'vuex'
+import { mapState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { DOCS_URL } from '@/consts'
 
 export default {
   name: 'banned-header',
   computed: {
-    ...mapGetters({
-      isVolunteer: 'user/isVolunteer',
-      isStudent: 'user/isStudent',
-      isTeacher: 'user/isTeacher',
-    }),
+    ...mapState(useUserStore, ['isVolunteer', 'isStudent', 'isTeacher']),
     linkOut() {
       if (this.isVolunteer) {
         return `${DOCS_URL}/coach-community-guidelines.pdf`

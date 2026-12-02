@@ -1,11 +1,11 @@
 import { describe, expect, test, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { createStore } from 'vuex'
 
 import AnalyticsService from '@/services/AnalyticsService'
 import NetworkService from '@/services/NetworkService'
 import JoinClassModal from '@/views/JoinClassModal.vue'
+import { useUserStore } from '@/stores/user'
 
 describe('JoinClassModal', () => {
   test('opens the class the student just joined', async () => {
@@ -22,22 +22,11 @@ describe('JoinClassModal', () => {
     NetworkService.addStudentToClass = vi
       .fn()
       .mockResolvedValue({ data: { teacherClass: { id: 'joined-class' } } })
+    useUserStore().setUser({ email: 'sam@example.com', gradeLevel: '9th' })
     const wrapper = mount(JoinClassModal, {
       props: { closeModal: () => {} },
       global: {
-        plugins: [
-          router,
-          createStore({
-            modules: {
-              user: {
-                namespaced: true,
-                state: {
-                  user: { email: 'sam@example.com', gradeLevel: '9th' },
-                },
-              },
-            },
-          }),
-        ],
+        plugins: [router],
       },
     })
 

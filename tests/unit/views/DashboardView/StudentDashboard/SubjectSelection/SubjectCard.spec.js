@@ -1,6 +1,4 @@
 import { mount } from '@vue/test-utils'
-import { createStore } from 'vuex'
-import { storeOptions } from '@/store'
 import { useAppStore } from '@/stores/app'
 import SubjectCard from '@/views/DashboardView/StudentDashboard/SubjectSelection/SubjectCard.vue'
 import HyperlinkButton from '@/components/HyperlinkButton.vue'
@@ -9,11 +7,9 @@ import LargeButton from '@/components/LargeButton.vue'
 
 const getWrapper = (mobileMode = false, props) => {
   useAppStore().mobileMode = mobileMode
-  const store = createStore(storeOptions)
 
   return mount(SubjectCard, {
     attachTo: window.document.body,
-    global: { plugins: [store] },
     slots: { default: props.buttonText },
     props,
   })

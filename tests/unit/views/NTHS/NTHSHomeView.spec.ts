@@ -1,6 +1,7 @@
 import type { AffiliationStatus } from '@/services/NTHSGroupService'
 import vuetify from '@/plugins/vuetify'
 import { useNthsStore } from '@/stores/nths'
+import { useUserStore } from '@/stores/user'
 import { provideChapterImpact } from '@/composables/useChapterImpact'
 import NTHSHomeView from '@/views/NTHS/Tabs/NTHSHomeView.vue'
 import {
@@ -10,7 +11,6 @@ import {
   RouterLinkStub,
 } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createStore } from 'vuex'
 import { defineComponent, h } from 'vue'
 import { impact, member, rosterResponse } from '../../fixtures/nths'
 
@@ -58,13 +58,8 @@ function storeFor(
       schoolAffiliationStatus,
     },
   ]
-  return createStore({
-    state: {
-      user: { user: { id: userId, referralCode: 'PERSON123' } },
-    },
-  })
+  useUserStore().setUser({ id: userId, referralCode: 'PERSON123' })
 }
-let store: ReturnType<typeof storeFor>
 
 // Chapter HQ's header loads the impact and Home reads it.
 const HomeUnderHeader = defineComponent({
@@ -81,10 +76,10 @@ async function getWrapper(
   userId = 'user-1',
   schoolAffiliationStatus: AffiliationStatus | null = null
 ) {
-  store = storeFor(roleName, userId, schoolAffiliationStatus)
+  storeFor(roleName, userId, schoolAffiliationStatus)
   const wrapper = mount(HomeUnderHeader, {
     global: {
-      plugins: [store, vuetify],
+      plugins: [vuetify],
       stubs: { RouterLink: RouterLinkStub, transition: false },
     },
     attachTo: 'body',

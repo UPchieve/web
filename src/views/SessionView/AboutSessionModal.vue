@@ -79,7 +79,9 @@ import Modal from '@/components/Modal.vue'
 import Stepper from '@/components/Stepper.vue'
 import AlertIcon from '@/assets/blue-alert.svg'
 import CrossIcon from '@/assets/cross.svg'
-import { mapGetters, mapState } from 'vuex'
+import { mapState } from 'pinia'
+import { useUserStore } from '@/stores/user'
+import { useSessionStore } from '@/stores/session'
 import AboutThisSessionSurvey from '@/components/AboutThisSessionSurvey.vue'
 import LargeButton from '@/components/LargeButton.vue'
 import { ordinalizeNumber } from '@/utils/ordinalize-number'
@@ -102,12 +104,8 @@ export default {
     totalStudentSessions: { type: Number, required: true },
   },
   computed: {
-    ...mapGetters({
-      isVolunteer: 'user/isVolunteer',
-    }),
-    ...mapState({
-      session: (state) => state.user.session,
-    }),
+    ...mapState(useUserStore, ['isVolunteer']),
+    ...mapState(useSessionStore, ['session']),
     isNewStudent() {
       return this.totalStudentSessions < 3
     },

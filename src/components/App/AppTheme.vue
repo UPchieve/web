@@ -1,15 +1,13 @@
 <script lang="ts" setup>
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { computed, watch } from 'vue'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 
-const store = useStore()
+const userStore = useUserStore()
 const isS2VThemingEnabled = computed(
   () => useFeatureFlagsStore().isS2VThemingEnabled
 )
-const isVolunteer = computed(
-  () => store.getters['user/userType'] === 'volunteer'
-)
+const isVolunteer = computed(() => userStore.userType === 'volunteer')
 watch(
   () => isVolunteer.value && isS2VThemingEnabled.value,
   (isEnabled) => {

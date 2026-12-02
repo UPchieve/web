@@ -1,11 +1,9 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { dayjs } from '@/utils/time-utils'
 import { flushPromises, mount } from '@vue/test-utils'
-import { createStore } from 'vuex'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import '@/store'
-import userModule from '@/store/modules/user'
+import { useUserStore } from '@/stores/user'
 import { useSubjectsStore } from '@/stores/subjects'
 import NetworkService from '@/services/NetworkService'
 import ClassDetailsView from '@/views/DashboardView/TeacherDashboard/ClassDetailsView.vue'
@@ -59,20 +57,10 @@ const getWrapper = async (overrides: Overrides = {}) => {
       displayName: 'Math',
     },
   } as never
-  const store = createStore({
-    modules: {
-      user: {
-        ...userModule,
-        getters: {
-          isAuthenticated: () => true,
-          userType: () => 'teacher',
-        },
-      },
-    },
-  })
+  useUserStore().setUser({ id: '123', userType: 'teacher' })
   const wrapper = mount(ClassDetailsView, {
     global: {
-      plugins: [store, router],
+      plugins: [router],
     },
   })
 

@@ -32,8 +32,8 @@
 <script>
 import { useSessionStore } from '@/stores/session'
 import { mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { useSubjectsStore } from '@/stores/subjects'
-import { mapState, mapGetters } from 'vuex'
 import { useAppStore } from '@/stores/app'
 import SubjectCard from './SubjectCard.vue'
 import ReferralSVG from '@/assets/dashboard_icons/student/referral.svg'
@@ -54,20 +54,18 @@ export default {
   },
   computed: {
     ...mapPiniaState(useAppStore, ['mobileMode']),
-    ...mapPiniaState(useSessionStore, ['latestSession', 'hasCooldown']),
+    ...mapPiniaState(useSessionStore, [
+      'latestSession',
+      'hasCooldown',
+      'isSessionAlive',
+    ]),
     ...mapPiniaState(useSubjectsStore, {
       subjects: 'subjects',
       isFetchingSubjects: 'isFetchingSubjects',
       fetchingSubjectsError: 'fetchingSubjectsError',
       topicCards: 'sessionRequestTopicCards',
     }),
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
-    ...mapGetters({
-      isSessionAlive: 'user/isSessionAlive',
-      showDashboardRedesign: 'user/showDashboardRedesign',
-    }),
+    ...mapPiniaState(useUserStore, ['user', 'showDashboardRedesign']),
     cards() {
       const cards = [...this.topicCards]
       if (!this.showDashboardRedesign) {

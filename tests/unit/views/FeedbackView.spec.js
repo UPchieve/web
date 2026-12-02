@@ -4,7 +4,7 @@ import {
   mount,
   RouterLinkStub,
 } from '@vue/test-utils'
-import { createStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { vi } from 'vitest'
 import { page, userEvent } from '@vitest/browser/context'
 import FeedbackView from '@/views/FeedbackView.vue'
@@ -15,7 +15,8 @@ vi.mock('@/services/AnalyticsService', () => ({
   default: { captureEvent: () => {} },
 }))
 
-vi.mock('@/services/NetworkService', () => ({
+vi.mock('@/services/NetworkService', async (importOriginal) => ({
+  ...(await importOriginal()),
   default: {
     getSession: () =>
       Promise.resolve({
@@ -53,23 +54,10 @@ describe('FeedbackView', () => {
   })
 
   function mountFeedback(userType = 'student') {
-    const store = createStore({
-      modules: {
-        user: {
-          namespaced: true,
-          state: { user: { id: 'student-id' } },
-          getters: {
-            userType: () => userType,
-            isVolunteer: () => userType === 'volunteer',
-            isStudent: () => userType === 'student',
-          },
-        },
-      },
-    })
+    useUserStore().setUser({ id: 'student-id', userType })
     return mount(FeedbackView, {
       attachTo: document.body,
       global: {
-        plugins: [store],
         mocks: {
           $route: { params: { sessionId: 'session-id' } },
           $router: router,

@@ -31,10 +31,11 @@
 
 <script>
 import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { useSubjectsStore } from '@/stores/subjects'
 import { useAppModalStore } from '@/stores/app/modal'
-import { mapState, mapGetters } from 'vuex'
 import { useAppStore } from '@/stores/app'
+import { useSessionStore } from '@/stores/session'
 import TopicChip from '@/components/TopicChip.vue'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS, VERIFICATION_METHOD } from '@/consts'
@@ -55,7 +56,7 @@ export default {
         verificationMethod: VERIFICATION_METHOD.EMAIL,
       })
       localStorage.removeItem('isSSOSignUpRedirect')
-      this.$store.dispatch('user/firstDashboardVisit', true)
+      this.firstDashboardVisit(true)
     }
   },
   data() {
@@ -70,18 +71,17 @@ export default {
       training: 'training',
       topicCards: 'quizTopicCards',
     }),
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
-    ...mapGetters({
-      hasCertification: 'user/hasASubjectCertification',
-      isStudentVolunteer: 'user/isStudentVolunteer',
+    ...mapPiniaState(useUserStore, {
+      user: 'user',
+      hasCertification: 'hasASubjectCertification',
+      isStudentVolunteer: 'isStudentVolunteer',
     }),
   },
 
   methods: {
     ...mapActions(useAppModalStore, { showAppModal: 'show' }),
     ...mapActions(useSubjectsStore, ['getTrainingSubjects']),
+    ...mapActions(useSessionStore, ['firstDashboardVisit']),
     handleTopicClick(topicName) {
       if (this.isStudentVolunteer)
         AnalyticsService.captureEvent(

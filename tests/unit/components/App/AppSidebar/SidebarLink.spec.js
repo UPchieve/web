@@ -1,17 +1,13 @@
 import { shallowMount } from '@vue/test-utils'
-import { createStore } from 'vuex'
 import router from '@/router'
-import { storeOptions } from '@/store'
 import { useAppSidebarStore } from '@/stores/app/sidebar'
 import SidebarLink from '@/components/App/AppSidebar/SidebarLink.vue'
 import { vi } from 'vitest'
 
 const getWrapper = (props = {}) => {
-  const store = createStore(storeOptions)
-
   return shallowMount(SidebarLink, {
     global: {
-      plugins: [router, store],
+      plugins: [router],
     },
     props,
     slots: {

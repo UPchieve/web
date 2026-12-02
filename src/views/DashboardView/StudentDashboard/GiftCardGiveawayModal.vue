@@ -61,8 +61,8 @@
 </template>
 
 <script>
-import { mapState } from 'vuex'
 import { mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import Modal from '@/components/Modal.vue'
 import LargeButton from '@/components/LargeButton.vue'
@@ -75,9 +75,7 @@ export default {
     closeModal: { type: Function, required: true },
   },
   computed: {
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
+    ...mapPiniaState(useUserStore, ['user']),
     ...mapPiniaState(useAppStore, ['mobileMode']),
   },
 }

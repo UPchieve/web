@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import { useProductFlagsStore } from '@/stores/product-flags'
 import useVuelidate from '@vuelidate/core'
@@ -31,7 +31,7 @@ const props = defineProps({
   },
 })
 
-const store = useStore()
+const userStore = useUserStore()
 const appStore = useAppStore()
 const $router = useRouter()
 const v$ = useVuelidate()
@@ -45,7 +45,7 @@ const onMountError = ref('')
 const emailToVerify = ref('')
 const verificationType = ref<VERIFICATION_TYPE>()
 
-const user = computed(() => store.state.user.user)
+const user = computed(() => userStore.user)
 const productFlagsStore = useProductFlagsStore()
 const productFlags = computed(() => productFlagsStore.flags)
 const mobileMode = computed(() => appStore.mobileMode)
@@ -95,8 +95,7 @@ function handleSendFailed(sendError: string) {
 }
 
 async function handleVerified({ sendTo }: { sendTo: string }) {
-  await store.dispatch(
-    'user/addToUser',
+  userStore.addToUser(
     verificationType.value === VERIFICATION_TYPE.EMAIL_FOR_PROXY_EMAIL
       ? { proxyEmail: sendTo }
       : { email: sendTo, emailVerified: true }

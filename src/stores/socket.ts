@@ -2,7 +2,7 @@ import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import router from '@/router'
 import { socket } from '@/socket'
-import vuexStore from '@/store'
+import { useUserStore } from '@/stores/user'
 import type {
   SessionOffer,
   SessionOfferClosed,
@@ -22,6 +22,8 @@ import { useLiveMediaStore } from '@/stores/live-media'
 import { useBotConversationsStore } from '@/stores/bot-conversations'
 import { useVolunteerStore } from '@/stores/volunteer'
 import { useSessionOfferStore } from '@/stores/session-offer'
+import { useDirectMessagesStore } from '@/stores/direct-messages'
+import { useProgressReportsStore } from '@/stores/progress-reports'
 import { EVENTS } from '@/consts'
 import type { LeaveQueueReason } from '@/stores/session-offer'
 
@@ -73,11 +75,11 @@ export const useSocketStore = defineStore('socket', () => {
       // Ignore logging errors for when we make manual disconnects, e.g logging out.
       if (reason === 'io client disconnect') return
 
-      const userType = vuexStore.getters['user/userType']
+      const userType = useUserStore().userType
       const err = new Error(`Socket.io disconnected.`)
       LoggerService.noticeError(err, {
         userType,
-        userId: vuexStore.state.user.user?.id,
+        userId: useUserStore().user?.id,
         reason,
       })
 
@@ -130,8 +132,7 @@ export const useSocketStore = defineStore('socket', () => {
       socket.emit('client_reconnect')
       isConnected.value = false
       // we may have missed a `queue:left` event while disconnected
-      if (vuexStore.getters['user/isVolunteer'])
-        useSessionOfferStore().loadQueueStatus()
+      if (useUserStore().isVolunteer) useSessionOfferStore().loadQueueStatus()
     })
 
     socket.io.on('reconnect_failed', () => {
@@ -152,11 +153,11 @@ export const useSocketStore = defineStore('socket', () => {
     })
 
     socket.on('session-change', (sessionData: any) => {
-      vuexStore.dispatch('user/updateSession', sessionData)
+      useSessionStore().updateSession(sessionData)
     })
 
     socket.on('session-offer', (offer: SessionOffer) => {
-      if (vuexStore.getters['user/isVolunteer']) {
+      if (useUserStore().isVolunteer) {
         useSessionOfferStore().show(offer)
       }
     })
@@ -180,7 +181,7 @@ export const useSocketStore = defineStore('socket', () => {
     )
 
     socket.on('sessions', async (sessions: any[]) => {
-      if (vuexStore.getters['user/isVolunteer']) {
+      if (useUserStore().isVolunteer) {
         useVolunteerStore().handleIncomingSessions({
           context: { $router: router },
           sessions,
@@ -198,14 +199,14 @@ export const useSocketStore = defineStore('socket', () => {
 
     socket.on('celebrate', (data: { duration: number }) => {
       useCelebrationsStore().celebrate(data.duration)
-      if (vuexStore.getters['user/isStudent']) {
+      if (useUserStore().isStudent) {
         AnalyticsService.captureEvent(EVENTS.USER_RECEIVED_CELEBRATION)
       }
     })
 
     socket.on('messageSend', (data: MessageData) => {
       messageData.value = data
-      vuexStore.dispatch('user/addMessage', data)
+      useSessionStore().addMessage(data)
     })
 
     socket.on('tutorBotConversationMessage', (data: TutorBotMessagePublic) => {
@@ -236,17 +237,17 @@ export const useSocketStore = defineStore('socket', () => {
     })
 
     socket.on('dm:received', () => {
-      vuexStore.dispatch('user/fetchUnreadDMs', null)
+      useDirectMessagesStore().fetchUnreadDMs()
     })
 
     // Mark the sender as unread when someone else messages us, unless their
     // chat is already open. Updating locally instead of refetching avoids an
     // older response bringing the unread dot back after the chat marks it seen.
     socket.on('direct-message:new', (data: NewDirectMessageEvent) => {
-      const { user, activeDirectMessagePartnerId } = vuexStore.state.user
-      if (data.senderId === user?.id) return
-      if (data.senderId === activeDirectMessagePartnerId) return
-      vuexStore.commit('user/addUnreadDirectMessageSender', data.senderId)
+      const directMessages = useDirectMessagesStore()
+      if (data.senderId === useUserStore().user?.id) return
+      if (data.senderId === directMessages.activeDirectMessagePartnerId) return
+      directMessages.addUnreadDirectMessageSender(data.senderId)
     })
 
     socket.on('sessions/recap:joined', () => {
@@ -260,7 +261,7 @@ export const useSocketStore = defineStore('socket', () => {
 
     socket.on('progress-report:processed:overview', (data: any) => {
       if (data.report && data.report.status === 'complete')
-        vuexStore.dispatch('user/getProgressReportOverviewSubjectStats', null)
+        useProgressReportsStore().getProgressReportOverviewSubjectStats()
     })
 
     socket.on('sessions/partner:in-session', (isOnline: boolean) => {
@@ -271,10 +272,7 @@ export const useSocketStore = defineStore('socket', () => {
     socket.on(
       'sessions/partner:public-profile-stats-updated',
       (publicProfileStats: VolunteerPublicProfileInfoShared) => {
-        vuexStore.commit(
-          'user/setSessionVolunteerSharedInfo',
-          publicProfileStats
-        )
+        useSessionStore().setSessionVolunteerSharedInfo(publicProfileStats)
       }
     )
 

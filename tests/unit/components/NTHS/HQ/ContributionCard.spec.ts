@@ -1,6 +1,5 @@
 import ContributionCard from '@/components/NTHS/HQ/ContributionCard.vue'
 import { mount } from '@vue/test-utils'
-import { createStore } from 'vuex'
 import { describe, expect, it } from 'vitest'
 import { impact, member, NO_PERIOD_ACTIVITY } from '../../../fixtures/nths'
 
@@ -16,14 +15,6 @@ function card(
   members: ReturnType<typeof tutor>[],
   props: { isLoading?: boolean } = {}
 ) {
-  const store = createStore({
-    modules: {
-      user: {
-        namespaced: true,
-        getters: { avatar: () => ({ id: 'a', component: 'span' }) },
-      },
-    },
-  })
   return mount(ContributionCard, {
     props: {
       members,
@@ -38,7 +29,6 @@ function card(
       }),
       ...props,
     },
-    global: { plugins: [store] },
   })
 }
 

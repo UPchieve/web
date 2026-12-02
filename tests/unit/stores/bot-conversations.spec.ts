@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useBotConversationsStore } from '@/stores/bot-conversations'
 import ModerationService from '@/services/ModerationService'
 import NetworkService from '@/services/NetworkService'
-import vuexStore from '@/store'
+import { useUserStore } from '@/stores/user'
 import { DISPLAY_CONTEXT } from '@/constants/bot-conversations'
 
 vi.mock('@/services/ModerationService')
@@ -16,11 +16,7 @@ const MODERATION_ERROR =
 describe('sendMessage moderation', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    vuexStore.commit('user/setUser', { id: 'u1', isVolunteer: false })
-  })
-
-  afterEach(() => {
-    vuexStore.commit('user/setUser', {})
+    useUserStore().setUser({ id: 'u1', isVolunteer: false })
   })
 
   it.each([
@@ -39,7 +35,7 @@ describe('sendMessage moderation', () => {
   ])(
     'shows the failure wording for $who',
     async ({ isVolunteer, failures, expected }) => {
-      vuexStore.commit('user/setUser', { id: 'u1', isVolunteer })
+      useUserStore().setUser({ id: 'u1', isVolunteer })
       vi.mocked(ModerationService.checkIfMessageIsClean).mockResolvedValue({
         isClean: false,
         failures,

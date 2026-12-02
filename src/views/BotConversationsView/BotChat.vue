@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import { useBotConversationsStore } from '@/stores/bot-conversations'
 import { onMounted, computed, ref, watch, nextTick } from 'vue'
 import BotChatMessages from './BotChatMessages.vue'
 import Textarea from './Textarea.vue'
 import ScrollToLatestButton from '@/components/ScrollToLatestButton.vue'
-import type { RootState } from '@/store/index'
 import { DISPLAY_CONTEXT } from '@/constants/bot-conversations'
 
 const props = defineProps<{
@@ -14,10 +13,10 @@ const props = defineProps<{
   sendMessage: (message: string) => Promise<boolean>
   disabled?: boolean
 }>()
-const store = useStore<RootState>()
+const userStore = useUserStore()
 const appStore = useAppStore()
 const botStore = useBotConversationsStore()
-const user = computed(() => store.state.user.user)
+const user = computed(() => userStore.user)
 
 const chatLogRef = ref<HTMLElement | null>(null)
 const isAtBottom = ref(true)

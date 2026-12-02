@@ -10,14 +10,13 @@ import {
 } from 'vitest'
 import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
 import router from '@/router'
-import store from '@/store'
 import NetworkService from '@/services/NetworkService'
 import JoinClassView from '@/views/JoinClassView.vue'
 
 function getWrapper() {
   return mount(JoinClassView, {
     global: {
-      plugins: [store, router],
+      plugins: [router],
     },
   })
 }

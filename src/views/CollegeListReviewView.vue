@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import NetworkService from '@/services/NetworkService'
 import { useRouter } from 'vue-router'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { countWords } from '@/utils/word-count'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
@@ -39,8 +39,8 @@ const reviewReasonOptions = [
 ]
 
 const router = useRouter()
-const store = useStore()
-const gradeLevel = computed(() => store.getters['user/gradeLevel'] || '')
+const userStore = useUserStore()
+const gradeLevel = computed(() => userStore.gradeLevel || '')
 const normalizedCollegeList = computed(() => collegeList.value.trim())
 
 const wordCount = computed(() => countWords(normalizedCollegeList.value))

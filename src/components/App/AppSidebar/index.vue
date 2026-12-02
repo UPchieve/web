@@ -18,8 +18,8 @@
 </template>
 
 <script>
-import { mapState, mapGetters } from 'vuex'
 import { mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import { useAppHeaderStore } from '@/stores/app/header'
 import { useAppSidebarStore } from '@/stores/app/sidebar'
@@ -31,16 +31,11 @@ export default {
   components: { SidebarInfo, SidebarLinks },
   computed: {
     ...mapPiniaState(useAppStore, ['mobileMode']),
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
     ...mapPiniaState(useAppHeaderStore, { showHeader: 'isShown' }),
     ...mapPiniaState(useAppSidebarStore, {
       isSidebarCollapsed: 'isCollapsed',
     }),
-    ...mapGetters({
-      isAuthenticated: 'user/isAuthenticated',
-    }),
+    ...mapPiniaState(useUserStore, ['user', 'isAuthenticated']),
   },
   methods: {
     backToWebsite() {

@@ -1,5 +1,5 @@
 import { ref, computed, reactive } from 'vue'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import { parsePhoneNumber } from 'awesome-phonenumber'
 import type { AxiosError } from 'axios'
@@ -33,7 +33,7 @@ type UseVerificationPayload = {
 }
 
 export function useVerification(data: UseVerificationPayload = {}) {
-  const store = useStore()
+  const userStore = useUserStore()
   const appStore = useAppStore()
 
   const email = ref('')
@@ -205,7 +205,7 @@ export function useVerification(data: UseVerificationPayload = {}) {
         emailVerified: true,
       }
 
-    store.dispatch('user/addToUser', updates)
+    userStore.addToUser(updates)
   }
 
   function onPhoneInputUpdate(data: PhoneResults) {

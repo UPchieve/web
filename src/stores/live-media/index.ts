@@ -1,8 +1,9 @@
 import { computed, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
-import vuexStore from '@/store'
+import { useUserStore } from '@/stores/user'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useSessionAudioStore } from '@/stores/live-media/session-audio'
+import { useSessionStore } from '@/stores/session'
 
 export type ScreenShareActor = {
   send(event: { type: string }): void
@@ -27,15 +28,15 @@ export const useLiveMediaStore = defineStore('live-media', () => {
   const partnerAckLiveMediaBan = ref<PartnerAckLiveMediaBan | null>(null)
 
   const isBannedFromLiveMedia = computed(() => {
-    const banType = vuexStore.getters['user/banType']
+    const banType = useUserStore().banType
     return Boolean(banType && banType === 'live_media')
   })
 
   const isPartnerBannedFromLiveMedia = computed(() => {
     if (isPartnerJustBannedFromLiveMedia.value) return true
-    const session = vuexStore.state.user.session
+    const session = useSessionStore().session
     const key =
-      vuexStore.getters['user/userType'] === 'student'
+      useUserStore().userType === 'student'
         ? 'volunteerBannedFromLiveMedia'
         : 'studentBannedFromLiveMedia'
     return session && session[key]
@@ -104,7 +105,7 @@ export const useLiveMediaStore = defineStore('live-media', () => {
   }
 
   async function bannedFromLiveMedia() {
-    await vuexStore.dispatch('user/addToUser', { banType: 'live_media' })
+    useUserStore().addToUser({ banType: 'live_media' })
     screenShareActor.value?.send({ type: 'ban_user_from_live_media' })
   }
 
@@ -125,7 +126,7 @@ export const useLiveMediaStore = defineStore('live-media', () => {
 
   async function handlePartnerAckLiveMediaBan(data: { isBanned: boolean }) {
     if (!data.isBanned) {
-      await vuexStore.dispatch('user/addToUser', { banType: null })
+      useUserStore().addToUser({ banType: null })
       reset({ dontDeleteScreenShareActor: true })
       partnerAckLiveMediaBan.value = 'not_banned'
       screenShareActor.value?.send({ type: 'not_banned' })

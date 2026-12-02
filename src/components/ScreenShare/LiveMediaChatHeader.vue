@@ -3,7 +3,7 @@ import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { computed, onMounted, ref } from 'vue'
 import PartnerInfo from './PartnerInfo.vue'
 import TalkButton from './TalkButton.vue'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
@@ -34,11 +34,9 @@ const props = defineProps<{
   micState: 'prompt' | 'granted' | 'denied'
 }>()
 
-const store = useStore()
+const userStore = useUserStore()
 const appStore = useAppStore()
-const userType = computed(
-  () => store.getters['user/userType'] as 'student' | 'volunteer'
-)
+const userType = computed(() => userStore.userType as 'student' | 'volunteer')
 
 const meetingAudio = ref<HTMLAudioElement>()
 

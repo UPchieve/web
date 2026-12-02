@@ -4,6 +4,8 @@ import AuthService, { handleLogout } from '@/services/AuthService'
 import AnalyticsService from '@/services/AnalyticsService'
 import LoggerService from '@/services/LoggerService'
 import { socket } from '@/socket'
+import { useUserStore } from '@/stores/user'
+import { useSessionStore } from '@/stores/session'
 
 describe('AuthService', () => {
   const testLoginCreds = {
@@ -44,7 +46,6 @@ describe('AuthService', () => {
   describe('logout', () => {
     function logoutContext() {
       return {
-        store: { dispatch: vi.fn().mockResolvedValue(undefined) },
         router: { push: vi.fn().mockResolvedValue(undefined) },
       }
     }
@@ -53,6 +54,8 @@ describe('AuthService', () => {
       vi.spyOn(AnalyticsService, 'reset').mockImplementation(() => {})
       vi.spyOn(LoggerService, 'reset').mockImplementation(() => {})
       vi.spyOn(socket, 'disconnect').mockImplementation(() => socket)
+      useUserStore().setUser({ id: 'user-1' })
+      useSessionStore().session = { id: 'session-1' }
     })
 
     it('clears local state and uses the default logout route', async () => {
@@ -60,7 +63,8 @@ describe('AuthService', () => {
       const context = logoutContext()
       await AuthService.logout(context)
       expect(NetworkService.logout).toHaveBeenCalledOnce()
-      expect(context.store.dispatch).toHaveBeenCalledWith('user/clear')
+      expect(useUserStore().user).toEqual({})
+      expect(useSessionStore().session).toEqual({})
       expect(AnalyticsService.reset).toHaveBeenCalledOnce()
       expect(LoggerService.reset).toHaveBeenCalledOnce()
       expect(socket.disconnect).toHaveBeenCalledOnce()
@@ -74,7 +78,8 @@ describe('AuthService', () => {
       await expect(AuthService.logout(context, '/join-class/abc')).rejects.toBe(
         error
       )
-      expect(context.store.dispatch).toHaveBeenCalledWith('user/clear')
+      expect(useUserStore().user).toEqual({})
+      expect(useSessionStore().session).toEqual({})
       expect(socket.disconnect).toHaveBeenCalledOnce()
       expect(context.router.push).toHaveBeenCalledWith('/join-class/abc')
     })

@@ -1,7 +1,6 @@
-import { storeOptions } from '@/store'
 import ProfileView from '@/views/ProfileView/index.vue'
 import { mount, flushPromises } from '@vue/test-utils'
-import { createStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { useSubjectsStore } from '@/stores/subjects'
 import UserService from '@/services/UserService'
 import AuthService from '@/services/AuthService'
@@ -22,7 +21,7 @@ describe('ProfileView', () => {
     AuthService.initiateVerification = vi.fn().mockResolvedValue()
     AnalyticsService.captureEvent = vi.fn().mockReturnValue()
     NetworkService.addBackgroundInfo = vi.fn().mockResolvedValue()
-    storeOptions.modules.user.actions.addToUser = vi.fn().mockResolvedValue()
+    vi.spyOn(useUserStore(), 'addToUser').mockImplementation(() => {})
 
     DEFAULT_USER = {
       email: 'test@gmail.com',
@@ -39,27 +38,11 @@ describe('ProfileView', () => {
 
   const getWrapper = (overrides = {}) => {
     useSubjectsStore().subjects = { ...(overrides.subjects ?? {}) }
-    const store = createStore({
-      modules: {
-        ...storeOptions.modules,
-        user: {
-          ...storeOptions.modules.user,
-          state: {
-            user: {
-              ...DEFAULT_USER,
-              ...(overrides.user?.state ?? {}),
-            },
-          },
-          getters: {
-            ...storeOptions.modules.user.getters,
-            ...(overrides.user?.getters ?? {}),
-          },
-        },
-      },
-    })
+    const user = { ...DEFAULT_USER, ...(overrides.user?.state ?? {}) }
+    useUserStore().setUser(user)
     return mount(ProfileView, {
       global: {
-        plugins: [store, vuetify, MazPhoneNumberInput],
+        plugins: [vuetify, MazPhoneNumberInput],
       },
     })
   }
@@ -122,9 +105,11 @@ describe('ProfileView', () => {
           user: {
             state: {
               phone: '+18187776543',
-            },
-            getters: {
-              hasVolunteerRole: () => hasVolunteerRole,
+              roleContext: {
+                roles: hasVolunteerRole
+                  ? ['student', 'volunteer']
+                  : ['student'],
+              },
             },
           },
         })
@@ -137,8 +122,8 @@ describe('ProfileView', () => {
     test('Shows the grade level question for students', async () => {
       const wrapper = getWrapper({
         user: {
-          getters: {
-            isStudent: () => true,
+          state: {
+            userType: 'student',
           },
         },
       })
@@ -156,11 +141,10 @@ describe('ProfileView', () => {
       async (occupation) => {
         const wrapper = getWrapper({
           user: {
-            getters: {
-              isStudent: () => false,
-              isVolunteer: () => true,
+            state: {
+              userType: 'volunteer',
+              ...(occupation ? { occupation } : {}),
             },
-            state: occupation ? { occupation } : {},
           },
         })
         expect(

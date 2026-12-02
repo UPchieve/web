@@ -1,7 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { createStore } from 'vuex'
 import router from '@/router'
-import { storeOptions } from '@/store'
 import { useAppStore } from '@/stores/app'
 import { useAppHeaderStore } from '@/stores/app/header'
 import { useAppSidebarStore } from '@/stores/app/sidebar'
@@ -29,12 +27,10 @@ const getWrapper = (options = {}) => {
   if (options.showSidebar) useAppSidebarStore().show()
   if (options.showModal) useAppModalStore().show()
 
-  const store = createStore(storeOptions)
-
   return mount(App, {
     attachTo: window.document.body,
     global: {
-      plugins: [router, store],
+      plugins: [router],
       mocks: {
         $route: options.mockRoute,
       },

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { moderateScreenShare } from '@/services/LiveShareService/moderation-tools'
 import ModerationService from '@/services/ModerationService'
+import { useSessionStore, type SessionState } from '@/stores/session'
 
 vi.mock('@/services/ModerationService', () => ({
   default: {
@@ -14,21 +15,10 @@ vi.mock('@/services/LoggerService', () => ({
   },
 }))
 
-vi.mock('@/store', () => ({
-  default: {
-    state: {
-      user: {
-        session: {
-          id: 'test-session-id',
-        },
-      },
-    },
-  },
-}))
-
 describe('moderation-tools', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    useSessionStore().session = { id: 'test-session-id' } as SessionState
   })
 
   afterEach(() => {

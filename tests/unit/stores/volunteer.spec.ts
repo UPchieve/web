@@ -1,10 +1,11 @@
-import { it, vi, describe, expect, beforeEach, afterEach } from 'vitest'
+import { it, vi, describe, expect, beforeEach } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import vuexStore from '@/store'
+import { useUserStore } from '@/stores/user'
 import * as AmericaCountsVolunteerService from '@/services/AmericaCountsVolunteerService'
 import { useNotificationsStore } from '@/stores/notifications'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useVolunteerStore } from '@/stores/volunteer'
+import { useSessionStore, type SessionState } from '@/stores/session'
 import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 import sendWebNotification from '@/utils/send-web-notification'
 
@@ -16,15 +17,9 @@ beforeEach(() => {
   setActivePinia(createPinia())
 })
 
-afterEach(() => {
-  vuexStore.commit('user/setUser', {})
-  vuexStore.commit('user/setSession', {})
-})
-
-// The store reads the app's global Vuex user module.
 function setUser(user: Record<string, unknown>, session = {}) {
-  vuexStore.commit('user/setUser', user)
-  vuexStore.commit('user/setSession', session)
+  useUserStore().setUser(user)
+  useSessionStore().setSession(session as SessionState)
 }
 
 // A tick interval is already running, so none is started.
@@ -310,7 +305,7 @@ describe('gotoSession', () => {
     })
 
     expect(push).not.toHaveBeenCalled()
-    expect(vuexStore.state.user.session).toEqual({})
+    expect(useSessionStore().session).toEqual({})
   })
 })
 

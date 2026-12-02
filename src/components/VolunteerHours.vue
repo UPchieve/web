@@ -2,7 +2,7 @@
 import { ref, computed, onMounted } from 'vue'
 import AnalyticsService from '@/services/AnalyticsService.js'
 import { EVENTS } from '@/consts'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import BecomeVolunteerAd from './BecomeVolunteerAd.vue'
 import DocumentTitle from './DocumentTitle.vue'
 import { onBeforeRouteLeave } from 'vue-router'
@@ -10,11 +10,11 @@ import HourCalculator from './VolunteerHours/HourCalculator.vue'
 import { setHasSeenVolunteerHours } from '@/services/BrowserStorageService.js'
 import ImpactSummaryCard from './ImpactSummaryCard.vue'
 
-const store = useStore()
+const userStore = useUserStore()
 
 const title = ref('Volunteer Hours')
-const hasStudentRole = computed(() => store.getters['user/hasStudentRole'])
-const hasVolunteerRole = computed(() => store.getters['user/hasVolunteerRole'])
+const hasStudentRole = computed(() => userStore.hasStudentRole)
+const hasVolunteerRole = computed(() => userStore.hasVolunteerRole)
 const showBecomeVolunteerAd = computed(
   () => hasStudentRole.value && !hasVolunteerRole.value
 )
@@ -25,7 +25,7 @@ const showImpactSummary = computed(() => hasVolunteerRole.value)
 
 onMounted(() => {
   AnalyticsService.captureEvent(EVENTS.V_HOUR_CALCULATOR_SEEN)
-  setHasSeenVolunteerHours(store.state.user.user.id)
+  setHasSeenVolunteerHours(userStore.user.id)
 })
 onBeforeRouteLeave(() => {
   title.value = 'UPchieve'

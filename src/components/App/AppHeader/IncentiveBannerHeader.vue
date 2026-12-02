@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import { computed } from 'vue'
 
-const store = useStore()
+const userStore = useUserStore()
 const appStore = useAppStore()
-const user = computed(() => store.state.user.user)
+const user = computed(() => userStore.user)
 const mobileMode = computed(() => appStore.mobileMode)
 const incentiveBannerPayload = computed(
   () => useFeatureFlagsStore().getIncentiveBannerPayload

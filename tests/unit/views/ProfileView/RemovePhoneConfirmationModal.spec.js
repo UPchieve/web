@@ -1,9 +1,8 @@
 import { mount, flushPromises } from '@vue/test-utils'
-import { createStore } from 'vuex'
 import { vi } from 'vitest'
 import RemovePhoneConfirmationModal from '@/views/ProfileView/RemovePhoneConfirmationModal.vue'
 import NetworkService from '@/services/NetworkService'
-import { storeOptions } from '@/store'
+import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 
 vi.mock('@/services/NetworkService')
@@ -14,28 +13,8 @@ describe('RemovePhoneConfirmationModal', () => {
 
   const getWrapper = (mobileMode = false, userType = 'student') => {
     useAppStore().mobileMode = mobileMode
-    const store = createStore({
-      modules: {
-        ...storeOptions.modules,
-        user: {
-          ...storeOptions.modules.user,
-          state: {
-            user: {
-              ...defaultUserState,
-            },
-          },
-          getters: {
-            ...storeOptions.modules.user.getters,
-            userType: () => userType,
-            isVolunteer: () => userType === 'volunteer',
-            isStudent: () => userType === 'student',
-            getUserPropsForAnalytics: vi.fn(() => () => {}),
-          },
-        },
-      },
-    })
+    useUserStore().setUser({ ...defaultUserState, userType })
     return mount(RemovePhoneConfirmationModal, {
-      global: { plugins: [store] },
       props: {
         onCancel: mockCancel,
         onAccept: mockAccept,

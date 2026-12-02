@@ -2,7 +2,8 @@
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { reactive, ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
+import { useDirectMessagesStore } from '@/stores/direct-messages'
 import { useAppStore } from '@/stores/app'
 import FavoritesFilterChip from '@/components/FavoritesFilterChip.vue'
 import UnreadFilterChip from '@/components/UnreadFilterChip.vue'
@@ -50,15 +51,16 @@ function toLastSession(volunteer: PastVolunteer): LastSession | null {
 
 const $route = useRoute()
 const $router = useRouter()
-const store = useStore()
+const userStore = useUserStore()
 const appStore = useAppStore()
+const directMessages = useDirectMessagesStore()
 
 const mobileMode = computed(() => appStore.mobileMode)
 const isDirectMessagesEnabled = computed(
   () => useFeatureFlagsStore().isDirectMessagesEnabled
 )
-const unreadDirectMessageSenderIds = computed<string[]>(
-  () => store.getters['user/unreadDirectMessageSenderIds']
+const unreadDirectMessageSenderIds = computed(
+  () => directMessages.unreadDirectMessageSenderIds
 )
 
 function hasUnreadMessages(coach: Coach) {
@@ -91,7 +93,7 @@ const UNAVAILABLE_REQUEST_TEXT =
 const BANNED_MESSAGE_TEXT = "You can't send messages right now."
 const BANNED_REQUEST_TEXT = "You can't request a session right now."
 
-const isBanned = computed(() => store.getters['user/banType'] === 'complete')
+const isBanned = computed(() => userStore.banType === 'complete')
 
 function messageDisabledText(coach: Coach) {
   if (isBanned.value) return BANNED_MESSAGE_TEXT

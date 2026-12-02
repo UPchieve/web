@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import type {
   NTHSChapterImpactPublic,
   NTHSChapterRosterMemberPublic,
@@ -19,10 +19,8 @@ const props = defineProps<{
   isLoading?: boolean
 }>()
 
-const store = useStore()
-const avatar = computed(
-  (): { id: string; component: any } | undefined => store.getters['user/avatar']
-)
+const userStore = useUserStore()
+const avatar = computed(() => userStore.avatar)
 
 const isBusy = computed(() => props.isLoading || !props.impact)
 const viewer = computed(() =>

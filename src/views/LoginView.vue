@@ -2,7 +2,7 @@
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import AnalyticsService from '@/services/AnalyticsService'
 import AuthService from '@/services/AuthService'
 import LoggerService from '@/services/LoggerService'
@@ -19,7 +19,7 @@ import { getQueryString, sameOriginUrl } from '@/utils/router-utils'
 
 const route = useRoute()
 const router = useRouter()
-const store = useStore()
+const userStore = useUserStore()
 const query = route.query
 const provider = getQueryString(query.provider)
 
@@ -73,7 +73,7 @@ async function signIn(): Promise<void> {
       email: credentials.email,
       password: credentials.password,
     })
-    store.commit('user/setUser', user)
+    userStore.setUser(user)
   } catch {
     hasLoginError.value = true
     isLoggingIn.value = false

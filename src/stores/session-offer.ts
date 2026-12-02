@@ -1,7 +1,6 @@
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { computed, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
-import store from '@/store'
 import SessionService from '@/services/SessionService'
 import { socket } from '@/socket'
 import AnalyticsService from '@/services/AnalyticsService'
@@ -11,6 +10,7 @@ import type { SessionOffer } from '@/types/sessions'
 import sendWebNotification from '@/utils/send-web-notification'
 import { useNotificationsStore } from '@/stores/notifications'
 import { useVolunteerStore } from '@/stores/volunteer'
+import { useSessionStore } from '@/stores/session'
 import StudentIcon from '@/assets/user_avatars/student-icon.svg?component'
 import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
@@ -56,7 +56,7 @@ export const useSessionOfferStore = defineStore('sessionOffer', () => {
   const isQueueEligible = computed((): boolean => {
     return (
       useVolunteerStore().isReadyToTutor &&
-      !store.getters['user/isSessionAlive'] &&
+      !useSessionStore().isSessionAlive &&
       useFeatureFlagsStore().isSessionOffersEnabledForCoach
     )
   })
@@ -128,7 +128,7 @@ export const useSessionOfferStore = defineStore('sessionOffer', () => {
   }
 
   function show(newOffer: SessionOffer) {
-    if (store.getters['user/isSessionAlive']) return
+    if (useSessionStore().isSessionAlive) return
     if (offer.value) clear(offer.value.sessionId)
     offer.value = newOffer
 

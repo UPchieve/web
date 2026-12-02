@@ -5,7 +5,7 @@ import NetworkService from '@/services/NetworkService'
 import { VolunteerOccupations } from '@/services/VolunteerService'
 import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 
 const HIGH_SCHOOLER_IN_US = {
   occupations: [VolunteerOccupations.HIGH_SCHOOL_STUDENT],
@@ -15,29 +15,27 @@ const HIGH_SCHOOLER_IN_US = {
   city: 'Denver',
 }
 
-function getStore({
+function setStoreUser({
   hasExistingStudentSchool = false,
   user = {},
 }: { hasExistingStudentSchool?: boolean; user?: object } = {}) {
-  return createStore({
-    modules: {
-      user: {
-        namespaced: true,
-        state: { user },
-        getters: {
-          isStudentVolunteer: () => false,
-          hasExistingStudentSchool: () => hasExistingStudentSchool,
-        },
-        actions: { addToUser: vi.fn() },
-      },
-    },
-  })
+  const storeUser = hasExistingStudentSchool
+    ? {
+        ...user,
+        roleContext: { roles: ['student'] },
+        studentSchoolId: 'school-1',
+      }
+    : user
+  const userStore = useUserStore()
+  userStore.setUser(storeUser)
+  vi.spyOn(userStore, 'addToUser').mockImplementation(() => {})
 }
 
-async function getWrapper(storeOverrides: Parameters<typeof getStore>[0] = {}) {
-  const wrapper = mount(BackgroundInfoView, {
-    global: { plugins: [getStore(storeOverrides)] },
-  })
+async function getWrapper(
+  storeOverrides: Parameters<typeof setStoreUser>[0] = {}
+) {
+  setStoreUser(storeOverrides)
+  const wrapper = mount(BackgroundInfoView)
   await flushPromises()
   return wrapper
 }

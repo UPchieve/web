@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useUserStore } from '@/stores/user'
 import SessionService from '@/services/SessionService'
 import LoggerService from '@/services/LoggerService'
-import { useSessionStore } from '@/stores/session'
+import { useNotificationsStore } from '@/stores/notifications'
+import { useDirectMessagesStore } from '@/stores/direct-messages'
+import { useSessionStore, type SessionState } from '@/stores/session'
 
 const MINUTE_MS = 60_000
 
@@ -370,6 +373,202 @@ describe('`session` store', () => {
     it('clearJourneySessionData is a no-op when nothing is set', () => {
       store.clearJourneySessionData()
       expect(store.journeySessionData).toBeUndefined()
+    })
+  })
+
+  describe('setChatSessionId', () => {
+    const seedChat = (sessionId: string) => {
+      store.setChatSessionId(sessionId)
+      store.markChatMessageAsUnread(3)
+    }
+
+    it('Clears unread indices when the session id changes', () => {
+      seedChat('session-1')
+      store.setChatSessionId('session-2')
+      expect(store.unreadChatMessageIndices).toEqual([])
+    })
+
+    it('Keeps unread indices when the session id is unchanged', () => {
+      seedChat('session-1')
+      store.setChatSessionId('session-1')
+      expect(store.unreadChatMessageIndices).toEqual([3])
+    })
+  })
+
+  describe('updateSession', () => {
+    it.each([
+      ['a live session clears notifications', {}, 0],
+      [
+        'an ended session leaves notifications alone',
+        { endedAt: new Date() },
+        1,
+      ],
+    ])('%s', (_label, extra, expectedCount) => {
+      const notificationsStore = useNotificationsStore()
+      notificationsStore.add({ id: 'session-request-1', title: 'Request' })
+
+      store.updateSession({
+        id: 'session-1',
+        createdAt: new Date(),
+        ...extra,
+      } as SessionState)
+
+      expect(notificationsStore.notifications).toHaveLength(expectedCount)
+    })
+  })
+
+  describe('fetchSession', () => {
+    it.each([
+      [
+        'a live fetched session clears notifications',
+        { id: 'session-1', createdAt: new Date() },
+        0,
+      ],
+      ['no live session leaves notifications alone', {}, 1],
+    ])('%s', async (_label, sessionData, expectedCount) => {
+      vi.spyOn(SessionService, 'getCurrentSession').mockResolvedValue({
+        sessionData,
+      })
+      const notificationsStore = useNotificationsStore()
+      notificationsStore.add({ id: 'session-request-1', title: 'Request' })
+
+      await store.fetchSession()
+
+      expect(notificationsStore.notifications).toHaveLength(expectedCount)
+    })
+
+    it('reuses the request already in flight', async () => {
+      const getCurrentSession = vi
+        .spyOn(SessionService, 'getCurrentSession')
+        .mockResolvedValue({ sessionData: {} })
+
+      await Promise.all([store.fetchSession(), store.fetchSession()])
+
+      expect(getCurrentSession).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('sessionStatus', () => {
+    const student = { userType: 'student' }
+    const volunteer = (extra = {}) => ({
+      userType: 'volunteer',
+      isOnboarded: true,
+      isApproved: true,
+      ...extra,
+    })
+    const liveSession = {
+      id: 'session-1',
+      createdAt: new Date(),
+    } as SessionState
+
+    const setStatusState = (
+      user: Record<string, unknown> = {},
+      session?: SessionState
+    ) => {
+      useUserStore().setUser(user)
+      if (session) store.setSession(session)
+    }
+
+    it.each([
+      [
+        'a student who is not in a session',
+        student,
+        { text: 'Ready to chat', class: '' },
+      ],
+      [
+        'an onboarded, approved volunteer',
+        volunteer(),
+        { text: 'Ready to help', class: '' },
+      ],
+      [
+        'a completely banned user',
+        { ...student, banType: 'complete' },
+        { text: 'Paused', class: 'indicator--banned' },
+      ],
+      [
+        'a shadow-banned user (not treated as banned)',
+        { ...student, banType: 'shadow' },
+        { text: 'Ready to chat', class: '' },
+      ],
+      [
+        'a volunteer who has not finished onboarding',
+        volunteer({ isOnboarded: false }),
+        { text: 'Onboarding', class: 'indicator--onboarding' },
+      ],
+      [
+        'an onboarded volunteer who is not yet approved',
+        volunteer({ isApproved: false }),
+        { text: 'Pending approval', class: 'indicator--onboarding' },
+      ],
+    ])('Reports %s', (_label, user, expected) => {
+      setStatusState(user)
+      expect(store.sessionStatus).toEqual(expected)
+    })
+
+    it('Reports "Chat in session" while a session is alive', () => {
+      setStatusState(student, liveSession)
+      expect(store.sessionStatus).toEqual({
+        text: 'Chat in session',
+        class: 'indicator--session',
+      })
+    })
+
+    it('Does not report a session once it has ended', () => {
+      setStatusState(student, { ...liveSession, endedAt: new Date() })
+      expect(store.sessionStatus).toEqual({
+        text: 'Ready to chat',
+        class: '',
+      })
+    })
+
+    it('Lets "Chat in session" win the text over "Paused"', () => {
+      setStatusState({ ...student, banType: 'complete' }, liveSession)
+      expect(store.sessionStatus.text).toBe('Chat in session')
+    })
+
+    it('Lets "Onboarding" win the text over "Chat in session"', () => {
+      setStatusState(volunteer({ isOnboarded: false }), liveSession)
+      expect(store.sessionStatus.text).toBe('Onboarding')
+    })
+
+    it('Appends overlapping classes without a separator (current behaviour)', () => {
+      setStatusState({ ...student, banType: 'complete' }, liveSession)
+      expect(store.sessionStatus.class).toBe(
+        'indicator--bannedindicator--session'
+      )
+    })
+
+    it('Tolerates a user with no fields', () => {
+      setStatusState({})
+      expect(store.sessionStatus).toEqual({
+        text: 'Ready to chat',
+        class: '',
+      })
+    })
+
+    it('Recomputes when the user or session changes', () => {
+      setStatusState(student)
+      expect(store.sessionStatus.text).toBe('Ready to chat')
+
+      store.setSession(liveSession)
+      expect(store.sessionStatus.text).toBe('Chat in session')
+
+      useUserStore().setUser({ ...student, banType: 'complete' })
+      expect(store.sessionStatus.class).toBe(
+        'indicator--bannedindicator--session'
+      )
+    })
+  })
+
+  describe('addMessage', () => {
+    it('adds a message for the recap session to the recap session messages', () => {
+      const directMessages = useDirectMessagesStore()
+      directMessages.setRecapSession({ id: 'recap-1', messages: [] })
+      const message = { sessionId: 'recap-1', contents: 'hello', msgId: 'm1' }
+
+      store.addMessage(message as any)
+
+      expect(directMessages.recapSession.messages).toEqual([message])
     })
   })
 })

@@ -15,9 +15,10 @@
 
 <script>
 import { mapActions, mapState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { useAppModalStore } from '@/stores/app/modal'
-import { mapGetters } from 'vuex'
 import { useAppStore } from '@/stores/app'
+import { useSessionStore } from '@/stores/session'
 import * as sessionUtils from '@/utils/session'
 import SessionService from '@/services/SessionService'
 import LargeButton from '@/components/LargeButton.vue'
@@ -26,11 +27,8 @@ export default {
   components: { LargeButton },
   computed: {
     ...mapState(useAppStore, ['mobileMode']),
-    ...mapGetters({
-      sessionPath: 'user/sessionPath',
-      userType: 'user/userType',
-      roleInCurrentSession: 'user/roleInCurrentSession',
-    }),
+    ...mapState(useSessionStore, ['sessionPath', 'roleInCurrentSession']),
+    ...mapState(useUserStore, ['userType']),
   },
   watch: {
     // Hide modal if mobileMode becomes false

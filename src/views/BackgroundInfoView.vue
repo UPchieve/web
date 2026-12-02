@@ -266,7 +266,8 @@
 </template>
 
 <script>
-import { mapState, mapGetters } from 'vuex'
+import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import NetworkService from '@/services/NetworkService'
 import AnalyticsService from '@/services/AnalyticsService'
 import { COUNTRIES, STATES, EVENTS } from '@/consts'
@@ -297,7 +298,7 @@ export default {
     FormInput,
   },
   data() {
-    const { occupation, gradeLevel, schoolId } = this.$store.state.user.user
+    const { occupation, gradeLevel, schoolId } = useUserStore().user
     return {
       options: {
         occupations: VolunteerOccupations,
@@ -331,13 +332,11 @@ export default {
     isInHighSchool() {
       return this.occupations.includes(VolunteerOccupations.HIGH_SCHOOL_STUDENT)
     },
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
-    ...mapGetters({
-      isStudentVolunteer: 'user/isStudentVolunteer',
-      hasExistingStudentSchool: 'user/hasExistingStudentSchool',
-    }),
+    ...mapPiniaState(useUserStore, [
+      'user',
+      'isStudentVolunteer',
+      'hasExistingStudentSchool',
+    ]),
     hasCompletedBackgroundInfo() {
       return (
         Object.hasOwn(this.user, 'occupation') &&
@@ -411,6 +410,7 @@ export default {
     },
   },
   methods: {
+    ...mapActions(useUserStore, ['addToUser']),
     getAcademicYear,
     isOccupationSelected(occupation) {
       return this.occupations.includes(occupation)
@@ -507,7 +507,7 @@ export default {
           country: data.country,
           gradeLevel: data.gradeLevel ?? this.user.gradeLevel ?? '',
         }
-        await this.$store.dispatch('user/addToUser', update)
+        this.addToUser(update)
       } catch (error) {
         LoggerService.noticeError(error)
         AnalyticsService.captureEvent(EVENTS.BACKGROUND_INFORMATION_ERROR, {

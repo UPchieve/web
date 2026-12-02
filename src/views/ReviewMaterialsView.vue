@@ -61,8 +61,8 @@
 
 <script>
 import { mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { useSubjectsStore } from '@/stores/subjects'
-import { mapState } from 'vuex'
 import Case from 'case'
 import { quizRoute } from '@/utils/quiz-route'
 import NetworkService from '@/services/NetworkService'
@@ -121,9 +121,7 @@ export default {
   },
   computed: {
     ...mapPiniaState(useSubjectsStore, ['subjects', 'allSubtopics']),
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
+    ...mapPiniaState(useUserStore, ['user']),
     categoryDisplayName() {
       const subtopics = this.subjects
       if (this.category && subtopics[this.category])

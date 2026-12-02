@@ -2,7 +2,7 @@ import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import type { AxiosError } from 'axios'
 import type { SessionUserRole } from '@/types/users'
 import { ref, computed } from 'vue'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { EVENTS, QUESTION_TYPES } from '@/consts'
 import AnalyticsService from '@/services/AnalyticsService'
 import LoggerService from '@/services/LoggerService'
@@ -43,8 +43,8 @@ export function useSurvey(data: UseSurveyPayload) {
   const surveyTypeId = ref<number | undefined>(undefined)
   const userResponses = ref<SurveyUserResponsesMap>({})
   const initialUserResponses = ref<SurveyUserResponsesMap>({})
-  const store = useStore()
-  const user = computed(() => store.state.user.user)
+  const userStore = useUserStore()
+  const user = computed(() => userStore.user)
   const productFlagsStore = useProductFlagsStore()
   const productFlags = computed(() => productFlagsStore.flags)
   const getImpactStudySurveyPayload = computed(

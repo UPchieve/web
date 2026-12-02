@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
-import vuexStore from '@/store'
+import { useUserStore } from '@/stores/user'
 import NetworkService from '@/services/NetworkService'
 import { useSessionStore } from '@/stores/session'
 import { useSubjectsStore } from '@/stores/subjects'
@@ -12,6 +12,7 @@ import AnalyticsService from '@/services/AnalyticsService'
 import type { Uuid } from '@/types/shared'
 import type {
   TutorBotGeneratedMessagePublic,
+  TutorBotHumanSenderType,
   TutorBotMessagePublic,
   TutorBotSystemMessage,
   TutorBotTranscriptPublic,
@@ -131,10 +132,7 @@ export const useBotConversationsStore = defineStore('botConversations', () => {
     // When we have a sessionId, we get more granular moderation
     if (isClean.failures && Object.keys(isClean.failures).length) {
       setError(
-        buildModerationError(
-          isClean.failures,
-          vuexStore.state.user.user.isVolunteer
-        )
+        buildModerationError(isClean.failures, useUserStore().user.isVolunteer)
       )
       setMessageIsSending(false)
       return false
@@ -191,11 +189,11 @@ export const useBotConversationsStore = defineStore('botConversations', () => {
       }
 
       const sessionId = currentConversation.value.sessionId
-      const currentSessionId = vuexStore.state.user.session?.id
+      const currentSessionId = useSessionStore().session?.id
       const isStandAloneBotConversation =
         !sessionId || currentSessionId !== sessionId
 
-      const toolType = vuexStore.state.user.session?.toolType
+      const toolType = useSessionStore().session?.toolType
       const isUpbotSessionEditorContextEnabled =
         useFeatureFlagsStore().isUpbotSessionEditorContextEnabled
       let snapshotBlob
@@ -215,13 +213,12 @@ export const useBotConversationsStore = defineStore('botConversations', () => {
         }
       }
 
-      const userId = vuexStore.state.user.user.id
-      const senderUserType = vuexStore.getters['user/userType']
+      const userId = useUserStore().user.id
+      const senderUserType = useUserStore().userType as TutorBotHumanSenderType
       const conversationId = currentConversation.value.conversationId
       const subject =
         useSubjectsStore().subjectsById[currentConversation.value.subjectId]
-      const subjectName =
-        vuexStore.state.user.session?.subTopic ?? subject?.name
+      const subjectName = useSessionStore().session?.subTopic ?? subject?.name
 
       if (isStandAloneBotConversation) {
         const optimisticMessage = {
@@ -230,7 +227,7 @@ export const useBotConversationsStore = defineStore('botConversations', () => {
           tutorBotConversationId: conversationId,
           userId,
         }
-        addToCurrentConversation(optimisticMessage)
+        addToCurrentConversation(optimisticMessage as ConversationMessage)
       }
 
       const results = await NetworkService.sendTutorBotMessage({
@@ -268,8 +265,8 @@ export const useBotConversationsStore = defineStore('botConversations', () => {
     setIsFetchingConversation(true)
 
     try {
-      const userId = vuexStore.state.user.user.id
-      const senderUserType = vuexStore.getters['user/userType']
+      const userId = useUserStore().user.id
+      const senderUserType = useUserStore().userType as TutorBotHumanSenderType
       const results = await NetworkService.createTutorBotSession({
         userId,
         sessionId,

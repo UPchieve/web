@@ -1,10 +1,10 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import axios from 'axios'
 import router from '@/router'
 import { useNthsStore } from '@/stores/nths'
 import NetworkService, { axiosInstance } from '@/services/NetworkService'
-import store from '@/store'
+import { useUserStore } from '@/stores/user'
 import FeatureFlagService from '@/services/FeatureFlagService'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { POSTHOG_FEATURE_FLAGS } from '@/consts'
@@ -49,10 +49,6 @@ const nthsGroupWithRole = (roleName: 'admin' | 'member') => [
 beforeEach(() => {
   NetworkService.authStatus = vi.fn().mockResolvedValue({ authenticated: true })
   NetworkService.user = vi.fn().mockResolvedValue({ data: { user: volunteer } })
-})
-
-afterEach(() => {
-  store.state.user.user = { ...volunteer }
 })
 
 describe('quiz route alias redirect', () => {
@@ -165,18 +161,11 @@ describe('blocked student-volunteer route guard', () => {
         },
       },
     })
-    store.state.user.user.autoFlow = false
-    store.state.user.user.isOnboarded = true
-    store.state.user.user.roleContext = { roles: ['student', 'volunteer'] }
     useFeatureFlagsStore().toggleFlags[
       POSTHOG_FEATURE_FLAGS.BLOCK_STUDENT_COACH_MODE
     ] = true
 
-    try {
-      expect(await visit('/training')).toBe('/dashboard')
-    } finally {
-      store.state.user.user = { ...volunteer }
-    }
+    expect(await visit('/training')).toBe('/dashboard')
   })
 })
 
@@ -260,7 +249,7 @@ describe('NTHS load failure page', () => {
     NetworkService.switchActiveRole = vi
       .fn()
       .mockRejectedValue(new Error('boom'))
-    store.state.user.user = { ...studentMode }
+    useUserStore().user = { ...studentMode }
 
     await visit('/groups/home')
 

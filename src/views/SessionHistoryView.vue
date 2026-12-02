@@ -296,10 +296,12 @@
 
 <script>
 import { dayjs } from '@/utils/time-utils'
-import { mapGetters, mapState } from 'vuex'
 import { mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
+import { useDirectMessagesStore } from '@/stores/direct-messages'
 import { useSubjectsStore } from '@/stores/subjects'
 import { useAppStore } from '@/stores/app'
+import { useSessionStore } from '@/stores/session'
 import { EVENTS } from '@/consts'
 import CaretIcon from '@/assets/caret.svg'
 import AnalyticsService from '@/services/AnalyticsService'
@@ -349,15 +351,13 @@ export default {
   computed: {
     ...mapPiniaState(useAppStore, ['mobileMode']),
     ...mapPiniaState(useSubjectsStore, ['subjectsByTopics']),
-    ...mapGetters({
-      isVolunteer: 'user/isVolunteer',
-      isStudent: 'user/isStudent',
-      sessionPartner: 'user/sessionPartner',
-      sessionsWithUnreadDMs: 'user/sessionsWithUnreadDMs',
+    ...mapPiniaState(useDirectMessagesStore, ['sessionsWithUnreadDMs']),
+    ...mapPiniaState(useUserStore, {
+      isVolunteer: 'isVolunteer',
+      isStudent: 'isStudent',
+      userId: (store) => store.user.id,
     }),
-    ...mapState({
-      userId: (state) => state.user.user.id,
-    }),
+    ...mapPiniaState(useSessionStore, ['sessionPartner']),
     filterBySubjectOptions() {
       /**
        * when there are duplicate subject displayNames (e.g. `Applications` in College Counseling),

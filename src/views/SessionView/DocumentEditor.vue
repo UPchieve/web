@@ -2,8 +2,8 @@
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useLiveMediaStore } from '@/stores/live-media'
 import { useSocketStore } from '@/stores/socket'
+import { useSessionStore } from '@/stores/session'
 import { computed, markRaw, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useStore } from 'vuex'
 import Quill from 'quill'
 import QuillCursors from 'quill-cursors'
 import type { Delta } from 'quill'
@@ -78,7 +78,7 @@ const props = defineProps<{
   sessionId?: string
 }>()
 
-const store = useStore()
+const sessionStore = useSessionStore()
 const socketStore = useSocketStore()
 
 const fileDialog = ref<InstanceType<typeof FileDialog> | null>(null)
@@ -96,12 +96,9 @@ const showRefreshModal = ref(false)
 const error = ref('')
 const text = ref('')
 
-const currentSession = computed(() => store.state.user.session)
-const isSessionConnectionAlive = computed(
-  () => store.state.user.isSessionConnectionAlive
-)
+const currentSession = computed(() => sessionStore.session)
 const isConnected = computed(() => socketStore.isConnected)
-const isSessionEnded = computed(() => !!store.state.user.session?.endedAt)
+const isSessionEnded = computed(() => !!sessionStore.session?.endedAt)
 const blockSessionImageUpload = computed<boolean>(
   () => useFeatureFlagsStore().blockSessionImageUpload
 )
@@ -374,20 +371,6 @@ onBeforeUnmount(() => {
   socket.off('retryLoadingDoc', handleRetryLoadingDoc)
 
   quillEditor = null
-})
-
-watch(isSessionConnectionAlive, (newValue, oldValue) => {
-  const isReconnected = !oldValue && newValue
-  if (isReconnected && !isSessionEnded.value) {
-    // socket.io just reconnected and the session isn't over, allow edits to the document editor
-    quillEditor?.enable()
-    isLoading.value = false
-    loadingText.value = ''
-  } else {
-    quillEditor?.disable()
-    isLoading.value = true
-    loadingText.value = 'Attempting to connect the document editor'
-  }
 })
 
 watch(isSessionEnded, (newValue, oldValue) => {

@@ -1,22 +1,23 @@
 <script setup lang="ts">
 import { computed, onBeforeMount, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import { useBotConversationsStore } from '@/stores/bot-conversations'
 import { useSubjectsStore } from '@/stores/subjects'
+import { useSessionStore } from '@/stores/session'
 import ChatBotIcon from '@/assets/chat-bot-icon.svg'
 import BotChat from './BotChat.vue'
 import TransferToSessionView from '@/views/BotConversationsView/TransferToSessionView/index.vue'
 import SystemMessage from '@/views/BotConversationsView/SystemMessage.vue'
-import type { RootState } from '@/store'
 import { DISPLAY_CONTEXT } from '@/constants/bot-conversations'
 import type { SubjectWithTopic, TopicWithSubjects } from '@/types/subjects'
 
-const store = useStore<RootState>()
+const userStore = useUserStore()
 const appStore = useAppStore()
 const botStore = useBotConversationsStore()
 const subjectsStore = useSubjectsStore()
+const sessionStore = useSessionStore()
 const route = useRoute()
 const router = useRouter()
 
@@ -24,8 +25,8 @@ const selectedTopicId = ref<string>('')
 const selectedSubjectId = ref<string>('')
 const isLoading = ref(true)
 
-const user = computed(() => store.state.user.user)
-const session = computed(() => store.state.user.session)
+const user = computed(() => userStore.user)
+const session = computed(() => sessionStore.session)
 const conversation = computed(() => botStore.currentConversation)
 const errors = computed(() => botStore.errors)
 const isMobileMode = computed(() => appStore.mobileMode)

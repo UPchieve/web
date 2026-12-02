@@ -1,6 +1,5 @@
 import { shallowMount } from '@vue/test-utils'
-import { createStore } from 'vuex'
-import { storeOptions } from '@/store'
+import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import { useAppHeaderStore } from '@/stores/app/header'
 import { useSessionStore } from '@/stores/session'
@@ -30,30 +29,20 @@ const getWrapper = (params) => {
   useFeatureFlagsStore().toggleFlags[POSTHOG_FEATURE_FLAGS.INCENTIVE_BANNER] =
     options.isIncentiveBannerEnabled
   useSessionStore().cooldownMinutes = options.hasCooldown ? 1 : 0
+  useSessionStore().session = options.isSessionAlive
+    ? { createdAt: new Date() }
+    : {}
 
   useAppStore().mobileMode = options.mobileMode
 
-  const store = createStore({
-    modules: {
-      user: {
-        ...storeOptions.modules.user,
-        state: {
-          user: {
-            emailVerified: options.emailVerified,
-            banType: options.banType,
-          },
-        },
-        getters: {
-          isSessionAlive: () => options.isSessionAlive,
-          isStudent: () => true,
-        },
-      },
-    },
+  useUserStore().setUser({
+    userType: 'student',
+    emailVerified: options.emailVerified,
+    banType: options.banType,
   })
 
   return shallowMount(AppHeader, {
     global: {
-      plugins: [store],
       mocks: {
         $route: {
           name: options.routeName,

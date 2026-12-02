@@ -7,24 +7,12 @@
 </template>
 
 <script>
-import { mapGetters, mapState } from 'vuex'
-import { mapState as mapPiniaState } from 'pinia'
-import { useAppStore } from '@/stores/app'
 import LogoImageUrl from '@/assets/logos/header-logo-teal.svg?url'
 
 export default {
   name: 'default-header',
   data() {
     return { logoUrl: LogoImageUrl }
-  },
-  computed: {
-    ...mapPiniaState(useAppStore, ['mobileMode']),
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
-    ...mapGetters({
-      name: 'user/firstName',
-    }),
   },
 }
 </script>

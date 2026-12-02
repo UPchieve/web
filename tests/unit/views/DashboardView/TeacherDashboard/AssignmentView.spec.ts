@@ -1,6 +1,5 @@
 import AssignmentView from '@/views/DashboardView/TeacherDashboard/AssignmentView.vue'
 import { mount } from '@vue/test-utils'
-import store from '@/store'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import NetworkService from '@/services/NetworkService'
@@ -29,7 +28,7 @@ const getWrapper = async (
 ) => {
   const wrapper = mount(AssignmentView, {
     global: {
-      plugins: [store, router],
+      plugins: [router],
       provide: {
         classData: {},
         assignments,

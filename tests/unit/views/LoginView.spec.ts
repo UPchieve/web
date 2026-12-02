@@ -1,7 +1,6 @@
 import LoginView from '@/views/LoginView.vue'
 import AuthService from '@/services/AuthService'
 import router from '@/router'
-import store from '@/store'
 import vuetify from '@/plugins/vuetify'
 import type { LegacyUserPublic } from '@/types/users'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -39,7 +38,7 @@ describe('LoginView signIn', () => {
     const value = redirect()
     query = value ? { redirect: value } : {}
     const wrapper = mount(LoginView, {
-      global: { plugins: [router, store, vuetify] },
+      global: { plugins: [router, vuetify] },
     })
     await wrapper.find('input[type="email"]').setValue('test@example.com')
     await wrapper.find('input[type="password"]').setValue('test-password')

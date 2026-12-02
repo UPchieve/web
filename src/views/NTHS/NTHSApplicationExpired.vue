@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { computed, defineAsyncComponent, ref } from 'vue'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import NTHSPageLayout from '@/components/NTHS/NTHSPageLayout.vue'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
@@ -8,8 +8,8 @@ const AmbassadorReferralModal = defineAsyncComponent(
   () => import('@/views/AmbassadorReferralModal.vue')
 )
 
-const store = useStore()
-const firstName = computed(() => store.getters['user/firstName'])
+const userStore = useUserStore()
+const firstName = computed(() => userStore.firstName)
 const ambassadorReferralModalIsOpen = ref(false)
 
 function closeAmbassadorReferralModal() {

@@ -2,7 +2,6 @@
 import { useAppModalStore } from '@/stores/app/modal'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { useStore } from 'vuex'
 import { useAppStore } from '@/stores/app'
 import FormInput from '@/components/FormInput.vue'
 import Loader from '@/components/Loader.vue'
@@ -16,7 +15,6 @@ const error = ref('')
 const isDeleteConfirmed = ref(false)
 
 const $router = useRouter()
-const $store = useStore()
 const appStore = useAppStore()
 const modalStore = useAppModalStore()
 const mobileMode = computed(() => appStore.mobileMode)
@@ -42,7 +40,7 @@ async function onAccept() {
     return
   }
 
-  await handleLogout({ router: $router, store: $store }, '/logout?deleted=true')
+  await handleLogout({ router: $router }, '/logout?deleted=true')
 }
 
 defineExpose({

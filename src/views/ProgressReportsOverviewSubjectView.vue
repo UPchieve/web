@@ -384,10 +384,11 @@
 </template>
 
 <script>
-import { mapState } from 'vuex'
-import { mapState as mapPiniaState } from 'pinia'
+import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { useSubjectsStore } from '@/stores/subjects'
 import { useAppStore } from '@/stores/app'
+import { useProgressReportsStore } from '@/stores/progress-reports'
 import Chart from 'chart.js/auto'
 import 'chartjs-community-adapter-dayjs'
 import { dayjs } from '@/utils/time-utils'
@@ -440,11 +441,10 @@ export default {
   },
   computed: {
     ...mapPiniaState(useSubjectsStore, ['subjects']),
-    ...mapState({
-      user: (state) => state.user.user,
-      progressReportOverviewSubjectStats: (state) =>
-        state.user.progressReportOverviewSubjectStats,
-    }),
+    ...mapPiniaState(useUserStore, ['user']),
+    ...mapPiniaState(useProgressReportsStore, [
+      'progressReportOverviewSubjectStats',
+    ]),
     ...mapPiniaState(useAppStore, ['windowWidth', 'mobileMode']),
     isFirstPage() {
       return this.page === 1
@@ -511,6 +511,7 @@ export default {
     window.removeEventListener('resize', this.handleResize)
   },
   methods: {
+    ...mapActions(useProgressReportsStore, ['updateProgressReportsReadStatus']),
     async getProgressReportsForSubject(page) {
       this.isFetchingSessions = true
       if (page > this.page)
@@ -592,7 +593,7 @@ export default {
         .filter((summary) => !summary.reportReadAt)
         .map((summary) => summary.reportId)
 
-      this.$store.dispatch('user/updateProgressReportsReadStatus', {
+      this.updateProgressReportsReadStatus({
         reportIds,
         subjectName: this.subject,
       })

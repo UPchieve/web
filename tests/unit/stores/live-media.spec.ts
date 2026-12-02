@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import vuexStore from '@/store'
+import { useUserStore } from '@/stores/user'
 import { useLiveMediaStore } from '@/stores/live-media'
+import { useSessionStore } from '@/stores/session'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 
@@ -52,9 +53,9 @@ describe('`live-media` store', () => {
   })
 
   it('clears the partner ban and keeps the actor when the partner is not banned', async () => {
-    const dispatch = vi
-      .spyOn(vuexStore, 'dispatch')
-      .mockResolvedValue(undefined as never)
+    const addToUser = vi
+      .spyOn(useUserStore(), 'addToUser')
+      .mockImplementation(() => {})
     const store = useLiveMediaStore()
     const send = vi.fn()
     store.setScreenShareActor({ send })
@@ -62,7 +63,7 @@ describe('`live-media` store', () => {
 
     await store.handlePartnerAckLiveMediaBan({ isBanned: false })
 
-    expect(dispatch).toHaveBeenCalledWith('user/addToUser', { banType: null })
+    expect(addToUser).toHaveBeenCalledWith({ banType: null })
     expect(store.isPartnerJustBannedFromLiveMedia).toBe(false)
     expect(store.screenShareActor).not.toBeNull()
     expect(store.partnerAckLiveMediaBan).toBe('not_banned')
@@ -78,19 +79,19 @@ describe('`live-media` store', () => {
   `(
     'isPartnerBannedFromLiveMedia is $banned for a $userType with session $session',
     ({ userType, session, banned }) => {
-      vuexStore.commit('user/setUser', { userType })
-      vuexStore.commit('user/setSession', session)
+      useUserStore().setUser({ userType })
+      useSessionStore().setSession(session)
       expect(Boolean(useLiveMediaStore().isPartnerBannedFromLiveMedia)).toBe(
         banned
       )
     }
   )
 
-  it('follows the Vuex user ban type', () => {
+  it('follows the user ban type', () => {
     const store = useLiveMediaStore()
-    vuexStore.commit('user/setUser', { banType: null })
+    useUserStore().setUser({ banType: null })
     expect(store.isBannedFromLiveMedia).toBe(false)
-    vuexStore.commit('user/setUser', { banType: 'live_media' })
+    useUserStore().setUser({ banType: 'live_media' })
     expect(store.isBannedFromLiveMedia).toBe(true)
   })
 })

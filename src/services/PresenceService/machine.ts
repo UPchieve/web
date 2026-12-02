@@ -7,18 +7,15 @@ import {
   pagehideWatcher,
 } from './actors'
 import * as PresenceService from '@/services/PresenceService'
-import type { RootState } from '@/store'
-import { Store } from 'vuex'
 
 const config = setup({
   types: {
     context: {} as {
-      getStore: () => Store<RootState>
       activityHappened: boolean
       trackingInterval: number
       tabIsClosing: boolean
     },
-    input: {} as { getStore: () => Store<RootState>; trackingInterval: number },
+    input: {} as { trackingInterval: number },
     events: {} as
       | { type: 'AUTHENTICATED' }
       | { type: 'UNAUTHENTICATED' }
@@ -46,7 +43,6 @@ const config = setup({
 export const activityMachine = config.createMachine({
   id: 'presenceMachine',
   context: ({ input }) => ({
-    getStore: input.getStore,
     activityHappened: false,
     trackingInterval: input.trackingInterval,
     tabIsClosing: false,
@@ -55,7 +51,6 @@ export const activityMachine = config.createMachine({
   entry: [
     spawnChild('authWatcher', {
       id: 'authWatcher',
-      input: ({ context }) => ({ getStore: context.getStore }),
     }),
   ],
   states: {

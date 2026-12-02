@@ -67,9 +67,9 @@
 
 <script>
 import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useAppModalStore } from '@/stores/app/modal'
-import { mapState } from 'vuex'
 import { useAppStore } from '@/stores/app'
 import { startSession } from '@/utils/session'
 import LargeButton from '@/components/LargeButton.vue'
@@ -102,9 +102,7 @@ export default {
     }
   },
   computed: {
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
+    ...mapPiniaState(useUserStore, ['user']),
     ...mapPiniaState(useFeatureFlagsStore, ['isAsyncEssayReviewEnabled']),
     ...mapPiniaState(useAppStore, ['mobileMode']),
     requestTotalSteps() {

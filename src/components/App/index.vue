@@ -34,8 +34,8 @@
 </template>
 
 <script>
-import { mapState, mapGetters } from 'vuex'
 import { mapState as mapPiniaState, mapActions as mapPiniaActions } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { useSubjectsStore } from '@/stores/subjects'
 import { useAppStore } from '@/stores/app'
 import { useAppHeaderStore } from '@/stores/app/header'
@@ -48,6 +48,8 @@ import { useAmericaCountsVolunteerStore } from '@/stores/america-counts-voluntee
 import { useSessionOfferStore } from '@/stores/session-offer'
 import { useVolunteerStore } from '@/stores/volunteer'
 import { useSocketStore } from '@/stores/socket'
+import { useDirectMessagesStore } from '@/stores/direct-messages'
+import { useProgressReportsStore } from '@/stores/progress-reports'
 import { IonApp, IonContent, toastController } from '@ionic/vue'
 import Gleap from 'gleap'
 import posthog from 'posthog-js'
@@ -143,8 +145,17 @@ export default {
     ]),
     ...mapPiniaActions(useSubjectsStore, ['getSubjects', 'getTopics']),
     ...mapPiniaActions(useProductFlagsStore, ['getUserProductFlags']),
-    ...mapPiniaActions(useSessionStore, ['fetchLatestSession']),
+    ...mapPiniaActions(useSessionStore, [
+      'fetchLatestSession',
+      'fetchSession',
+      'updateHadASession',
+      'updatePrevSessionSubject',
+    ]),
     ...mapPiniaActions(useSocketStore, ['connect']),
+    ...mapPiniaActions(useDirectMessagesStore, ['fetchUnreadDMs']),
+    ...mapPiniaActions(useProgressReportsStore, [
+      'getProgressReportOverviewSubjectStats',
+    ]),
     ...mapPiniaActions(useAmericaCountsVolunteerStore, ['maybeJoin']),
     ...mapPiniaActions(useVolunteerStore, [
       'setNewWaitingStudentAudioElement',
@@ -255,19 +266,16 @@ export default {
     ...mapPiniaState(useSubjectsStore, ['subjects', 'topics']),
     ...mapPiniaState(useVolunteerStore, ['isReadyToTutor']),
     ...mapPiniaState(useSocketStore, ['isConnected', 'messageData']),
-    ...mapState({
-      user: (state) => state.user.user,
-      session: (state) => state.user.session,
-    }),
-    ...mapGetters({
-      userAuthenticated: 'user/isAuthenticated',
-      isVolunteer: 'user/isVolunteer',
-      isStudent: 'user/isStudent',
-      isStudentVolunteer: 'user/isStudentVolunteer',
-      shouldForceStudentMode: 'user/shouldForceStudentMode',
-      isTeacher: 'user/isTeacher',
-      getUserPropsForAnalytics: 'user/getUserPropsForAnalytics',
-      isSessionAlive: 'user/isSessionAlive',
+    ...mapPiniaState(useSessionStore, ['session', 'isSessionAlive']),
+    ...mapPiniaState(useUserStore, {
+      user: 'user',
+      userAuthenticated: 'isAuthenticated',
+      isVolunteer: 'isVolunteer',
+      isStudent: 'isStudent',
+      isStudentVolunteer: 'isStudentVolunteer',
+      shouldForceStudentMode: 'shouldForceStudentMode',
+      isTeacher: 'isTeacher',
+      getUserPropsForAnalytics: 'getUserPropsForAnalytics',
     }),
     doMountRefreshAppAlert() {
       return this.$route.name !== 'SessionView'
@@ -298,7 +306,7 @@ export default {
         await this.getUserProductFlags()
 
         if (this.shouldForceStudentMode) {
-          await UserService.switchActiveRole({ $store: this.$store }, 'student')
+          await UserService.switchActiveRole('student')
           const toast = await toastController.create({
             message:
               'Your Coach account is under review. You currently only have access to Student mode.',
@@ -329,7 +337,7 @@ export default {
           this.startPollingStats()
         }
 
-        this.$store.dispatch('user/getProgressReportOverviewSubjectStats')
+        this.getProgressReportOverviewSubjectStats()
 
         // We're gathering initial data for PostHog since we cannot backfill and know who previously
         // granted web notification permissions. We'll be removing this after a couple of weeks
@@ -350,7 +358,7 @@ export default {
           })
         }
 
-        this.$store.dispatch('user/fetchUnreadDMs')
+        this.fetchUnreadDMs()
       } else if (!currentUserValue.id && previousUserValue.id) {
         this.stopPollingStats()
       } else if (currentUserValue.id) {
@@ -380,18 +388,15 @@ export default {
       }
       if (to.path !== '/logout' && this.userAuthenticated) {
         if (!this.isTeacher) {
-          this.$store.dispatch('user/fetchSession', this)
+          this.fetchSession()
         }
       }
     },
     session(currentValue, prevValue) {
       const hadASession = !currentValue.id && prevValue.id
       if (hadASession) {
-        this.$store.dispatch('user/updateHadASession', true)
-        this.$store.dispatch(
-          'user/updatePrevSessionSubject',
-          prevValue.subTopic
-        )
+        this.updateHadASession(true)
+        this.updatePrevSessionSubject(prevValue.subTopic)
       }
     },
     isSocketReadyToGetWaitingStudents(isReady) {
@@ -401,7 +406,7 @@ export default {
     },
     messageData(data) {
       if (!data) return
-      this.$store.dispatch('user/fetchUnreadDMs')
+      this.fetchUnreadDMs()
     },
   },
 }

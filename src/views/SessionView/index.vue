@@ -329,8 +329,8 @@
 <script>
 import { useSessionStore } from '@/stores/session'
 import { ref, markRaw, onBeforeUnmount } from 'vue'
-import { mapState, mapGetters } from 'vuex'
 import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useBotConversationsStore } from '@/stores/bot-conversations'
@@ -616,18 +616,21 @@ export default {
     ...mapPiniaState(useSessionStore, [
       'isPartnerOnline',
       'journeySessionData',
+      'session',
+      'isSessionOver',
+      'isSessionAlive',
+      'isSessionInProgress',
+      'sessionPartner',
     ]),
+    ...mapPiniaState(useSessionStore, {
+      docEditorVersion: (store) => store.session.docEditorVersion,
+      auxiliaryType: (store) => store.session.toolType,
+    }),
     ...mapPiniaState(useLiveMediaStore, {
       moderationInfraction: 'moderationInfraction',
       potentialPartnerInfraction: 'potentialPartnerInfraction',
       isLiveMediaBanned: 'isBannedFromLiveMedia',
       isPartnerLiveMediaBanned: 'isPartnerBannedFromLiveMedia',
-    }),
-    ...mapState({
-      user: (state) => state.user.user,
-      session: (state) => state.user.session,
-      docEditorVersion: (state) => state.user.session.docEditorVersion,
-      auxiliaryType: (state) => state.user.session.toolType,
     }),
     ...mapPiniaState(useSocketStore, { isSocketConnected: 'isConnected' }),
     ...mapPiniaState(useSessionAudioStore, ['everShownDisplayCallStatus']),
@@ -639,16 +642,13 @@ export default {
       'isTutorBotChatEnabled',
       'isShowInfoOptInEnabled',
     ]),
-    ...mapGetters({
-      isAuthenticated: 'user/isAuthenticated',
-      isVolunteer: 'user/isVolunteer',
-      isStudent: 'user/isStudent',
-      isStudentVolunteer: 'user/isStudentVolunteer',
-      isSessionOver: 'user/isSessionOver',
-      isSessionAlive: 'user/isSessionAlive',
-      isSessionInProgress: 'user/isSessionInProgress',
-      sessionPartner: 'user/sessionPartner',
-    }),
+    ...mapPiniaState(useUserStore, [
+      'user',
+      'isAuthenticated',
+      'isVolunteer',
+      'isStudent',
+      'isStudentVolunteer',
+    ]),
     attempts() {
       return `${this.attemptNumber}/${this.maxAttempts}`
     },
@@ -958,6 +958,7 @@ export default {
   },
   methods: {
     ...mapActions(useSessionAudioStore, ['setDisplayCallStatus']),
+    ...mapActions(useSessionStore, ['updateSession']),
     handleOpenToAllPrompt() {
       const key = `breakoutPromptSeen:${this.sessionId}`
       if (sessionStorage.getItem(key)) return
@@ -993,7 +994,7 @@ export default {
         const { session } = await NetworkService.openSessionToAll(
           this.sessionId
         )
-        await this.$store.dispatch('user/updateSession', session)
+        this.updateSession(session)
         AnalyticsService.captureEvent(
           EVENTS.STUDENT_BROKE_OUT_EXCLUSIVE_SESSION,
           {
@@ -1170,7 +1171,7 @@ export default {
       try {
         const session = await SessionService.fetchEndedSession(this.sessionId)
         if (this.isUnmounted) return
-        await this.$store.dispatch('user/updateSession', session)
+        this.updateSession(session)
         this.joinEndedSessionRoom()
       } catch (err) {
         LoggerService.noticeError(err)

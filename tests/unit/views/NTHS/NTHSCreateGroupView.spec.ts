@@ -1,7 +1,6 @@
 import NTHSCreateGroupView from '@/views/NTHS/NTHSCreateGroupView.vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createStore } from 'vuex'
 import { useNthsStore } from '@/stores/nths'
 import NetworkService from '@/services/NetworkService'
 
@@ -16,12 +15,11 @@ vi.mock('@/services/NetworkService', async (importOriginal) => ({
 }))
 
 function mountView(approvalExpiresAt: string | null) {
-  const store = createStore({})
   const nths = useNthsStore()
   nths.NTHSGroups = []
   nths.NTHSCandidateApplicationStatus = 'approved'
   nths.approvalExpiresAt = approvalExpiresAt
-  return mount(NTHSCreateGroupView, { global: { plugins: [store] } })
+  return mount(NTHSCreateGroupView)
 }
 
 enableAutoUnmount(afterEach)

@@ -74,8 +74,8 @@
 
 <script>
 import { mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { useSubjectsStore } from '@/stores/subjects'
-import { mapState } from 'vuex'
 import Case from 'case'
 import LargeButton from '@/components/LargeButton.vue'
 
@@ -171,9 +171,7 @@ export default {
   },
   computed: {
     ...mapPiniaState(useSubjectsStore, ['subjects', 'training']),
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
+    ...mapPiniaState(useUserStore, ['user']),
   },
 }
 </script>

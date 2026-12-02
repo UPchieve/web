@@ -4,9 +4,8 @@ import { EVENTS } from '@/consts'
 import Gleap from 'gleap'
 import LoggerService from './LoggerService'
 import { useSessionOfferStore } from '@/stores/session-offer'
+import { useUserStore } from '@/stores/user'
 import type { Router } from 'vue-router'
-import type { Store } from 'vuex'
-import type { RootState } from '@/store'
 
 export default {
   getUser() {
@@ -21,12 +20,9 @@ export default {
         throw err
       })
   },
-  async setProfile(
-    data: Parameters<typeof NetworkService.setProfile>[0],
-    store: Store<RootState>
-  ) {
+  async setProfile(data: Parameters<typeof NetworkService.setProfile>[0]) {
     await NetworkService.setProfile(data)
-    await store.dispatch('user/addToUser', data)
+    useUserStore().addToUser(data)
     AnalyticsService.captureEvent(EVENTS.PROFILE_UPDATED)
   },
 
@@ -36,14 +32,11 @@ export default {
     )
   },
 
-  async switchActiveRole(
-    context: { $store: any },
-    activeRole: 'student' | 'volunteer'
-  ) {
+  async switchActiveRole(activeRole: 'student' | 'volunteer') {
     const response = await NetworkService.switchActiveRole(activeRole)
     const newActiveRole = response.data.activeRole
     const newUser = response.data.user
-    await context.$store.dispatch('user/addToUser', newUser)
+    useUserStore().addToUser(newUser)
     AnalyticsService.captureEvent(
       newActiveRole === 'volunteer'
         ? EVENTS.ROLE_SWITCHING_USER_SWITCHED_TO_VOLUNTEER_MODE

@@ -2,8 +2,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { h } from 'vue'
-import { createStore } from 'vuex'
-import vuexStore, { storeOptions } from '@/store'
+import { useUserStore } from '@/stores/user'
 import { useNthsStore } from '@/stores/nths'
 import NTHSGroupsView from '@/views/NTHS/NTHSGroupsView.vue'
 import NetworkService from '@/services/NetworkService'
@@ -74,27 +73,12 @@ async function mountHq(
 ) {
   serverRenewal = renewalPayload(renewal)
   serverRole = viewer.role
-  // The volunteer store reads the app's global Vuex store.
-  vuexStore.commit('user/setUser', {
+  useUserStore().setUser({
+    id: 'viewer',
     userType: 'volunteer',
     isOnboarded: viewer.isOnboardedAndApproved ?? true,
     isApproved: true,
-  })
-  const store = createStore<any>({
-    modules: {
-      ...storeOptions.modules,
-      user: {
-        ...(storeOptions.modules as any).user,
-        state: {
-          user: {
-            id: 'viewer',
-            occupation: viewer.occupation ?? [
-              VolunteerOccupations.HIGH_SCHOOL_STUDENT,
-            ],
-          },
-        },
-      },
-    },
+    occupation: viewer.occupation ?? [VolunteerOccupations.HIGH_SCHOOL_STUDENT],
   })
   useNthsStore().NTHSGroups = [groupFor(serverRenewal, viewer.role)]
   const routed = (testid: string) => ({
@@ -111,7 +95,7 @@ async function mountHq(
   await router.isReady()
 
   const wrapper = mount(NTHSGroupsView, {
-    global: { plugins: [store, router] },
+    global: { plugins: [router] },
   })
   await flushPromises()
   return wrapper
@@ -147,7 +131,6 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  vuexStore.commit('user/setUser', {})
   vi.useRealTimers()
   vi.restoreAllMocks()
 })

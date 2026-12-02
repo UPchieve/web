@@ -1,6 +1,4 @@
 import { mount } from '@vue/test-utils'
-import { createStore } from 'vuex'
-import { storeOptions } from '@/store'
 import { useAppModalStore } from '@/stores/app/modal'
 import AppModal from '@/components/App/AppModal/index.vue'
 import ModalTemplate from '@/components/App/AppModal/ModalTemplate.vue'
@@ -16,11 +14,8 @@ const getWrapper = async (state = {}) => {
     data: state.modalTemplateProps,
   })
 
-  const store = createStore(storeOptions)
-
   return mount(AppModal, {
     attachTo: window.document.body,
-    global: { plugins: [store] },
   })
 }
 

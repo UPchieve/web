@@ -23,9 +23,9 @@
 
 <script>
 import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { useSubjectsStore } from '@/stores/subjects'
 import { useAppModalStore } from '@/stores/app/modal'
-import { mapState } from 'vuex'
 import RecentSubjectCard from './RecentSubjectCard.vue'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
@@ -50,9 +50,7 @@ export default {
   },
   computed: {
     ...mapPiniaState(useSubjectsStore, ['subjects']),
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
+    ...mapPiniaState(useUserStore, ['user']),
   },
   methods: {
     ...mapActions(useAppModalStore, { showAppModal: 'show' }),

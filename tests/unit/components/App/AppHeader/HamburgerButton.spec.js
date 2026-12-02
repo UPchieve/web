@@ -1,7 +1,5 @@
 import { shallowMount } from '@vue/test-utils'
-import { merge } from 'lodash-es'
-import { createStore } from 'vuex'
-import { storeOptions } from '@/store'
+import { useAppSidebarStore } from '@/stores/app/sidebar'
 import HamburgerButton from '@/components/App/AppHeader/HamburgerButton.vue'
 import { vi } from 'vitest'
 
@@ -9,24 +7,12 @@ const expand = vi.fn()
 const collapse = vi.fn()
 
 const getWrapper = (isCollapsed = true) => {
-  const store = createStore(
-    merge({}, storeOptions, {
-      modules: {
-        app: {
-          modules: {
-            sidebar: {
-              state: { isCollapsed },
-              actions: { expand, collapse },
-            },
-          },
-        },
-      },
-    })
-  )
+  const sidebar = useAppSidebarStore()
+  sidebar.isCollapsed = isCollapsed
+  vi.spyOn(sidebar, 'expand').mockImplementation(expand)
+  vi.spyOn(sidebar, 'collapse').mockImplementation(collapse)
 
-  return shallowMount(HamburgerButton, {
-    global: { plugins: [store] },
-  })
+  return shallowMount(HamburgerButton)
 }
 
 describe.skip('HamburgerButton', () => {

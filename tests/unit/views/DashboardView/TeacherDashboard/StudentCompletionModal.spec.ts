@@ -1,13 +1,9 @@
 import StudentCompletionModal from '@/components/StudentCompletionModal.vue'
 import { describe, expect, test } from 'vitest'
 import { mount } from '@vue/test-utils'
-import store from '@/store'
 
 const getWrapper = async (data = {}) => {
   const wrapper = mount(StudentCompletionModal, {
-    global: {
-      plugins: [store],
-    },
     props: {
       modalData: {
         studentCompletion: [

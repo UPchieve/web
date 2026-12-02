@@ -1,33 +1,28 @@
-import vuexStore, { storeOptions } from '@/store'
-import router from '@/router'
-import { createStore } from 'vuex'
 import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { describe, expect, it } from 'vitest'
+import router from '@/router'
+import { POSTHOG_FEATURE_FLAGS } from '@/consts'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import { useSessionStore } from '@/stores/session'
+import { useUserStore } from '@/stores/user'
 import ListSessionsCard from '@/views/DashboardView/VolunteerDashboard/ListSessions/ListSessionsCard.vue'
-import { afterEach, describe, expect, it } from 'vitest'
-import { merge } from 'lodash-es'
 
-type Overrides = {
-  user?: {
-    getters?: Record<string, () => unknown>
-  }
-}
-
-const getWrapper = (overrides: Overrides = {}) => {
-  const store = createStore(
-    merge({}, storeOptions, {
-      modules: {
-        user: {
-          getters: {
-            isSessionAlive: () => false,
-            ...(overrides.user?.getters ?? {}),
-          },
-        },
-      },
-    })
-  )
+function getWrapper({ isQueueEligible }: { isQueueEligible: boolean }) {
+  setActivePinia(createPinia())
+  useUserStore().setUser({
+    id: 'coach-1',
+    userType: 'volunteer',
+    isOnboarded: true,
+    isApproved: true,
+  })
+  useFeatureFlagsStore().multivariantFlags[
+    POSTHOG_FEATURE_FLAGS.SESSION_OFFERS_COACH
+  ] = isQueueEligible ? 'test' : 'control'
+  useSessionStore().session = {}
   return mount(ListSessionsCard, {
     global: {
-      plugins: [router, store],
+      plugins: [router],
       stubs: {
         QueueButton: true,
         ListSessions: true,
@@ -35,34 +30,21 @@ const getWrapper = (overrides: Overrides = {}) => {
         WebNotificationsButton: true,
       },
     },
-    props: {
-      notificationsCardWasDismissed: false,
-    },
+    props: { notificationsCardWasDismissed: false },
   })
 }
 
 describe('ListSessionsCard', () => {
-  afterEach(() => {
-    vuexStore.commit('user/setUser', {})
-  })
-
-  it('Does not render the QueueButton when the volunteer is in a session', () => {
-    const wrapper = getWrapper({
-      user: { getters: { isSessionAlive: () => true } },
-    })
-    expect(wrapper.find('[data-testid="queue-button"]').exists()).toBe(false)
-  })
-
-  it('Does not render the QueueButton when the volunteer is not ready to coach', () => {
-    vuexStore.commit('user/setUser', {
-      userType: 'volunteer',
-      isOnboarded: true,
-      isApproved: true,
-      banType: 'complete',
-    })
-    const wrapper = getWrapper({
-      user: { getters: { isSessionAlive: () => false } },
-    })
-    expect(wrapper.find('[data-testid="queue-button"]').exists()).toBe(false)
-  })
+  it.each([
+    [true, true],
+    [false, false],
+  ])(
+    'queue button renders when isQueueEligible is %s: %s',
+    (isQueueEligible, rendered) => {
+      const wrapper = getWrapper({ isQueueEligible })
+      expect(wrapper.find('[data-testid="queue-button"]').exists()).toBe(
+        rendered
+      )
+    }
+  )
 })

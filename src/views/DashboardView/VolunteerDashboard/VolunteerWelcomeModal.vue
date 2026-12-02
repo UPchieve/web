@@ -34,7 +34,9 @@
 </template>
 
 <script>
+import { mapActions } from 'pinia'
 import Modal from '@/components/Modal.vue'
+import { useSessionStore } from '@/stores/session'
 
 export default {
   name: 'volunteer-welcome-modal',
@@ -43,8 +45,9 @@ export default {
     closeModal: { type: Function, required: true },
   },
   methods: {
+    ...mapActions(useSessionStore, ['firstDashboardVisit']),
     handleCloseModal() {
-      this.$store.dispatch('user/firstDashboardVisit', false)
+      this.firstDashboardVisit(false)
       this.closeModal()
     },
   },

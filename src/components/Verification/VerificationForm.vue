@@ -4,7 +4,7 @@ export const RESEND_CODE_COOLDOWN_SECONDS = 30
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import Loader from '@/components/Loader.vue'
 import FormInput from '@/components/FormInput.vue'
 import RecaptchaCaption from '@/components/recaptcha/RecaptchaCaption.vue'
@@ -41,8 +41,8 @@ const emit = defineEmits<{
   'send-failed': [error: string]
 }>()
 
-const store = useStore()
-const user = computed(() => store.state.user.user)
+const userStore = useUserStore()
+const user = computed(() => userStore.user)
 
 const verificationCode = ref('')
 const hasSentCode = ref(false)

@@ -27,7 +27,7 @@
     <div v-else>
       <div class="dashboard-banner">
         <div>
-          <h1>Welcome, {{ user.user.firstName }}!</h1>
+          <h1>Welcome, {{ user.firstName }}!</h1>
           <p>
             UPchieve gives your students access to unlimited, 1:1 virtual
             tutoring and college advice, 24/7. Set up classes with your teacher
@@ -150,7 +150,7 @@
 
     <onboarding-modal
       v-if="isFirstDashboardVisit"
-      :closeModal="() => $store.dispatch('user/firstDashboardVisit', false)"
+      :closeModal="() => firstDashboardVisit(false)"
       :pages="pages"
     />
   </div>
@@ -158,9 +158,11 @@
 
 <script>
 import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { useSubjectsStore } from '@/stores/subjects'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useAppModalStore } from '@/stores/app/modal'
+import { useSessionStore } from '@/stores/session'
 import Loader from '@/components/Loader.vue'
 import NetworkService from '@/services/NetworkService'
 import AnalyticsService from '@/services/AnalyticsService'
@@ -181,7 +183,6 @@ import TeacherOnboarding_Frame3 from '@/assets/teacher_onboarding_frames/Teacher
 import TeacherOnboarding_Frame3Fallback from '@/assets/teacher_onboarding_frames/TeacherOnboarding_Frame3.png?url'
 import TeacherOnboarding_Frame4 from '@/assets/teacher_onboarding_frames/TeacherOnboarding_Frame4.avif?url'
 import TeacherOnboarding_Frame4Fallback from '@/assets/teacher_onboarding_frames/TeacherOnboarding_Frame4.png?url'
-import { mapState } from 'vuex'
 import { toastController } from '@ionic/vue'
 import { EVENTS } from '@/consts'
 
@@ -213,10 +214,8 @@ export default {
       'topics',
       'topicIdToTopic',
     ]),
-    ...mapState({
-      user: (state) => state.user,
-      isFirstDashboardVisit: (state) => state.user.isFirstDashboardVisit,
-    }),
+    ...mapPiniaState(useUserStore, ['user']),
+    ...mapPiniaState(useSessionStore, ['isFirstDashboardVisit']),
     ...mapPiniaState(useFeatureFlagsStore, [
       'downtimeBannerMessage',
       'isTeacherGuidanceExperimentActive',
@@ -313,6 +312,7 @@ export default {
   },
 
   methods: {
+    ...mapActions(useSessionStore, ['firstDashboardVisit']),
     ...mapActions(useAppModalStore, {
       hideAppModal: 'hide',
       showAppModal: 'show',

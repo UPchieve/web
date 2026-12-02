@@ -1,5 +1,6 @@
 import { isEmpty } from 'lodash-es'
 import NetworkService from './NetworkService'
+import { useUserStore } from '@/stores/user'
 import type { AnswerMap, QuestionPublic } from '@/types/training'
 
 export type TrainingMaterial = {
@@ -126,14 +127,13 @@ export default {
     isTrainingSubject: boolean
     tries: number
   }> {
-    const { default: store } = await import('@/store')
     const quizScoreResponse = await NetworkService.getQuizScore({
       idAnswerMap: idAnswerMap,
       category: quizCategory,
     })
     const { passed, tries, score, idCorrectAnswerMap, isTrainingSubject } =
       quizScoreResponse.data
-    await store.dispatch('user/addCertification', {
+    useUserStore().addCertification({
       certificationName: quizCategory,
       certificationInfo: { passed, score, isTrainingSubject, tries },
     })

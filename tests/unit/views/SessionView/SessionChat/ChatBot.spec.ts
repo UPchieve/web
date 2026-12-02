@@ -1,8 +1,8 @@
 import { beforeEach, expect, it, vi, describe, afterEach } from 'vitest'
 import { flushPromises, shallowMount } from '@vue/test-utils'
-import { createStore } from 'vuex'
-import { storeOptions } from '@/store'
+import { useUserStore } from '@/stores/user'
 import ChatBot from '@/views/SessionView/SessionChat/ChatBot.vue'
+import { useSessionStore } from '@/stores/session'
 import NetworkService from '@/services/NetworkService'
 import { nextTick } from 'vue'
 import {
@@ -27,11 +27,7 @@ describe('ChatBot', () => {
   })
 
   type Overrides = {
-    user?: {
-      state?: Record<string, unknown>
-      getters?: Record<string, unknown>
-      actions?: Record<string, unknown>
-    }
+    user?: Record<string, unknown>
     props?: Record<string, unknown>
   }
 
@@ -42,30 +38,8 @@ describe('ChatBot', () => {
       currentSession: {},
       isDisplayingLanguagesSpoken: false,
     }
-    const store = createStore({
-      modules: {
-        ...storeOptions.modules,
-        user: {
-          ...storeOptions.modules.user,
-          state: {
-            ...storeOptions.modules.user.state,
-            ...(overrides?.user?.state ?? {}),
-          },
-          getters: {
-            ...storeOptions.modules.user.getters,
-            ...(overrides?.user?.getters ?? {}),
-          },
-          actions: {
-            ...storeOptions.modules.user.actions,
-            ...(overrides?.user?.actions ?? {}),
-          },
-        },
-      },
-    })
+    useUserStore().setUser(overrides?.user ?? {})
     return shallowMount(ChatBot, {
-      global: {
-        plugins: [store],
-      },
       propsData: {
         ...defaultProps,
         ...(overrides?.props ?? {}),
@@ -82,25 +56,15 @@ describe('ChatBot', () => {
     }
 
     it('Shows the correct message to a volunteer in the recap view', async () => {
-      const mockAddMessage = vi.fn()
+      const mockAddMessage = vi
+        .spyOn(useSessionStore(), 'addMessage')
+        .mockImplementation(() => {})
       const userId = currentSession.volunteer.id
       const session = { ...currentSession, endedAt: new Date() }
       getWrapper({
         user: {
-          state: {
-            recapSession: { messages: [] },
-            session,
-            user: {
-              id: userId,
-            },
-          },
-          getters: {
-            isStudent: () => false,
-            isVolunteer: () => true,
-          },
-          actions: {
-            addMessage: mockAddMessage,
-          },
+          id: userId,
+          userType: 'volunteer',
         },
         props: {
           currentSession: session,
@@ -116,7 +80,6 @@ describe('ChatBot', () => {
       const expectedMessage = getSessionEndDMsMessage(false, true)
       expect(mockAddMessage).toHaveBeenCalledTimes(1)
       expect(mockAddMessage).toHaveBeenCalledWith(
-        expect.anything(), // first arg is the store
         expect.objectContaining({
           contents: expectedMessage,
           createdAt: expect.anything(),
@@ -128,7 +91,9 @@ describe('ChatBot', () => {
     })
 
     it('Shows the correct message to a student in the recap view', async () => {
-      const mockAddMessage = vi.fn()
+      const mockAddMessage = vi
+        .spyOn(useSessionStore(), 'addMessage')
+        .mockImplementation(() => {})
       const userId = currentSession.student.id
       const session = {
         ...currentSession,
@@ -136,26 +101,8 @@ describe('ChatBot', () => {
       }
       getWrapper({
         user: {
-          state: {
-            recapSession: {
-              messages: [
-                {
-                  createdAt: dayjs().add(1, 'hour').toDate(),
-                },
-              ],
-            },
-            session,
-            user: {
-              id: userId,
-            },
-          },
-          getters: {
-            isStudent: () => true,
-            isVolunteer: () => false,
-          },
-          actions: {
-            addMessage: mockAddMessage,
-          },
+          id: userId,
+          userType: 'student',
         },
         props: {
           currentSession: session,
@@ -171,7 +118,6 @@ describe('ChatBot', () => {
       const expectedMessage = getSessionEndDMsMessage(true, true)
       expect(mockAddMessage).toHaveBeenCalledTimes(1)
       expect(mockAddMessage).toHaveBeenCalledWith(
-        expect.anything(), // first arg is the store
         expect.objectContaining({
           contents: expectedMessage,
           createdAt: expect.anything(),
@@ -183,7 +129,9 @@ describe('ChatBot', () => {
     })
 
     it('Does not launch the session ended chatbot messages if DMs have already been sent', async () => {
-      const mockAddMessage = vi.fn()
+      const mockAddMessage = vi
+        .spyOn(useSessionStore(), 'addMessage')
+        .mockImplementation(() => {})
       const userId = currentSession.student.id
       const sessionEndedAt = dayjs().subtract(1, 'hour').toDate()
       const dmMessageSentAt = dayjs().add(1, 'hour').toDate()
@@ -199,26 +147,8 @@ describe('ChatBot', () => {
       }
       getWrapper({
         user: {
-          state: {
-            recapSession: {
-              messages: [
-                {
-                  createdAt: dayjs().add(1, 'hour').toDate(),
-                },
-              ],
-            },
-            session,
-            user: {
-              id: userId,
-            },
-          },
-          getters: {
-            isStudent: () => true,
-            isVolunteer: () => false,
-          },
-          actions: {
-            addMessage: mockAddMessage,
-          },
+          id: userId,
+          userType: 'student',
         },
         props: {
           currentSession: session,
@@ -250,22 +180,16 @@ describe('ChatBot', () => {
       userId: string
       isStudent: boolean
     }) => {
-      const addMessage = vi.fn()
+      const addMessage = vi
+        .spyOn(useSessionStore(), 'addMessage')
+        .mockImplementation(() => {})
       NetworkService.isSessionRecapEligible = vi
         .fn()
         .mockResolvedValue({ data: { isEligible: false } })
       getWrapper({
         user: {
-          state: {
-            recapSession: { messages: [] },
-            session,
-            user: { id: userId },
-          },
-          getters: {
-            isStudent: () => isStudent,
-            isVolunteer: () => !isStudent,
-          },
-          actions: { addMessage },
+          id: userId,
+          userType: isStudent ? 'student' : 'volunteer',
         },
         props: { currentSession: session, isInRecap: false },
       })
@@ -274,7 +198,7 @@ describe('ChatBot', () => {
       await flushPromises()
 
       expect(addMessage).toHaveBeenCalledTimes(1)
-      return addMessage.mock.calls[0][1].contents
+      return addMessage.mock.calls[0][0].contents
     }
 
     it('thanks the student for working with their coach', async () => {

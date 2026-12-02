@@ -4,8 +4,9 @@ import type { PastVolunteer } from '@/types/students'
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import { createStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import { useDirectMessagesStore } from '@/stores/direct-messages'
 import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 
 const { mockedRoute, mockedRouter } = vi.hoisted(() => ({
@@ -61,27 +62,17 @@ async function mountView({
   unreadDirectMessageSenderIds = [] as string[],
   banType = null as string | null,
 } = {}) {
+  useDirectMessagesStore().setUnreadDirectMessageSenderIds(
+    unreadDirectMessageSenderIds
+  )
   Object.assign(useFeatureFlagsStore().toggleFlags, {
     [POSTHOG_FEATURE_FLAGS.DIRECT_MESSAGES]: isDirectMessagesEnabled,
     [POSTHOG_FEATURE_FLAGS.SHOW_VOLUNTEER_OPT_IN_TO_SHARE_INFO]:
       isShowInfoOptInEnabled,
   })
+  useUserStore().setUser({ banType })
   const wrapper = mount(MyCoachesView, {
     global: {
-      plugins: [
-        createStore({
-          modules: {
-            user: {
-              namespaced: true,
-              getters: {
-                unreadDirectMessageSenderIds: () =>
-                  unreadDirectMessageSenderIds,
-                banType: () => banType,
-              },
-            },
-          },
-        }),
-      ],
       stubs: {
         Loader: true,
         DirectMessagePanel: true,

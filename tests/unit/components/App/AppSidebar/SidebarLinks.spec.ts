@@ -1,12 +1,12 @@
 import { config, shallowMount, type VueWrapper } from '@vue/test-utils'
 import { h, nextTick, type Component } from 'vue'
 import { vi, type MockInstance } from 'vitest'
-import { createStore } from 'vuex'
-import { storeOptions } from '@/store'
+import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import { useAppSidebarStore } from '@/stores/app/sidebar'
 import { useNthsStore } from '@/stores/nths'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import { useDirectMessagesStore } from '@/stores/direct-messages'
 import SidebarLink from '@/components/App/AppSidebar/SidebarLink.vue'
 import SidebarLinks from '@/components/App/AppSidebar/SidebarLinks.vue'
 import ActivityDot from '@/components/ActivityDot.vue'
@@ -118,10 +118,7 @@ type WrapperOptions = {
   path?: string
   props?: Record<string, unknown>
   stubs?: Record<string, Component>
-  user?: {
-    getters?: Record<string, () => unknown>
-    state?: Record<string, unknown>
-  }
+  user?: Record<string, unknown>
   featureFlags?: Partial<Record<POSTHOG_FEATURE_FLAGS, boolean>>
   nths?: { state?: Record<string, unknown> }
 }
@@ -134,19 +131,7 @@ const getWrapper = (options: WrapperOptions = {}) => {
       numberOfStudentClasses: 0,
     },
     user: {
-      getters: {
-        isStudent: () => true,
-        isTeacher: () => false,
-        isAdmin: () => false,
-        isVolunteer: () => false,
-        hasVolunteerRole: () => false,
-        hasCertification: () => false,
-        isAutoFlowUser: () => false,
-      },
-      state: {
-        userType: 'student',
-        isOnboarded: false,
-      },
+      userType: 'student',
     },
     nths: {
       state: {
@@ -155,24 +140,7 @@ const getWrapper = (options: WrapperOptions = {}) => {
     },
   }
 
-  const store = createStore({
-    modules: {
-      ...storeOptions.modules,
-      user: {
-        ...storeOptions.modules.user,
-        state: {
-          ...storeOptions.modules.user.state,
-          ...DEFAULTS.user.state,
-          ...(options.user?.state ?? {}),
-        },
-        getters: {
-          ...storeOptions.modules.user.getters,
-          ...DEFAULTS.user.getters,
-          ...(options.user?.getters ?? {}),
-        },
-      },
-    },
-  })
+  useUserStore().setUser({ ...DEFAULTS.user, ...options.user })
   Object.assign(useFeatureFlagsStore().toggleFlags, options.featureFlags)
   const nths = useNthsStore()
   Object.assign(nths, {
@@ -182,7 +150,6 @@ const getWrapper = (options: WrapperOptions = {}) => {
 
   return shallowMount(SidebarLinks, {
     global: {
-      plugins: [store],
       stubs: options.stubs,
       mocks: { $route: { path: options.path ?? DEFAULTS.path, query: {} } },
     },
@@ -242,15 +209,8 @@ describe('SidebarLinks', () => {
       const wrapper = getWrapper({
         props: { authenticated: true },
         user: {
-          getters: {
-            isVolunteer: () => true,
-            hasVolunteerRole: () => true,
-            isStudent: () => false,
-            hasCertification: () => true,
-          },
-          state: {
-            isOnboarded: true,
-          },
+          userType: 'volunteer',
+          isOnboarded: true,
         },
       })
       testLinks(wrapper, links.default.volunteer)
@@ -262,15 +222,8 @@ describe('SidebarLinks', () => {
         const wrapper = getWrapper({
           props: { authenticated: true },
           user: {
-            getters: {
-              isVolunteer: () => true,
-              hasVolunteerRole: () => true,
-              isStudent: () => false,
-              hasCertification: () => true,
-            },
-            state: {
-              isOnboarded: true,
-            },
+            userType: 'volunteer',
+            isOnboarded: true,
           },
           featureFlags: {
             [POSTHOG_FEATURE_FLAGS.TURN_MESSAGES_ON_FOR_COACHES]:
@@ -290,19 +243,9 @@ describe('SidebarLinks', () => {
       const wrapper = getWrapper({
         props: { authenticated: true },
         user: {
-          getters: {
-            isVolunteer: () => true,
-            hasVolunteerRole: () => true,
-            isStudent: () => false,
-            hasCertification: () => false,
-            isAutoFlowUser: () => true,
-          },
-          state: {
-            isOnboarded: true,
-            roleContext: {
-              roles: ['volunteer'],
-            },
-          },
+          userType: 'volunteer',
+          isOnboarded: false,
+          roleContext: { roles: ['volunteer'] },
         },
       })
       testLinks(wrapper, [])
@@ -311,18 +254,9 @@ describe('SidebarLinks', () => {
       const wrapper = getWrapper({
         props: { authenticated: true },
         user: {
-          state: {
-            isOnboarded: false,
-            roleContext: {
-              roles: ['volunteer', 'student'],
-            },
-          },
-          getters: {
-            hasCertification: () => false,
-            isVolunteer: () => true,
-            hasVolunteerRole: () => true,
-            isStudent: () => false,
-          },
+          userType: 'volunteer',
+          isOnboarded: false,
+          roleContext: { roles: ['volunteer', 'student'] },
         },
       })
       testLinks(wrapper, links.default.volunteer)
@@ -331,11 +265,8 @@ describe('SidebarLinks', () => {
     it('renders onboarding links for volunteer', () => {
       const wrapper = getWrapper({
         user: {
-          getters: {
-            isVolunteer: () => true,
-            hasVolunteerRole: () => true,
-            isStudent: () => false,
-          },
+          userType: 'volunteer',
+          isOnboarded: true,
         },
         path: '/onboarding',
       })
@@ -345,16 +276,9 @@ describe('SidebarLinks', () => {
     it('renders default links for admin', () => {
       const wrapper = getWrapper({
         user: {
-          getters: {
-            isAdmin: () => true,
-            isVolunteer: () => true,
-            hasVolunteerRole: () => true,
-            isStudent: () => false,
-            hasCertification: () => true,
-          },
-          state: {
-            isOnboarded: true,
-          },
+          userType: 'volunteer',
+          isAdmin: true,
+          isOnboarded: true,
         },
         props: { authenticated: true },
       })
@@ -365,10 +289,7 @@ describe('SidebarLinks', () => {
       const wrapper = getWrapper({
         props: { authenticated: true },
         user: {
-          getters: {
-            isStudent: () => false,
-            isTeacher: () => true,
-          },
+          userType: 'teacher',
         },
       })
       testLinks(wrapper, links.default.teacher)
@@ -381,12 +302,8 @@ describe('SidebarLinks', () => {
             authenticated: true,
           },
           user: {
-            getters: {
-              isStudent: () => false,
-              isVolunteer: () => true,
-              hasVolunteerRole: () => true,
-              isTeacher: () => false,
-            },
+            userType: 'volunteer',
+            isOnboarded: true,
           },
           featureFlags: { [POSTHOG_FEATURE_FLAGS.NTHS_APPLICATION_PAGE]: true },
           nths: {
@@ -416,12 +333,9 @@ describe('SidebarLinks', () => {
           const wrapper = getWrapper({
             props: { authenticated: true },
             user: {
-              getters: {
-                isStudent: () => userType === 'student',
-                isVolunteer: () => userType === 'volunteer',
-                hasVolunteerRole: () => true,
-                userType: () => userType,
-              },
+              userType,
+              roleContext: { roles: ['student', 'volunteer'] },
+              isOnboarded: true,
             },
             featureFlags: {
               [POSTHOG_FEATURE_FLAGS.NTHS_APPLICATION_PAGE]: true,
@@ -456,13 +370,8 @@ describe('SidebarLinks', () => {
           return getWrapper({
             props: { authenticated: true },
             user: {
-              getters: {
-                isStudent: () => false,
-                isVolunteer: () => true,
-                hasVolunteerRole: () => true,
-                isTeacher: () => false,
-                userType: () => 'volunteer',
-              },
+              userType: 'volunteer',
+              isOnboarded: true,
             },
             featureFlags: {
               [POSTHOG_FEATURE_FLAGS.NTHS_APPLICATION_PAGE]: true,
@@ -513,12 +422,8 @@ describe('SidebarLinks', () => {
             authenticated: true,
           },
           user: {
-            getters: {
-              isStudent: () => false,
-              isVolunteer: () => true,
-              hasVolunteerRole: () => true,
-              isTeacher: () => false,
-            },
+            userType: 'volunteer',
+            isOnboarded: true,
           },
           featureFlags: { [POSTHOG_FEATURE_FLAGS.NTHS_APPLICATION_PAGE]: true },
           nths: {
@@ -549,12 +454,8 @@ describe('SidebarLinks', () => {
             authenticated: true,
           },
           user: {
-            getters: {
-              isStudent: () => false,
-              isVolunteer: () => true,
-              hasVolunteerRole: () => true,
-              isTeacher: () => false,
-            },
+            userType: 'volunteer',
+            isOnboarded: true,
           },
           featureFlags: { [POSTHOG_FEATURE_FLAGS.NTHS_APPLICATION_PAGE]: true },
           nths: {
@@ -580,12 +481,8 @@ describe('SidebarLinks', () => {
             authenticated: true,
           },
           user: {
-            getters: {
-              isStudent: () => false,
-              isVolunteer: () => true,
-              hasVolunteerRole: () => true,
-              isTeacher: () => false,
-            },
+            userType: 'volunteer',
+            isOnboarded: true,
           },
           featureFlags: { [POSTHOG_FEATURE_FLAGS.NTHS_APPLICATION_PAGE]: true },
           nths: {
@@ -616,12 +513,8 @@ describe('SidebarLinks', () => {
             authenticated: true,
           },
           user: {
-            getters: {
-              isStudent: () => false,
-              isVolunteer: () => true,
-              hasVolunteerRole: () => true,
-              isTeacher: () => false,
-            },
+            userType: 'volunteer',
+            isOnboarded: true,
           },
           featureFlags: {
             [POSTHOG_FEATURE_FLAGS.NTHS_APPLICATION_PAGE]: false,
@@ -652,12 +545,8 @@ describe('SidebarLinks', () => {
             authenticated: true,
           },
           user: {
-            getters: {
-              isStudent: () => false,
-              isVolunteer: () => true,
-              hasVolunteerRole: () => true,
-              isTeacher: () => false,
-            },
+            userType: 'volunteer',
+            isOnboarded: true,
           },
           featureFlags: { [POSTHOG_FEATURE_FLAGS.NTHS_APPLICATION_PAGE]: true },
           nths: {
@@ -681,12 +570,8 @@ describe('SidebarLinks', () => {
             authenticated: true,
           },
           user: {
-            getters: {
-              isStudent: () => false,
-              isVolunteer: () => true,
-              hasVolunteerRole: () => true,
-              isTeacher: () => false,
-            },
+            userType: 'volunteer',
+            isOnboarded: true,
           },
           featureFlags: {
             [POSTHOG_FEATURE_FLAGS.NTHS_APPLICATION_PAGE]: false,
@@ -730,12 +615,8 @@ describe('SidebarLinks', () => {
               [POSTHOG_FEATURE_FLAGS.NTHS_APPLICATION_PAGE]: true,
             },
             user: {
-              getters: {
-                isStudent: () => false,
-                isVolunteer: () => true,
-                hasVolunteerRole: () => true,
-                isTeacher: () => false,
-              },
+              userType: 'volunteer',
+              isOnboarded: true,
             },
             nths: {
               state: {
@@ -758,12 +639,8 @@ describe('SidebarLinks', () => {
         const wrapper = getWrapper({
           props: { authenticated: true },
           user: {
-            getters: {
-              isStudent: () => false,
-              isVolunteer: () => true,
-              hasVolunteerRole: () => true,
-              isTeacher: () => false,
-            },
+            userType: 'volunteer',
+            isOnboarded: true,
           },
           nths: {
             state: {
@@ -784,12 +661,8 @@ describe('SidebarLinks', () => {
             authenticated: true,
           },
           user: {
-            getters: {
-              isStudent: () => false,
-              isVolunteer: () => true,
-              hasVolunteerRole: () => true,
-              isTeacher: () => false,
-            },
+            userType: 'volunteer',
+            isOnboarded: true,
           },
           featureFlags: {
             [POSTHOG_FEATURE_FLAGS.NTHS_APPLICATION_PAGE]: false,
@@ -810,12 +683,8 @@ describe('SidebarLinks', () => {
             authenticated: true,
           },
           user: {
-            getters: {
-              isStudent: () => false,
-              isVolunteer: () => true,
-              hasVolunteerRole: () => true,
-              isTeacher: () => false,
-            },
+            userType: 'volunteer',
+            isOnboarded: true,
           },
           featureFlags: {
             [POSTHOG_FEATURE_FLAGS.NTHS_APPLICATION_PAGE]: false,
@@ -914,13 +783,14 @@ describe('SidebarLinks', () => {
       it.each([true, false])(
         'shows on "My Coaches" for a student only when there are unread messages (%s)',
         (hasUnreadDirectMessages) => {
+          const senderIds = hasUnreadDirectMessages ? ['coach-1'] : []
+          getUnreadDirectMessages.mockResolvedValue({ senderIds })
+          useDirectMessagesStore().setUnreadDirectMessageSenderIds(senderIds)
           const wrapper = getWrapper({
             props: { authenticated: true },
             user: {
-              state: { user: { studentAssignments: [] } },
-              getters: {
-                hasUnreadDirectMessages: () => hasUnreadDirectMessages,
-              },
+              userType: 'student',
+              studentAssignments: [],
             },
           })
 
@@ -933,14 +803,14 @@ describe('SidebarLinks', () => {
       it.each([true, false])(
         'shows on "Messages" for a volunteer only when there are unread messages (%s)',
         (hasUnreadDirectMessages) => {
+          const senderIds = hasUnreadDirectMessages ? ['coach-1'] : []
+          getUnreadDirectMessages.mockResolvedValue({ senderIds })
+          useDirectMessagesStore().setUnreadDirectMessageSenderIds(senderIds)
           const wrapper = getWrapper({
             props: { authenticated: true },
             user: {
-              getters: {
-                isStudent: () => false,
-                isVolunteer: () => true,
-                hasUnreadDirectMessages: () => hasUnreadDirectMessages,
-              },
+              userType: 'volunteer',
+              isOnboarded: true,
             },
             featureFlags: {
               [POSTHOG_FEATURE_FLAGS.TURN_MESSAGES_ON_FOR_COACHES]: true,

@@ -3,9 +3,9 @@ import ScreenShareIcon from '@/assets/screen-share.svg'
 import StopScreenShareIcon from '@/assets/stop-screen-share.svg'
 import ErrorIcon from '@/assets/icons/exclamation.svg'
 import Spinner from '@/components/Spinner.vue'
-import { useStore } from 'vuex'
 import { computed } from 'vue'
 import { vTooltip } from 'maz-ui'
+import { useSessionStore } from '@/stores/session'
 
 const props = defineProps<{
   hasMeetingEnded: boolean
@@ -22,12 +22,12 @@ const props = defineProps<{
   }
 }>()
 
-const store = useStore()
+const sessionStore = useSessionStore()
 
 const canShareYourScreen = computed((): boolean => {
   return (
-    store.getters['user/isSessionAlive'] &&
-    store.getters['user/isSessionMatched'] &&
+    sessionStore.isSessionAlive &&
+    sessionStore.isSessionMatched &&
     !props.hasMeetingEnded &&
     !props.isViewingPartnerScreenShare
   )
@@ -39,9 +39,9 @@ const liveMediaBanTooltipText =
   'Screen share has been disabled due to potential policy violations.'
 
 const screenshareUnavailableTooltipText = computed((): string => {
-  if (!store.getters['user/isSessionMatched']) {
+  if (!sessionStore.isSessionMatched) {
     return 'Screenshare will be available once a coach has joined your session'
-  } else if (!store.getters['user/isSessionAlive']) {
+  } else if (!sessionStore.isSessionAlive) {
     return 'Screenshare is not available once the session is over'
   } else if (props.isViewingPartnerScreenShare) {
     return 'You can screenshare once your partner stops sharing their screen'

@@ -6,7 +6,8 @@
 </template>
 
 <script>
-import { mapGetters, mapState } from 'vuex'
+import { mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 
 import LeftQueueToast from './LeftQueueToast.vue'
 import StudentDashboard from './StudentDashboard/index.vue'
@@ -23,15 +24,13 @@ export default {
     TeacherDashboard,
   },
   computed: {
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
-    ...mapGetters({
-      isAuthenticated: 'user/isAuthenticated',
-      isVolunteer: 'user/isVolunteer',
-      isStudent: 'user/isStudent',
-      isTeacher: 'user/isTeacher',
-    }),
+    ...mapPiniaState(useUserStore, [
+      'user',
+      'isAuthenticated',
+      'isVolunteer',
+      'isStudent',
+      'isTeacher',
+    ]),
   },
   mounted() {
     if (this.isTeacher) {

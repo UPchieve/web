@@ -465,8 +465,8 @@
 </template>
 
 <script>
-import { mapGetters, mapState } from 'vuex'
-import { mapState as mapPiniaState } from 'pinia'
+import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { useSubjectsStore } from '@/stores/subjects'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { toastController } from '@ionic/vue'
@@ -616,34 +616,25 @@ export default {
     }
   },
   computed: {
-    ...mapPiniaState(useSubjectsStore, [
-      'subjects',
-      'isFetchingSubjects',
-      'allSubtopics',
-    ]),
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
+    ...mapPiniaState(useSubjectsStore, ['subjects', 'isFetchingSubjects']),
     ...mapPiniaState(useFeatureFlagsStore, [
       'isSecondaryEmailOnProfilePageEnabled',
     ]),
-    ...mapGetters({
-      userType: 'user/userType',
-      isVolunteer: 'user/isVolunteer',
-      isStudent: 'user/isStudent',
-      isTeacher: 'user/isTeacher',
-      showNationalPhoneNumbersOnly: 'user/showNationalPhoneNumbersOnly',
-      hasStudentOccupation: 'user/hasStudentOccupation',
-      hasStudentRole: 'user/hasStudentRole',
-      hasVolunteerRole: 'user/hasVolunteerRole',
-    }),
+    ...mapPiniaState(useUserStore, [
+      'user',
+      'userType',
+      'isVolunteer',
+      'isStudent',
+      'isTeacher',
+      'showNationalPhoneNumbersOnly',
+      'hasVolunteerRole',
+    ]),
 
     isPartnerTeacher() {
       return this.isTeacher && this.user.isSchoolPartner
     },
     name() {
-      const user = this.$store.state.user.user
-      return user.firstname || this.userType
+      return this.user.firstname || this.userType
     },
     VERIFICATION_METHOD() {
       return VERIFICATION_METHOD
@@ -692,6 +683,7 @@ export default {
     },
   },
   methods: {
+    ...mapActions(useUserStore, ['addToUser']),
     getAcademicYear,
     async saveGradeLevel() {
       await this.setProfile(
@@ -722,7 +714,7 @@ export default {
     },
     async setProfile(data, fieldName, revertFn) {
       try {
-        await UserService.setProfile(data, this.$store)
+        await UserService.setProfile(data)
       } catch (err) {
         this.errorMessage =
           err?.message ??
@@ -733,7 +725,7 @@ export default {
       }
     },
     async updateSecondaryEmail(email) {
-      await this.$store.dispatch('user/addToUser', {
+      this.addToUser({
         proxyEmail: email,
       })
     },

@@ -7,12 +7,14 @@ import {
   type RouteLocationNormalized,
   type RouteRecordRaw,
 } from 'vue-router'
-import store from './store'
 import { useSubjectsStore } from '@/stores/subjects'
 import { useAppStore } from '@/stores/app'
 import { useAppModalStore } from '@/stores/app/modal'
 import { useNthsStore } from '@/stores/nths'
+import { useProgressReportsStore } from '@/stores/progress-reports'
 import { useAmericaCountsVolunteerStore } from '@/stores/america-counts-volunteer'
+import { useSessionStore } from '@/stores/session'
+import { useUserStore } from '@/stores/user'
 const AdminView = () => import('./views/Admin/index.vue')
 const AdminCleverRoster = () => import('./views/Admin/AdminCleverRoster.vue')
 const AdminNTHS = () => import('./views/Admin/AdminNTHS.vue')
@@ -149,7 +151,7 @@ import CoachModeTransition from '@/views/CoachModeTransition.vue'
 import { toastController } from '@ionic/vue'
 
 const autoflowRedirect: NavigationGuard = (_to, _from, next) => {
-  if (store.getters['user/isAutoFlowUser']) next('/welcome')
+  if (useUserStore().isAutoFlowUser) next('/welcome')
   else next()
 }
 
@@ -171,6 +173,7 @@ const nthsAdminOnly: NavigationGuard = (_to, _from, next) => {
 }
 
 const switchToVolunteerOrCancel: NavigationGuard = async (to, _from, next) => {
+  const userStore = useUserStore()
   if (useFeatureFlagsStore().isStudentCoachModeBlocked) {
     const toast = await toastController.create({
       message:
@@ -180,11 +183,11 @@ const switchToVolunteerOrCancel: NavigationGuard = async (to, _from, next) => {
     })
     await toast.present()
     next('/dashboard')
-  } else if (store.getters['user/isVolunteer']) {
+  } else if (userStore.isVolunteer) {
     next() // already volunteer, continue
-  } else if (store.getters['user/hasVolunteerRole']) {
+  } else if (userStore.hasVolunteerRole) {
     try {
-      await UserService.switchActiveRole({ $store: store }, 'volunteer')
+      await UserService.switchActiveRole('volunteer')
       next() // switch and continue
     } catch {
       next(to.path.startsWith('/groups') ? loadFailedRoute(to) : '/dashboard')
@@ -194,7 +197,7 @@ const switchToVolunteerOrCancel: NavigationGuard = async (to, _from, next) => {
   }
 }
 const switchToTeacherOrCancel: NavigationGuard = async (_to, _from, next) => {
-  if (store.getters['user/isTeacher']) {
+  if (useUserStore().isTeacher) {
     next()
   } else {
     next('/dashboard')
@@ -214,19 +217,16 @@ const ensureActiveRoleMatchesSessionRole: NavigationGuard = async (
   _from,
   next
 ) => {
-  if (typeof store.getters['user/roleInCurrentSession'] === 'undefined') {
-    await store.dispatch('user/fetchSession')
+  const sessionStore = useSessionStore()
+  if (typeof sessionStore.roleInCurrentSession === 'undefined') {
+    await sessionStore.fetchSession()
   }
 
   if (
-    store.getters['user/roleInCurrentSession'] &&
-    store.getters['user/userType'] !==
-      store.getters['user/roleInCurrentSession']
+    sessionStore.roleInCurrentSession &&
+    useUserStore().userType !== sessionStore.roleInCurrentSession
   ) {
-    await UserService.switchActiveRole(
-      { $store: store },
-      store.getters['user/roleInCurrentSession']
-    )
+    await UserService.switchActiveRole(sessionStore.roleInCurrentSession)
   }
   next()
 }
@@ -255,16 +255,18 @@ async function getAuthStatus(
   isBlockingRoute?: boolean
 ) {
   try {
-    const isAuthenticated = store.getters['user/isAuthenticated']
+    const isAuthenticated = useUserStore().isAuthenticated
     // When we are already authenticated, let's re-fetch in the background
     // that way we don't block the route transition.
     if (isAuthenticated && !isBlockingRoute) {
       getStatus().then(async (data) => {
         if (data.authenticated) {
           // fetchUser already handles logging the error
-          store.dispatch('user/fetchUser').catch(() => {})
+          useUserStore()
+            .fetchUser()
+            .catch(() => {})
         } else {
-          store.commit('user/setUser', {})
+          useUserStore().setUser({})
           router.push({
             path: '/login',
             query: {
@@ -281,7 +283,7 @@ async function getAuthStatus(
       // transitions until we hear back.
       const data = await getStatus()
       if (data.authenticated) {
-        await store.dispatch('user/fetchUser')
+        await useUserStore().fetchUser()
       }
       return data
     }
@@ -322,10 +324,8 @@ function preloadViews({
   teacher?: Array<() => Promise<unknown>>
   admin?: Array<() => Promise<unknown>>
 }) {
-  const isVolunteer = store.getters['user/isVolunteer']
-  const isStudent = store.getters['user/isStudent']
-  const isTeacher = store.getters['user/isTeacher']
-  const isAdmin = store.getters['user/isAdmin']
+  const userStore = useUserStore()
+  const { isVolunteer, isStudent, isTeacher, isAdmin } = userStore
 
   if (isVolunteer && volunteer?.length) volunteer.forEach((fn) => fn())
   if (isStudent && student?.length) student.forEach((fn) => fn())
@@ -346,7 +346,7 @@ const routes: RouteRecordRaw[] = [
       getAuthStatus(to)
         .then(({ authenticated }) => {
           if (authenticated) {
-            if (store.getters['user/isAutoFlowUser']) {
+            if (useUserStore().isAutoFlowUser) {
               return next('/welcome')
             }
             next('/dashboard')
@@ -531,7 +531,7 @@ const routes: RouteRecordRaw[] = [
         localStorage.setItem('joinedTeamCode', String(to.query.inviteCode))
         delete to.query.inviteCode
       }
-      if (store.getters['user/isAutoFlowUser']) {
+      if (useUserStore().isAutoFlowUser) {
         next('/welcome')
       }
       if (to.query.classCode) {
@@ -559,7 +559,7 @@ const routes: RouteRecordRaw[] = [
       _from: RouteLocationNormalized,
       next: NavigationGuardNext
     ) => {
-      if (!store.getters['user/isStudent']) {
+      if (!useUserStore().isStudent) {
         return next('/dashboard')
       }
       return next()
@@ -579,7 +579,7 @@ const routes: RouteRecordRaw[] = [
     component: VolunteerRelevantExperienceThanksView,
     meta: { protected: true },
     beforeEnter: (_to, _from, next) => {
-      if (!store.getters['user/isStudent']) return next('/dashboard')
+      if (!useUserStore().isStudent) return next('/dashboard')
       return next()
     },
   },
@@ -622,7 +622,7 @@ const routes: RouteRecordRaw[] = [
     ) => {
       getAuthStatus(to)
         .then(({ authenticated }) => {
-          if (authenticated && store.getters['user/isVerified']) {
+          if (authenticated && useUserStore().isVerified) {
             next('/dashboard')
           } else {
             next()
@@ -900,7 +900,7 @@ const routes: RouteRecordRaw[] = [
           EVENTS.USER_CLICKED_MY_PROGRESS_SIDEBAR_LINK,
           {
             hadUnreadIndicator:
-              store.getters['user/hasUnreadProgressOverviewReports'],
+              useProgressReportsStore().hasUnreadProgressOverviewReports,
           }
         )
       }
@@ -1233,7 +1233,7 @@ router.beforeEach(async (to, _from, next) => {
               401: 'true',
             },
           })
-        } else if (!store.getters['user/isVerified']) {
+        } else if (!useUserStore().isVerified) {
           const route = '/verify'
           if (to.path.indexOf(route) !== -1) next()
           else
@@ -1276,7 +1276,7 @@ router.afterEach((to, from) => {
   // Google Analytics.
   // Use typeof to avoid ReferenceError in Vitest
   if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
-    const isAuthenticated = store.getters['user/isAuthenticated']
+    const isAuthenticated = useUserStore().isAuthenticated
     const gtagDimensions: any = {
       page_title: to.name,
       page_location: window.location.href,
@@ -1284,7 +1284,7 @@ router.afterEach((to, from) => {
       is_authenticated: isAuthenticated ? '1' : '0',
     }
     if (isAuthenticated) {
-      const userType = store.getters['user/userType']
+      const userType = useUserStore().userType
       gtagDimensions.userType = userType
     }
 

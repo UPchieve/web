@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { computed, ref } from 'vue'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import {
   EVENTS,
   SHARED_ONLINE_STATUS_DESCRIPTION,
@@ -26,8 +26,8 @@ const emit = defineEmits<{
   (e: 'success'): void
 }>()
 
-const store = useStore()
-const user = computed(() => store.state.user.user)
+const userStore = useUserStore()
+const user = computed(() => userStore.user)
 
 const occupations = ref<string[]>([...(user.value.occupation ?? [])])
 const isEditing = ref(false)
@@ -95,7 +95,7 @@ const isUsHighSchooler = computed(
 )
 
 const hasExistingStudentSchool = computed(
-  () => store.getters['user/hasExistingStudentSchool']
+  () => userStore.hasExistingStudentSchool
 )
 const shouldShowSchoolField = computed(
   () => isUsHighSchooler.value && !hasExistingStudentSchool.value
@@ -152,19 +152,16 @@ async function onEditButtonClick() {
     : { schoolId: clearsSchool ? null : highSchoolId.value }
 
   try {
-    await UserService.setProfile(
-      {
-        occupation: occupations.value,
-        college: college.value,
-        company: company.value,
-        ...(gradeLevel.value ? { gradeLevel: gradeLevel.value } : {}),
-        ...schoolUpdate,
-        state: state.value,
-        country: country.value,
-        city: city.value,
-      },
-      store
-    )
+    await UserService.setProfile({
+      occupation: occupations.value,
+      college: college.value,
+      company: company.value,
+      ...(gradeLevel.value ? { gradeLevel: gradeLevel.value } : {}),
+      ...schoolUpdate,
+      state: state.value,
+      country: country.value,
+      city: city.value,
+    })
     if (clearsSchool) {
       highSchoolId.value = ''
       highSchoolName.value = ''

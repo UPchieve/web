@@ -13,7 +13,8 @@
 </template>
 
 <script>
-import { mapState, mapGetters } from 'vuex'
+import { mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import WebNotificationsModal from '@/components/WebNotificationsModal.vue'
 import getNotificationPermission from '@/utils/get-notification-permission'
 import LargeButton from '@/components/LargeButton.vue'
@@ -31,12 +32,7 @@ export default {
     this.handleNotificationButton()
   },
   computed: {
-    ...mapGetters({
-      isVolunteer: 'user/isVolunteer',
-    }),
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
+    ...mapPiniaState(useUserStore, ['user', 'isVolunteer']),
   },
   methods: {
     setShowNotificationModal(value) {

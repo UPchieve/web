@@ -42,7 +42,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import Modal from '@/components/Modal.vue'
 import FormSelect from '@/components/FormInputs/FormSelect.vue'
 import config from '@/config'
@@ -57,9 +57,9 @@ const props = defineProps<{
   typeOfMilestone: 'hour' | 'students' | string
 }>()
 
-const store = useStore()
+const userStore = useUserStore()
 
-const user = computed(() => store.state.user.user)
+const user = computed(() => userStore.user)
 
 const baseSharingOptions = [
   { text: 'Text / SMS', value: 'text' },

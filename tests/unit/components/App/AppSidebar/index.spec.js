@@ -1,7 +1,5 @@
 import { shallowMount } from '@vue/test-utils'
-import { merge } from 'lodash-es'
-import { createStore } from 'vuex'
-import { storeOptions } from '@/store'
+import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import { useAppHeaderStore } from '@/stores/app/header'
 import { useAppSidebarStore } from '@/stores/app/sidebar'
@@ -24,17 +22,11 @@ const getWrapper = (options = {}) => {
 
   useAppStore().mobileMode = options.mobileMode
 
-  const store = createStore(
-    merge({}, storeOptions, {
-      modules: {
-        user: {
-          getters: { isAuthenticated: () => options.isAuthenticated },
-        },
-      },
-    })
-  )
+  useUserStore().setUser({
+    id: options.isAuthenticated ? '123' : undefined,
+  })
 
-  return shallowMount(AppSidebar, { global: { plugins: [store] } })
+  return shallowMount(AppSidebar)
 }
 
 describe('AppSidebar', () => {

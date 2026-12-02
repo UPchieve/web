@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import LargeButton from '@/components/LargeButton.vue'
 import NetworkService from '@/services/NetworkService'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { useRouter } from 'vue-router'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import LoggerService from '@/services/LoggerService'
@@ -13,13 +13,13 @@ import { EVENTS } from '@/consts'
 import nthsLogo from '@/assets/nths/nths-logo.svg?url'
 import { useCelebrationsStore } from '@/stores/celebrations'
 
-const store = useStore()
+const userStore = useUserStore()
 const nths = useNthsStore()
 const router = useRouter()
 const celebrations = useCelebrationsStore()
 const hasGroup = computed(() => nths.NTHSGroups.length)
 const errorMessage = ref('')
-const schoolName = store.state.user?.user?.schoolName?.trim()
+const schoolName = userStore.user?.schoolName?.trim()
 const chapterName = ref(schoolName ? `NTHS of ${schoolName}`.slice(0, 64) : '')
 const nameInput = ref<HTMLInputElement | null>(null)
 const creating = ref(false)

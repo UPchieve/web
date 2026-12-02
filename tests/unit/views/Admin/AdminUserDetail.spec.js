@@ -1,6 +1,5 @@
 import { mount } from '@vue/test-utils'
 import { describe, it, expect, vi } from 'vitest'
-import { createStore } from 'vuex'
 import AdminUserDetail from '@/views/Admin/AdminUserDetail.vue'
 import NetworkService from '@/services/NetworkService'
 
@@ -33,7 +32,6 @@ describe('Admin User Detail', () => {
   const getWrapper = async () => {
     const wrapper = mount(AdminUserDetail, {
       global: {
-        plugins: [createStore()],
         mocks: {
           $route: {
             query: { page: '1' },

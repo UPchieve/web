@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import AnalyticsService from '@/services/AnalyticsService'
 import FeatureFlagService from '@/services/FeatureFlagService'
-import vuexStore from '@/store'
+import { useUserStore } from '@/stores/user'
 import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 
@@ -63,12 +63,8 @@ describe('`featureFlags` store', () => {
   })
 
   describe('Gleap sync', () => {
-    afterEach(() => {
-      vuexStore.commit('user/setUser', {})
-    })
-
     it('sends the prefixed toggle and multivariant flags to Gleap after updateFlags', async () => {
-      vuexStore.state.user.user = { id: 'user-1' } as never
+      useUserStore().setUser({ id: 'user-1' })
       await AnalyticsService.init()
       const store = useFeatureFlagsStore()
       vi.spyOn(FeatureFlagService, 'isFeatureEnabled').mockImplementation(

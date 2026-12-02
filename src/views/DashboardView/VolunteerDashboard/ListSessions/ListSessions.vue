@@ -136,7 +136,7 @@
 </template>
 
 <script lang="ts" setup>
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { useVolunteerStore } from '@/stores/volunteer'
 import { useSubjectsStore } from '@/stores/subjects'
 import { quizRoute } from '@/utils/quiz-route'
@@ -166,7 +166,7 @@ const AmbassadorReferralModal = defineAsyncComponent(
 const hasError = ref<boolean>(false)
 const ambassadorReferralModalIsOpen = ref<boolean>(false)
 
-const store = useStore()
+const userStore = useUserStore()
 const volunteerStore = useVolunteerStore()
 const subjectsStore = useSubjectsStore()
 const router = useRouter()
@@ -177,8 +177,8 @@ const props = defineProps<{
 }>()
 const emit = defineEmits(['changedPage'])
 
-const isVolunteer = computed(() => store.getters['user/isVolunteer'])
-const isAmbassador = computed(() => store.getters['user/isAmbassador'])
+const isVolunteer = computed(() => userStore.isVolunteer)
+const isAmbassador = computed(() => userStore.isAmbassador)
 
 const sortByCreatedAt = (first: any, second: any) => {
   if (first.createdAt < second.createdAt) return -1

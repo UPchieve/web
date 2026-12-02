@@ -7,9 +7,9 @@ import FormSelect from './FormInputs/FormSelect.vue'
 import AnalyticsService from '@/services/AnalyticsService'
 import type { Language } from '@/types/languages'
 import UserService from '@/services/UserService'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 
-const store = useStore()
+const userStore = useUserStore()
 
 const emit = defineEmits<{
   (e: 'error', err: any): void
@@ -63,13 +63,10 @@ async function onLanguageSelect(languageName: string) {
     language,
   })
   try {
-    await UserService.setProfile(
-      {
-        preferredLanguage: preferredLanguage.value?.name,
-      },
-      store
-    )
-    await store.dispatch('user/addToUser', {
+    await UserService.setProfile({
+      preferredLanguage: preferredLanguage.value?.name,
+    })
+    userStore.addToUser({
       preferredLanguage: preferredLanguage.value?.name,
     })
   } catch (err) {

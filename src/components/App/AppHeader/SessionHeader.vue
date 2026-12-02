@@ -24,7 +24,9 @@
 import LogoImageUrl from '@/assets/logos/header-logo-teal.svg?url'
 import ReportSessionButton from '@/components/ReportSessionButton.vue'
 import EndSessionButton from '@/components/EndSessionButton.vue'
-import { mapGetters } from 'vuex'
+import { mapState } from 'pinia'
+import { useUserStore } from '@/stores/user'
+import { useSessionStore } from '@/stores/session'
 
 export default {
   name: 'session-header',
@@ -35,13 +37,10 @@ export default {
     }
   },
   computed: {
-    ...mapGetters({
-      isVolunteer: 'user/isVolunteer',
-      isStudent: 'user/isStudent',
+    ...mapState(useUserStore, ['isVolunteer', 'isStudent']),
+    ...mapState(useSessionStore, {
+      sessionId: (store) => store.session?.id,
     }),
-    sessionId() {
-      return this.$store.state.user?.session?.id
-    },
     canReport() {
       return (
         this.isVolunteer ||

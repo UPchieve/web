@@ -41,7 +41,8 @@
 <script>
 import Modal from '@/components/Modal.vue'
 import NetworkService from '@/services/NetworkService'
-import { mapState, mapGetters } from 'vuex'
+import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 
 export default {
   name: 'RemovePhoneConfirmationModal',
@@ -62,14 +63,10 @@ export default {
     }
   },
   computed: {
-    ...mapGetters({
-      isVolunteer: 'user/isVolunteer',
-    }),
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
+    ...mapPiniaState(useUserStore, ['user', 'isVolunteer']),
   },
   methods: {
+    ...mapActions(useUserStore, ['addToUser']),
     async deletePhoneInfo() {
       let res
       try {
@@ -77,7 +74,7 @@ export default {
         if (res.status !== 200) {
           throw new Error()
         }
-        await this.$store.dispatch('user/addToUser', {
+        this.addToUser({
           phone: null,
           smsConsent: null,
           phoneVerified: false,

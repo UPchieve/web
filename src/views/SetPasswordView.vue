@@ -44,7 +44,8 @@
 </template>
 
 <script>
-import { mapState } from 'vuex'
+import { mapState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 
 import AuthService from '@/services/AuthService'
 import FormEmail from '@/components/FormEmail.vue'
@@ -81,9 +82,7 @@ export default {
     }
   },
   computed: {
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
+    ...mapState(useUserStore, ['user']),
     redirectText() {
       return this.user ? 'Home' : 'Log in'
     },

@@ -2,7 +2,7 @@
 import BotChat from '@/views/BotConversationsView/BotChat.vue'
 import { DISPLAY_CONTEXT } from '@/constants/bot-conversations'
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import { useBotConversationsStore } from '@/stores/bot-conversations'
 import Errors from '@/views/BotConversationsView/Errors.vue'
@@ -15,11 +15,11 @@ const emit = defineEmits<{
   (e: 'dragging', v: boolean): void
   (e: 'resizing', v: boolean): void
 }>()
-const store = useStore()
+const userStore = useUserStore()
 const appStore = useAppStore()
 const botStore = useBotConversationsStore()
 const isMobileMode = computed(() => appStore.mobileMode)
-const isVolunteer = computed(() => store.getters['user/isVolunteer'])
+const isVolunteer = computed(() => userStore.isVolunteer)
 
 const MIN_DIMENSIONS = {
   width: 320,

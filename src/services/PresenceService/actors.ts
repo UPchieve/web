@@ -1,6 +1,6 @@
-import type { RootState } from '@/store'
-import { Store } from 'vuex'
+import { watch } from 'vue'
 import { fromCallback, type EventObject } from 'xstate'
+import { useUserStore } from '@/stores/user'
 
 const DOCUMENT_EVENTS_TO_TRACK = ['keyup', 'pointerdown', 'pointermove']
 const WINDOW_EVENTS_TO_TRACK = ['scroll', 'resize']
@@ -25,13 +25,9 @@ export const activityListeners = fromCallback<EventObject>(({ sendBack }) => {
   }
 })
 
-export const authWatcher = fromCallback<
-  EventObject,
-  { getStore: () => Store<RootState> }
->(({ sendBack, input }) => {
-  const store = input.getStore()
-  const removeWatcher = store.watch(
-    (_state, getters) => getters['user/isAuthenticated'],
+export const authWatcher = fromCallback<EventObject>(({ sendBack }) => {
+  const removeWatcher = watch(
+    () => useUserStore().isAuthenticated,
     (newValue) => {
       if (newValue) {
         sendBack({ type: 'AUTHENTICATED' })
@@ -42,7 +38,7 @@ export const authWatcher = fromCallback<
   )
 
   // sendBack the current auth state on initial spawn
-  if (store.getters['user/isAuthenticated']) {
+  if (useUserStore().isAuthenticated) {
     sendBack({ type: 'AUTHENTICATED' })
   } else {
     sendBack({ type: 'UNAUTHENTICATED' })

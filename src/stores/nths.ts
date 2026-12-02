@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import store from '@/store'
+import { useUserStore } from '@/stores/user'
 import NetworkService, { getNTHSGroupActions } from '@/services/NetworkService'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
@@ -82,7 +82,7 @@ export const useNthsStore = defineStore('nths', () => {
   // outbound message once, so the nudge still retires on time.
   function syncNTHSStatusToGleap() {
     const destination = nthsDestination()
-    const userId = store.state.user?.user?.id
+    const userId = useUserStore().user?.id
     if (!userId) return
 
     const groups = NTHSGroups.value ?? []
@@ -177,7 +177,7 @@ export const useNthsStore = defineStore('nths', () => {
     setNTHSCandidateApplicationStatus(results.data.candidateApplicationStatus)
     setApprovalExpiresAt(results.data.approvalExpiresAt ?? null)
     if (results.data.candidateApplicationStatus) {
-      clearNTHSApplicationDraft(store.state.user?.user?.id)
+      clearNTHSApplicationDraft(useUserStore().user?.id)
     }
     return results.data.groups
   }

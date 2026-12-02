@@ -49,7 +49,7 @@ export default {
   },
   methods: {
     async deactivate() {
-      await UserService.setProfile({ isDeactivated: true }, this.$store)
+      await UserService.setProfile({ isDeactivated: true })
       AnalyticsService.captureEvent(EVENTS.ACCOUNT_DEACTIVATED, {
         event: EVENTS.ACCOUNT_DEACTIVATED,
       })

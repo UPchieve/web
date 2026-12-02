@@ -28,7 +28,7 @@ function daysUntilCloseDate(closesOn: string | null): number {
   return dayjs(closesOn, 'YYYY-MM-DD').diff(dayjs().startOf('day'), 'day')
 }
 
-// Vuex getters cache the clock, so read this from a component computed.
+// Store getters cache the clock, so read this from a component computed.
 export function renewalDaysLeft(closesOn: string | null): number {
   return Math.max(daysUntilCloseDate(closesOn), 0)
 }

@@ -1,15 +1,15 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
-import { useStore } from 'vuex'
+import { useSessionStore } from '@/stores/session'
 import StarIcon from '@/assets/icons/star_icon.svg'
 
-const store = useStore()
+const sessionStore = useSessionStore()
 const props = defineProps<{
   partnerPresence: string | null
   isFavoriteVolunteer: boolean
 }>()
 
-const sessionPartner = computed(() => store.getters['user/sessionPartner'])
+const sessionPartner = computed(() => sessionStore.sessionPartner)
 </script>
 
 <template>

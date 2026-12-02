@@ -1,11 +1,12 @@
 <script lang="ts" setup>
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import SessionService from '@/services/SessionService'
 import ModalService from '@/services/ModalService'
 import { computed } from 'vue'
 import LargeButton from '@/components/LargeButton.vue'
 import { EVENTS } from '@/consts'
 import AnalyticsService from '@/services/AnalyticsService'
+import { useSessionStore } from '@/stores/session'
 
 const props = defineProps({
   variant: {
@@ -22,13 +23,14 @@ const props = defineProps({
   },
 })
 
-const store = useStore()
+const userStore = useUserStore()
+const sessionStore = useSessionStore()
 const isSessionWaitingForVolunteer = computed(
-  () => store.getters['user/isSessionWaitingForVolunteer']
+  () => sessionStore.isSessionWaitingForVolunteer
 )
-const isSessionOver = computed(() => store.getters['user/isSessionOver'])
-const isSessionAlive = computed(() => store.getters['user/isSessionAlive'])
-const session = computed(() => store.state.user.session)
+const isSessionOver = computed(() => sessionStore.isSessionOver)
+const isSessionAlive = computed(() => sessionStore.isSessionAlive)
+const session = computed(() => sessionStore.session)
 
 function finish() {
   SessionService.postSessionRedirect(session.value)
@@ -36,8 +38,8 @@ function finish() {
 
 function emitEndSessionConfirmationEvent() {
   AnalyticsService.captureEvent(EVENTS.CLICKED_CONFIRM_END_SESSION, {
-    sessionId: store.state.user.session?.id,
-    userType: store.getters['user/userType'],
+    sessionId: sessionStore.session?.id,
+    userType: userStore.userType,
   })
 }
 async function end() {

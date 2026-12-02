@@ -80,11 +80,12 @@
 </template>
 
 <script>
-import { mapState } from 'vuex'
+import { mapState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 
 export default {
   computed: {
-    ...mapState({ user: (state) => state.user.user }),
+    ...mapState(useUserStore, ['user']),
   },
 }
 </script>

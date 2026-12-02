@@ -5,8 +5,8 @@ import { titleChoices } from '@/services/NTHSRosterService'
 import { member, rosterResponse } from '../../fixtures/nths'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createStore } from 'vuex'
 import { useNthsStore } from '@/stores/nths'
+import { useUserStore } from '@/stores/user'
 
 const getNTHSChapterRoster = vi.fn()
 const updateNTHSGroupMember = vi.fn()
@@ -62,18 +62,15 @@ function storeFor(viewerId = 'president') {
   vi.spyOn(nths, 'refreshNTHSGroups').mockImplementation(() =>
     refreshNTHSGroups()
   )
-  return createStore({
-    state: {
-      user: { user: { id: viewerId } },
-    },
-  })
+  useUserStore().setUser({ id: viewerId })
 }
 
 enableAutoUnmount(afterEach)
 
 async function getWrapper({ viewerId = 'president' } = {}) {
+  storeFor(viewerId)
   const wrapper = mount(NTHSManageView, {
-    global: { plugins: [storeFor(viewerId), vuetify] },
+    global: { plugins: [vuetify] },
     attachTo: 'body',
   })
   await flushPromises()

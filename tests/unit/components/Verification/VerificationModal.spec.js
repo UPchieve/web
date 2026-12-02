@@ -1,11 +1,10 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { createStore } from 'vuex'
-import { storeOptions } from '@/store'
 import VerificationModal from '@/components/Verification/VerificationModal.vue'
 import AuthService from '@/services/AuthService'
 import { VERIFICATION_METHOD } from '@/consts'
 import { RESEND_CODE_COOLDOWN_SECONDS } from '@/components/Verification/VerificationForm.vue'
 import { vi } from 'vitest'
+import { useUserStore } from '@/stores/user'
 
 describe('VerificationModal', () => {
   let DEFAULT_PROPS
@@ -20,19 +19,8 @@ describe('VerificationModal', () => {
   })
 
   const getWrapper = (user = {}, props = DEFAULT_PROPS) => {
-    const store = createStore({
-      modules: {
-        ...storeOptions.modules,
-        user: {
-          ...storeOptions.modules.user,
-          state: {
-            user,
-          },
-        },
-      },
-    })
+    useUserStore().setUser(user)
     return mount(VerificationModal, {
-      global: { plugins: [store] },
       props: props,
     })
   }
@@ -112,7 +100,7 @@ describe('VerificationModal', () => {
       await wrapper.find('[data-testid="verify-code-btn"]').trigger('click')
       await flushPromises()
 
-      expect(wrapper.vm.$store.state.user.user).toMatchObject({
+      expect(useUserStore().user).toMatchObject({
         phone: DEFAULT_PROPS.phoneOrEmailToVerify,
         phoneVerified: true,
       })

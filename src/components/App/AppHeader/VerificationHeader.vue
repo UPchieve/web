@@ -10,18 +10,16 @@
 </template>
 
 <script>
-import { mapActions } from 'pinia'
+import { mapActions, mapState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { useAppModalStore } from '@/stores/app/modal'
 import LargeButton from '@/components/LargeButton.vue'
 import { EVENTS, VERIFICATION_METHOD } from '@/consts'
-import { mapState } from 'vuex'
 import AnalyticsService from '@/services/AnalyticsService'
 export default {
   name: 'VerificationHeader',
   computed: {
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
+    ...mapState(useUserStore, ['user']),
     verificationMethod() {
       return VERIFICATION_METHOD.EMAIL
     },

@@ -15,9 +15,9 @@ import { fromCallback, fromPromise } from 'xstate'
 import type { Context, Events } from './meeting-machine'
 import type { Attendee } from '@/types/sessions'
 import { moderateScreenShare } from '@/services/LiveShareService/moderation-tools'
-import store from '@/store'
 import { useLiveMediaStore } from '@/stores/live-media'
 import { useSessionAudioStore } from '@/stores/live-media/session-audio'
+import { useSessionStore } from '@/stores/session'
 import { CustomActiveSpeakerPolicy } from '@/utils/CustomActiveSpeakerPolicy'
 
 export const fetchChimeMeeting = fromPromise(
@@ -151,7 +151,7 @@ export const joinMeeting = fromCallback(
       _present: boolean,
       externalUserId?: string
     ) => {
-      if (externalUserId === store.getters['user/sessionPartner'].id) {
+      if (externalUserId === useSessionStore().sessionPartner?.id) {
         subscribeToPartnerVolumeChanges(attendeeId)
         sendBackToParent({
           type: 'new_partner_attendee',

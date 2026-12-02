@@ -30,16 +30,14 @@ export const startSession = (
  * @param {string} sessionPath
  */
 export const rejoinSession = async (
-  context: Parameters<typeof UserService.switchActiveRole>[0] & {
-    $router: Router
-  },
+  context: { $router: Router },
   sessionPath: string,
   userType: string,
   roleInCurrentSession: 'student' | 'volunteer'
 ) => {
   if (sessionPath) {
     if (roleInCurrentSession !== userType)
-      await UserService.switchActiveRole(context, roleInCurrentSession)
+      await UserService.switchActiveRole(roleInCurrentSession)
     context.$router.push(sessionPath)
   }
 }

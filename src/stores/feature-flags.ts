@@ -3,7 +3,7 @@ import { defineStore } from 'pinia'
 import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 import FeatureFlagService from '@/services/FeatureFlagService'
 
-// Typed over every flag, as the Vuex state was, so getters aren't `| undefined`.
+// Typed over every flag, so getters aren't `| undefined`.
 type FlagMap<T> = Record<POSTHOG_FEATURE_FLAGS, T>
 
 export const useFeatureFlagsStore = defineStore('featureFlags', () => {

@@ -1,7 +1,5 @@
 import { shallowMount } from '@vue/test-utils'
-import { createStore } from 'vuex'
-import { storeOptions } from '@/store'
-import userModule from '@/store/modules/user'
+import { useUserStore } from '@/stores/user'
 import ContactView from '@/views/ContactView.vue'
 
 const getWrapper = (
@@ -9,24 +7,14 @@ const getWrapper = (
   userType = 'student',
   isVerified = true
 ) => {
-  const store = createStore({
-    modules: {
-      ...storeOptions.modules,
-      user: {
-        ...userModule,
-        getters: {
-          isAuthenticated: () => isAuthenticated,
-          userType: () => userType,
-          isVerified: () => isVerified,
-          getUserPropsForAnalytics: vi.fn(() => () => {}),
-        },
-      },
-    },
+  useUserStore().setUser({
+    id: isAuthenticated ? '123' : undefined,
+    userType,
+    verified: isVerified,
+    email: 'avalid@email.com',
   })
 
-  store.dispatch('user/addToUser', { email: 'avalid@email.com' })
-
-  return shallowMount(ContactView, { global: { plugins: [store] } })
+  return shallowMount(ContactView)
 }
 
 describe('ContactView', () => {

@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { useNthsStore } from '@/stores/nths'
 import useVuelidate from '@vuelidate/core'
 import FormSchoolSearch from '@/components/FormSchoolSearch.vue'
@@ -43,7 +43,7 @@ import {
 } from '@/services/BrowserStorageService'
 
 const router = useRouter()
-const store = useStore()
+const userStore = useUserStore()
 const nths = useNthsStore()
 const v = useVuelidate()
 
@@ -52,7 +52,7 @@ const isLoading = ref(true)
 const isSubmitting = ref(false)
 const error = ref<string>('')
 
-const profileCountry = store.state.user.user?.country
+const profileCountry = userStore.user?.country
 const school = reactive({
   schoolId: null as string | null,
   cannotFindSchool: false,
@@ -64,10 +64,10 @@ const school = reactive({
   website: '',
 })
 const isSchoolInUS = computed(() => school.country === US_COUNTRY)
-const gradeLevel = ref<string>(store.getters['user/gradeLevel'])
+const gradeLevel = ref<string>(userStore.gradeLevel)
 const heardAbout = ref('')
 
-const userId: string | undefined = store.state.user.user?.id
+const userId: string | undefined = userStore.user?.id
 
 const draft = sanitizeNTHSApplicationDraft(getNTHSApplicationDraft(userId))
 
@@ -76,7 +76,7 @@ const responses = reactive(buildEmptyResponses())
 const { yearStart, yearEnd } = getAcademicYear()
 const academicYear = `${yearStart}-${String(yearEnd).slice(-2)}`
 
-const profileSchoolName = store.state.user.user?.schoolName ?? ''
+const profileSchoolName = userStore.user?.schoolName ?? ''
 // The autocomplete reads default-value only on mount, so this tracks what the
 // search box shows for when Back remounts step one.
 const selectedSchoolName = ref(draft ? draft.schoolName : profileSchoolName)
@@ -119,7 +119,7 @@ onMounted(async () => {
     // Submitting rewrites users_schools, so an untouched prefill has to resolve
     // to the same school it displays.
     if (draft) restoreDraft(draft)
-    else if (profileSchoolName) school.schoolId = store.state.user.user.schoolId
+    else if (profileSchoolName) school.schoolId = userStore.user.schoolId
     // currentGradeName is advanced by academic year, so a coach who signed up
     // as a freshman three years ago sees 12th rather than 9th. It is absent for
     // anyone with no grade on file, and College or Other for anyone past high
@@ -227,12 +227,12 @@ async function submit() {
   nths.setNTHSCandidateApplicationStatus('applied')
 
   try {
-    // user/fetchUser blanks the user on failure, so fetch directly and let errors reach the catch.
+    // fetchUser blanks the user on failure, so fetch directly and let errors reach the catch.
     await Promise.all([
       nths.fetchNthsData(),
       NetworkService.user().then((res) => {
         if (res.data.user) {
-          store.commit('user/updateUser', res.data.user)
+          userStore.setUser(res.data.user)
         }
       }),
     ])

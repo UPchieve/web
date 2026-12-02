@@ -1,8 +1,7 @@
-import { createStore } from 'vuex'
 import { shallowMount, mount, DOMWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import router from '@/router'
-import { storeOptions } from '@/store'
+import { useUserStore } from '@/stores/user'
 import vuetify from '@/plugins/vuetify'
 
 import { useAppStore } from '@/stores/app'
@@ -10,22 +9,13 @@ import SidebarInfo from '@/components/App/AppSidebar/SidebarInfo.vue'
 
 const getWrapper = (options) => {
   useAppStore().mobileMode = options.mobileMode
-  const store = createStore({
-    modules: {
-      ...storeOptions.modules,
-      user: {
-        ...storeOptions.modules.user,
-        getters: {
-          ...storeOptions.modules.user.getters,
-          isVolunteer: () => true,
-          isAuthenticated: () => options.isAuthenticated,
-        },
-      },
-    },
+  useUserStore().setUser({
+    id: options.isAuthenticated ? '123' : undefined,
+    userType: 'volunteer',
   })
   return shallowMount(SidebarInfo, {
     global: {
-      plugins: [store, router],
+      plugins: [router],
     },
   })
 }
@@ -36,6 +26,7 @@ test('shows correct layout when logged out', () => {
   expect(loggedOut.find('.first-name').exists()).toBe(false)
   expect(loggedOut.find('.account-type').exists()).toBe(false)
   expect(loggedOut.find('.indicator').exists()).toBe(false)
+  loggedOut.unmount()
 })
 
 describe('user menu', () => {
@@ -47,22 +38,10 @@ describe('user menu', () => {
 
   const getMountedWrapper = async () => {
     useAppStore().mobileMode = false
-    const store = createStore({
-      modules: {
-        ...storeOptions.modules,
-        user: {
-          ...storeOptions.modules.user,
-          getters: {
-            ...storeOptions.modules.user.getters,
-            isVolunteer: () => true,
-            isAuthenticated: () => true,
-          },
-        },
-      },
-    })
+    useUserStore().setUser({ id: '123', userType: 'volunteer' })
     wrapper = mount(SidebarInfo, {
       attachTo: document.body,
-      global: { plugins: [store, router, vuetify] },
+      global: { plugins: [router, vuetify] },
     })
     await nextTick()
     // The v-menu content is teleported out of the component, so query the whole document for it.

@@ -144,9 +144,9 @@
 
 <script>
 import Case from 'case'
-import { mapState as mapPiniaState } from 'pinia'
+import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { useSubjectsStore } from '@/stores/subjects'
-import { mapGetters, mapState } from 'vuex'
 
 import LoadingMessage from '@/components/LoadingMessage.vue'
 import TrainingService from '@/services/TrainingService'
@@ -192,20 +192,16 @@ export default {
     ArrowIcon,
   },
   computed: {
-    ...mapPiniaState(useSubjectsStore, ['subjects', 'allSubtopics']),
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
-    ...mapGetters({
-      isVolunteer: 'user/isVolunteer',
-      isQuizStudyMaterialUser: 'user/isQuizStudyMaterialUser',
-      hasCertification: 'user/hasASubjectCertification',
-      isAutoFlowUser: 'user/isAutoFlowUser',
-      isStudentVolunteer: 'user/isStudentVolunteer',
+    ...mapPiniaState(useSubjectsStore, ['subjects']),
+    ...mapPiniaState(useUserStore, {
+      user: 'user',
+      isQuizStudyMaterialUser: 'isQuizStudyMaterialUser',
+      hasCertification: 'hasASubjectCertification',
+      isAutoFlowUser: 'isAutoFlowUser',
+      isStudentVolunteer: 'isStudentVolunteer',
     }),
     tries() {
-      const { user } = this.$store.state.user
-      const { tries } = user.certifications[this.category]
+      const { tries } = this.user.certifications[this.category]
       return tries || 0
     },
     showNoQuiz() {
@@ -238,6 +234,7 @@ export default {
     this.isFirstQuiz = !this.hasCertification
   },
   methods: {
+    ...mapActions(useUserStore, ['addToUser']),
     startQuiz() {
       this.showQuizQuestions = true
       this.showQuizStart = false
@@ -283,7 +280,7 @@ export default {
             const updatedCerts = Object.assign(this.user.certifications, {
               [this.category]: { passed: true, tries: data.tries },
             })
-            this.$store.dispatch('user/addToUser', {
+            this.addToUser({
               certifications: updatedCerts,
               totalQuizzesPassed: this.user.totalQuizzesPassed + 1,
             })

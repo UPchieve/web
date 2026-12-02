@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { RouterView, useRouter } from 'vue-router'
 import { useDocumentVisibility } from '@vueuse/core'
 import LargeButton from '@/components/LargeButton.vue'
@@ -26,7 +26,7 @@ import {
 import { useNthsStore } from '@/stores/nths'
 import { useVolunteerStore } from '@/stores/volunteer'
 
-const store = useStore()
+const userStore = useUserStore()
 const nths = useNthsStore()
 const volunteer = useVolunteerStore()
 const router = useRouter()
@@ -70,8 +70,8 @@ const hidePageContentReason = computed(function ():
   // Hide page content that could contain member information, such as first names,
   // until the user has confirmed they are a high school student, and (for
   // non-admins) is onboarded and approved.
-  if (!store.getters['user/isVolunteerInHighSchool']) {
-    return store.state.user.user.occupation?.length
+  if (!userStore.isVolunteerInHighSchool) {
+    return userStore.user.occupation?.length
       ? 'not in high school'
       : 'no occupation'
   }
@@ -127,9 +127,9 @@ async function loadOrientationStatus(groupId: string) {
     if (
       group.value?.groupInfo?.id === groupId &&
       orientationStatus.value === 'complete' &&
-      store.state.user.user.id
+      userStore.user.id
     ) {
-      clearOrientationProgress(groupId, store.state.user.user.id)
+      clearOrientationProgress(groupId, userStore.user.id)
     }
   } catch (error) {
     if (group.value?.groupInfo?.id === groupId) {
@@ -172,8 +172,8 @@ async function finishOrientation() {
       chapterId: groupId,
       replay: false,
     })
-    if (store.state.user.user.id) {
-      clearOrientationProgress(groupId, store.state.user.user.id)
+    if (userStore.user.id) {
+      clearOrientationProgress(groupId, userStore.user.id)
     }
     nths.addNTHSGroupAction(groupId, data.action)
     orientationStarted.value = false
@@ -323,9 +323,7 @@ watch(useDocumentVisibility(), (visibility) => {
           orientationStatus === 'incomplete' ? group?.groupInfo?.id : undefined
         "
         :progress-user-id="
-          orientationStatus === 'incomplete'
-            ? store.state.user.user.id
-            : undefined
+          orientationStatus === 'incomplete' ? userStore.user.id : undefined
         "
         :saving="savingOrientation"
         :save-error="orientationSaveError"

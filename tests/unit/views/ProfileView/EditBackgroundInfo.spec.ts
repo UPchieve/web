@@ -10,10 +10,10 @@ import UserService from '@/services/UserService'
 import { VolunteerOccupations } from '@/services/VolunteerService'
 import { it, describe, expect, vi, beforeEach } from 'vitest'
 import { mount, VueWrapper, flushPromises } from '@vue/test-utils'
-import { createStore } from 'vuex'
-import { AxiosHeaders, type AxiosResponse } from 'axios'
+import { useUserStore } from '@/stores/user'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { POSTHOG_FEATURE_FLAGS } from '@/consts'
+import { AxiosHeaders, type AxiosResponse } from 'axios'
 
 function getWrapper(
   user = {},
@@ -22,30 +22,15 @@ function getWrapper(
   useFeatureFlagsStore().toggleFlags[
     POSTHOG_FEATURE_FLAGS.SHOW_VOLUNTEER_OPT_IN_TO_SHARE_INFO
   ] = isShowInfoOptInEnabled
-  const store = createStore({
-    modules: {
-      user: {
-        namespaced: true,
-        state: { user },
-        getters: {
-          hasExistingStudentSchool: () => hasExistingStudentSchool,
-        },
-        mutations: {
-          updateUser(state, updates) {
-            state.user = { ...state.user, ...updates }
-          },
-        },
-        actions: {
-          addToUser({ commit }, updates) {
-            commit('updateUser', updates)
-          },
-          fetchUser: vi.fn(),
-        },
-      },
-    },
-  })
+  const storeUser = hasExistingStudentSchool
+    ? {
+        ...user,
+        roleContext: { roles: ['student'] },
+        studentSchoolId: 'school-1',
+      }
+    : user
+  useUserStore().setUser(storeUser)
   return mount(EditBackgroundInfo, {
-    global: { plugins: [store] },
     attachTo: document.body,
   })
 }
@@ -68,10 +53,8 @@ describe('EditBackgroundInfo', () => {
     vi.spyOn(NetworkService, 'setShareInfoModalDismissed').mockResolvedValue({
       shareInfoModalDismissedAt: '2026-11-04T12:00:00.000Z',
     })
-    vi.spyOn(UserService, 'setProfile').mockImplementation((data, store) =>
-      NetworkService.setProfile(data).then(() =>
-        store.dispatch('user/addToUser', data)
-      )
+    vi.spyOn(UserService, 'setProfile').mockImplementation((data) =>
+      NetworkService.setProfile(data).then(() => useUserStore().addToUser(data))
     )
     ;(NetworkService.setProfile as any).mockClear()
   })

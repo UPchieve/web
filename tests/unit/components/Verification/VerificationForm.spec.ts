@@ -1,7 +1,6 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { createStore } from 'vuex'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { storeOptions } from '@/store'
+import { useUserStore } from '@/stores/user'
 import AuthService from '@/services/AuthService'
 import AnalyticsService from '@/services/AnalyticsService'
 import LoggerService from '@/services/LoggerService'
@@ -51,25 +50,13 @@ describe('VerificationForm', () => {
   const getWrapper = ({
     props = {},
   }: { props?: Record<string, unknown> } = {}) => {
-    const store = createStore({
-      modules: {
-        ...storeOptions.modules,
-        user: {
-          ...storeOptions.modules.user,
-          state: {
-            ...storeOptions.modules.user.state,
-            user: {
-              id: userFields.userId,
-              firstName: userFields.firstName,
-              email: 'testEmail@gmail.com',
-              phone: null,
-            },
-          },
-        },
-      },
+    useUserStore().setUser({
+      id: userFields.userId,
+      firstName: userFields.firstName,
+      email: 'testEmail@gmail.com',
+      phone: null,
     })
     return mount(VerificationForm, {
-      global: { plugins: [store] },
       props: { target, onVerified: vi.fn(), ...props },
     })
   }

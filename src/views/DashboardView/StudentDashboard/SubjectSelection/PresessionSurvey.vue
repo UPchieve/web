@@ -118,6 +118,7 @@
 import { mapActions, mapState } from 'pinia'
 import { useAppModalStore } from '@/stores/app/modal'
 import { useAppStore } from '@/stores/app'
+import { useSessionStore } from '@/stores/session'
 import LargeButton from '@/components/LargeButton.vue'
 import Stepper from '@/components/Stepper.vue'
 import NetworkService from '@/services/NetworkService'
@@ -224,6 +225,7 @@ export default {
       hideAppModal: 'hide',
       updateAppModal: 'update',
     }),
+    ...mapActions(useSessionStore, ['updatePresessionSurvey']),
     submitSurvey() {
       if (!this.isSurveyComplete) return
 
@@ -243,7 +245,7 @@ export default {
         surveyTypeId: this.surveyTypeId,
         submissions,
       }
-      this.$store.dispatch('user/updatePresessionSurvey', surveyResponses)
+      this.updatePresessionSurvey(surveyResponses)
       this.$emit('survey-completed')
     },
     cancel() {

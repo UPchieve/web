@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { computed, ref, watch } from 'vue'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import ToggleButton from './ToggleButton.vue'
 import TutorInfoCard from '@/components/TutorInfoCard.vue'
 import AnalyticsService from '@/services/AnalyticsService'
@@ -43,12 +43,12 @@ const emit = defineEmits<{
   (e: 'saved'): void
 }>()
 
-const store = useStore()
+const userStore = useUserStore()
 
 const ALL_FIELDS = SHARE_INFO_FIELDS.map((field) => field.key)
 
 function initialSelection(): ShareInfoFieldKey[] {
-  const saved = store.state.user.user.publicProfileKeys as
+  const saved = userStore.user.publicProfileKeys as
     | ShareInfoFieldKey[]
     | undefined
     | null
@@ -115,7 +115,7 @@ watch(initialSelection, (next, previous) => {
 })
 
 async function save(fields: ShareInfoFieldKey[]) {
-  await UserService.setProfile({ publicProfileKeys: fields }, store)
+  await UserService.setProfile({ publicProfileKeys: fields })
   selectedFields.value = [...fields]
   AnalyticsService.captureEvent(
     fields.length > 0

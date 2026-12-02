@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createStore } from 'vuex'
-import { storeOptions } from '@/store'
+import { useUserStore } from '@/stores/user'
 import { nextTick } from 'vue'
 import { createActor } from 'xstate'
 import { activityMachine } from '@/services/PresenceService/machine'
@@ -8,27 +7,18 @@ import * as PresenceService from '@/services/PresenceService'
 
 vi.mock('@/services/PresenceService')
 
-const getStore = () => {
-  return createStore({
-    modules: {
-      ...storeOptions.modules,
-    },
-  })
-}
-
 const waitFor = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 describe('activityMachine', () => {
   let actor: any
-  const store = getStore()
   const trackingInterval = 10
   beforeEach(() => {
     vi.resetAllMocks()
     // clear user so we start in the UserUnauthenticated state
-    store.commit('user/setUser', {})
+    useUserStore().setUser({})
 
     actor = createActor(activityMachine, {
-      input: { getStore: () => store, trackingInterval },
+      input: { trackingInterval },
     })
     actor.start()
   })
@@ -62,7 +52,7 @@ describe('activityMachine', () => {
     const mock = vi.mocked(PresenceService.trackActivity)
 
     expect(actor.getSnapshot().value).toBe('UserUnauthenticated')
-    store.commit('user/setUser', { id: '123' })
+    useUserStore().setUser({ id: '123' })
     await nextTick()
     expect(actor.getSnapshot().value).toStrictEqual({
       UserAuthenticated: 'TrackingStarted',
@@ -72,7 +62,7 @@ describe('activityMachine', () => {
       'is called once when transitioning into TrackingStarted'
     ).toHaveBeenCalledOnce()
     mock.mockRestore()
-    store.commit('user/setUser', {})
+    useUserStore().setUser({})
     await nextTick()
 
     // Trigger one of our EVENTS_TO_TRACK
@@ -98,7 +88,7 @@ describe('activityMachine', () => {
       PresenceService.trackActivity,
       'has not yet been called'
     ).not.toHaveBeenCalledOnce()
-    store.commit('user/setUser', { id: '123' })
+    useUserStore().setUser({ id: '123' })
     await nextTick()
     expect(
       PresenceService.trackActivity,
@@ -135,7 +125,7 @@ describe('activityMachine', () => {
     })
 
     expect(actor.getSnapshot().value).toBe('UserUnauthenticated')
-    store.commit('user/setUser', { id: '123' })
+    useUserStore().setUser({ id: '123' })
     await nextTick()
     expect(actor.getSnapshot().value).toStrictEqual({
       UserAuthenticated: 'TrackingStarted',
@@ -182,7 +172,7 @@ describe('activityMachine', () => {
     })
 
     expect(actor.getSnapshot().value).toBe('UserUnauthenticated')
-    store.commit('user/setUser', { id: '123' })
+    useUserStore().setUser({ id: '123' })
     await nextTick()
     expect(actor.getSnapshot().value).toStrictEqual({
       UserAuthenticated: 'TrackingStarted',

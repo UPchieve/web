@@ -7,17 +7,10 @@ import { EVENTS } from '@/consts'
 import { useProductFlagsStore } from '@/stores/product-flags'
 import { it, describe, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import { createStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 
 function getWrapper(closeModal = vi.fn(), fromProfile = false) {
-  const store = createStore({
-    modules: {
-      user: {
-        namespaced: true,
-        state: { user: { publicProfileKeys: null } },
-      },
-    },
-  })
+  useUserStore().setUser({ publicProfileKeys: null })
   return mount(VolunteerShareInfoModal, {
     props: {
       closeModal,
@@ -29,7 +22,7 @@ function getWrapper(closeModal = vi.fn(), fromProfile = false) {
         totalHoursTutored: 0,
       },
     },
-    global: { plugins: [store], stubs: { 'router-link': true } },
+    global: { stubs: { 'router-link': true } },
   })
 }
 

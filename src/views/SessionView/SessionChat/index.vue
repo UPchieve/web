@@ -218,10 +218,11 @@
 
 <script>
 import { startCase } from 'lodash-es'
-import { mapState, mapGetters } from 'vuex'
 import { mapActions, mapState as mapPiniaState } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import { useDirectMessagesStore } from '@/stores/direct-messages'
 import { dayjs } from '@/utils/time-utils'
 import { socket } from '@/socket'
 
@@ -252,6 +253,7 @@ import {
 } from '@/stores/celebrations'
 import { useSessionAudioStore } from '@/stores/live-media/session-audio'
 import { useSocketStore } from '@/stores/socket'
+import { useSessionStore } from '@/stores/session'
 import getChatAvatar from '@/utils/get-chat-avatar'
 import sendWebNotification from '@/utils/send-web-notification'
 
@@ -388,31 +390,26 @@ export default {
       'myInProgressCaptionMessage',
       'partnerInProgressCaptionMessage',
     ]),
-    ...mapState({
-      user: (state) => state.user.user,
-      unreadChatMessageIndices: (state) => state.user.unreadChatMessageIndices,
-      isComposerEmpty() {
-        if (!this.editor) return true
-        return (
-          this.editor
-            .getText({
-              textSerializers: {
-                inlineMath: ({ node }) => `$${node.attrs.latex}$`,
-              },
-            })
-            .trim().length === 0
-        )
-      },
-    }),
+    ...mapPiniaState(useSessionStore, [
+      'unreadChatMessageIndices',
+      'isSessionWaitingForVolunteer',
+      'numberOfUnreadChatMessages',
+    ]),
+    isComposerEmpty() {
+      if (!this.editor) return true
+      return (
+        this.editor
+          .getText({
+            textSerializers: {
+              inlineMath: ({ node }) => `$${node.attrs.latex}$`,
+            },
+          })
+          .trim().length === 0
+      )
+    },
     ...mapPiniaState(useFeatureFlagsStore, ['isPendingMessagesEnabled']),
-    ...mapGetters({
-      isVolunteer: 'user/isVolunteer',
-      isStudent: 'user/isStudent',
-      isSessionWaitingForVolunteer: 'user/isSessionWaitingForVolunteer',
-      numberOfUnreadChatMessages: 'user/numberOfUnreadChatMessages',
-      sessionPartner: 'user/sessionPartner',
-      hasUnreadDMs: 'user/hasUnreadDMs',
-    }),
+    ...mapPiniaState(useDirectMessagesStore, ['hasUnreadDMs']),
+    ...mapPiniaState(useUserStore, ['user', 'isVolunteer', 'isStudent']),
     showMyInProgressCaptionMessage() {
       return this.myInProgressCaptionMessage?.text?.length > 0
     },
@@ -485,6 +482,13 @@ export default {
 
   methods: {
     ...mapActions(useCelebrationsStore, { showConfetti: 'celebrate' }),
+    ...mapActions(useDirectMessagesStore, ['fetchUnreadDMs']),
+    ...mapActions(useSessionStore, [
+      'addMessage',
+      'markChatMessageAsUnread',
+      'markChatMessagesAsRead',
+      'setChatSessionId',
+    ]),
     renderLatex,
     getModerationFailureReason(reasonKey) {
       switch (reasonKey.toLowerCase()) {
@@ -681,10 +685,7 @@ export default {
             messageElements[this.currentSession.messages.length - 1]
           )
         ) {
-          this.$store.dispatch(
-            'user/markChatMessageAsUnread',
-            this.currentSession.messages.length - 1
-          )
+          this.markChatMessageAsUnread(this.currentSession.messages.length - 1)
         }
       }
 
@@ -698,7 +699,7 @@ export default {
         const readMessageIndices = this.unreadChatMessageIndices.filter(
           (index) => this.isMessageElementInView(messageElements[index])
         )
-        this.$store.dispatch('user/markChatMessagesAsRead', readMessageIndices)
+        this.markChatMessagesAsRead(readMessageIndices)
       }
 
       this.updateAutoscrolling()
@@ -947,7 +948,7 @@ export default {
         const userId = this.user.id
         if (!sessionId || !userId) return
         await NetworkService.updateSessionLastSeen(sessionId, userId)
-        this.$store.dispatch('user/fetchUnreadDMs')
+        this.fetchUnreadDMs()
       } catch (error) {
         LoggerService.noticeError(error)
       }
@@ -1010,7 +1011,7 @@ export default {
         !oldValue.endedAt &&
         Object.keys(oldValue).length > 0
       ) {
-        this.$store.dispatch('user/addMessage', {
+        this.addMessage({
           contents: `${this.sessionPartnerName} has left the chat`,
           sessionId: this.currentSession.id,
           isSystemMessage: true,
@@ -1025,7 +1026,7 @@ export default {
     'currentSession.id': {
       handler(newId) {
         if (!newId) return
-        this.$store.dispatch('user/setChatSessionId', newId)
+        this.setChatSessionId(newId)
         this.$nextTick(() => {
           this.scrollToBottom()
           this.updateAutoscrolling()

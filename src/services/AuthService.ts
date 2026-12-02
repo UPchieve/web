@@ -5,13 +5,11 @@ import LoggerService from './LoggerService'
 import NetworkService from './NetworkService'
 import { socket } from '@/socket'
 import type { AuthPayload } from '@/contracts/auth'
-import type { Store } from 'vuex'
-import type { RootState } from '@/store'
+import { useUserStore } from '@/stores/user'
 import type { Router } from 'vue-router'
 
 type LogoutContext = {
   router: Router
-  store: Store<RootState>
 }
 
 export async function logout(context: LogoutContext, logoutRoute?: string) {
@@ -26,8 +24,8 @@ export async function handleLogout(
   context: LogoutContext,
   logoutRoute?: string
 ) {
-  const { router, store } = context
-  await store.dispatch('user/clear')
+  const { router } = context
+  useUserStore().clear()
   resetServices()
   socket.disconnect()
   await router.push(logoutRoute ?? '/logout')

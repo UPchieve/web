@@ -5,7 +5,7 @@ import { computed, onBeforeUnmount, onMounted, onUnmounted, ref } from 'vue'
 import CrossIcon from '@/assets/cross.svg'
 import NetworkService from '@/services/NetworkService'
 import RecaptchaCaption from '@/components/recaptcha/RecaptchaCaption.vue'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores/user'
 import { EVENTS, VERIFICATION_METHOD, VERIFICATION_TYPE } from '@/consts'
 import Spinner from '@/components/Spinner.vue'
 import FormInput from '@/components/FormInput.vue'
@@ -16,7 +16,7 @@ const props = defineProps<{
   showPermanentDismissOption: false
 }>()
 
-const store = useStore()
+const userStore = useUserStore()
 const secondaryEmail = ref<string>('')
 const verificationCode = ref<string>('')
 const isLoading = ref<boolean>(false)
@@ -54,8 +54,8 @@ const sendVerificationCode = async (event: Event) => {
   try {
     isLoading.value = true
     await NetworkService.sendVerification({
-      userId: store.state.user.user.id,
-      firstName: store.getters['user/firstName'],
+      userId: userStore.user.id,
+      firstName: userStore.firstName,
       sendTo: secondaryEmail.value,
       verificationMethod: VERIFICATION_METHOD.EMAIL,
       verificationType: VERIFICATION_TYPE.EMAIL_FOR_PROXY_EMAIL,
@@ -79,7 +79,7 @@ const confirmVerificationCode = async (event: Event) => {
   try {
     isLoading.value = true
     const response = await NetworkService.confirmVerification({
-      userId: store.state.user.user.id,
+      userId: userStore.user.id,
       sendTo: secondaryEmail.value,
       verificationMethod: VERIFICATION_METHOD.EMAIL,
       verificationType: VERIFICATION_TYPE.EMAIL_FOR_PROXY_EMAIL,
@@ -124,10 +124,10 @@ onUnmounted(() => {
 })
 
 const message = computed((): { main: string; sub?: string } => {
-  const firstName = store.getters['user/firstName']
+  const firstName = userStore.firstName
   return {
     main: `📣 Hey ${firstName}! Add your personal email now so that you can stay in the loop about internships, volunteer opportunities, and the UPchieve community.`,
-    sub: store.state.user.user.email.endsWith('.edu')
+    sub: userStore.user.email.endsWith('.edu')
       ? 'Please be sure to add a secondary email ASAP if you are using a school email!'
       : undefined,
   }

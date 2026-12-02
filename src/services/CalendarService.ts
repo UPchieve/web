@@ -1,9 +1,11 @@
 import NetworkService from './NetworkService'
+import { useUserStore } from '@/stores/user'
 
 export default {
-  updateSchedule(context: { $store: any }, availability: any, tz: string) {
-    context.$store.dispatch('user/updateAvailability', availability)
-    context.$store.dispatch('user/updateTimezone', tz)
+  updateSchedule(availability: any, tz: string) {
+    const userStore = useUserStore()
+    userStore.updateAvailability(availability)
+    userStore.updateTimezone(tz)
     return NetworkService.updateSchedule({
       availability,
       tz,

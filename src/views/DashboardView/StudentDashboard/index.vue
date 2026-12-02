@@ -71,7 +71,7 @@
     <onboarding-modal
       v-if="this.isFirstDashboardVisit"
       :pages="onboardingFrames"
-      :closeModal="() => $store.dispatch('user/firstDashboardVisit', false)"
+      :closeModal="() => firstDashboardVisit(false)"
       nextButtonText="Next"
       acceptButtonText="Get started!"
     />
@@ -80,8 +80,8 @@
 
 <script>
 import { useSessionStore } from '@/stores/session'
-import { mapGetters, mapState } from 'vuex'
 import { mapState as mapPiniaState, mapActions } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { useSubjectsStore } from '@/stores/subjects'
 import { useAppStore } from '@/stores/app'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
@@ -160,7 +160,7 @@ export default {
       AnalyticsService.captureEvent(EVENTS.ACCOUNT_VERIFIED)
       AnalyticsService.captureGoogleAnalyticsEvent('student_sign_up')
       localStorage.removeItem('isSSOSignUpRedirect')
-      this.$store.dispatch('user/firstDashboardVisit', true)
+      this.firstDashboardVisit(true)
     }
 
     const classCode = localStorage.getItem('joinedClassCode')
@@ -232,7 +232,7 @@ export default {
       // since it's currently used more like `justHadASession` to trigger side effects when the user
       // finishes a session and returns to the dashboard
       // We have to reset here so that this isn't triggered on every dashboard view
-      this.$store.dispatch('user/updateHadASession', false)
+      this.updateHadASession(false)
     }
   },
   data() {
@@ -250,15 +250,15 @@ export default {
   computed: {
     ...mapPiniaState(useAppStore, { isMobileMode: 'mobileMode' }),
     ...mapPiniaState(useProductFlagsStore, { productFlags: 'flags' }),
-    ...mapPiniaState(useSessionStore, ['latestSession']),
+    ...mapPiniaState(useSessionStore, [
+      'latestSession',
+      'hadASession',
+      'prevSessionSubject',
+      'isFirstDashboardVisit',
+      'isSessionAlive',
+    ]),
+    ...mapPiniaState(useSessionStore, { currentSession: 'session' }),
     ...mapPiniaState(useSubjectsStore, ['subjects']),
-    ...mapState({
-      user: (state) => state.user.user,
-      hadASession: (state) => state.user.hadASession,
-      prevSessionSubject: (state) => state.user.prevSessionSubject,
-      isFirstDashboardVisit: (state) => state.user.isFirstDashboardVisit,
-      currentSession: (state) => state.user.session,
-    }),
     ...mapPiniaState(useFeatureFlagsStore, [
       'downtimeBannerMessage',
       'isAutoStartCollegeSessionActive',
@@ -269,12 +269,12 @@ export default {
       'volunteerSubjectPresenceVariant',
       'isVolunteerRelevantExperienceFakeDoorEnabled',
     ]),
-    ...mapGetters({
-      isSessionAlive: 'user/isSessionAlive',
-      showDashboardRedesign: 'user/showDashboardRedesign',
-      isStudent: 'user/isStudent',
-      hasVolunteerRole: 'user/hasVolunteerRole',
-    }),
+    ...mapPiniaState(useUserStore, [
+      'user',
+      'showDashboardRedesign',
+      'isStudent',
+      'hasVolunteerRole',
+    ]),
     showGradeLevelSelect() {
       return !this.hasGradeLevel && !this.dismissedGradeLevelTask
     },
@@ -313,6 +313,11 @@ export default {
   methods: {
     ...mapActions(useProductFlagsStore, ['setImpactStudyCampaigns']),
     ...mapActions(useAppModalStore, { showAppModal: 'show' }),
+    ...mapActions(useUserStore, ['addToUser']),
+    ...mapActions(useSessionStore, [
+      'firstDashboardVisit',
+      'updateHadASession',
+    ]),
     setGradeLevelTaskDismissed() {
       this.dismissedGradeLevelTask = true
       BrowserStorageService.setGradeLevelTaskInStorage()
@@ -325,7 +330,7 @@ export default {
       setTemporarilyDismissSecondaryEmailModal(this.user.id)
     },
     async updateSecondaryEmail(email) {
-      await this.$store.dispatch('user/addToUser', {
+      this.addToUser({
         proxyEmail: email,
       })
     },
@@ -465,7 +470,7 @@ export default {
       async handler(currentValue, prevValue) {
         if (currentValue && !prevValue) {
           await this.processImpactStudySurvey()
-          this.$store.dispatch('user/updateHadASession', false)
+          this.updateHadASession(false)
         }
       },
     },

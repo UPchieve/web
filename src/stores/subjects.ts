@@ -159,7 +159,7 @@ export const useSubjectsStore = defineStore('subjects', () => {
         topicName: t.displayName,
         subjects: allSubjects
           .filter((s) => s.topicId === t.id)
-          // Boolean comparator never returns a negative, so this is not reliably sorted (same as the old Vuex module)
+          // Boolean comparator never returns a negative, so this is not reliably sorted; kept to preserve the existing order
           .sort(
             ((a: SubjectRecord, b: SubjectRecord) =>
               a.displayName > b.displayName) as any
@@ -247,7 +247,7 @@ export const useSubjectsStore = defineStore('subjects', () => {
         if (!topic) continue
         formatted[quiz.key] = {
           ...subjects.value[quiz.key],
-          // `topic` is a string, so `.key` is undefined and the order is always undefined (same as the old Vuex module)
+          // `topic` is a string, so `.key` is undefined and the order is always undefined; kept to preserve existing behavior
           topicDashboardOrder: training.value.subjectTypes.find(
             (item: { key: string; trainingOrder?: number }) =>
               item.key === (topic as any).key

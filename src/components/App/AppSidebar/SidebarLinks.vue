@@ -222,14 +222,16 @@
 </template>
 
 <script>
-import { mapState, mapGetters } from 'vuex'
 import { mapState as mapPiniaState, mapActions } from 'pinia'
+import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import { useDirectMessagesStore } from '@/stores/direct-messages'
 import { useAppModalStore } from '@/stores/app/modal'
 import { useAppSidebarStore } from '@/stores/app/sidebar'
 import { useProductFlagsStore } from '@/stores/product-flags'
 import { useNthsStore } from '@/stores/nths'
+import { useProgressReportsStore } from '@/stores/progress-reports'
 import { defineAsyncComponent } from 'vue'
 import SidebarLink from './SidebarLink.vue'
 import BookIcon from '@/assets/icons/open_book_icon.svg'
@@ -302,9 +304,6 @@ export default {
   },
   computed: {
     ...mapPiniaState(useAppStore, ['mobileMode']),
-    ...mapState({
-      user: (state) => state.user.user,
-    }),
     ...mapPiniaState(useProductFlagsStore, { productFlags: 'flags' }),
     ...mapPiniaState(useAppSidebarStore, {
       isSidebarCollapsed: 'isCollapsed',
@@ -319,18 +318,23 @@ export default {
       'isDirectMessagesEnabled',
       'isMessagesForCoachesEnabled',
     ]),
-    ...mapGetters({
-      isAutoFlowUser: 'user/isAutoFlowUser',
-      hasUnreadProgressOverviewReports: 'user/hasUnreadProgressOverviewReports',
-      isVolunteer: 'user/isVolunteer',
-      hasVolunteerRole: 'user/hasVolunteerRole',
-      isStudent: 'user/isStudent',
-      isTeacher: 'user/isTeacher',
-      isAdmin: 'user/isAdmin',
-      userType: 'user/userType',
-      hasUnreadDMs: 'user/hasUnreadDMs',
-      hasUnreadDirectMessages: 'user/hasUnreadDirectMessages',
-    }),
+    ...mapPiniaState(useUserStore, [
+      'user',
+      'isAutoFlowUser',
+      'isVolunteer',
+      'hasVolunteerRole',
+      'isStudent',
+      'isTeacher',
+      'isAdmin',
+      'userType',
+    ]),
+    ...mapPiniaState(useProgressReportsStore, [
+      'hasUnreadProgressOverviewReports',
+    ]),
+    ...mapPiniaState(useDirectMessagesStore, [
+      'hasUnreadDMs',
+      'hasUnreadDirectMessages',
+    ]),
     ...mapPiniaState(useNthsStore, {
       isNthsGroupMemberOnly: 'isGroupMemberOnly',
       hasNthsAdminRole: 'hasAdminRole',
@@ -417,6 +421,7 @@ export default {
   methods: {
     ...mapActions(useAppModalStore, { showAppModal: 'show' }),
     ...mapActions(useNthsStore, ['fetchNthsData']),
+    ...mapActions(useDirectMessagesStore, ['fetchUnreadDirectMessages']),
     // Fires before the route switches a student-mode user to coach mode, so
     // userType is the role they clicked from.
     nthsSidebarLinkClicked() {
@@ -473,7 +478,7 @@ export default {
     },
     shouldFetchUnreadDirectMessages: {
       handler(shouldFetch) {
-        if (shouldFetch) this.$store.dispatch('user/fetchUnreadDirectMessages')
+        if (shouldFetch) this.fetchUnreadDirectMessages()
       },
       immediate: true,
     },
