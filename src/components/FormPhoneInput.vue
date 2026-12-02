@@ -8,7 +8,11 @@
         }"
         >{{ label }}</label
       >
-      <div v-if="hasValidationError(customError)" class="error-caption">
+      <div
+        v-if="hasValidationError(customError)"
+        class="error-caption"
+        data-testid="form-phone-input-error"
+      >
         {{ getValidationErrors(customError) }}
       </div>
     </div>
@@ -20,7 +24,7 @@
         'phone-input-invalid': hasValidationError(customError),
       }"
       :model-value="modelValue"
-      @update:model-value="$emit('update:modelValue', $event)"
+      @update:model-value="emit('update:modelValue', $event)"
       @update="onPhoneUpdate"
       @blur="onBlur"
       show-code-on-list
@@ -32,102 +36,83 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useVuelidate } from '@vuelidate/core'
 import { helpers, requiredIf } from '@vuelidate/validators'
-import MazPhoneNumberInput from 'maz-ui/components/MazPhoneNumberInput'
+import MazPhoneNumberInput, {
+  type Results,
+} from 'maz-ui/components/MazPhoneNumberInput'
 import AnalyticsService from '@/services/AnalyticsService'
-import { useInputValidation } from '@/composables/InputValidation'
 
-export default {
-  components: {
-    MazPhoneNumberInput,
-  },
+const props = withDefaults(
+  defineProps<{
+    blurEvent?: string
+    isRequired?: boolean
+    label?: string
+    name?: string
+    testid?: string
+    modelValue?: string
+    readOnly?: boolean
+    customError?: string
+    subtext?: string
+  }>(),
+  {
+    isRequired: true,
+    testid: '',
+    modelValue: '',
+    readOnly: false,
+    customError: '',
+    subtext: '',
+  }
+)
 
-  props: {
-    blurEvent: {
-      type: String,
-    },
-    isRequired: {
-      type: Boolean,
-      default: true,
-    },
-    label: {
-      type: String,
-    },
-    name: {
-      type: String,
-    },
-    testid: {
-      type: String,
-      default: '',
-    },
-    modelValue: {
-      type: String,
-      default: '',
-    },
-    readOnly: {
-      type: Boolean,
-      default: false,
-    },
-    customError: {
-      type: String,
-      default: '',
-    },
-    subtext: {
-      type: String,
-      default: '',
-    },
-  },
+const emit = defineEmits<{
+  'update:modelValue': [value: string | null | undefined]
+  update: [phoneData: Results]
+}>()
 
-  emits: ['update:modelValue', 'update'],
+const hasEnteredText = ref(false)
+const phoneData = ref<Results | null>(null)
 
-  setup() {
-    const { v$, hasValidationError, getValidationErrors } = useInputValidation()
-    return { v$, hasValidationError, getValidationErrors }
-  },
-
-  data() {
-    return {
-      hasEnteredText: false,
-      phoneData: null,
-    }
-  },
-
-  validations() {
-    const phoneValidations = {
-      required: helpers.withMessage('Required', requiredIf(this.isRequired)),
-      validPhone: helpers.withMessage(
-        'Please enter a valid phone number',
-        (value) => {
-          if (!this.isRequired && !value) return true
-          return this.phoneData?.isValid || false
-        }
-      ),
-    }
-
-    return {
-      modelValue: phoneValidations,
-    }
-  },
-
-  methods: {
-    onPhoneUpdate(phoneData) {
-      this.phoneData = phoneData
-      this.$emit('update', phoneData)
-      // Trigger validation when phone data updates
-      if (this.v$.modelValue.$dirty) {
-        this.v$.modelValue.$touch()
+const rules = computed(() => ({
+  modelValue: {
+    required: helpers.withMessage('Required', requiredIf(props.isRequired)),
+    validPhone: helpers.withMessage(
+      'Please enter a valid phone number',
+      (value: string) => {
+        if (!props.isRequired && !value) return true
+        return phoneData.value?.isValid || false
       }
-    },
-
-    onBlur() {
-      this.v$.modelValue.$touch()
-      if (this.modelValue && !this.hasEnteredText && this.blurEvent) {
-        AnalyticsService.captureEvent(this.blurEvent)
-        this.hasEnteredText = true
-      }
-    },
+    ),
   },
+}))
+
+const v$ = useVuelidate(rules, props)
+
+function hasValidationError(customError = '') {
+  return !!customError || v$.value.$error
+}
+function getValidationErrors(customError = '') {
+  if (customError) return customError
+  return v$.value.$errors.map((e) => e.$message).join(', ')
+}
+
+function onPhoneUpdate(data: Results) {
+  phoneData.value = data
+  emit('update', data)
+  // Trigger validation when phone data updates
+  if (v$.value.modelValue.$dirty) {
+    v$.value.modelValue.$touch()
+  }
+}
+
+function onBlur() {
+  v$.value.modelValue.$touch()
+  if (props.modelValue && !hasEnteredText.value && props.blurEvent) {
+    AnalyticsService.captureEvent(props.blurEvent)
+    hasEnteredText.value = true
+  }
 }
 </script>
 

@@ -8,11 +8,14 @@ const getWrapper = async (data = {}) => {
       modalData: {
         studentCompletion: [
           {
+            firstName: 'Student',
+            lastName: 'One',
             first_name: 'Student',
             last_name: 'One',
-            submitted_at: null,
           },
           {
+            firstName: 'Student',
+            lastName: 'Two',
             first_name: 'Student',
             last_name: 'Two',
             submitted_at: '2024-09-23T20:31:44.156Z',

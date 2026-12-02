@@ -52,69 +52,56 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
 import AnalyticsService from '@/services/AnalyticsService'
 import LargeButton from '@/components/LargeButton.vue'
-import { nextTick } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
+import { useRoute } from 'vue-router'
 import { EVENTS } from '@/consts'
 import ThumbsUpDownButtons from '@/components/ThumbsUpDownButtons.vue'
 
-export default {
-  name: 'about-this-session-survey',
-  components: { ThumbsUpDownButtons, LargeButton },
-  async mounted() {
-    AnalyticsService.captureEvent(EVENTS.USER_SHOWN_ABOUT_THIS_SESSION_SURVEY, {
-      ...this.generalEventProperties,
-    })
-  },
-  data() {
-    return {
-      comments: null,
-      complete: false,
-      question1Complete: false,
-      rating: 0,
-    }
-  },
-  methods: {
-    async submitRating(val) {
-      this.rating = val
-      AnalyticsService.captureEvent(EVENTS.SELECTED_ABOUT_THIS_SESSION_RATING, {
-        ...this.generalEventProperties,
-        rating: val,
-      })
-      this.question1Complete = true
-      await nextTick()
-      this.$refs.question2.scrollIntoView({ behavior: 'smooth' })
-      this.$refs.commentsTextArea.focus()
-    },
-    submitComments() {
-      AnalyticsService.captureEvent(
-        EVENTS.SUBMITTED_ABOUT_THIS_SESSION_COMMENTS,
-        {
-          ...this.generalEventProperties,
-          comments: this.comments,
-        }
-      )
-      this.complete = true
-    },
-  },
-  computed: {
-    sessionId() {
-      return this.$route.params.sessionId
-    },
-    generalEventProperties() {
-      return {
-        sessionId: this.sessionId,
-      }
-    },
-    ratingEmoji() {
-      return this.rating === 0
-        ? 'that response'
-        : this.rating === 1
-          ? '👍'
-          : '👎'
-    },
-  },
+const question2Ref = useTemplateRef<HTMLElement>('question2')
+const commentsTextAreaRef =
+  useTemplateRef<HTMLTextAreaElement>('commentsTextArea')
+
+const comments = ref<string | null>(null)
+const complete = ref(false)
+const question1Complete = ref(false)
+const rating = ref(0)
+
+const route = useRoute()
+const sessionId = computed(() => route.params.sessionId)
+const generalEventProperties = computed(() => ({
+  sessionId: sessionId.value,
+}))
+const ratingEmoji = computed(() =>
+  rating.value === 0 ? 'that response' : rating.value === 1 ? '👍' : '👎'
+)
+
+onMounted(() => {
+  AnalyticsService.captureEvent(EVENTS.USER_SHOWN_ABOUT_THIS_SESSION_SURVEY, {
+    ...generalEventProperties.value,
+  })
+})
+
+async function submitRating(val: number) {
+  rating.value = val
+  AnalyticsService.captureEvent(EVENTS.SELECTED_ABOUT_THIS_SESSION_RATING, {
+    ...generalEventProperties.value,
+    rating: val,
+  })
+  question1Complete.value = true
+  await nextTick()
+  question2Ref.value?.scrollIntoView({ behavior: 'smooth' })
+  commentsTextAreaRef.value?.focus()
+}
+
+function submitComments() {
+  AnalyticsService.captureEvent(EVENTS.SUBMITTED_ABOUT_THIS_SESSION_COMMENTS, {
+    ...generalEventProperties.value,
+    comments: comments.value,
+  })
+  complete.value = true
 }
 </script>
 

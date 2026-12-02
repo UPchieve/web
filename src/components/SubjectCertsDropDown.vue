@@ -56,7 +56,7 @@
             :routeTo="
               !isComplete(cert.key) || hasUnlockedSubject(cert.key)
                 ? certQuizLink(cert.key)
-                : null
+                : undefined
             "
             class="action-btns__quiz-btn"
             :disabled="isComplete(cert.key)"
@@ -78,8 +78,9 @@
   </div>
 </template>
 
-<script>
-import { mapState as mapPiniaState } from 'pinia'
+<script setup lang="ts">
+import { computed } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import Case from 'case'
@@ -88,67 +89,55 @@ import CheckMark from '@/components/CheckMark.vue'
 import LargeButton from '@/components/LargeButton.vue'
 import ArrowIcon from '@/assets/arrow.svg'
 import { dayjs } from '@/utils/time-utils'
+import type { TrainingRowPublic } from '@/types/training'
 
-export default {
-  name: 'SubjectCertsDropDown',
-  components: {
-    CheckMark,
-    LargeButton,
-    ArrowIcon,
-  },
-  props: {
-    headers: {
-      type: Array,
-      required: true,
-    },
-    certData: {
-      type: Array,
-      required: true,
-    },
-    trainingCourse: {
-      type: Boolean,
-    },
-  },
+defineProps<{
+  headers: string[]
+  certData: TrainingRowPublic[]
+  trainingCourse?: boolean
+}>()
 
-  computed: {
-    ...mapPiniaState(useAppStore, ['windowWidth']),
-    ...mapPiniaState(useUserStore, ['user']),
-    isLargeDevice() {
-      const largeScreenBreakpoint = 992
+const { windowWidth } = storeToRefs(useAppStore())
+const { user } = storeToRefs(useUserStore())
 
-      return this.windowWidth <= largeScreenBreakpoint
-    },
-  },
+const isLargeDevice = computed(() => {
+  const largeScreenBreakpoint = 992
 
-  methods: {
-    isComplete(cert) {
-      return this.user.certifications[cert].passed
-    },
-    hasUnlockedSubject(cert) {
-      if (this.isComplete(cert)) return false
-      return this.user.subjects.includes(cert)
-    },
-    certReviewLink(cert) {
-      return `/training/review/${Case.kebab(cert)}`
-    },
-    certQuizLink(cert) {
-      return quizRoute(cert)
-    },
-    progressStatus(cert) {
-      if (this.isComplete(cert)) return 'Completed'
-      if (this.hasUnlockedSubject(cert)) return 'Unlocked'
-      else return 'Not started'
-    },
-    actionButtonText(cert) {
-      if (this.isComplete(cert)) return 'Completed'
-      else return 'Start quiz'
-    },
-    certUnlockedDate(cert) {
-      const dateUnlocked = this.user.certifications[cert].lastAttemptedAt
-      if (!dateUnlocked) return ''
-      return `Unlocked on ${dayjs(dateUnlocked).format('MM/DD/YYYY')}`
-    },
-  },
+  return windowWidth.value <= largeScreenBreakpoint
+})
+
+function isComplete(cert: string): boolean {
+  return user.value.certifications[cert].passed
+}
+
+function hasUnlockedSubject(cert: string): boolean {
+  if (isComplete(cert)) return false
+  return user.value.subjects.includes(cert)
+}
+
+function certReviewLink(cert: string): string {
+  return `/training/review/${Case.kebab(cert)}`
+}
+
+function certQuizLink(cert: string): string {
+  return quizRoute(cert)
+}
+
+function progressStatus(cert: string): string {
+  if (isComplete(cert)) return 'Completed'
+  if (hasUnlockedSubject(cert)) return 'Unlocked'
+  else return 'Not started'
+}
+
+function actionButtonText(cert: string): string {
+  if (isComplete(cert)) return 'Completed'
+  else return 'Start quiz'
+}
+
+function certUnlockedDate(cert: string): string {
+  const dateUnlocked = user.value.certifications[cert].lastAttemptedAt
+  if (!dateUnlocked) return ''
+  return `Unlocked on ${dayjs(dateUnlocked).format('MM/DD/YYYY')}`
 }
 </script>
 

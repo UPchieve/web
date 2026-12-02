@@ -15,3 +15,9 @@ declare module 'vue-draggable-resizable' {
   const VueDraggableResizable: Component
   export default VueDraggableResizable
 }
+
+declare module '@trevoreyre/autocomplete-vue' {
+  import type { Component } from 'vue'
+  const Autocomplete: Component
+  export default Autocomplete
+}

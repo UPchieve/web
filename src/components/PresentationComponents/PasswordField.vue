@@ -18,6 +18,7 @@
         v-for="requirement in requirements"
         :key="requirement.label"
         class="requirement"
+        data-testid="password-requirement"
         :class="{
           valid: requirement.hasBeenMet,
           invalid: !requirement.hasBeenMet,

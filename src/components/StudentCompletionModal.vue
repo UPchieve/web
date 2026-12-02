@@ -28,45 +28,23 @@
   </modal>
 </template>
 
-<script>
-import { mapActions } from 'pinia'
+<script setup lang="ts">
 import { useAppModalStore } from '@/stores/app/modal'
 import Modal from '@/components/Modal.vue'
 import Check from '@/assets/check.svg'
+import type { StudentAssignmentSubmissionPublic } from '@/types/assignments'
+import type { ISODateString } from '@/types/shared'
 import { dayjs } from '@/utils/time-utils'
 
-export default {
-  components: { Modal, Check },
-  name: 'StudentCompletionModal',
+const props = defineProps<{
+  modalData: { studentCompletion: StudentAssignmentSubmissionPublic[] }
+}>()
 
-  props: {
-    modalData: {
-      type: Object,
-      required: true,
-    },
-  },
+const { hide: close } = useAppModalStore()
+const studentAssignmentCompletion = props.modalData.studentCompletion
 
-  data() {
-    return {
-      studentAssignmentCompletion: [],
-    }
-  },
-
-  async created() {
-    this.studentAssignmentCompletion = this.modalData.studentCompletion
-  },
-
-  methods: {
-    ...mapActions(useAppModalStore, { hideAppModal: 'hide' }),
-    formatTimestamp(timestamp) {
-      const date = dayjs(timestamp)
-      return date.format('MM/DD/YYYY')
-    },
-
-    close() {
-      this.hideAppModal()
-    },
-  },
+function formatTimestamp(timestamp: ISODateString) {
+  return dayjs(timestamp).format('MM/DD/YYYY')
 }
 </script>
 

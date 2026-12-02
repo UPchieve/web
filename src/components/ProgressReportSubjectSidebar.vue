@@ -36,6 +36,7 @@
         v-for="subject in subjectsMapped"
         :key="subject.displayName"
         class="pr-sidebar__subject"
+        data-testid="progress-report-subject"
         @click="handleSubjectChange(subject)"
       >
         <div class="pr-sidebar__subject--head">
@@ -60,64 +61,61 @@
   </div>
 </template>
 
-<script>
-import { mapActions, mapState as mapPiniaState } from 'pinia'
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useRoute, useRouter } from 'vue-router'
 import { useSubjectsStore } from '@/stores/subjects'
 import { useAppStore } from '@/stores/app'
 import { useAppSidebarStore } from '@/stores/app/sidebar'
+import type { ProgressReportOverviewSubjectStatPublic } from '@/types/progress-reports'
+import type { SubjectWithTopicPublic } from '@/types/subjects'
 import ActivityDot from '@/components/ActivityDot.vue'
 import RightCaret from '@/assets/right-caret.svg'
 import Case from 'case'
 
-export default {
-  name: 'ProgressReportSubjectSidebar',
-  components: {
-    RightCaret,
-    ActivityDot,
-  },
-  props: {
-    subjectsToDisplay: Array,
-    isDropdownMode: {
-      type: Boolean,
-      default: false,
-    },
-  },
-  data() {
-    return {
-      selectedSubject: null,
-    }
-  },
-  created() {
-    const subject = Case.camel(this.$route.params.subject)
-    if (subject) this.selectedSubject = this.getSubject(subject).displayName
-  },
-  computed: {
-    ...mapPiniaState(useSubjectsStore, ['subjects']),
-    ...mapPiniaState(useAppStore, ['mobileMode']),
-    subjectsMapped() {
-      return this.subjectsToDisplay.map((stat) => ({
-        ...stat,
-        ...this.subjects[stat.subject],
-      }))
-    },
-    getSelectedSubjectValue() {
-      return (
-        this.selectedSubject ||
-        this.getSubject(this.subjectsToDisplay[0].subject)
-      )
-    },
-  },
-  methods: {
-    ...mapActions(useAppSidebarStore, ['collapse']),
-    getSubject(subject) {
-      return this.subjects[subject]
-    },
-    handleSubjectChange(subject) {
-      if (this.mobileMode) this.collapse()
-      this.selectedSubject = subject.displayName
-      this.$router.replace(`/sessions/progress/${Case.kebab(subject.name)}`)
-    },
-  },
+const props = withDefaults(
+  defineProps<{
+    subjectsToDisplay: ProgressReportOverviewSubjectStatPublic[]
+    isDropdownMode?: boolean
+  }>(),
+  { isDropdownMode: false }
+)
+
+const route = useRoute()
+const router = useRouter()
+const { subjects } = storeToRefs(useSubjectsStore())
+const { mobileMode } = storeToRefs(useAppStore())
+const { collapse } = useAppSidebarStore()
+
+const selectedSubject = ref<string | null>(null)
+
+const initialSubject = Case.camel(String(route.params.subject ?? ''))
+if (initialSubject) {
+  selectedSubject.value = getSubject(initialSubject).displayName
+}
+
+const subjectsMapped = computed(() =>
+  props.subjectsToDisplay.map((stat) => ({
+    ...stat,
+    ...subjects.value[stat.subject],
+  }))
+)
+
+const getSelectedSubjectValue = computed(
+  () => selectedSubject.value || getSubject(props.subjectsToDisplay[0].subject)
+)
+
+function getSubject(subject: string) {
+  return subjects.value[subject]
+}
+
+function handleSubjectChange(
+  subject: Pick<SubjectWithTopicPublic, 'name' | 'displayName'>
+) {
+  if (mobileMode.value) collapse()
+  selectedSubject.value = subject.displayName
+  router.replace(`/sessions/progress/${Case.kebab(subject.name)}`)
 }
 </script>
 

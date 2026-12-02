@@ -17,56 +17,47 @@
   </button-template>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed } from 'vue'
 import ButtonTemplate from './ButtonTemplate.vue'
 
-export default {
-  name: 'LargeButton',
-  components: { ButtonTemplate },
-  props: {
-    primary: Boolean,
-    reverse: Boolean,
-    variant: {
-      type: String,
-      default: 'secondary',
-    },
-    routeTo: String,
-    showArrow: {
-      type: Boolean,
-      default: true,
-    },
-    arrowDirection: {
-      type: String,
-      default: 'right',
-    },
-    buttonType: {
-      type: String,
-      default: 'button',
-    },
-    target: {
-      type: String,
-      default: '_self',
-    },
-  },
-  computed: {
-    buttonClasses() {
-      if (this.primary) {
-        // eslint-disable-next-line no-console
-        console.warn(
-          'LargeButton: `primary` is deprecated, use `variant` instead'
-        )
-      }
-      const base = this.primary
-        ? `LargeButton-primary`
-        : `LargeButton-${this.variant}`
-      return {
-        [base]: true,
-        [`${base}--reverse`]: this.reverse,
-      }
-    },
-  },
-  emits: ['click'],
-}
+const props = withDefaults(
+  defineProps<{
+    primary?: boolean
+    reverse?: boolean
+    variant?: string
+    routeTo?: string
+    showArrow?: boolean
+    arrowDirection?: 'right' | 'left'
+    buttonType?: 'button' | 'submit' | 'reset'
+    target?: string
+  }>(),
+  {
+    variant: 'secondary',
+    showArrow: true,
+    arrowDirection: 'right',
+    buttonType: 'button',
+    target: '_self',
+  }
+)
+
+defineEmits<{
+  click: [event?: MouseEvent]
+}>()
+
+const buttonClasses = computed(() => {
+  if (props.primary) {
+    // eslint-disable-next-line no-console
+    console.warn('LargeButton: `primary` is deprecated, use `variant` instead')
+  }
+  const base = props.primary
+    ? `LargeButton-primary`
+    : `LargeButton-${props.variant}`
+  return {
+    [base]: true,
+    [`${base}--reverse`]: props.reverse,
+  }
+})
 </script>
 
 <style lang="scss" scoped>

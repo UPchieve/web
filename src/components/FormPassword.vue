@@ -18,9 +18,9 @@
   />
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed } from 'vue'
-import { useVuelidate } from '@vuelidate/core'
+import { useVuelidate, type ValidationRule } from '@vuelidate/core'
 import { helpers, requiredIf, minLength } from '@vuelidate/validators'
 import AnalyticsService from '@/services/AnalyticsService'
 import PasswordField from '@/components/PresentationComponents/PasswordField.vue'
@@ -35,23 +35,34 @@ const PASSWORD_REQUIREMENTS = {
 const PASSWORD_HINT =
   'Must have at least one number, one uppercase letter, one lowercase letter, and be at least 8 characters long.'
 
-const props = defineProps({
-  isRequired: { type: Boolean, default: true },
-  label: { type: String, default: 'Password' },
-  name: { type: String, default: 'password' },
-  placeholder: { type: String, default: 'Password' },
-  blurEvent: { type: String },
-  testid: { type: String, default: '' },
-  modelValue: { type: String, default: '' },
-  showPasswordRequirements: { type: Boolean, default: true },
-})
+const props = withDefaults(
+  defineProps<{
+    isRequired?: boolean
+    label?: string
+    name?: string
+    placeholder?: string
+    blurEvent?: string
+    testid?: string
+    modelValue?: string
+    showPasswordRequirements?: boolean
+  }>(),
+  {
+    isRequired: true,
+    label: 'Password',
+    name: 'password',
+    placeholder: 'Password',
+    testid: '',
+    modelValue: '',
+    showPasswordRequirements: true,
+  }
+)
 
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 
 const hasEnteredPassword = ref(false)
 
 const rules = computed(() => {
-  const passwordValidations = {
+  const passwordValidations: Record<string, ValidationRule> = {
     required: helpers.withMessage('Required', requiredIf(props.isRequired)),
   }
 

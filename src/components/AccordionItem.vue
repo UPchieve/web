@@ -54,48 +54,28 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed, ref } from 'vue'
 import AlertIcon from '@/assets/alert.svg'
-export default {
-  components: {
-    AlertIcon,
-  },
-  props: {
-    label: {
-      type: String,
-      default: '',
-    },
-    sublabel: {
-      type: String,
-    },
-    buttonSize: {
-      type: String,
-    },
-    alertMessage: {
-      type: String,
-      default: '',
-    },
-    isInitiallyOpen: {
-      type: Boolean,
-      default: false,
-    },
-  },
-  computed: {
-    isIntegratedMathDropDown() {
-      return this.isOpen && this.label === 'Integrated Math'
-    },
-  },
 
-  data() {
-    return {
-      isOpen: this.isInitiallyOpen,
-    }
-  },
-  methods: {
-    toggle() {
-      this.isOpen = !this.isOpen
-    },
-  },
+const props = withDefaults(
+  defineProps<{
+    label?: string
+    sublabel?: string
+    buttonSize?: string
+    alertMessage?: string
+    isInitiallyOpen?: boolean
+  }>(),
+  { label: '', alertMessage: '', isInitiallyOpen: false }
+)
+
+const isOpen = ref(props.isInitiallyOpen)
+const isIntegratedMathDropDown = computed(
+  () => isOpen.value && props.label === 'Integrated Math'
+)
+
+function toggle() {
+  isOpen.value = !isOpen.value
 }
 </script>
 

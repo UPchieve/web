@@ -38,81 +38,83 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { EVENTS } from '@/consts'
-import { mapActions } from 'pinia'
-import { useNotificationsStore } from '@/stores/notifications'
+import {
+  useNotificationsStore,
+  type Notification,
+} from '@/stores/notifications'
 import LargeButton from '@/components/LargeButton.vue'
 import AnalyticsService from '@/services/AnalyticsService'
 
 const URGENT_SECONDS = 7
 
-export default {
-  components: { LargeButton },
-  props: {
-    notification: {
-      type: Object,
-      required: true,
-    },
-    othersWaiting: Number,
-  },
-  data() {
-    return {
-      timeoutId: null,
-      intervalId: null,
-      secondsLeft: Math.ceil(this.duration() / 1000),
-    }
-  },
-  computed: {
-    isUrgent() {
-      return this.notification.countdown && this.secondsLeft < URGENT_SECONDS
-    },
-  },
-  methods: {
-    ...mapActions(useNotificationsStore, ['remove']),
-    clickCta() {
-      AnalyticsService.captureEvent(
-        EVENTS.VOLUNTEER_JOINED_SESSION_FROM_NOTIFICATION
-      )
-      this.notification.cta.action()
-      this.close()
-    },
-    clickSecondaryCta() {
-      this.notification.secondaryCta.action?.()
-      this.dismiss()
-    },
-    dismiss() {
-      AnalyticsService.captureEvent(EVENTS.VOLUNTEER_DISMISSED_NOTIFICATION)
-      this.close()
-    },
-    close() {
-      clearTimeout(this.timeoutId)
-      this.remove(this.notification.id)
-    },
-    duration() {
-      return this.notification.duration || 3000
-    },
-  },
-  mounted() {
-    const endsAt = Date.now() + this.duration()
-    this.timeoutId = setTimeout(() => {
-      AnalyticsService.captureEvent(
-        EVENTS.NOTIFICATION_AUTO_CLOSED_AFTER_DURATION_REACHED
-      )
-      this.notification.onExpire?.()
-      this.remove(this.notification.id)
-    }, this.duration())
-    if (this.notification.countdown) {
-      this.intervalId = setInterval(() => {
-        this.secondsLeft = Math.ceil((endsAt - Date.now()) / 1000)
-      }, 1000)
-    }
-  },
-  beforeUnmount() {
-    clearTimeout(this.timeoutId)
-    clearInterval(this.intervalId)
-  },
+const props = defineProps<{
+  notification: Readonly<Notification>
+  othersWaiting?: number
+}>()
+
+const { remove } = useNotificationsStore()
+
+let timeoutId: ReturnType<typeof setTimeout> | undefined
+let intervalId: ReturnType<typeof setInterval> | undefined
+
+function duration() {
+  return props.notification.duration || 3000
 }
+
+const secondsLeft = ref(Math.ceil(duration() / 1000))
+
+const isUrgent = computed(
+  () => props.notification.countdown && secondsLeft.value < URGENT_SECONDS
+)
+
+function clickCta() {
+  AnalyticsService.captureEvent(
+    EVENTS.VOLUNTEER_JOINED_SESSION_FROM_NOTIFICATION
+  )
+  props.notification.cta?.action()
+  close()
+}
+
+function clickSecondaryCta() {
+  props.notification.secondaryCta?.action?.()
+  dismiss()
+}
+
+function dismiss() {
+  AnalyticsService.captureEvent(EVENTS.VOLUNTEER_DISMISSED_NOTIFICATION)
+  close()
+}
+
+function close() {
+  clearTimeout(timeoutId)
+  remove(props.notification.id)
+}
+
+onMounted(() => {
+  const endsAt = Date.now() + duration()
+  timeoutId = setTimeout(() => {
+    AnalyticsService.captureEvent(
+      EVENTS.NOTIFICATION_AUTO_CLOSED_AFTER_DURATION_REACHED
+    )
+    props.notification.onExpire?.()
+    remove(props.notification.id)
+  }, duration())
+  if (props.notification.countdown) {
+    intervalId = setInterval(() => {
+      secondsLeft.value = Math.ceil((endsAt - Date.now()) / 1000)
+    }, 1000)
+  }
+})
+
+onBeforeUnmount(() => {
+  clearTimeout(timeoutId)
+  clearInterval(intervalId)
+})
+
+defineExpose({ clickSecondaryCta })
 </script>
 
 <style lang="scss" scoped>

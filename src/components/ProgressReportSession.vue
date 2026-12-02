@@ -72,90 +72,48 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed } from 'vue'
 import GradeBars from '@/components/GradeBars.vue'
 import { gradeLabel, gradeDescription } from '@/utils/grades'
 import ProgressReportSurvey from '@/components/ProgressReportSurvey.vue'
+import type {
+  ProgressReportFocusAreas,
+  ProgressReportPublic,
+} from '@/types/progress-reports'
 
-export default {
-  name: 'ProgressReportSession',
-  components: {
-    GradeBars,
-    ProgressReportSurvey,
-  },
-  props: {
-    progressReport: {
-      type: Object,
-      required: true,
-    },
-    subjectDisplayName: {
-      type: String,
-      required: true,
-    },
-  },
-  computed: {
-    summaryForRecommendations() {
-      return this.getSummaryForFocusAreaAndInfoType(
-        this.progressReport.summary,
-        'practiceArea',
-        'recommendation'
-      )
-    },
-    topConcept() {
-      const strengths = this.filteredConceptsWithFocusArea('strength') ?? []
-      return strengths[0]
-    },
-    practiceAreas() {
-      const practiceAreas =
-        this.filteredConceptsWithFocusArea('practiceArea') ?? []
-      const endResult = []
-      for (const practiceArea of practiceAreas) {
-        const name = practiceArea.name
-        let content = ''
-        for (const detail of practiceArea.details) {
-          if (detail.focusArea === 'practiceArea') content += detail.content
-        }
-        endResult.push({ name, content })
-      }
+const props = defineProps<{
+  progressReport: ProgressReportPublic
+  subjectDisplayName: string
+}>()
 
-      return endResult
-    },
-  },
-  methods: {
-    getSummaryForFocusAreaAndInfoType(data, focusArea, infoType) {
-      const summary = data.details
-        .filter(
-          (detail) =>
-            detail.focusArea === focusArea && detail.infoType === infoType
-        )
-        .map((detail) => detail.content)
-      return summary.join('. ')
-    },
-    filteredConceptsWithFocusArea(focusArea) {
-      const includedConceptNames = new Set()
-      const filteredConcepts = this.progressReport.concepts.filter(
-        (concept) => {
-          if (
-            !includedConceptNames.has(concept.name) &&
-            concept.details.some((detail) => detail.focusArea === focusArea)
-          ) {
-            includedConceptNames.add(concept.name)
-            return true
-          }
-          return false
-        }
-      )
-      filteredConcepts.sort((a, b) => b.grade - a.grade)
-      return filteredConcepts
-    },
-    gradeLabel(grade) {
-      return gradeLabel(grade)
-    },
-    gradeDescription(grade) {
-      return gradeDescription(grade)
-    },
-  },
+function filteredConceptsWithFocusArea(focusArea: ProgressReportFocusAreas) {
+  const includedConceptNames = new Set<string>()
+  const filteredConcepts = props.progressReport.concepts.filter((concept) => {
+    if (
+      !includedConceptNames.has(concept.name) &&
+      concept.details.some((detail) => detail.focusArea === focusArea)
+    ) {
+      includedConceptNames.add(concept.name)
+      return true
+    }
+    return false
+  })
+  filteredConcepts.sort((a, b) => b.grade - a.grade)
+  return filteredConcepts
 }
+
+const topConcept = computed(() => filteredConceptsWithFocusArea('strength')[0])
+
+const practiceAreas = computed(() =>
+  filteredConceptsWithFocusArea('practiceArea').map((practiceArea) => {
+    let content = ''
+    for (const detail of practiceArea.details) {
+      if (detail.focusArea === 'practiceArea') content += detail.content
+    }
+    return { name: practiceArea.name, content }
+  })
+)
 </script>
 
 <style lang="scss" scoped>

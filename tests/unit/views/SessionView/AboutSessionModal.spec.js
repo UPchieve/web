@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import AboutSessionModal from '@/views/SessionView/AboutSessionModal.vue'
 import { useSessionStore } from '@/stores/session'
 import { vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 describe('AboutSessionModal', () => {
   const DEFAULT_PROPS = {
@@ -25,15 +26,15 @@ describe('AboutSessionModal', () => {
    */
   const getWrapper = (overrides = {}) => {
     useSessionStore().session = { ...DEFAULT_SESSION }
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/session/:sessionId', component: { template: '<div />' } },
+      ],
+    })
+    router.push('/session/12345')
     return mount(AboutSessionModal, {
-      global: {
-        mocks: {
-          $route: {
-            params: { sessionId: '12345' },
-            query: {},
-          },
-        },
-      },
+      global: { plugins: [router] },
       props: {
         ...DEFAULT_PROPS,
         ...(overrides.props ?? {}),

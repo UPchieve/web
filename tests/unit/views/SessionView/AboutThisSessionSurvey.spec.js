@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import AboutThisSessionSurvey from '@/components/AboutThisSessionSurvey.vue'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
@@ -22,21 +23,19 @@ describe('AboutThisSessionSurvey', () => {
   const commentsTextAreaSelector = '[data-testid="comments-textarea"]'
   const sessionId = '12345'
 
-  const getWrapper = () => {
-    return mount(AboutThisSessionSurvey, {
-      global: {
-        mocks: {
-          $route: {
-            params: { sessionId },
-            query: {},
-          },
-        },
-      },
+  const getWrapper = async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/session/:sessionId', component: { template: '<div />' } },
+      ],
     })
+    await router.push(`/session/${sessionId}`)
+    return mount(AboutThisSessionSurvey, { global: { plugins: [router] } })
   }
 
   it('Should only render question 2 after question 1 response is submitted', async () => {
-    const wrapper = getWrapper()
+    const wrapper = await getWrapper()
     // Initially, only question 1 is visible
     expect(wrapper.find(question1Selector).isVisible()).toBeTruthy()
     expect(wrapper.find(question2Selector).exists()).toBeFalsy()
@@ -47,7 +46,7 @@ describe('AboutThisSessionSurvey', () => {
   })
 
   it('Should display the completed state after all responses submitted', async () => {
-    const wrapper = getWrapper()
+    const wrapper = await getWrapper()
     expect(wrapper.find(feedbackPromptSelector).isVisible()).toBeTruthy()
 
     await wrapper.find(lowRatingButtonSelector).trigger('click')
@@ -61,7 +60,7 @@ describe('AboutThisSessionSurvey', () => {
   })
 
   it('Should emit events with the response data', async () => {
-    const wrapper = getWrapper()
+    const wrapper = await getWrapper()
     const captureEventSpy = vi.spyOn(AnalyticsService, 'captureEvent')
     expect(captureEventSpy).not.toHaveBeenCalledWith(
       EVENTS.SELECTED_ABOUT_THIS_SESSION_RATING,

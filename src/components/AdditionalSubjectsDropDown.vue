@@ -43,62 +43,49 @@
   </div>
 </template>
 
-<script>
-import { mapState as mapPiniaState } from 'pinia'
+<script setup lang="ts">
+import { computed } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import CheckMark from '@/components/CheckMark.vue'
+import type { TrainingRowPublic } from '@/types/training'
 
-export default {
-  name: 'AdditionalSubjectsDropDown',
-  components: {
-    CheckMark,
-  },
-  props: {
-    headers: {
-      type: Array,
-      required: true,
-    },
-    certData: {
-      type: Array,
-      required: true,
-    },
-    trainingCourse: {
-      type: Boolean,
-    },
-    dropDownType: {
-      type: String,
-      default: 'unlocking',
-    },
-  },
+const props = withDefaults(
+  defineProps<{
+    headers: string[]
+    certData: TrainingRowPublic[]
+    trainingCourse?: boolean
+    dropDownType?: 'unlocking' | 'computed'
+  }>(),
+  { dropDownType: 'unlocking' }
+)
 
-  computed: {
-    ...mapPiniaState(useAppStore, ['windowWidth']),
-    ...mapPiniaState(useUserStore, ['user']),
-    isSmallDevice() {
-      const largeScreenBreakpoint = 992
+const { windowWidth } = storeToRefs(useAppStore())
+const { user } = storeToRefs(useUserStore())
 
-      return this.windowWidth <= largeScreenBreakpoint
-    },
-    certColumnTitle() {
-      if (this.dropDownType === 'computed') return 'Required Certifications:'
-      else return 'Alternative Certifications:'
-    },
-  },
+const isSmallDevice = computed(() => {
+  const largeScreenBreakpoint = 992
 
-  methods: {
-    isComplete(cert) {
-      if (this.dropDownType === 'computed')
-        return cert.subjectsIncluded.every((subject) =>
-          this.user.subjects.includes(subject.key)
-        )
-      else return this.user.subjects.includes(cert.key)
-    },
-    progressStatus(cert) {
-      if (this.isComplete(cert)) return 'Unlocked'
-      else return 'Locked'
-    },
-  },
+  return windowWidth.value <= largeScreenBreakpoint
+})
+const certColumnTitle = computed(() =>
+  props.dropDownType === 'computed'
+    ? 'Required Certifications:'
+    : 'Alternative Certifications:'
+)
+
+function isComplete(cert: TrainingRowPublic): boolean {
+  if (props.dropDownType === 'computed')
+    return cert.subjectsIncluded.every((subject) =>
+      user.value.subjects.includes(subject.key)
+    )
+  else return user.value.subjects.includes(cert.key)
+}
+
+function progressStatus(cert: TrainingRowPublic): string {
+  if (isComplete(cert)) return 'Unlocked'
+  else return 'Locked'
 }
 </script>
 

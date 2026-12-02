@@ -13,38 +13,33 @@
   </button-template>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed } from 'vue'
 import ButtonTemplate from './ButtonTemplate.vue'
 
-export default {
-  components: { ButtonTemplate },
-  props: {
-    primary: Boolean,
-    dark: Boolean,
-    reverse: Boolean,
-    routeTo: String,
-    bold: { type: Boolean, default: false },
-    showArrow: { type: Boolean, default: true },
-    buttonType: {
-      type: String,
-      default: 'button',
-    },
-    target: {
-      type: String,
-      default: '_blank',
-    },
-  },
-  computed: {
-    buttonClasses() {
-      return {
-        HyperlinkButton: true,
-        'HyperlinkButton--dark': this.dark,
-        'HyperlinkButton--reverse': this.reverse,
-      }
-    },
-  },
-  emits: ['click'],
-}
+const props = withDefaults(
+  defineProps<{
+    primary?: boolean
+    dark?: boolean
+    reverse?: boolean
+    routeTo?: string
+    bold?: boolean
+    showArrow?: boolean
+    buttonType?: 'button' | 'submit' | 'reset'
+    target?: string
+  }>(),
+  { bold: false, showArrow: true, buttonType: 'button', target: '_blank' }
+)
+
+defineEmits<{
+  click: []
+}>()
+
+const buttonClasses = computed(() => ({
+  HyperlinkButton: true,
+  'HyperlinkButton--dark': props.dark,
+  'HyperlinkButton--reverse': props.reverse,
+}))
 </script>
 
 <style lang="scss" scoped>

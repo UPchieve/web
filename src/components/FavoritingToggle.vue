@@ -12,11 +12,7 @@
     >
       <star-icon-filled aria-hidden="true" />
     </button>
-    <star-icon
-      v-else
-      :class="favoritedStatus.class"
-      v-on:click="toggleFavoritedStatus"
-    />
+    <star-icon v-else :class="starClass" v-on:click="toggleFavoritedStatus" />
     <favorited-list-full-modal
       v-if="showFavoritedListFullModal"
       :closeModal="toggleFavoritedListFullModal"
@@ -24,102 +20,80 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { isAxiosError } from 'axios'
 import StarIcon from '@/assets/icons/star_icon.svg'
 import StarIconFilled from '@/assets/icons/star_icon_filled.svg'
 import FavoritedListFullModal from '@/views/FavoritedListFullModal.vue'
 import NetworkService from '@/services/NetworkService'
 
-export default {
-  name: 'favoriting-toggle',
-  components: {
-    StarIcon,
-    StarIconFilled,
-    FavoritedListFullModal,
-  },
-  props: {
-    variant: {
-      type: String,
-      default: 'default',
-      validator: (value) => ['default', 'badge'].includes(value),
-    },
-    initialIsFavorite: {
-      type: Boolean,
-      default: false,
-    },
-    volunteerName: {
-      type: String,
-      default: '',
-    },
-    volunteerId: {
-      type: String,
-      required: true,
-      default: '',
-    },
-    sessionId: {
-      type: String,
-      default: '',
-    },
-  },
-  emits: ['change-favorited', 'change-favoriting'],
-  created() {
-    this.isFavorite = this.initialIsFavorite
-  },
-  watch: {
-    initialIsFavorite(newIsFavorite) {
-      this.isFavorite = newIsFavorite
-    },
-  },
-  data() {
-    return {
-      showFavoritedListFullModal: false,
-      isFavorite: false,
-    }
-  },
-  methods: {
-    async setIsFavorite(value) {
-      try {
-        const response = await NetworkService.updateFavoriteVolunteerStatus(
-          this.volunteerId,
-          { isFavorite: value }
-        )
-        this.isFavorite = response.data.isFavorite
-        this.$emit('change-favorited', this.volunteerId, this.isFavorite)
-      } catch (error) {
-        if (error.response.data.success === false)
-          this.showFavoritedListFullModal = true
-        else this.$emit('error-favoriting', error.response.data.err)
-      }
-    },
-    async toggleFavoritedStatus() {
-      if (this.isFavorite) {
-        await this.setIsFavorite(false)
-        return
-      }
-      const {
-        data: { remaining },
-      } = await NetworkService.getRemainingFavoriteVolunteers()
-      if (remaining > 0) this.setIsFavorite(true)
-      else this.toggleFavoritedListFullModal()
-    },
-    toggleFavoritedListFullModal() {
-      this.showFavoritedListFullModal = !this.showFavoritedListFullModal
-    },
-  },
-  computed: {
-    favoritedStatus() {
-      const status = {
-        class: 'star-icon',
-      }
+const props = withDefaults(
+  defineProps<{
+    variant?: 'default' | 'badge'
+    initialIsFavorite?: boolean
+    volunteerName?: string
+    volunteerId: string
+    sessionId?: string
+  }>(),
+  {
+    variant: 'default',
+    initialIsFavorite: false,
+    volunteerName: '',
+    sessionId: '',
+  }
+)
 
-      if (this.isFavorite) {
-        status.class += '-favorited'
-      } else {
-        status.class += '-unfavorited'
-      }
-      return status
-    },
-  },
+const emit = defineEmits<{
+  'change-favorited': [volunteerId: string, isFavorite: boolean]
+  'error-favoriting': [error?: string]
+}>()
+
+const showFavoritedListFullModal = ref(false)
+const isFavorite = ref(props.initialIsFavorite)
+
+watch(
+  () => props.initialIsFavorite,
+  (newIsFavorite) => {
+    isFavorite.value = newIsFavorite
+  }
+)
+
+const starClass = computed(() =>
+  isFavorite.value ? 'star-icon-favorited' : 'star-icon-unfavorited'
+)
+
+async function setIsFavorite(value: boolean) {
+  try {
+    const response = await NetworkService.updateFavoriteVolunteerStatus(
+      props.volunteerId,
+      { isFavorite: value }
+    )
+    isFavorite.value = response.data.isFavorite
+    emit('change-favorited', props.volunteerId, isFavorite.value)
+  } catch (error) {
+    if (!isAxiosError<{ success?: boolean; err?: string }>(error)) throw error
+    if (!error.response) throw error
+    if (error.response.data.success === false)
+      showFavoritedListFullModal.value = true
+    else emit('error-favoriting', error.response.data.err)
+  }
+}
+
+async function toggleFavoritedStatus() {
+  if (isFavorite.value) {
+    await setIsFavorite(false)
+    return
+  }
+  const {
+    data: { remaining },
+  } = await NetworkService.getRemainingFavoriteVolunteers()
+  if (remaining > 0) setIsFavorite(true)
+  else toggleFavoritedListFullModal()
+}
+
+function toggleFavoritedListFullModal() {
+  showFavoritedListFullModal.value = !showFavoritedListFullModal.value
 }
 </script>
 

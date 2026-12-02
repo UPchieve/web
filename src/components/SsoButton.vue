@@ -15,36 +15,22 @@
   </button>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed } from 'vue'
 import GoogleLogo from '@/assets/google_logo.svg'
+import { SsoProvider } from '@/services/SsoService'
 import CleverLogo from './CleverLogo.vue'
 
-export default {
-  components: {
-    CleverLogo,
-    GoogleLogo,
-  },
-  props: {
-    buttonText: {
-      type: String,
-    },
-    ssoMethod: {
-      type: String,
-    },
-  },
+const props = defineProps<{
+  buttonText?: string
+  ssoMethod?: SsoProvider
+}>()
 
-  computed: {
-    useGoogle() {
-      return this.ssoMethod === 'google'
-    },
-    useClever() {
-      return this.ssoMethod === 'clever'
-    },
-    useClassLink() {
-      return this.ssoMethod === 'classlink'
-    },
-  },
-}
+defineEmits<{ click: [] }>()
+
+const useGoogle = computed(() => props.ssoMethod === SsoProvider.GOOGLE)
+const useClever = computed(() => props.ssoMethod === SsoProvider.CLEVER)
+const useClassLink = computed(() => props.ssoMethod === SsoProvider.CLASSLINK)
 </script>
 
 <style lang="scss" scoped>

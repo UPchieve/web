@@ -26,7 +26,7 @@
             primary
             class="list-full-modal-redirect-button"
             :showArrow="false"
-            :routeTo="null"
+            :routeTo="undefined"
             >Go to my list</large-button
           >
         </div>
@@ -35,18 +35,14 @@
   </modal>
 </template>
 
-<script>
+<script setup lang="ts">
 import Modal from '@/components/Modal.vue'
 import LargeButton from '@/components/LargeButton.vue'
 
 // TODO: replace routeTo with the coach route
-export default {
-  name: 'favorited-list-full-modal',
-  components: { Modal, LargeButton },
-  props: {
-    closeModal: { type: Function, required: true },
-  },
-}
+defineProps<{
+  closeModal: () => void
+}>()
 </script>
 
 <style lang="scss">

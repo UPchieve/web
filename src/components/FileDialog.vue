@@ -1,5 +1,6 @@
 <template>
   <input
+    ref="fileInput"
     type="file"
     class="hidden-file-input"
     :accept="accept"
@@ -9,63 +10,67 @@
   />
 </template>
 
-<script>
-export default {
-  props: {
-    accept: {
-      type: String,
-      required: true,
-    },
-    multiple: {
-      type: Boolean,
-      default: false,
-    },
-    maxFileSizeBytes: {
-      type: Number,
-      required: false,
-    },
-    disabled: {
-      type: Boolean,
-      required: false,
-      default: false,
-    },
-  },
-  data() {
-    return {
-      dialogOpeningEvent: null,
-      fileSelectionEvent: null,
-    }
-  },
-  emits: ['file-selected', 'file-too-large'],
-  methods: {
-    openFileDialog(event) {
-      this.dialogOpeningEvent = event
-      document.querySelector('.hidden-file-input').click()
-    },
-    handleFileSelect(event) {
-      this.fileSelectionEvent = event
-      const files = event.target.files
+<script setup lang="ts">
+import { useTemplateRef } from 'vue'
 
-      const filesArr = Array.from(event.target.files)
-      if (this.maxFileSizeBytes) {
-        const oversizedFiles = filesArr.filter(
-          (file) => file.size > this.maxFileSizeBytes
-        )
+const props = withDefaults(
+  defineProps<{
+    accept: string
+    multiple?: boolean
+    maxFileSizeBytes?: number
+    disabled?: boolean
+  }>(),
+  { multiple: false, disabled: false }
+)
 
-        if (oversizedFiles.length > 0) {
-          this.$emit('file-too-large', oversizedFiles)
-          return
-        }
-      }
+type FileInputChangeEvent = Event & { target: HTMLInputElement }
 
-      this.$emit('file-selected', {
-        dialogOpeningEvent: this.dialogOpeningEvent,
-        fileSelectionEvent: this.fileSelectionEvent,
-        files: [...files],
-      })
-    },
-  },
+function isInputEvent(event: Event): event is FileInputChangeEvent {
+  return event.target instanceof HTMLInputElement
 }
+
+const emit = defineEmits<{
+  'file-selected': [
+    payload: {
+      dialogOpeningEvent: Event | null | undefined
+      fileSelectionEvent: FileInputChangeEvent
+      files: File[]
+    },
+  ]
+  'file-too-large': [files: File[]]
+}>()
+
+const fileInput = useTemplateRef<HTMLInputElement>('fileInput')
+
+let dialogOpeningEvent: Event | null | undefined = null
+
+function openFileDialog(event?: Event) {
+  dialogOpeningEvent = event
+  fileInput.value?.click()
+}
+
+function handleFileSelect(event: Event) {
+  if (!isInputEvent(event)) return
+  const files = Array.from(event.target.files ?? [])
+
+  if (props.maxFileSizeBytes) {
+    const maxFileSizeBytes = props.maxFileSizeBytes
+    const oversizedFiles = files.filter((file) => file.size > maxFileSizeBytes)
+
+    if (oversizedFiles.length > 0) {
+      emit('file-too-large', oversizedFiles)
+      return
+    }
+  }
+
+  emit('file-selected', {
+    dialogOpeningEvent,
+    fileSelectionEvent: event,
+    files,
+  })
+}
+
+defineExpose({ openFileDialog })
 </script>
 
 <style lang="scss">

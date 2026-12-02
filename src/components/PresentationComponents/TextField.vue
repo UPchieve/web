@@ -4,7 +4,11 @@
       <label :for="inputId()" :class="{ error: errorMessage }">
         <slot name="label">{{ label }}</slot>
       </label>
-      <div v-if="errorMessage" class="error-caption">
+      <div
+        v-if="errorMessage"
+        class="error-caption"
+        data-testid="text-field-error"
+      >
         {{ errorMessage }}
       </div>
     </div>

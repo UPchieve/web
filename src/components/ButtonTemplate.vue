@@ -5,7 +5,7 @@
     :href="routeTo"
     @click="$emit('click')"
     :target="target"
-    :class="{ bold: this.bold, 'ButtonTemplate--has-icon': hasIcon }"
+    :class="{ bold, 'ButtonTemplate--has-icon': hasIcon }"
   >
     <arrow-icon
       v-if="doShowArrow && isLeftArrow"
@@ -27,7 +27,7 @@
     tag="button"
     :to="routeTo"
     class="ButtonTemplate"
-    :class="{ bold: this.bold, 'ButtonTemplate--has-icon': hasIcon }"
+    :class="{ bold, 'ButtonTemplate--has-icon': hasIcon }"
     @click="$emit('click')"
   >
     <arrow-icon
@@ -51,7 +51,7 @@
     @click="(event) => $emit('click', event)"
     :type="buttonType"
     class="ButtonTemplate"
-    :class="{ bold: this.bold, 'ButtonTemplate--has-icon': hasIcon }"
+    :class="{ bold, 'ButtonTemplate--has-icon': hasIcon }"
   >
     <arrow-icon
       v-if="doShowArrow && isLeftArrow"
@@ -70,51 +70,43 @@
   </button>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed, useSlots } from 'vue'
 import ArrowIcon from '@/assets/arrow.svg'
 
-export default {
-  name: 'ButtonTemplate',
-  components: { ArrowIcon },
-  emits: ['click'],
-  props: {
-    primary: Boolean,
-    variant: {
-      type: String,
-      default: 'secondary',
-    },
-    routeTo: String,
-    target: String,
-    showArrow: Boolean,
-    arrowDirection: String, // 'right' | 'left'
-    buttonType: {
-      type: String,
-      default: 'button',
-    },
-    bold: {
-      type: Boolean,
-      default: false,
-    },
-  },
-  computed: {
-    doShowArrow() {
-      return (
-        ((this.primary || this.variant?.includes('primary')) &&
-          this.showArrow) ||
-        this.showArrow
-      )
-    },
-    isLeftArrow() {
-      return this.doShowArrow && this.arrowDirection === 'left'
-    },
-    isExternalLink() {
-      return typeof this.routeTo === 'string' && this.routeTo.startsWith('http')
-    },
-    hasIcon() {
-      return !!this.$slots.icon
-    },
-  },
-}
+const props = withDefaults(
+  defineProps<{
+    primary?: boolean
+    variant?: string
+    routeTo?: string
+    target?: string
+    showArrow?: boolean
+    arrowDirection?: 'right' | 'left'
+    buttonType?: 'button' | 'submit' | 'reset'
+    bold?: boolean
+  }>(),
+  { variant: 'secondary', buttonType: 'button', bold: false }
+)
+
+defineEmits<{
+  click: [event?: MouseEvent]
+}>()
+
+const slots = useSlots()
+
+const doShowArrow = computed(
+  () =>
+    ((props.primary || props.variant?.includes('primary')) &&
+      props.showArrow) ||
+    props.showArrow
+)
+const isLeftArrow = computed(
+  () => doShowArrow.value && props.arrowDirection === 'left'
+)
+const isExternalLink = computed(
+  () => typeof props.routeTo === 'string' && props.routeTo.startsWith('http')
+)
+const hasIcon = computed(() => !!slots.icon)
 </script>
 
 <style lang="scss" scoped>

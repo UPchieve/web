@@ -21,44 +21,27 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed, ref } from 'vue'
 import ThumbsUpIcon from '@/assets/thumbs-up.svg'
 import ThumbsDownIcon from '@/assets/thumbs-down.svg'
-export default {
-  components: { ThumbsDownIcon, ThumbsUpIcon },
-  props: {
-    onClickThumbsUp: {
-      type: Function,
-      required: false,
-    },
-    onClickThumbsDown: {
-      type: Function,
-      required: false,
-    },
-  },
-  data() {
-    return {
-      selection: undefined, // or 'up' or 'down'
-    }
-  },
-  computed: {
-    isThumbsUpSelected() {
-      return this.selection === 'up'
-    },
-    isThumbsDownSelected() {
-      return this.selection === 'down'
-    },
-  },
-  methods: {
-    onClick(upOrDown) {
-      this.selection = upOrDown
-      if (upOrDown === 'up' && this.onClickThumbsUp) {
-        this.onClickThumbsUp()
-      } else if (upOrDown === 'down' && this.onClickThumbsDown) {
-        this.onClickThumbsDown()
-      }
-    },
-  },
+
+const props = defineProps<{
+  onClickThumbsUp?: () => void
+  onClickThumbsDown?: () => void
+}>()
+
+const selection = ref<'up' | 'down'>()
+const isThumbsUpSelected = computed(() => selection.value === 'up')
+const isThumbsDownSelected = computed(() => selection.value === 'down')
+
+function onClick(upOrDown: 'up' | 'down') {
+  selection.value = upOrDown
+  if (upOrDown === 'up' && props.onClickThumbsUp) {
+    props.onClickThumbsUp()
+  } else if (upOrDown === 'down' && props.onClickThumbsDown) {
+    props.onClickThumbsDown()
+  }
 }
 </script>
 

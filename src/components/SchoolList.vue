@@ -14,43 +14,31 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
 import Autocomplete from '@trevoreyre/autocomplete-vue'
 import NetworkService from '@/services/NetworkService'
+import type { SchoolPublic } from '@/contracts/eligibility'
 
-export default {
-  props: {
-    setHighSchool: {
-      type: Function,
-      required: true,
-    },
-    placeholder: {
-      type: String,
-    },
-  },
-  components: {
-    Autocomplete,
-  },
+const props = defineProps<{
+  setHighSchool: (school: SchoolPublic | Event) => void
+  placeholder?: string
+}>()
 
-  methods: {
-    async autocompleteSchool(input) {
-      if (input.length < 3) return []
+async function autocompleteSchool(input: string): Promise<SchoolPublic[]> {
+  if (input.length < 3) return []
 
-      const response = await NetworkService.searchSchool({
-        query: input,
-      })
-      const {
-        data: { results: schools },
-      } = response
-      return schools
-    },
-    getSchoolDisplayName(school) {
-      return `${school.name} (${school.city}, ${school.state})`
-    },
-    handleSelectHighSchool(school) {
-      this.setHighSchool(school)
-    },
-  },
+  const response = await NetworkService.searchSchool({
+    query: input,
+  })
+  return response.data.results
+}
+
+function getSchoolDisplayName(school: SchoolPublic) {
+  return `${school.name} (${school.city}, ${school.state})`
+}
+
+function handleSelectHighSchool(school: SchoolPublic) {
+  props.setHighSchool(school)
 }
 </script>
 

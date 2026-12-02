@@ -42,8 +42,9 @@
   </modal>
 </template>
 
-<script>
-import { mapActions, mapState as mapPiniaState } from 'pinia'
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useSubjectsStore } from '@/stores/subjects'
 import { useAppModalStore } from '@/stores/app/modal'
 // TODO: Merge this component with 'CreateTeacherClassModal'.
@@ -51,64 +52,50 @@ import FormInput from '@/components/FormInput.vue'
 import Modal from '@/components/Modal.vue'
 import FormSelect from '@/components/FormInputs/FormSelect.vue'
 import ArchiveIcon from '@/assets/archive.svg'
+import type { TeacherClassPublic } from '@/types/teachers'
+import type { TopicPublic } from '@/types/subjects'
 
-export default {
-  components: { FormInput, Modal, FormSelect, ArchiveIcon },
-  name: 'EditTeacherClassModal',
+const props = defineProps<{
+  modalData: {
+    classInfo: TeacherClassPublic
+    updateTeacherClass: (data: {
+      classData: { id: string; className: string; topicId: number }
+    }) => void
+    deactivateTeacherClass: (data: { id: string }) => void
+  }
+}>()
 
-  props: {
-    modalData: {
-      type: Object,
-      required: true,
+const { hide: hideAppModal } = useAppModalStore()
+const { topics } = storeToRefs(useSubjectsStore())
+
+const className = ref(props.modalData.classInfo.name)
+const currentTopic = ref<Pick<TopicPublic, 'id' | 'displayName'> | undefined>(
+  topics.value.filter(
+    (topic) => topic.id === props.modalData.classInfo.topicId
+  )[0]
+)
+
+const isFormValid = computed(() => currentTopic.value && className.value)
+
+function close() {
+  hideAppModal()
+}
+
+function accept() {
+  if (!currentTopic.value) return
+  props.modalData.updateTeacherClass({
+    classData: {
+      id: props.modalData.classInfo.id,
+      className: className.value,
+      topicId: currentTopic.value.id,
     },
-  },
+  })
+  hideAppModal()
+}
 
-  data() {
-    return {
-      isLoading: false,
-      className: this.modalData.classInfo.name,
-      currentTopic: {},
-    }
-  },
-
-  computed: {
-    isFormValid() {
-      return this.currentTopic && this.className
-    },
-    ...mapPiniaState(useSubjectsStore, ['topics']),
-  },
-
-  created() {
-    this.currentTopic = this.topics.filter(
-      (topic) => topic.id === this.modalData.classInfo.topicId
-    )[0]
-  },
-
-  methods: {
-    ...mapActions(useAppModalStore, { hideAppModal: 'hide' }),
-    close() {
-      this.hideAppModal()
-    },
-
-    accept() {
-      const topicId = this.currentTopic.id
-      const newClassInfo = {
-        id: this.modalData.classInfo.id,
-        className: this.className,
-        topicId: topicId,
-      }
-      this.modalData.updateTeacherClass({
-        classData: newClassInfo,
-      })
-      this.hideAppModal()
-    },
-
-    deactivateClass() {
-      const classId = this.modalData.classInfo.id
-      this.modalData.deactivateTeacherClass({ id: classId })
-      this.hideAppModal()
-    },
-  },
+function deactivateClass() {
+  props.modalData.deactivateTeacherClass({ id: props.modalData.classInfo.id })
+  hideAppModal()
 }
 </script>
 

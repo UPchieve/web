@@ -61,171 +61,145 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed, ref } from 'vue'
 import Autocomplete from '@trevoreyre/autocomplete-vue'
+import { useVuelidate } from '@vuelidate/core'
 import { helpers, requiredIf } from '@vuelidate/validators'
 import { EVENTS } from '@/consts'
 import AnalyticsService from '@/services/AnalyticsService'
 import NetworkService from '@/services/NetworkService'
-import { useInputValidation } from '@/composables/InputValidation'
+import type { SchoolPublic } from '@/contracts/eligibility'
 
-export default {
-  components: {
-    Autocomplete,
-  },
+type CannotFindSchoolItem = { cannotFindSchool: true }
+type SchoolOption = SchoolPublic | CannotFindSchoolItem
+type SelectedSchool = Partial<SchoolPublic> | CannotFindSchoolItem
 
-  props: {
-    isRequired: {
-      type: Boolean,
-      default: true,
-    },
-    label: {
-      type: String,
-      default: 'School Name',
-    },
-    name: {
-      type: String,
-      default: 'school',
-    },
-    placeholder: {
-      type: String,
-      default: 'School Name',
-    },
-    startSearchEvent: {
-      type: String,
-      default: EVENTS.STUDENT_SEARCHED_SCHOOL,
-    },
-    cannotFindSchoolEvent: {
-      type: String,
-      default: EVENTS.STUDENT_CLICKED_CANT_FIND_SCHOOL,
-    },
-    showCannotFindSchoolForm: {
-      type: Boolean,
-      default: true,
-    },
+const CANNOT_FIND_SCHOOL_TEXT = `Can't find your school?`
+const CANNOT_FIND_SCHOOL_OPTION_TEXT = `I can't find my school`
+
+const props = withDefaults(
+  defineProps<{
+    isRequired?: boolean
+    label?: string
+    name?: string
+    placeholder?: string
+    startSearchEvent?: string
+    cannotFindSchoolEvent?: string
+    showCannotFindSchoolForm?: boolean
     // Makes the "can't find my school" row a selectable option rather than a
     // link out to the eligibility form, which only applies to students.
-    allowCannotFindSchool: {
-      type: Boolean,
-      default: false,
-    },
-    selectedEvent: {
-      type: String,
-      default: EVENTS.STUDENT_SELECTED_SCHOOL,
-    },
-    defaultValue: {
-      type: String,
-    },
-    cannotFindSchool: {
-      type: Boolean,
-      default: false,
-    },
+    allowCannotFindSchool?: boolean
+    selectedEvent?: string
+    defaultValue?: string
+    cannotFindSchool?: boolean
     // Typed text that was never picked leaves the box looking answered, so a
     // caller can say what is actually missing instead of a bare "Required".
-    requiredMessage: {
-      type: String,
-      default: 'Required',
-    },
-  },
-  emits: [
-    'update:modelValue',
-    'update:cannotFindSchool',
-    'selected-school-name',
-  ],
+    requiredMessage?: string
+  }>(),
+  {
+    isRequired: true,
+    label: 'School Name',
+    name: 'school',
+    placeholder: 'School Name',
+    startSearchEvent: EVENTS.STUDENT_SEARCHED_SCHOOL,
+    cannotFindSchoolEvent: EVENTS.STUDENT_CLICKED_CANT_FIND_SCHOOL,
+    showCannotFindSchoolForm: true,
+    allowCannotFindSchool: false,
+    selectedEvent: EVENTS.STUDENT_SELECTED_SCHOOL,
+    cannotFindSchool: false,
+    requiredMessage: 'Required',
+  }
+)
 
-  created() {
-    this.CANNOT_FIND_SCHOOL_TEXT = `Can't find your school?`
-    this.CANNOT_FIND_SCHOOL_OPTION_TEXT = `I can't find my school`
-  },
+const emit = defineEmits<{
+  'update:modelValue': [schoolId: string | null]
+  'update:cannotFindSchool': [cannotFindSchool: boolean]
+  'selected-school-name': [schoolName: string]
+}>()
 
-  setup() {
-    const { v$, hasValidationError, getValidationErrors } = useInputValidation()
-    return { v$, hasValidationError, getValidationErrors }
-  },
+// a preselected school satisfies the required check until the user searches again
+const school = ref<SelectedSchool>(
+  props.defaultValue ? { name: props.defaultValue } : {}
+)
+const hasStartedSearchingForSchool = ref(false)
 
-  data() {
-    return {
-      // a preselected school satisfies the required check until the user searches again
-      school: this.defaultValue ? { name: this.defaultValue } : {},
-      hasStartedSearchingForSchool: false,
+const rules = computed(() => ({
+  school: {
+    required: helpers.withMessage(
+      props.requiredMessage,
+      requiredIf(props.isRequired)
+    ),
+  },
+}))
+const v$ = useVuelidate(rules, { school })
+
+function hasValidationError() {
+  return v$.value.$error
+}
+function getValidationErrors() {
+  return v$.value.$errors.map((e) => e.$message).join(', ')
+}
+
+function isCannotFindSchoolItem(
+  option: SelectedSchool
+): option is CannotFindSchoolItem {
+  return 'cannotFindSchool' in option
+}
+
+async function autocompleteSchool(input: string): Promise<SchoolOption[]> {
+  school.value = {}
+  // Searching again retracts whatever was selected before, including a
+  // preselected school. Leaving the id behind lets a caller save a school
+  // the box has stopped displaying.
+  emit('update:modelValue', null)
+  emit('update:cannotFindSchool', false)
+
+  if (!hasStartedSearchingForSchool.value && props.startSearchEvent) {
+    AnalyticsService.captureEvent(props.startSearchEvent)
+  }
+  hasStartedSearchingForSchool.value = true
+
+  if (input.length < 3) return []
+
+  const response = await NetworkService.searchSchool({ query: input })
+  const schools: SchoolOption[] = response.data.results
+  schools.push({ cannotFindSchool: true })
+  return schools
+}
+
+function getSchoolDisplayName(option: SelectedSchool) {
+  if (isCannotFindSchoolItem(option)) {
+    return props.allowCannotFindSchool
+      ? CANNOT_FIND_SCHOOL_OPTION_TEXT
+      : undefined
+  }
+  return `${option.name} (${option.city}, ${option.state})`
+}
+
+function handleSelectSchool(selected: SchoolOption) {
+  if (isCannotFindSchoolItem(selected)) {
+    if (props.cannotFindSchoolEvent) {
+      AnalyticsService.captureEvent(props.cannotFindSchoolEvent)
     }
-  },
+    // the sentinel object is what satisfies this field's required check
+    school.value = selected
+    emit('update:modelValue', null)
+    emit('update:cannotFindSchool', true)
+    emit('selected-school-name', '')
+    return
+  }
 
-  validations() {
-    return {
-      school: {
-        required: helpers.withMessage(
-          this.requiredMessage,
-          requiredIf(this.isRequired)
-        ),
-      },
-    }
-  },
+  if (props.selectedEvent) {
+    AnalyticsService.captureEvent(props.selectedEvent)
+  }
+  school.value = selected
+  emit('update:modelValue', selected.id)
+  emit('update:cannotFindSchool', false)
+  emit('selected-school-name', selected.name)
+}
 
-  methods: {
-    async autocompleteSchool(input) {
-      this.school = {}
-      // Searching again retracts whatever was selected before, including a
-      // preselected school. Leaving the id behind lets a caller save a school
-      // the box has stopped displaying.
-      this.$emit('update:modelValue', null)
-      this.$emit('update:cannotFindSchool', false)
-
-      if (!this.hasStartedSearchingForSchool && this.startSearchEvent) {
-        AnalyticsService.captureEvent(this.startSearchEvent)
-      }
-      this.hasStartedSearchingForSchool = true
-
-      return new Promise((resolve) => {
-        if (input.length < 3) {
-          return resolve([])
-        }
-
-        const cannotFindSchoolItem = {
-          cannotFindSchool: true,
-        }
-
-        NetworkService.searchSchool({ query: input })
-          .then((response) => response.data.results)
-          .then((schools) => {
-            schools.push(cannotFindSchoolItem)
-            resolve(schools)
-          })
-      })
-    },
-    getSchoolDisplayName(school) {
-      if (school.cannotFindSchool) {
-        return this.allowCannotFindSchool
-          ? this.CANNOT_FIND_SCHOOL_OPTION_TEXT
-          : undefined
-      }
-      return `${school.name} (${school.city}, ${school.state})`
-    },
-    handleSelectSchool(school) {
-      if (school.cannotFindSchool) {
-        if (this.cannotFindSchoolEvent) {
-          AnalyticsService.captureEvent(this.cannotFindSchoolEvent)
-        }
-        // the sentinel object is what satisfies this field's required check
-        this.school = school
-        this.$emit('update:modelValue', null)
-        this.$emit('update:cannotFindSchool', true)
-        this.$emit('selected-school-name', '')
-        return
-      }
-
-      if (this.selectedEvent) {
-        AnalyticsService.captureEvent(this.selectedEvent)
-      }
-      this.school = school
-      this.$emit('update:modelValue', school.id)
-      this.$emit('update:cannotFindSchool', false)
-      this.$emit('selected-school-name', school.name)
-    },
-
-    onBlur() {
-      this.v$.school.$touch()
-    },
-  },
+function onBlur() {
+  v$.value.school.$touch()
 }
 </script>

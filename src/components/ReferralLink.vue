@@ -13,51 +13,45 @@
   </div>
 </template>
 
-<script>
-import { mapState as mapPiniaState } from 'pinia'
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/stores/user'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
 import config from '@/config'
 
-export default {
-  data() {
-    return {
-      copyMessage: 'Copy',
-    }
-  },
-  computed: {
-    ...mapPiniaState(useUserStore, ['user', 'userType']),
-    referralLink() {
-      const { referralCode } = this.user
-      if (import.meta.env.NODE_ENV === 'development') {
-        return `http://localhost:8080/referral/${referralCode}`
-      } else {
-        return `${config.serverRoot}/referral/${referralCode}`
-      }
-    },
-  },
+const emit = defineEmits<{ copied: [] }>()
 
-  methods: {
-    async copyLink() {
-      if (!navigator.clipboard) {
-        return
-      }
-      try {
-        await navigator.clipboard.writeText(this.referralLink)
-        AnalyticsService.captureEvent(EVENTS.USER_COPIED_REFERRAL_LINK, {
-          userType: this.userType,
-        })
-        this.copyMessage = 'Copied'
-        this.$emit('copied')
-        setTimeout(() => {
-          this.copyMessage = 'Copy'
-        }, 3000)
-      } catch {
-        this.copyMessage = 'Copy'
-      }
-    },
-  },
+const { user, userType } = storeToRefs(useUserStore())
+const copyMessage = ref('Copy')
+
+const referralLink = computed(() => {
+  const { referralCode } = user.value
+  if (import.meta.env.NODE_ENV === 'development') {
+    return `http://localhost:8080/referral/${referralCode}`
+  } else {
+    return `${config.serverRoot}/referral/${referralCode}`
+  }
+})
+
+async function copyLink() {
+  if (!navigator.clipboard) {
+    return
+  }
+  try {
+    await navigator.clipboard.writeText(referralLink.value)
+    AnalyticsService.captureEvent(EVENTS.USER_COPIED_REFERRAL_LINK, {
+      userType: userType.value,
+    })
+    copyMessage.value = 'Copied'
+    emit('copied')
+    setTimeout(() => {
+      copyMessage.value = 'Copy'
+    }, 3000)
+  } catch {
+    copyMessage.value = 'Copy'
+  }
 }
 </script>
 

@@ -3,37 +3,24 @@
   <updog-paws-up-left v-else />
 </template>
 
-<script>
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import UpdogPawsUpLeft from '@/assets/updog-paws-up-left.svg'
 import UpdogPawsUpRight from '@/assets/updog-paws-up-right.svg'
 
-export default {
-  name: 'UpdogLoader',
-  components: {
-    UpdogPawsUpLeft,
-    UpdogPawsUpRight,
-  },
-  data() {
-    return {
-      isFlipped: false,
-      intervalId: null,
-    }
-  },
-  mounted() {
-    this.intervalId = setInterval(() => {
-      // We could flip the image by adding a class to the one of the images,
-      // but the "UP" on UPdog gets flipped to "PU". That's why
-      // we use two images flip horizontally
-      this.flipImage()
-    }, 500)
-  },
-  beforeUnmount() {
-    clearInterval(this.intervalId)
-  },
-  methods: {
-    flipImage() {
-      this.isFlipped = !this.isFlipped
-    },
-  },
-}
+const isFlipped = ref(false)
+let intervalId: ReturnType<typeof setInterval> | undefined
+
+onMounted(() => {
+  intervalId = setInterval(() => {
+    // We could flip the image by adding a class to the one of the images,
+    // but the "UP" on UPdog gets flipped to "PU". That's why
+    // we use two images flip horizontally
+    isFlipped.value = !isFlipped.value
+  }, 500)
+})
+
+onBeforeUnmount(() => {
+  clearInterval(intervalId)
+})
 </script>

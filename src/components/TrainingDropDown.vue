@@ -52,7 +52,7 @@
         :routeTo="
           !isComplete
             ? `/training/course/${trainingCourseData.courseKey}`
-            : null
+            : undefined
         "
         class="action-btns__quiz-btn"
         :disabled="isComplete"
@@ -65,64 +65,48 @@
   </div>
 </template>
 
-<script>
-import { mapState as mapPiniaState } from 'pinia'
-import { useUserStore } from '@/stores/user'
+<script setup lang="ts">
+import { computed } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useAppStore } from '@/stores/app'
 import CheckMark from '@/components/CheckMark.vue'
 import LargeButton from '@/components/LargeButton.vue'
 import { getTrainingProgress } from '@/utils/get-training-progress'
+import type { UpchieveTrainingCourse } from '@/views/TrainingCourseView/types'
 
-export default {
-  name: 'TrainingDropDown',
-  components: {
-    CheckMark,
-    LargeButton,
-  },
-  props: {
-    headers: {
-      type: Array,
-      required: true,
-    },
-    trainingCourseData: {
-      type: Object,
-      required: true,
-    },
-  },
+const props = defineProps<{
+  headers: string[]
+  trainingCourseData: UpchieveTrainingCourse
+}>()
 
-  computed: {
-    ...mapPiniaState(useAppStore, ['windowWidth']),
-    ...mapPiniaState(useUserStore, ['user']),
-    progressStatus() {
-      const progress = getTrainingProgress(
-        this.trainingCourseData,
-        this.trainingCourseData.completedMaterials ?? []
-      )
-      if (progress === 0) return 'Not started'
-      if (this.isComplete) return 'Completed'
-      return 'In progress'
-    },
-    progressBarNumber() {
-      return getTrainingProgress(
-        this.trainingCourseData,
-        this.trainingCourseData.completedMaterials
-      )
-    },
-    isComplete() {
-      return this.trainingCourseData.isComplete
-    },
-    isLargeDevice() {
-      const largeScreenBreakpoint = 992
+const { windowWidth } = storeToRefs(useAppStore())
 
-      return this.windowWidth <= largeScreenBreakpoint
-    },
-    actionButtonText() {
-      if (this.progressStatus === 'Not started') return 'Start course'
-      if (this.progressStatus === 'In progress') return 'Resume course'
-      return 'Completed'
-    },
-  },
-}
+const isComplete = computed(() => props.trainingCourseData.isComplete)
+const progressStatus = computed(() => {
+  const progress = getTrainingProgress(
+    props.trainingCourseData,
+    props.trainingCourseData.completedMaterials ?? []
+  )
+  if (progress === 0) return 'Not started'
+  if (isComplete.value) return 'Completed'
+  return 'In progress'
+})
+const progressBarNumber = computed(() =>
+  getTrainingProgress(
+    props.trainingCourseData,
+    props.trainingCourseData.completedMaterials
+  )
+)
+const isLargeDevice = computed(() => {
+  const largeScreenBreakpoint = 992
+
+  return windowWidth.value <= largeScreenBreakpoint
+})
+const actionButtonText = computed(() => {
+  if (progressStatus.value === 'Not started') return 'Start course'
+  if (progressStatus.value === 'In progress') return 'Resume course'
+  return 'Completed'
+})
 </script>
 
 <style lang="scss" scoped>

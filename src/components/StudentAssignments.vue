@@ -39,63 +39,49 @@
   </div>
 </template>
 
-<script>
-import { mapState } from 'pinia'
-import { useUserStore } from '@/stores/user'
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { dayjs } from '@/utils/time-utils'
 import AssignmentIcon from '@/assets/AssignmentIcon.svg'
+import type { StudentAssignmentPublic } from '@/types/assignments'
+import type { ISODateString } from '@/types/shared'
 import { getIncompleteAssignments } from '@/utils/student-assignments-utils'
 
-export default {
-  name: 'StudentAssignments',
+const props = defineProps<{
+  assignments: StudentAssignmentPublic[]
+}>()
 
-  components: {
-    AssignmentIcon,
-  },
+const router = useRouter()
 
-  props: {
-    assignments: {
-      type: Array,
-      required: true,
-    },
-  },
+const filterStudentAssignments = computed(() =>
+  getIncompleteAssignments(props.assignments).slice(0, 3)
+)
 
-  computed: {
-    ...mapState(useUserStore, ['user']),
-    filterStudentAssignments() {
-      return getIncompleteAssignments(this.assignments).slice(0, 3)
-    },
-  },
+function formatDate(date?: ISODateString) {
+  if (date) {
+    return dayjs(date).format('MM/DD/YYYY')
+  }
+  return 'None'
+}
 
-  methods: {
-    formatDate(date) {
-      if (date) {
-        return dayjs(date).format('MM/DD/YYYY')
-      }
-      return 'None'
-    },
+function completedSessionsCount(assignment: StudentAssignmentPublic) {
+  return assignment.completedSessions?.length ?? 0
+}
 
-    completedSessionsCount(assignment) {
-      return assignment.completedSessions?.length ?? 0
-    },
+function progressPercent(assignment: StudentAssignmentPublic) {
+  if (!assignment.numberOfSessions) return 0
+  return (
+    (completedSessionsCount(assignment) / assignment.numberOfSessions) * 100
+  )
+}
 
-    progressPercent(assignment) {
-      if (!assignment.numberOfSessions) return 0
-      return (
-        (this.completedSessionsCount(assignment) /
-          assignment.numberOfSessions) *
-        100
-      )
-    },
+function goToClasses() {
+  router.push('/classes')
+}
 
-    goToClasses() {
-      this.$router.push('/classes')
-    },
-
-    goToAssignment(classId, assignmentId) {
-      this.$router.push(`/classes/${classId}/assignments/${assignmentId}`)
-    },
-  },
+function goToAssignment(classId: string | undefined, assignmentId: string) {
+  router.push(`/classes/${classId}/assignments/${assignmentId}`)
 }
 </script>
 

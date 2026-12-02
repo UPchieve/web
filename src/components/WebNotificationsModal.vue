@@ -3,10 +3,18 @@
     <div class="web-notifications-modal">
       <updog-notification class="web-notifications-modal__image" />
       <header>
-        <h1 class="web-notifications-modal__title" v-if="isVolunteer">
+        <h1
+          class="web-notifications-modal__title"
+          data-testid="web-notifications-title"
+          v-if="isVolunteer"
+        >
           Turn on browser notifications?
         </h1>
-        <h1 v-else class="web-notifications-modal__title">
+        <h1
+          v-else
+          class="web-notifications-modal__title"
+          data-testid="web-notifications-title"
+        >
           Want us to let you know when your tutor joins?
         </h1>
       </header>
@@ -18,6 +26,7 @@
       <footer class="web-notifications-modal__footer">
         <div class="web-notifications-modal__buttons">
           <large-button
+            data-testid="web-notifications-yes"
             class="web-notifications-modal__yes_button"
             variant="primary-blue"
             :showArrow="false"
@@ -38,8 +47,9 @@
   </modal>
 </template>
 
-<script>
-import { mapState as mapPiniaState } from 'pinia'
+<script setup lang="ts">
+import { computed } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/stores/user'
 import Modal from '@/components/Modal.vue'
 import LargeButton from '@/components/LargeButton.vue'
@@ -48,42 +58,29 @@ import setNotificationPermission from '@/utils/set-notification-permission'
 import NotificationBellIcon from '@/assets/notification-bell.svg'
 import UpdogNotification from '@/assets/updog-notification.svg'
 
-export default {
-  name: 'WebNotificationsModal',
-  components: {
-    LargeButton,
-    HyperlinkButton,
-    Modal,
-    NotificationBellIcon,
-    UpdogNotification,
-  },
-  props: {
-    closeModal: { type: Function, required: true },
-    handleNotificationButton: { type: Function },
-  },
-  computed: {
-    ...mapPiniaState(useUserStore, ['user', 'isVolunteer', 'isStudent']),
-    description() {
-      if (this.isVolunteer)
-        return "Turn on browser notifications so we can let you know when a student requests help or sends a message during a session — even if you're on another tab. You can update this anytime in your profile."
-      if (this.isStudent) return 'Turn on notifications to get notified!'
+const props = defineProps<{
+  closeModal: () => void
+  handleNotificationButton?: () => void
+}>()
 
-      return ''
-    },
-  },
-  methods: {
-    async requestNotificationPermission() {
-      this.isSelectionNotificationPermission = true
-      if (!('Notification' in window)) return
-      if (Notification.permission == 'default') {
-        const result = await Notification.requestPermission()
-        setNotificationPermission(result)
-        this.isSelectionNotificationPermission = false
-      }
-      if (this.handleNotificationButton) this.handleNotificationButton()
-      this.closeModal()
-    },
-  },
+const { isVolunteer, isStudent } = storeToRefs(useUserStore())
+
+const description = computed(() => {
+  if (isVolunteer.value)
+    return "Turn on browser notifications so we can let you know when a student requests help or sends a message during a session — even if you're on another tab. You can update this anytime in your profile."
+  if (isStudent.value) return 'Turn on notifications to get notified!'
+
+  return ''
+})
+
+async function requestNotificationPermission() {
+  if (!('Notification' in window)) return
+  if (Notification.permission == 'default') {
+    const result = await Notification.requestPermission()
+    setNotificationPermission(result)
+  }
+  props.handleNotificationButton?.()
+  props.closeModal()
 }
 </script>
 

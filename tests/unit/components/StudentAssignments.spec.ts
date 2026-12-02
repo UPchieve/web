@@ -2,19 +2,24 @@ import { describe, expect, test } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { useUserStore } from '@/stores/user'
 import StudentAssignments from '@/components/StudentAssignments.vue'
+import type { StudentAssignmentPublic } from '@/types/assignments'
 
-function getWrapper(assignments: object[]) {
+function getWrapper(assignments: StudentAssignmentPublic[]) {
   useUserStore().setUser({ userType: 'student' })
   return mount(StudentAssignments, {
     props: { assignments },
   })
 }
 
-function buildAssignment(overrides: object = {}) {
+function buildAssignment(
+  overrides: Partial<StudentAssignmentPublic> = {}
+): StudentAssignmentPublic {
   const dueDate = new Date()
   dueDate.setDate(dueDate.getDate() + 7)
   return {
     id: crypto.randomUUID(),
+    assignedAt: new Date().toISOString(),
+    isRequired: true,
     classId: crypto.randomUUID(),
     title: 'Homework 1',
     dueDate: dueDate.toISOString(),

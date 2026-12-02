@@ -39,8 +39,9 @@
   </modal>
 </template>
 
-<script>
-import { mapActions, mapState as mapPiniaState } from 'pinia'
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useSubjectsStore } from '@/stores/subjects'
 import { useAppModalStore } from '@/stores/app/modal'
 // TODO: Merge this component with 'EditTeacherClassModal'.
@@ -49,61 +50,51 @@ import FormInput from '@/components/FormInput.vue'
 import FormSelect from '@/components/FormInputs/FormSelect.vue'
 import Modal from '@/components/Modal.vue'
 import AnalyticsService from '@/services/AnalyticsService'
+import type { TopicPublic } from '@/types/subjects'
 
-export default {
-  components: { FormInput, FormSelect, Modal },
-  name: 'CreateTeacherClassModal',
+type TopicOption = Pick<TopicPublic, 'name' | 'displayName'> &
+  Partial<Pick<TopicPublic, 'id' | 'dashboardOrder'>>
 
-  props: {
-    modalData: {
-      type: Object,
-      required: true,
-    },
-  },
+const props = defineProps<{
+  modalData: {
+    createTeacherClass: (data: {
+      className: string
+      topicId: number | undefined
+    }) => void
+  }
+}>()
 
-  data() {
-    return {
-      className: '',
-      selectedTopic: null,
-      sortedTopics: [],
-      EVENTS,
-    }
-  },
+const { hide: hideAppModal } = useAppModalStore()
+const { topics } = storeToRefs(useSubjectsStore())
 
-  computed: {
-    isFormValid() {
-      return this.selectedTopic && this.className
-    },
-    ...mapPiniaState(useSubjectsStore, ['topics']),
-  },
+const className = ref('')
+const selectedTopic = ref<TopicOption>()
+const sortedTopics = ref<TopicOption[]>([
+  ...topics.value,
+  { name: 'other', displayName: 'Other' },
+])
+sortedTopics.value.sort(
+  (a, b) => (a.dashboardOrder ?? NaN) - (b.dashboardOrder ?? NaN)
+)
 
-  async created() {
-    this.sortedTopics = [
-      ...this.topics,
-      { name: 'other', displayName: 'Other' },
-    ]
-    this.sortedTopics.sort((a, b) => a.dashboardOrder - b.dashboardOrder)
-  },
+const isFormValid = computed(() => selectedTopic.value && className.value)
 
-  methods: {
-    ...mapActions(useAppModalStore, { hideAppModal: 'hide' }),
-    close() {
-      this.hideAppModal()
-    },
+function close() {
+  hideAppModal()
+}
 
-    accept() {
-      AnalyticsService.captureEvent(EVENTS.TEACHER_CREATED_CLASS, {
-        className: this.className,
-        topicId: this.selectedTopic.id,
-        topicName: this.selectedTopic.displayName,
-      })
-      this.modalData.createTeacherClass({
-        className: this.className,
-        topicId: this.selectedTopic.id,
-      })
-      this.hideAppModal()
-    },
-  },
+function accept() {
+  if (!selectedTopic.value) return
+  AnalyticsService.captureEvent(EVENTS.TEACHER_CREATED_CLASS, {
+    className: className.value,
+    topicId: selectedTopic.value.id,
+    topicName: selectedTopic.value.displayName,
+  })
+  props.modalData.createTeacherClass({
+    className: className.value,
+    topicId: selectedTopic.value.id,
+  })
+  hideAppModal()
 }
 </script>
 

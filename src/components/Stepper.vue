@@ -26,34 +26,29 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
 import CheckMark from '@/assets/check.svg'
 
-export default {
-  name: 'Stepper',
-  components: {
-    CheckMark,
-  },
-  props: {
-    totalSteps: { type: Number, required: true },
-    currentStep: { type: Number, required: true },
-    stepNames: { type: Array, required: false },
-  },
-  methods: {
-    circleStepStatus(numStep) {
-      if (numStep < this.currentStep) return 'circle--complete'
-      if (numStep > this.currentStep) return 'circle--not-started'
-      return ''
-    },
-    checkMarkStatus(numStep) {
-      if (numStep > this.currentStep) return 'step-display--not-started'
-      return ''
-    },
-    progressBarStatus(numStep) {
-      if (numStep < this.currentStep) return 'progress-bar--complete'
-      return ''
-    },
-  },
+const props = defineProps<{
+  totalSteps: number
+  currentStep: number
+  stepNames?: string[]
+}>()
+
+function circleStepStatus(numStep: number) {
+  if (numStep < props.currentStep) return 'circle--complete'
+  if (numStep > props.currentStep) return 'circle--not-started'
+  return ''
+}
+
+function checkMarkStatus(numStep: number) {
+  if (numStep > props.currentStep) return 'step-display--not-started'
+  return ''
+}
+
+function progressBarStatus(numStep: number) {
+  if (numStep < props.currentStep) return 'progress-bar--complete'
+  return ''
 }
 </script>
 

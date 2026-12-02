@@ -59,7 +59,8 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed, type CSSProperties } from 'vue'
 import ChatOneOnOneFallback from '@/assets/marketing_images/chat-1-on-1.png?url'
 import ChatOneOnOnePreferred from '@/assets/marketing_images/chat-1-on-1.avif?url'
 import ConnectYourStudentsFallback from '@/assets/marketing_images/connect-your-students.png?url'
@@ -73,123 +74,109 @@ import UpdogCrying from '@/assets/updog-crying.svg?url'
 import VolunteerSignUpIllustrationPreferred from '@/assets/volunteer-signup-illustration.avif?url'
 import VolunteerSignUpIllustrationFallback from '@/assets/volunteer-signup-illustration.png?url'
 
-export default {
-  props: {
-    layout: {
-      type: String,
-      default: 'card',
-    },
-    panelImg: {
-      type: String,
-    },
-    hideLogo: {
-      default: false,
-    },
-    formCardMaxWidth: {
-      type: String,
-      default: null,
-    },
-    imageText: {
-      type: String,
-      default: null,
-    },
-  },
-  computed: {
-    customPanelImgStyle() {
-      if (this.panelImg === 'chat-one-on-one') {
-        return {
-          'padding-left': '0px',
-          'object-fit': 'contain',
-          'max-height': 'calc(100vh - 50px)',
-        }
-      }
+import type { PageDetail, SignUpFormData } from '@/services/SignUpService'
 
-      if (this.panelImg === 'we-can-help-subjects') {
-        return {
-          padding: '45px',
-          'object-fit': 'contain',
-          'max-height': 'calc(100vh - 50px)',
-        }
-      }
+type FormPageLayout = NonNullable<
+  PageDetail<SignUpFormData>['backgroundLayout']
+>
+type PanelImageSource = { url: string; type: string }
+type PanelImage = { preferred: PanelImageSource; fallback: PanelImageSource }
 
-      if (this.panelImg === 'updog-crying') {
-        return {
-          height: 'auto',
-          'max-width': '80%',
-          padding: '45px',
-        }
-      }
+const props = withDefaults(
+  defineProps<{
+    layout?: FormPageLayout | 'full card'
+    panelImg?: string
+    hideLogo?: boolean | string
+    formCardMaxWidth?: string | null
+    imageText?: string | null
+  }>(),
+  {
+    layout: 'card',
+    hideLogo: false,
+    formCardMaxWidth: null,
+    imageText: null,
+  }
+)
 
-      if (this.panelImg === 'updog-subjects') {
-        return {
-          'padding-top': '0',
-          'object-fit': 'contain',
-          'max-height': 'calc(100vh - 50px)',
-        }
+const customPanelImgStyle = computed<CSSProperties>(() => {
+  switch (props.panelImg) {
+    case 'chat-one-on-one':
+      return {
+        paddingLeft: '0px',
+        objectFit: 'contain',
+        maxHeight: 'calc(100vh - 50px)',
       }
-
-      if (this.panelImg === 'trusted-by-students') {
-        return {
-          'object-fit': 'contain',
-          'max-height': 'calc(100vh - 50px)',
-        }
+    case 'we-can-help-subjects':
+      return {
+        padding: '45px',
+        objectFit: 'contain',
+        maxHeight: 'calc(100vh - 50px)',
       }
-      if (this.panelImg === 'connect-your-students') {
-        return {
-          'object-fit': 'contain',
-          'max-height': 'calc(100vh - 50px)',
-        }
+    case 'updog-crying':
+      return {
+        height: 'auto',
+        maxWidth: '80%',
+        padding: '45px',
       }
-
-      if (this.panelImg === 'volunteer-signup-illustration') {
-        return {
-          'object-fit': 'contain',
-        }
+    case 'updog-subjects':
+      return {
+        paddingTop: '0',
+        objectFit: 'contain',
+        maxHeight: 'calc(100vh - 50px)',
       }
+    case 'trusted-by-students':
+    case 'connect-your-students':
+      return {
+        objectFit: 'contain',
+        maxHeight: 'calc(100vh - 50px)',
+      }
+    case 'volunteer-signup-illustration':
+      return { objectFit: 'contain' }
+    default:
       return {}
-    },
+  }
+})
 
-    panelImageUrl() {
-      const imageMap = {
-        'chat-one-on-one': {
-          preferred: { url: ChatOneOnOnePreferred, type: 'image/avif' },
-          fallback: { url: ChatOneOnOneFallback, type: 'image/png' },
-        },
-        'connect-your-students': {
-          preferred: { url: ConnectYourStudentsPreferred, type: 'image/avif' },
-          fallback: { url: ConnectYourStudentsFallback, type: 'image/png' },
-        },
-        'trusted-by-students': {
-          preferred: { url: TrustedByStudentsPreferred, type: 'image/avif' },
-          fallback: { url: TrustedByStudentsFallback, type: 'image/png' },
-        },
-        'updog-subjects': {
-          preferred: { url: UpdogSubjects, type: 'image/png' },
-          fallback: { url: UpdogSubjects, type: 'image/png' },
-        },
-        'we-can-help-subjects': {
-          preferred: { url: WeCanHelpSubjectsPreferred, type: 'image/avif' },
-          fallback: { url: WeCanHelpSubjectsFallback, type: 'image/png' },
-        },
-        'updog-crying': {
-          preferred: { url: UpdogCrying, type: 'image/svg' },
-          fallback: { url: UpdogCrying, type: 'image/svg' },
-        },
-        'volunteer-signup-illustration': {
-          preferred: {
-            url: VolunteerSignUpIllustrationPreferred,
-            type: 'image/avif',
-          },
-          fallback: {
-            url: VolunteerSignUpIllustrationFallback,
-            type: 'image/png',
-          },
-        },
-      }
-      return imageMap[this.panelImg] || null
+const panelImageMap: Record<string, PanelImage> = {
+  'chat-one-on-one': {
+    preferred: { url: ChatOneOnOnePreferred, type: 'image/avif' },
+    fallback: { url: ChatOneOnOneFallback, type: 'image/png' },
+  },
+  'connect-your-students': {
+    preferred: { url: ConnectYourStudentsPreferred, type: 'image/avif' },
+    fallback: { url: ConnectYourStudentsFallback, type: 'image/png' },
+  },
+  'trusted-by-students': {
+    preferred: { url: TrustedByStudentsPreferred, type: 'image/avif' },
+    fallback: { url: TrustedByStudentsFallback, type: 'image/png' },
+  },
+  'updog-subjects': {
+    preferred: { url: UpdogSubjects, type: 'image/png' },
+    fallback: { url: UpdogSubjects, type: 'image/png' },
+  },
+  'we-can-help-subjects': {
+    preferred: { url: WeCanHelpSubjectsPreferred, type: 'image/avif' },
+    fallback: { url: WeCanHelpSubjectsFallback, type: 'image/png' },
+  },
+  'updog-crying': {
+    preferred: { url: UpdogCrying, type: 'image/svg' },
+    fallback: { url: UpdogCrying, type: 'image/svg' },
+  },
+  'volunteer-signup-illustration': {
+    preferred: {
+      url: VolunteerSignUpIllustrationPreferred,
+      type: 'image/avif',
+    },
+    fallback: {
+      url: VolunteerSignUpIllustrationFallback,
+      type: 'image/png',
     },
   },
 }
+
+const panelImageUrl = computed<PanelImage | null>(() =>
+  props.panelImg ? (panelImageMap[props.panelImg] ?? null) : null
+)
 </script>
 
 <style lang="scss" scoped>

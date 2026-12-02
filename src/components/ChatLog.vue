@@ -3,7 +3,7 @@
     <div class="chat-header">
       <component
         class="chat-header__avatar"
-        :is="isVolunteer ? studentAvatar : volunteerAvatar"
+        :is="isVolunteer ? StudentIcon : VolunteerIcon"
       />
       <div class="chat-header__title">Session Chat</div>
     </div>
@@ -37,58 +37,50 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { storeToRefs } from 'pinia'
 import getChatAvatar from '@/utils/get-chat-avatar'
 import StudentIcon from '@/assets/user_avatars/student-icon.svg?skipsvgo'
 import VolunteerIcon from '@/assets/user_avatars/volunteer-icon.svg?skipsvgo'
-import { mapState as mapPiniaState } from 'pinia'
 import { useUserStore } from '@/stores/user'
 import { dayjs } from '@/utils/time-utils'
 import VoiceMessage from '@/components/VoiceMessaging/VoiceMessage.vue'
 import { renderLatex } from '@/utils/chatbot-utils'
+import type { ChatLogMessage } from '@/types/sessions'
+import type { Uuid } from '@/types/shared'
 
 const MESSAGE_ALIGNMENT = {
   LEFT: 'left',
   RIGHT: 'right',
 }
 
-export default {
-  name: 'chat-log',
-  components: { StudentIcon, VolunteerIcon, VoiceMessage },
-  computed: {
-    ...mapPiniaState(useUserStore, ['user', 'isVolunteer']),
-  },
-  data() {
-    return {
-      studentAvatar: StudentIcon,
-      volunteerAvatar: VolunteerIcon,
-    }
-  },
-  props: {
-    messages: Array[String],
-    studentId: String,
-    volunteerId: String,
-  },
-  methods: {
-    formatTime(createdAt) {
-      return dayjs(createdAt).format('h:mm a')
-    },
-    messageAlignment(message) {
-      return message.user === this.user.id
-        ? MESSAGE_ALIGNMENT.RIGHT
-        : MESSAGE_ALIGNMENT.LEFT
-    },
-    avatar(message) {
-      return getChatAvatar(message.user, this.studentId, this.volunteerId)
-    },
-    messageStyling(message) {
-      const isStudentMessage = message.user === this.studentId
-      const isVolunteerMessage = message.user === this.volunteerId
-      if (!isStudentMessage && !isVolunteerMessage) return 'contents--chat-bot'
-      return ''
-    },
-    renderLatex,
-  },
+const props = defineProps<{
+  messages: ChatLogMessage[]
+  studentId?: Uuid
+  volunteerId?: Uuid
+}>()
+
+const { user, isVolunteer } = storeToRefs(useUserStore())
+
+function formatTime(createdAt: string) {
+  return dayjs(createdAt).format('h:mm a')
+}
+
+function messageAlignment(message: ChatLogMessage) {
+  return message.user === user.value.id
+    ? MESSAGE_ALIGNMENT.RIGHT
+    : MESSAGE_ALIGNMENT.LEFT
+}
+
+function avatar(message: ChatLogMessage) {
+  return getChatAvatar(message.user, props.studentId, props.volunteerId)
+}
+
+function messageStyling(message: ChatLogMessage) {
+  const isStudentMessage = message.user === props.studentId
+  const isVolunteerMessage = message.user === props.volunteerId
+  if (!isStudentMessage && !isVolunteerMessage) return 'contents--chat-bot'
+  return ''
 }
 </script>
 

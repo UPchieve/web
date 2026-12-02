@@ -11,35 +11,25 @@
   </div>
 </template>
 
-<script>
-export default {
-  name: 'TopicChip',
-  props: {
-    title: {
-      type: String,
-      required: true,
-    },
-    svg: {
-      type: [Object, String],
-      required: true,
-    },
-    totalSubjects: Number,
-    iconStyles: {
-      type: Object,
-      default() {
-        return {
-          height: '50px',
-          width: '50px',
-        }
-      },
-    },
-  },
-  computed: {
-    altImageText() {
-      return `${this.title} icon`
-    },
-  },
-}
+<script setup lang="ts">
+import { computed } from 'vue'
+
+const props = withDefaults(
+  defineProps<{
+    title: string
+    svg: string
+    totalSubjects?: number
+    iconStyles?: Record<string, string>
+  }>(),
+  {
+    iconStyles: () => ({
+      height: '50px',
+      width: '50px',
+    }),
+  }
+)
+
+const altImageText = computed(() => `${props.title} icon`)
 </script>
 
 <style lang="scss" scoped>

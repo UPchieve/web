@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useVuelidate } from '@vuelidate/core'
 import {
@@ -9,43 +9,62 @@ import {
 } from '@vuelidate/validators'
 import AnalyticsService from '@/services/AnalyticsService'
 
-const props = defineProps({
-  cols: { type: Number, default: 10 },
-  rows: { type: Number, default: 10 },
-  blurEvent: { type: String },
-  blurEventProperties: { type: Object, default: () => ({}) },
-  isRequired: { type: Boolean, default: true },
-  label: { type: String },
-  maxLength: { type: Number },
-  minLength: { type: Number },
-  name: { type: String },
-  placeholder: { type: String },
-  testid: { type: String, default: '' },
-  modelValue: { type: [String, Number], default: '' },
-  readOnly: { type: Boolean, default: false },
-  customError: { type: String, default: '' },
-})
+const props = withDefaults(
+  defineProps<{
+    cols?: number
+    rows?: number
+    blurEvent?: string
+    blurEventProperties?: Record<string, unknown>
+    isRequired?: boolean
+    label?: string
+    maxLength?: number
+    minLength?: number
+    name?: string
+    placeholder?: string
+    testid?: string
+    modelValue?: string | number
+    readOnly?: boolean
+    customError?: string
+  }>(),
+  {
+    cols: 10,
+    rows: 10,
+    blurEventProperties: () => ({}),
+    isRequired: true,
+    testid: '',
+    modelValue: '',
+    readOnly: false,
+    customError: '',
+  }
+)
 
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits<{
+  'update:modelValue': [value: string]
+}>()
 
 const hasEnteredText = ref(false)
 
-const rules = computed(() => {
-  const textValidations = {
+const rules = computed(() => ({
+  modelValue: {
     required: helpers.withMessage('Required', requiredIf(props.isRequired)),
-  }
-  if (props.minLength)
-    textValidations.minLength = helpers.withMessage(
-      `Must be at least ${props.minLength} characters long`,
-      minLengthV(props.minLength)
-    )
-  if (props.maxLength)
-    textValidations.maxLength = helpers.withMessage(
-      `Must be no more than ${props.maxLength} characters`,
-      maxLengthV(props.maxLength)
-    )
-  return { modelValue: textValidations }
-})
+    ...(props.minLength
+      ? {
+          minLength: helpers.withMessage(
+            `Must be at least ${props.minLength} characters long`,
+            minLengthV(props.minLength)
+          ),
+        }
+      : {}),
+    ...(props.maxLength
+      ? {
+          maxLength: helpers.withMessage(
+            `Must be no more than ${props.maxLength} characters`,
+            maxLengthV(props.maxLength)
+          ),
+        }
+      : {}),
+  },
+}))
 
 const v$ = useVuelidate(rules, props)
 
@@ -55,6 +74,12 @@ function hasValidationError(customError = '') {
 function getValidationErrors(customError = '') {
   if (customError) return customError
   return v$.value.$errors.map((e) => e.$message).join(', ')
+}
+
+function onInput(event: Event) {
+  if (event.target instanceof HTMLTextAreaElement) {
+    emit('update:modelValue', event.target.value)
+  }
 }
 
 function onBlur() {
@@ -76,7 +101,11 @@ function onBlur() {
         }"
         >{{ label }}</label
       >
-      <div v-if="hasValidationError(customError)" class="error-caption">
+      <div
+        v-if="hasValidationError(customError)"
+        class="error-caption"
+        data-testid="form-text-area-error"
+      >
         {{ getValidationErrors(customError) }}
       </div>
     </div>
@@ -93,7 +122,7 @@ function onBlur() {
       }"
       :placeholder="placeholder"
       :value="modelValue"
-      @input="emit('update:modelValue', $event.target.value)"
+      @input="onInput"
       @blur="onBlur"
       :required="isRequired"
       :disabled="readOnly"

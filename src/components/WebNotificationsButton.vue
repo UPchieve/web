@@ -12,42 +12,32 @@
   </div>
 </template>
 
-<script>
-import { mapState as mapPiniaState } from 'pinia'
+<script setup lang="ts">
+import { ref, onMounted } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/stores/user'
 import WebNotificationsModal from '@/components/WebNotificationsModal.vue'
 import getNotificationPermission from '@/utils/get-notification-permission'
 import LargeButton from '@/components/LargeButton.vue'
 
-export default {
-  name: 'WebNotificationsButton',
-  components: { WebNotificationsModal, LargeButton },
-  data() {
-    return {
-      showNotificationModal: false,
-      isShowingNotificationButton: false,
-    }
-  },
-  mounted() {
-    this.handleNotificationButton()
-  },
-  computed: {
-    ...mapPiniaState(useUserStore, ['user', 'isVolunteer']),
-  },
-  methods: {
-    setShowNotificationModal(value) {
-      this.showNotificationModal = value
-    },
-    handleNotificationButton() {
-      // User is a volunteer who is not onboarded or approved
-      if (this.isVolunteer && (!this.user.isOnboarded || !this.user.isApproved))
-        return
+const { user, isVolunteer } = storeToRefs(useUserStore())
 
-      this.isShowingNotificationButton =
-        getNotificationPermission() === 'default'
-    },
-  },
+const showNotificationModal = ref(false)
+const isShowingNotificationButton = ref(false)
+
+function setShowNotificationModal(value: boolean) {
+  showNotificationModal.value = value
 }
+
+function handleNotificationButton() {
+  // User is a volunteer who is not onboarded or approved
+  if (isVolunteer.value && (!user.value.isOnboarded || !user.value.isApproved))
+    return
+
+  isShowingNotificationButton.value = getNotificationPermission() === 'default'
+}
+
+onMounted(handleNotificationButton)
 </script>
 
 <style lang="scss" scoped>

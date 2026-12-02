@@ -4,7 +4,7 @@ import VolunteerIcon from '@/assets/user_avatars/volunteer-icon.svg'
 
 function getChatAvatar(
   userId: string,
-  studentId: string,
+  studentId?: string,
   volunteerId?: string
 ) {
   if (userId === studentId) return StudentIcon

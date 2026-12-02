@@ -16,26 +16,38 @@
   />
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useVuelidate } from '@vuelidate/core'
 import { helpers, requiredIf, email } from '@vuelidate/validators'
 import AnalyticsService from '@/services/AnalyticsService'
 import TextField from '@/components/PresentationComponents/TextField.vue'
 
-const props = defineProps({
-  isRequired: { type: Boolean, default: true },
-  isAutofocused: { type: Boolean, default: false },
-  label: { type: String, default: 'Email' },
-  name: { type: String, default: 'email' },
-  placeholder: { type: String, default: 'What is your email?' },
-  blurEvent: { type: String },
-  testid: { type: String, default: '' },
-  modelValue: { type: String, default: '' },
-  metadata: { type: String, default: '' },
-})
+const props = withDefaults(
+  defineProps<{
+    isRequired?: boolean
+    isAutofocused?: boolean
+    label?: string
+    name?: string
+    placeholder?: string
+    blurEvent?: string
+    testid?: string
+    modelValue?: string
+    metadata?: string
+  }>(),
+  {
+    isRequired: true,
+    isAutofocused: false,
+    label: 'Email',
+    name: 'email',
+    placeholder: 'What is your email?',
+    testid: '',
+    modelValue: '',
+    metadata: '',
+  }
+)
 
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 
 const hasEnteredEmail = ref(false)
 

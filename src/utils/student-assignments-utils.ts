@@ -1,21 +1,24 @@
-export type StudentAssignment = {
-  id: string
-  dueDate: Date
-  submittedAt?: Date
-}
+import type { StudentAssignmentPublic } from '@/types/assignments'
 
-export function getIncompleteAssignments(
-  assignments: StudentAssignment[]
-): StudentAssignment[] {
+export type StudentAssignment = Pick<
+  StudentAssignmentPublic,
+  'id' | 'dueDate' | 'submittedAt'
+>
+
+// A missing dueDate becomes an invalid date, which never passes the filter below.
+const dueTime = (assignment: StudentAssignment) =>
+  new Date(assignment.dueDate ?? NaN).getTime()
+
+export function getIncompleteAssignments<T extends StudentAssignment>(
+  assignments: T[]
+): T[] {
   //Only get assignments with due dates after the current date and sorted by oldest due date
   const filteredAssignments = assignments.filter(
     (assignment) =>
-      !assignment.submittedAt && new Date(assignment.dueDate) >= new Date()
+      !assignment.submittedAt && dueTime(assignment) >= new Date().getTime()
   )
 
-  filteredAssignments.sort(
-    (a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime()
-  )
+  filteredAssignments.sort((a, b) => dueTime(a) - dueTime(b))
 
   return filteredAssignments
 }

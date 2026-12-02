@@ -10,7 +10,7 @@
         </p>
       </div>
     </div>
-    <h1>{{ this.code }}</h1>
+    <h1>{{ code }}</h1>
     <div class="modal-container">
       <h2>Class Link</h2>
       <p>
@@ -19,7 +19,7 @@
       </p>
       <div class="link-container">
         <div class="copy-link">
-          https://app.upchieve.org/join-class/{{ this.code }}
+          https://app.upchieve.org/join-class/{{ code }}
         </div>
         <button type="button" @click="copyURL" class="link-text">
           <LinkUnion /><span>{{ copyMessage }}</span>
@@ -29,50 +29,33 @@
   </modal>
 </template>
 
-<script>
-import { mapActions } from 'pinia'
+<script setup lang="ts">
+import { ref } from 'vue'
+import { useClipboard } from '@vueuse/core'
 import { useAppModalStore } from '@/stores/app/modal'
 import Modal from '@/components/Modal.vue'
-import { useClipboard } from '@vueuse/core'
 import LinkUnion from '@/assets/LinkUnion.svg'
 
-export default {
-  components: { Modal, LinkUnion },
-  name: 'TeacherClassCodeModal',
+const props = defineProps<{
+  modalData: { code: string }
+}>()
 
-  props: {
-    modalData: {
-      type: String,
-      required: true,
-    },
-  },
+const { hide: hideAppModal } = useAppModalStore()
+const { copy } = useClipboard()
 
-  created() {
-    this.code = this.modalData.code
-  },
+const code = props.modalData.code
+const copyMessage = ref('Copy Link')
 
-  data() {
-    return {
-      code: '',
-      copyMessage: 'Copy Link',
-    }
-  },
+function close() {
+  hideAppModal()
+}
 
-  methods: {
-    ...mapActions(useAppModalStore, { hideAppModal: 'hide' }),
-    close() {
-      this.hideAppModal()
-    },
-
-    copyURL() {
-      this.copyMessage = 'Copied'
-      const { copy } = useClipboard()
-      copy(`https://app.upchieve.org/join-class/${this.code}`)
-      setTimeout(() => {
-        this.copyMessage = 'Copy Link'
-      }, 3000)
-    },
-  },
+function copyURL() {
+  copyMessage.value = 'Copied'
+  copy(`https://app.upchieve.org/join-class/${code}`)
+  setTimeout(() => {
+    copyMessage.value = 'Copy Link'
+  }, 3000)
 }
 </script>
 
