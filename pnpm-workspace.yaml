@@ -13,7 +13,7 @@ allowBuilds:
   '@parcel/watcher': true
   core-js: true
   esbuild: true
-  keytar: true
+  keytar: false
   protobufjs: true
   vue-demi: true
 
