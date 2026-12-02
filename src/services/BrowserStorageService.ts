@@ -1,5 +1,6 @@
 import { useUserStore } from '@/stores/user'
 import { getUserCacheKey } from '@/utils/cache-keys'
+import { INELIGIBLE_LOCAL_STORAGE_KEY } from '@/consts'
 import type { NTHSApplicationDraft } from '@/services/NTHSApplicationService'
 
 const HAS_SEEN_VOLUNTEER_HOURS = 'has-seen-volunteer-calculator'
@@ -137,4 +138,51 @@ export function setNTHSRosterView(userId: string, view: unknown): void {
   } catch {
     // Storage can be missing, full or blocked; the choice still applies for this visit.
   }
+}
+
+const REFERRED_BY_CODE = 'upcReferredByCode'
+const IS_SSO_SIGN_UP_REDIRECT = 'isSSOSignUpRedirect'
+
+export function getReferredByCode(): string | null {
+  return localStorage.getItem(REFERRED_BY_CODE)
+}
+
+export function clearReferredByCode(): void {
+  localStorage.removeItem(REFERRED_BY_CODE)
+}
+
+export function setIsSSOSignUpRedirect(): void {
+  localStorage.setItem(IS_SSO_SIGN_UP_REDIRECT, 'true')
+}
+
+export function clearIsSSOSignUpRedirect(): void {
+  localStorage.removeItem(IS_SSO_SIGN_UP_REDIRECT)
+}
+
+const DISMISSED_NOTIFICATIONS_CARD = 'DISMISSED_NOTIFICATIONS_CARD'
+
+export function hasDismissedNotificationsCard(userId: string): boolean {
+  return localStorage.getItem(DISMISSED_NOTIFICATIONS_CARD) === userId
+}
+
+export function setDismissedNotificationsCard(userId: string): void {
+  localStorage.setItem(DISMISSED_NOTIFICATIONS_CARD, userId)
+}
+
+const HAS_SHARED_MILESTONE = 'hasSharedMilestone'
+
+export function hasSharedMilestone(): boolean {
+  return Boolean(localStorage.getItem(HAS_SHARED_MILESTONE))
+}
+
+export function setHasSharedMilestone(): void {
+  localStorage.setItem(HAS_SHARED_MILESTONE, 'true')
+}
+
+export function hasIneligibleStudentFlag(): boolean {
+  return !!localStorage.getItem(INELIGIBLE_LOCAL_STORAGE_KEY)
+}
+
+export function setIneligibleStudentFlag(): void {
+  localStorage.setItem(INELIGIBLE_LOCAL_STORAGE_KEY, 'true')
 }

@@ -23,6 +23,7 @@
         <NameChapterCard v-if="shouldShowNameChapterCard" />
         <TaskCard
           v-if="shouldShowEssayReviewCard"
+          data-testid="essay-review-card"
           title="Review Student Submissions"
           subtitle="Give students thoughtful, asynchronous feedback when it works for you."
           :actions="essayReviewActions"
@@ -41,6 +42,7 @@
         />
         <NameChapterCard v-if="shouldShowNameChapterCard" />
         <TaskCard
+          data-testid="combined-checklist-card"
           title="New Volunteer Checklist"
           :show-estimated-time="true"
           :subtitle="combinedCardSubheader"
@@ -66,6 +68,7 @@
           </template>
         </TaskCard>
         <TaskCard
+          data-testid="onboarding-checklist-card"
           title="New Volunteer Checklist"
           subtitle="While waiting for your safety screening to process, complete our quick onboarding so you're ready to start helping students as soon as possible"
           :actions="onboardingAccountActions"
@@ -79,6 +82,7 @@
       <TaskCard
         v-if="shouldShowNotificationsCard"
         id="dashboard-notifications-card"
+        data-testid="notifications-card"
         title="Get Notified About Student Requests"
         subtitle="Never miss an opportunity to help students by enabling browser notifications and opting-in to text messages."
         :actions="notificationActions"
@@ -110,766 +114,139 @@
       </TaskCard>
     </div>
 
-    <joined-team-modal
+    <JoinedTeamModal
       v-if="joinedTeamCode && group?.groupInfo?.name"
       @close-modal="() => (joinedTeamCode = '')"
       :teamCode="joinedTeamCode"
       :teamName="group.groupInfo.name"
     />
 
-    <photo-upload-modal
+    <PhotoUploadModal
       v-if="showPhotoUploadModal"
       :closeModal="togglePhotoUploadModal"
     />
 
-    <volunteer-welcome-modal
+    <VolunteerWelcomeModal
       v-if="showWelcomeModal"
       :closeModal="toggleWelcomeModal"
     />
 
-    <share-milestone-modal
+    <ShareMilestoneModal
       v-if="showMilestoneModal"
       :closeModal="handleMilestoneModalClose"
       :typeOfMilestone="typeOfMilestone"
     />
-    <next-task-modal
-      v-if="showNextTaskModal"
+    <NextTaskModal
+      v-if="showNextTaskModal && nextTask"
       :closeModal="toggleNextTaskModal"
       :nextTask="nextTask"
     />
-    <volunteer-share-info-modal
+    <VolunteerShareInfoModal
       v-if="showShareInfoModal"
       :closeModal="toggleShareInfoModal"
       :info="volunteerInfo"
     />
 
-    <show-online-status-modal
+    <ShowOnlineStatusModal
       v-if="showOnlineStatusModal"
       :closeModal="closeOnlineStatusModal"
     />
   </div>
 </template>
 
-<script>
-import { mapActions, mapState as mapPiniaState } from 'pinia'
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/stores/user'
-import { useSubjectsStore } from '@/stores/subjects'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
-import { useAppModalStore } from '@/stores/app/modal'
-import { useNthsStore } from '@/stores/nths'
-import { nthsDestination } from '@/views/NTHS/nths-route-helpers'
-import NameChapterCard from './NameChapterCard.vue'
 import { useSessionStore } from '@/stores/session'
 import PhotoUploadModal from './PhotoUploadModal.vue'
 import NextTaskModal from './NextTaskModal.vue'
 import VolunteerWelcomeModal from '@/views/DashboardView/VolunteerDashboard/VolunteerWelcomeModal.vue'
-import SquareTextIcon from '@/assets/square-text-icon.svg'
-import PersonCardIcon from '@/assets/person-card.svg'
-import PersonIcon from '@/assets/person.svg'
-import CertificationIcon from '@/assets/certification.svg'
+import SquareTextIcon from '@/assets/square-text-icon.svg?component'
 import VerificationIcon from '@/assets/verification.svg'
 import OnboardingIcon from '@/assets/onboarding.svg'
-import TrainingIcon from '@/assets/training_icon.svg'
 import RingingNotificationBellIcon from '@/assets/icons/ringing-notification-bell.svg'
-import SimpleRingingBellIcon from '@/assets/icons/simple-ringing-notification-bell.svg'
-import config from '@/config'
-import { vTooltip } from 'maz-ui'
 import ShareMilestoneModal from '@/views/DashboardView/VolunteerDashboard/ShareMilestoneModal.vue'
-import setNotificationPermission from '@/utils/set-notification-permission'
-import getNotificationPermission from '@/utils/get-notification-permission'
 import { EVENTS, VERIFICATION_METHOD } from '@/consts'
 import AnalyticsService from '@/services/AnalyticsService'
-import NetworkService from '@/services/NetworkService'
 import TaskCard from '@/components/TaskCard.vue'
 import ListSessionsCard from '@/views/DashboardView/VolunteerDashboard/ListSessions/ListSessionsCard.vue'
 import JoinedTeamModal from './JoinedTeamModal.vue'
-import { quizRoute } from '@/utils/quiz-route'
 import ImpactSummaryCard from '@/components/ImpactSummaryCard.vue'
 import VolunteerShareInfoModal from '@/components/VolunteerShareInfoModal.vue'
-import { volunteerDataFromUser } from '@/utils/build-share-info-message'
 import ShowOnlineStatusModal from './ShowOnlineStatusModal.vue'
-import {
-  hasSeenShowOnlineStatusModal,
-  setHasSeenShowOnlineStatusModal,
-} from '@/services/BrowserStorageService'
-import { useProductFlagsStore } from '@/stores/product-flags'
-import { shouldShowShareInfoModal } from '@/utils/share-info-modal-utils'
+import { useChapterContext } from '@/composables/useChapterContext'
+import { useLockedSessionClick } from '@/composables/useLockedSessionClick'
+import { useEssayReviewCard } from '@/composables/useEssayReviewCard'
+import { useNotificationsCard } from '@/composables/useNotificationsCard'
+import { useVolunteerChecklist } from '@/composables/useVolunteerChecklist'
+import { useVolunteerDashboardPrompts } from '@/composables/useVolunteerDashboardPrompts'
 import VolunteerDashboardBanner from '@/views/DashboardView/VolunteerDashboard/VolunteerDashboardBanner.vue'
+import { nthsDestination } from '@/views/NTHS/nths-route-helpers'
+import NameChapterCard from './NameChapterCard.vue'
 
-const ETA = {
-  BACKGROUND_INFO: 1,
-  INTRO_TO_UPC: 20,
-  UNLOCK_SUBJECT: 20,
-  PROOF_OF_ID: 2,
+const { user } = storeToRefs(useUserStore())
+const { group } = useChapterContext()
+const { downtimeBannerMessage, isCombinedOnboardingChecklistEnabled } =
+  storeToRefs(useFeatureFlagsStore())
+const { isFirstDashboardVisit } = storeToRefs(useSessionStore())
+
+const showWelcomeModal = ref(false)
+const joinedTeamCode = ref('')
+
+function toggleWelcomeModal() {
+  showWelcomeModal.value = !showWelcomeModal.value
 }
 
-export default {
-  name: 'volunteer-dashboard',
-  components: {
-    VolunteerDashboardBanner,
-    ListSessionsCard,
-    TaskCard,
-    NameChapterCard,
-    PhotoUploadModal,
+const { shouldShowEssayReviewCard, essayReviewActions } = useEssayReviewCard()
+const shouldShowNameChapterCard = computed(() => nthsDestination() === 'create')
+const {
+  notificationsCardWasDismissed,
+  shouldShowNotificationsCard,
+  notificationActions,
+  toggleDidDismissNotificationsCard,
+} = useNotificationsCard()
+const {
+  typeOfMilestone,
+  showMilestoneModal,
+  showShareInfoModal,
+  showOnlineStatusModal,
+  volunteerInfo,
+  handleMilestoneModalClose,
+  toggleShareInfoModal,
+  closeOnlineStatusModal,
+} = useVolunteerDashboardPrompts()
+const checklist = useVolunteerChecklist()
+const {
+  showPhotoUploadModal,
+  approvalCardSubheader,
+  combinedCardSubheader,
+  combinedActions,
+  safetyScreeningActions,
+  onboardingAccountActions,
+  togglePhotoUploadModal,
+} = checklist
+const { showNextTaskModal, nextTask, toggleNextTaskModal, sessionClickDialog } =
+  useLockedSessionClick(checklist)
 
-    SquareTextIcon,
-    VerificationIcon,
-    RingingNotificationBellIcon,
-    // eslint-disable-next-line vue/no-unused-components
-    SimpleRingingBellIcon,
-    OnboardingIcon,
-    VolunteerWelcomeModal,
-    ShareMilestoneModal,
-    JoinedTeamModal,
-    NextTaskModal,
-    ImpactSummaryCard,
-    VolunteerShareInfoModal,
-    ShowOnlineStatusModal,
-  },
-  directives: {
-    tooltip: vTooltip,
-  },
+if (isFirstDashboardVisit.value) {
+  toggleWelcomeModal()
+}
 
-  async created() {
-    if (this.isFirstDashboardVisit) {
-      this.toggleWelcomeModal()
-    }
+if (localStorage.getItem('isSSOSignUpRedirect')) {
+  AnalyticsService.registerVolunteer(user.value)
+  AnalyticsService.captureEvent(EVENTS.ACCOUNT_VERIFIED, {
+    verificationMethod: VERIFICATION_METHOD.EMAIL,
+  })
 
-    if ('Notification' in window) {
-      this.notificationPermission = Notification.permission
-    } else {
-      this.notificationPermission = 'denied'
-    }
+  localStorage.removeItem('isSSOSignUpRedirect')
+}
 
-    this.notificationsCardWasDismissed =
-      localStorage.getItem('DISMISSED_NOTIFICATIONS_CARD') === this.user.id
-
-    this.hasSeenOnlineStatusModal = hasSeenShowOnlineStatusModal(this.user.id)
-
-    if (localStorage.getItem('isSSOSignUpRedirect')) {
-      AnalyticsService.registerVolunteer(this.user)
-      AnalyticsService.captureEvent(EVENTS.ACCOUNT_VERIFIED, {
-        verificationMethod: VERIFICATION_METHOD.EMAIL,
-      })
-
-      localStorage.removeItem('isSSOSignUpRedirect')
-    }
-
-    const joinedTeamCode = localStorage.getItem('joinedTeamCode')
-    if (joinedTeamCode) {
-      this.joinedTeamCode = joinedTeamCode
-      localStorage.removeItem('joinedTeamCode')
-    }
-  },
-  data() {
-    return {
-      showPhotoUploadModal: false,
-      showWelcomeModal: false,
-      showNextTaskModal: false,
-      hasSeenMilestoneModal: localStorage.getItem('hasSharedMilestone'),
-      notificationPermission: 'default',
-      notificationsCardWasDismissed: false,
-      joinedTeamCode: '',
-      nextTask: {},
-      hasSeenOnlineStatusModal: false,
-      essayReviewCardImpressionTracked: false,
-      pendingSubmissionCount: null,
-      closedShareInfoModal: false,
-    }
-  },
-  computed: {
-    ...mapPiniaState(useProductFlagsStore, {
-      productFlags: 'flags',
-      productFlagsLoaded: 'isLoaded',
-    }),
-    ...mapPiniaState(useUserStore, {
-      user: 'user',
-      hasSharedMilestone: 'hasSharedMilestone',
-      hasSelectedAvailability: 'hasSelectedAvailability',
-      hasCompletedVolunteerTraining: 'hasCompletedVolunteerTraining',
-      hasASubjectCertification: 'hasASubjectCertification',
-      availabilityLastModifiedAt: (store) =>
-        store.user?.availabilityLastModifiedAt,
-    }),
-    hasSeenShareInfoModal() {
-      return this.user.publicProfileKeys != null
-    },
-    ...mapPiniaState(useNthsStore, {
-      group: (store) => store.NTHSGroups?.[0],
-    }),
-    ...mapPiniaState(useFeatureFlagsStore, [
-      'downtimeBannerMessage',
-      'getVolunteerMilestoneSharingStudyVariant',
-      'isCombinedOnboardingChecklistEnabled',
-      'isShowInfoOptInEnabled',
-      'isVolunteerAsyncEssayReviewEnabled',
-      'isVolunteerShowOnlineStatusFakeDoorEnabled',
-    ]),
-    ...mapPiniaState(useSubjectsStore, [
-      'isComputedUnlockSubject',
-      'quizSubjectToUnlock',
-    ]),
-    ...mapPiniaState(useSessionStore, [
-      'isFirstDashboardVisit',
-      'isSessionAlive',
-      'sessionPath',
-    ]),
-    shouldShowNotificationsCard() {
-      return (
-        !this.notificationsCardWasDismissed &&
-        !this.hasCompletedAllNotificationActions
-      )
-    },
-    shouldShowEssayReviewCard() {
-      return (
-        this.user.isApproved &&
-        this.user.isOnboarded &&
-        this.user.banType !== 'complete' &&
-        this.user.banType !== 'shadow' &&
-        this.isVolunteerAsyncEssayReviewEnabled &&
-        this.user.subjects?.some((subject) =>
-          ['applicationEssays', 'collegeList'].includes(subject)
-        )
-      )
-    },
-    shouldShowNameChapterCard() {
-      return nthsDestination() === 'create'
-    },
-    essayReviewActions() {
-      const title =
-        this.pendingSubmissionCount === null
-          ? 'See submissions awaiting review'
-          : `${this.pendingSubmissionCount} ${
-              this.pendingSubmissionCount === 1 ? 'submission' : 'submissions'
-            } awaiting review`
-
-      return [
-        {
-          title,
-          subtitle: 'Open review list',
-          // Essay review is recurring, so this action never becomes complete
-          status: 'not-started',
-          onClick: this.openEssayReviews,
-          icon: SquareTextIcon,
-        },
-      ]
-    },
-
-    photoIdAction() {
-      switch (this.user.photoIdStatus) {
-        case 'EMPTY':
-          return {
-            subtitle: 'Upload a photo ID',
-            status: 'not-started',
-          }
-        case 'SUBMITTED':
-          return {
-            subtitle: 'Waiting for review (1-2 business days)',
-            status: 'in-progress',
-          }
-        case 'APPROVED':
-          return {
-            subtitle: 'Completed',
-            status: 'complete',
-          }
-        case 'REJECTED':
-          return {
-            subtitle: 'Please upload a different photo',
-            status: 'error',
-          }
-        default:
-          return {
-            subtitle: 'Upload a photo ID',
-            status: 'not-started',
-          }
-      }
-    },
-
-    availabilityAction() {
-      if (this.hasSelectedAvailability)
-        return {
-          subtitle: 'Completed',
-          status: 'complete',
-        }
-
-      return {
-        subtitle: 'Select at least one hour',
-        status: 'not-started',
-      }
-    },
-
-    certificationAction() {
-      return this.hasASubjectCertification
-        ? {
-            subtitle: 'Completed',
-            status: 'complete',
-          }
-        : {
-            subtitle: 'Pass at least one quiz',
-            status: 'not-started',
-          }
-    },
-
-    trainingAction() {
-      const passedQuiz = this.hasCompletedVolunteerTraining
-      if (passedQuiz)
-        return {
-          subtitle: 'Completed',
-          status: 'complete',
-        }
-
-      const startedCourse = this.user.trainingCourses.upchieve101.progress > 0
-      if (startedCourse)
-        return {
-          subtitle: 'In progress',
-          status: 'in-progress',
-        }
-
-      return {
-        subtitle: 'Go through our training',
-        status: 'not-started',
-      }
-    },
-
-    hasCompletedBackgroundInfo() {
-      return (
-        Object.hasOwn(this.user, 'occupation') &&
-        this.user.occupation.length > 0 &&
-        Object.hasOwn(this.user, 'country') &&
-        this.user.country.length > 0
-      )
-    },
-
-    approvalCardSubheader() {
-      if (this.user.volunteerPartnerOrg)
-        return 'Just one step left to get approved to volunteer with UPchieve!'
-
-      return 'Student safety is our top priority! Please complete our screening process before you can start working with students.'
-    },
-
-    combinedCardSubheader() {
-      return 'Please complete our screening process before you can start working with students.'
-    },
-
-    combinedActions() {
-      return [
-        {
-          title: 'Background information',
-          subtitle: this.hasCompletedBackgroundInfo
-            ? 'Completed'
-            : 'Fill out form',
-          status: this.hasCompletedBackgroundInfo ? 'complete' : 'not-started',
-          onClick: this.goToBackgroundInfo,
-          icon: PersonIcon,
-          priority: 0,
-          estimatedTimeToCompleteInMinutes: ETA.BACKGROUND_INFO,
-        },
-        {
-          title: 'Complete Intro to UPchieve',
-          subtitle: this.trainingAction.subtitle,
-          status: this.trainingAction.status,
-          onClick: this.clickUpchieve101Action,
-          icon: TrainingIcon,
-          priority: 1,
-          estimatedTimeToCompleteInMinutes: ETA.INTRO_TO_UPC,
-        },
-        {
-          title: 'Unlock a subject',
-          subtitle: this.certificationAction.subtitle,
-          status: this.certificationAction.status,
-          onClick: this.clickCertificationAction,
-          icon: CertificationIcon,
-          priority: 2,
-          estimatedTimeToCompleteInMinutes: ETA.UNLOCK_SUBJECT,
-        },
-        {
-          title: 'Proof of identity',
-          subtitle: this.photoIdAction.subtitle,
-          status: this.photoIdAction.status,
-          onClick: this.togglePhotoUploadModal,
-          icon: PersonCardIcon,
-          priority: 3,
-          estimatedTimeToCompleteInMinutes: ETA.PROOF_OF_ID,
-        },
-      ]
-    },
-
-    partnerKeysThatRequirePhotoId() {
-      return config.partnerKeysThatRequirePhotoId
-    },
-
-    safetyScreeningActions() {
-      return !this.user.volunteerPartnerOrg ||
-        this.partnerKeysThatRequirePhotoId.includes(
-          this.user.volunteerPartnerOrg
-        )
-        ? this.openVolunteerApprovalAccountActions
-        : this.partnerVolunteerApprovalAccountActions
-    },
-
-    openVolunteerApprovalAccountActions() {
-      const accountActions = [
-        {
-          title: 'Background information',
-          subtitle: this.hasCompletedBackgroundInfo
-            ? 'Completed'
-            : 'Fill out form',
-          status: this.hasCompletedBackgroundInfo ? 'complete' : 'not-started',
-          onClick: this.goToBackgroundInfo,
-          icon: PersonIcon,
-          priority: this.hasCompletedBackgroundInfo ? 0 : 1,
-        },
-        {
-          title: 'Proof of identity',
-          subtitle: this.photoIdAction.subtitle,
-          status: this.photoIdAction.status,
-          onClick: this.togglePhotoUploadModal,
-          icon: PersonCardIcon,
-          priority: this.addSortPriorityNum(this.photoIdAction.status),
-        },
-      ]
-
-      return accountActions.sort((a, b) => a.priority - b.priority)
-    },
-
-    partnerVolunteerApprovalAccountActions() {
-      const accountActions = [
-        {
-          title: 'Background information',
-          subtitle: this.hasCompletedBackgroundInfo
-            ? 'Completed'
-            : 'Fill out form',
-          status: this.hasCompletedBackgroundInfo ? 'complete' : 'not-started',
-          onClick: this.goToBackgroundInfo,
-          icon: PersonIcon,
-          priority: this.hasCompletedBackgroundInfo ? 0 : 1,
-        },
-        {
-          title: 'Proof of identity',
-          subtitle: 'Completed',
-          status: 'complete',
-          onClick: () => {},
-          icon: PersonCardIcon,
-          priority: 0,
-        },
-      ]
-
-      return accountActions.sort((a, b) => a.priority - b.priority)
-    },
-
-    onboardingAccountActions() {
-      const onboardingActions = [
-        {
-          title: 'Complete Intro to UPchieve',
-          subtitle: this.trainingAction.subtitle,
-          status: this.trainingAction.status,
-          onClick: this.clickUpchieve101Action,
-          icon: TrainingIcon,
-          priority: this.addSortPriorityNum(this.trainingAction.status),
-        },
-        {
-          title: 'Unlock a subject',
-          subtitle: this.certificationAction.subtitle,
-          status: this.certificationAction.status,
-          onClick: this.clickCertificationAction,
-          icon: CertificationIcon,
-          priority: this.addSortPriorityNum(this.certificationAction.status),
-        },
-      ]
-      return onboardingActions.sort((a, b) => a.priority - b.priority)
-    },
-
-    webNotificationsStatus() {
-      return this.notificationPermission === 'granted'
-        ? 'complete'
-        : 'not-started'
-    },
-    hasSetAvailability() {
-      return this.availabilityLastModifiedAt ? 'complete' : 'not-started'
-    },
-    hasCompletedAllNotificationActions() {
-      return (
-        this.webNotificationsStatus === 'complete' &&
-        this.hasSetAvailability === 'complete'
-      )
-    },
-
-    notificationActions() {
-      return [
-        {
-          title: 'Enable Browser Notifications',
-          subtitle:
-            this.notificationPermission === 'default'
-              ? 'Optional'
-              : this.notificationPermission === 'denied'
-                ? 'Please edit your browser settings to enable notifications'
-                : 'Completed',
-          status: this.webNotificationsStatus,
-          onClick: this.onClickBrowserNotifications,
-          icon: SimpleRingingBellIcon,
-          estimatedTimeToCompleteInMinutes: 1,
-        },
-        {
-          title: 'Sign Up for Texts',
-          subtitle: this.availabilityLastModifiedAt ? 'Completed' : 'Optional',
-          status: this.hasSetAvailability,
-          onClick: this.onClickSignupForTextNotifications,
-          icon: SquareTextIcon,
-          estimatedTimeToCompleteInMinutes: 1,
-        },
-      ]
-    },
-
-    typeOfMilestone() {
-      if (
-        this.getVolunteerMilestoneSharingStudyVariant ===
-        'completed-first-hour-of-tutoring'
-      )
-        return 'hour'
-      else if (
-        this.getVolunteerMilestoneSharingStudyVariant ===
-        'tutored-first-three-students'
-      )
-        return 'students'
-      return ''
-    },
-    hasCompletedFirstHourOfTutoring() {
-      return (
-        this.getVolunteerMilestoneSharingStudyVariant ===
-          'completed-first-hour-of-tutoring' && this.user.hoursTutored >= 1
-      )
-    },
-    hasTutoredFirstThreeStudents() {
-      return (
-        this.getVolunteerMilestoneSharingStudyVariant ===
-          'tutored-first-three-students' &&
-        this.user.uniqueStudentsHelpedCount >= 3
-      )
-    },
-    showMilestoneModal() {
-      return (
-        !this.hasSeenMilestoneModal &&
-        !this.hasSharedMilestone &&
-        ((this.hasTutoredFirstThreeStudents &&
-          this.typeOfMilestone === 'students') ||
-          (this.typeOfMilestone === 'hour' &&
-            this.hasCompletedFirstHourOfTutoring))
-      )
-    },
-    showShareInfoModal() {
-      return shouldShowShareInfoModal({
-        isFeatureEnabled: this.isShowInfoOptInEnabled,
-        hasChosen: this.hasSeenShareInfoModal,
-        wasClosedThisVisit: this.closedShareInfoModal,
-        productFlagsLoaded: this.productFlagsLoaded,
-        dismissedAt: this.productFlags.shareInfoModalDismissedAt,
-        numSessionsTutored: this.user.numSessionsTutored,
-      })
-    },
-    showOnlineStatusModal() {
-      return (
-        !this.hasSeenOnlineStatusModal &&
-        this.isVolunteerShowOnlineStatusFakeDoorEnabled
-      )
-    },
-    volunteerInfo() {
-      return volunteerDataFromUser(this.user)
-    },
-  },
-  watch: {
-    shouldShowEssayReviewCard: {
-      immediate: true,
-      handler(isVisible) {
-        if (isVisible && this.pendingSubmissionCount === null) {
-          this.loadPendingAsyncReviewCount()
-        }
-
-        if (isVisible && !this.essayReviewCardImpressionTracked) {
-          this.essayReviewCardImpressionTracked = true
-          AnalyticsService.captureEvent(
-            EVENTS.VOLUNTEER_ASYNC_ESSAY_REVIEW_DASHBOARD_CARD_VIEWED
-          )
-        }
-      },
-    },
-    showShareInfoModal: {
-      immediate: true,
-      handler(isVisible) {
-        if (isVisible) {
-          AnalyticsService.captureEvent(EVENTS.VOLUNTEER_SAW_SHARE_INFO_MODAL)
-        }
-      },
-    },
-  },
-  methods: {
-    ...mapActions(useAppModalStore, { showAppModal: 'show' }),
-    ...mapActions(useUserStore, ['setHasSharedMilestone']),
-    async loadPendingAsyncReviewCount() {
-      try {
-        const response = await NetworkService.getPendingAsyncReviewCount()
-        this.pendingSubmissionCount = response.data.count
-      } catch {
-        // Keep the default card copy if the count cannot be loaded
-      }
-    },
-    openEssayReviews() {
-      AnalyticsService.captureEvent(
-        EVENTS.VOLUNTEER_ASYNC_ESSAY_REVIEW_DASHBOARD_CTA_CLICKED
-      )
-      this.$router.push('/volunteer/essay-reviews')
-    },
-    sessionClickDialog(session) {
-      if (!this.hasCompletedBackgroundInfo) {
-        AnalyticsService.captureEvent(
-          EVENTS.LOCKED_SESSIONS_CLICKED_UNLOCK_SUBJECT,
-          {
-            subject: session.subTopic,
-            step: 'complete-background-info',
-          }
-        )
-        return this.toggleNextTaskModal({
-          title: 'Background Information',
-          action: () => this.goToBackgroundInfo(),
-          actionText: 'Fill out form',
-          actionTime: `Filling out your <b>Background Information</b> takes about <b>${ETA.BACKGROUND_INFO}
-          ${ETA.BACKGROUND_INFO === 1 ? 'minute' : 'minutes'}</b>.`,
-        })
-      }
-
-      if (!this.hasCompletedVolunteerTraining) {
-        AnalyticsService.captureEvent(
-          EVENTS.LOCKED_SESSIONS_CLICKED_UNLOCK_SUBJECT,
-          {
-            subject: session.subTopic,
-            step: 'complete-volunteer-training',
-          }
-        )
-        return this.toggleNextTaskModal({
-          title: 'Complete Intro to UPchieve',
-          action: () => this.clickUpchieve101Action(),
-          actionText: 'Go through our training',
-          actionTime: `Completeing <b>Intro to UPchieve</b> training takes about <b>${ETA.INTRO_TO_UPC} ${ETA.INTRO_TO_UPC === 1 ? 'minute' : 'minutes'}</b>.`,
-        })
-      }
-
-      if (!this.user.certifications[session.subTopic].passed) {
-        AnalyticsService.captureEvent(
-          EVENTS.LOCKED_SESSIONS_CLICKED_UNLOCK_SUBJECT,
-          {
-            subject: session.subTopic,
-            step: 'subject-certification',
-          }
-        )
-        return this.toggleNextTaskModal({
-          title: 'Unlock a Subject',
-          action: () => this.goToSubjectCert(session),
-          actionText: `Unlock ${session.subjectDisplayName}`,
-          actionTime: `Unlocking <b>${session.subjectDisplayName}</b> takes about <b>${ETA.UNLOCK_SUBJECT} ${ETA.UNLOCK_SUBJECT === 1 ? 'minute' : 'minutes'}</b>.`,
-        })
-      }
-
-      if (!this.user.photoIdStatus || this.user.photoIdStatus === 'EMPTY') {
-        AnalyticsService.captureEvent(
-          EVENTS.LOCKED_SESSIONS_CLICKED_UNLOCK_SUBJECT,
-          {
-            subject: session.subTopic,
-            step: `upload-photo-${this.user.photoIdStatus}`,
-          }
-        )
-        return this.togglePhotoUploadModal()
-      }
-
-      if (this.user.photoIdStatus !== 'APPROVED') {
-        AnalyticsService.captureEvent(
-          EVENTS.LOCKED_SESSIONS_CLICKED_UNLOCK_SUBJECT,
-          {
-            subject: session.subTopic,
-            step: `upload-photo-${this.user.photoIdStatus}`,
-          }
-        )
-        return this.togglePhotoUploadModal()
-      }
-    },
-    goToSubjectCert(session) {
-      if (this.isComputedUnlockSubject(session.subTopic)) {
-        // These subjects require you to take multiple quizzes to unlock them.
-        // Send the user to the Training page
-        const route = `/training?openTo=${session.subTopic}`
-        this.$router.push(route)
-      } else {
-        const quizSubject = this.quizSubjectToUnlock(session.subTopic)
-        const route = quizRoute(quizSubject)
-        this.$router.push(route)
-      }
-    },
-    toggleDidDismissNotificationsCard() {
-      AnalyticsService.captureEvent(
-        EVENTS.SKIP_AVAILABILITY_REQT_CARD_DISMISSED
-      )
-      localStorage.setItem('DISMISSED_NOTIFICATIONS_CARD', this.user.id)
-      this.notificationsCardWasDismissed = !this.notificationsCardWasDismissed
-    },
-    showOnboardingModal() {
-      this.showAppModal({
-        component: 'VolunteerOnboardingModal',
-        data: { alertModal: true, acceptText: 'Get started' },
-      })
-    },
-    toggleWelcomeModal() {
-      this.showWelcomeModal = !this.showWelcomeModal
-    },
-    handleMilestoneModalClose() {
-      localStorage.setItem('hasSharedMilestone', 'true')
-      this.setHasSharedMilestone(true)
-      this.hasSeenMilestoneModal = true
-    },
-    togglePhotoUploadModal() {
-      this.showPhotoUploadModal = !this.showPhotoUploadModal
-    },
-    toggleNextTaskModal(nextTask) {
-      this.nextTask = nextTask ? nextTask : {}
-      this.showNextTaskModal = !this.showNextTaskModal
-    },
-    toggleShareInfoModal() {
-      this.closedShareInfoModal = true
-    },
-    closeOnlineStatusModal() {
-      setHasSeenShowOnlineStatusModal(this.user.id)
-      this.hasSeenOnlineStatusModal = true
-    },
-    clickCertificationAction() {
-      this.$router.push('/training')
-    },
-    clickUpchieve101Action() {
-      this.$router.push('/training/course/upchieve101')
-    },
-    onClickBrowserNotifications() {
-      AnalyticsService.captureEvent(
-        EVENTS.SKIP_AVAILABILITY_REQT_CLICKED_ENABLE_BROWSER_NOTIFICATIONS
-      )
-      const initialPermission = getNotificationPermission()
-      if (['default', 'denied'].includes(initialPermission)) {
-        Notification.requestPermission((permission) => {
-          setNotificationPermission(permission)
-          this.notificationPermission = permission
-        })
-      }
-    },
-    onClickSignupForTextNotifications() {
-      AnalyticsService.captureEvent(
-        EVENTS.SKIP_AVAILABILITY_REQT_CLICKED_SIGN_UP_FOR_TEXT_NOTIFICATIONS
-      )
-      this.$router.push('/calendar')
-    },
-    goToBackgroundInfo() {
-      this.$router.push('/background-information')
-    },
-    addSortPriorityNum(status) {
-      if (status === 'complete') return 0
-      if (status === 'error') return 1
-      if (status === 'in-progress') return 2
-    },
-  },
+const storedJoinedTeamCode = localStorage.getItem('joinedTeamCode')
+if (storedJoinedTeamCode) {
+  joinedTeamCode.value = storedJoinedTeamCode
+  localStorage.removeItem('joinedTeamCode')
 }
 </script>
 

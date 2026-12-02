@@ -3,3 +3,7 @@ export function isErrorWithResponse(
 ): obj is { response: { status?: number; data: { err: string } } } {
   return !!obj && Object.hasOwn(obj, 'response')
 }
+
+export function getResponseError(err: unknown): string | undefined {
+  return isErrorWithResponse(err) ? err.response?.data?.err : undefined
+}

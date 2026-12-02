@@ -31,7 +31,7 @@
 <script setup lang="ts">
 const props = withDefaults(
   defineProps<{
-    src: string
+    src?: string
     label?: string
     isSelected: boolean
     responseId: number

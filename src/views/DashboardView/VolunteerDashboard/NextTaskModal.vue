@@ -6,14 +6,16 @@ import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
 import { onMounted, onUnmounted } from 'vue'
 
+export type NextTask = {
+  title: string
+  actionTime: string
+  action: () => void
+  actionText: string
+}
+
 const props = defineProps<{
   closeModal: () => void
-  nextTask: {
-    title: string
-    actionTime: string
-    action: () => void
-    actionText: string
-  }
+  nextTask: NextTask
 }>()
 
 onMounted(() => {

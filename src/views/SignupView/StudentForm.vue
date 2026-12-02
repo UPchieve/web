@@ -28,7 +28,7 @@
     <div v-if="showBigFutureUpdatedEligibilityIntroCopy">
       <p class="uc-form-text">Just one more step to access free tutoring!</p>
     </div>
-    <div v-if="isCollegeConfidential">
+    <div v-if="isCollegeConfidential" data-testid="college-confidential-pitch">
       <h1 class="uc-form-header">Get that A you deserve!</h1>
       <p class="uc-form-text">
         Students who use UPchieve get better grades in their classes and are
@@ -44,6 +44,7 @@
 
     <form
       v-if="showBigFutureEmailFirstFlow"
+      data-testid="big-future-email-form"
       autocomplete="off"
       class="uc-column"
       @submit.prevent="submitBigFutureEmail()"
@@ -66,7 +67,7 @@
       <button
         data-testid="eligibility-form-submit-btn"
         class="uc-form-button"
-        :disabled="cannotSubmitForm(v$.eligibility.studentEmail) ? true : null"
+        :disabled="cannotSubmitForm(v$.eligibility.studentEmail)"
         type="submit"
       >
         Continue
@@ -75,6 +76,7 @@
 
     <form
       v-else-if="eligibilitySubStep === 'primary'"
+      data-testid="eligibility-form"
       autocomplete="off"
       class="uc-column"
       @submit.prevent="
@@ -129,7 +131,7 @@
           required
         >
           <template #result="{ result, props }">
-            <li v-bind="props">
+            <li v-bind="props" data-testid="school-result">
               <div v-if="result.name" id="ph-no-capture" class="result">
                 {{ result.name }} ({{ result.city }}, {{ result.state }})
               </div>
@@ -153,8 +155,6 @@
         :disabled="
           cannotSubmitForm(v$.eligibility.highSchool) ||
           cannotSubmitForm(v$.eligibility.currentGrade)
-            ? true
-            : null
         "
         type="submit"
       >
@@ -164,6 +164,7 @@
 
     <form
       v-else-if="eligibilitySubStep === 'secondary'"
+      data-testid="eligibility-form"
       autocomplete="off"
       class="uc-column"
       @submit.prevent="
@@ -182,7 +183,7 @@
       <button
         data-testid="eligibility-form-submit-btn"
         class="uc-form-button"
-        :disabled="cannotSubmitForm(v$.eligibility) ? true : null"
+        :disabled="cannotSubmitForm(v$.eligibility)"
         type="submit"
       >
         Continue
@@ -192,6 +193,7 @@
     <form
       v-else
       id="form-eligibility"
+      data-testid="eligibility-form"
       autocomplete="off"
       class="uc-column"
       @submit.prevent="
@@ -266,7 +268,7 @@
           required
         >
           <template #result="{ result, props }">
-            <li v-bind="props">
+            <li v-bind="props" data-testid="school-result">
               <div v-if="result.name" id="ph-no-capture" class="result">
                 {{ result.name }} ({{ result.city }}, {{ result.state }})
               </div>
@@ -320,7 +322,7 @@
         id="btn-eligibility-submit"
         data-testid="eligibility-form-submit-btn"
         class="uc-form-button"
-        :disabled="cannotSubmitForm(v$.eligibility) ? true : null"
+        :disabled="cannotSubmitForm(v$.eligibility)"
         type="submit"
       >
         Continue
@@ -339,7 +341,12 @@
     <verification-badge />
     <h1 class="uc-form-header center">Woohoo, you're eligible!</h1>
     <p class="uc-form-text center">Finish setting up your free account</p>
-    <button class="uc-form-button" @click="accountPage" type="button">
+    <button
+      class="uc-form-button"
+      data-testid="eligible-continue-btn"
+      @click="accountPage"
+      type="button"
+    >
       Continue
     </button>
   </div>
@@ -349,7 +356,9 @@
     class="uc-column justify-center items-center h-full"
   >
     <error-badge />
-    <h1 class="uc-form-header center">{{ title }}</h1>
+    <h1 class="uc-form-header center" data-testid="ineligible-title">
+      {{ title }}
+    </h1>
 
     <p v-if="isCollegeStudent" class="small-paragraph">
       We don't have the capacity to help college students right now, but did you
@@ -386,6 +395,7 @@
     <button
       v-if="!isCollegeStudent"
       class="uc-form-button"
+      data-testid="ineligible-continue-btn"
       type="button"
       @click="ineligibleContinue"
     >
@@ -402,13 +412,11 @@
     <div class="uc-column justify-center items-center h-full center">
       <verification-badge />
       <h1>You're all set!</h1>
-      <p>
-        An account for {{ this.eligibility.studentFirstName }} has been created.
-      </p>
+      <p>An account for {{ eligibility.studentFirstName }} has been created.</p>
       <p>
         We have sent an email to
         <span id="ph-no-capture" data-e2e-ignore>{{
-          this.eligibility.studentEmail
+          eligibility.studentEmail
         }}</span>
         to set a password.
       </p>
@@ -421,14 +429,15 @@
     <h1 class="uc-form-header">Welcome Clever student!</h1>
     <p class="mt-2">Enter your student email to get started using UPchieve.</p>
 
-    <FormEmail v-model="credentials.email" />
+    <FormEmail v-model="credentials.email" testid="clever-email-input" />
 
     <button
       class="uc-form-button"
+      data-testid="clever-continue-btn"
       type="submit"
       :disabled="
         v$.credentials.email.$error ||
-        v$.credentials.email.$silentErrors.length ||
+        v$.credentials.email.$silentErrors.length > 0 ||
         isSubmittingAccountForm
       "
       @click="() => submitAccountForm(true)"
@@ -449,8 +458,9 @@
     <div>
       <button
         class="uc-form-button google"
+        data-testid="google-signup-btn"
         @click.prevent="signUpWithGoogle"
-        :disabled="isSubmittingAccountForm ? true : null"
+        :disabled="isSubmittingAccountForm"
         type="button"
       >
         <google-logo />
@@ -472,6 +482,7 @@
     <form
       autocomplete="off"
       aria-label="Create student account"
+      data-testid="account-form"
       @submit.prevent="submitAccountForm()"
     >
       <FormInput
@@ -495,6 +506,7 @@
       <FormEmail
         v-if="!eligibility.studentEmail"
         v-model="credentials.email"
+        testid="account-email-input"
         :placeholder="`Enter ${getFormLabelIdentifierPossessive} email address`"
         :aria-label="`Enter ${getFormLabelIdentifierPossessive} email address`"
         @blur="v$.credentials.email.$touch"
@@ -515,8 +527,6 @@
           isSubmittingAccountForm ||
           cannotSubmitForm(v$.profile) ||
           cannotSubmitForm(v$.credentials)
-            ? true
-            : null
         "
         type="submit"
         data-testid="create-account-btn"
@@ -532,716 +542,238 @@
     </form>
   </div>
 
-  <div v-else-if="step === 'international'">
+  <div v-else-if="step === 'international'" data-testid="international-step">
     <InternationalMessage />
   </div>
   <div v-else class="uc-form-body">Unexpected Error</div>
 </template>
 
-<script>
-import { mapState as mapPiniaState } from 'pinia'
-import { useFeatureFlagsStore } from '@/stores/feature-flags'
-import { useVuelidate } from '@vuelidate/core'
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
 import {
-  email,
-  helpers,
-  maxLength,
-  minLength,
-  required,
-  requiredIf,
-} from '@vuelidate/validators'
+  useRoute,
+  useRouter,
+  type LocationQuery,
+  type LocationQueryValue,
+} from 'vue-router'
 import Autocomplete from '@trevoreyre/autocomplete-vue'
 import LoggerService from '@/services/LoggerService'
-import AuthService from '@/services/AuthService'
-import NetworkService from '@/services/NetworkService'
+import type { StudentPartnerOrgPublic } from '@/contracts/partner-orgs'
 import { getSignUpPartner } from '@/services/SignUpService/StudentSignUpService'
 import AnalyticsService from '@/services/AnalyticsService'
 import VerificationBadge from '@/assets/verification.svg'
 import ErrorBadge from '@/assets/error_badge.svg'
 import GoogleLogo from '@/assets/google_logo.svg'
-import {
-  BIG_FUTURE_INTRO_COPY,
-  EVENTS,
-  GRADES,
-  INELIGIBLE_LOCAL_STORAGE_KEY,
-} from '@/consts'
+import { EVENTS, GRADES } from '@/consts'
 import FormErrors from '@/components/FormErrors.vue'
-import config from '@/config'
-import * as signupUtils from '@/utils/signup-utils'
 import FormEmail from '@/components/FormEmail.vue'
 import FormPassword from '@/components/FormPassword.vue'
 import FormInput from '@/components/FormInput.vue'
 import FormSelect from '@/components/FormInputs/FormSelect.vue'
 import InternationalMessage from './InternationalMessage.vue'
+import { useStudentSignupForm } from '@/composables/useStudentSignupForm'
+import { useSignupFormCopy } from '@/composables/useSignupFormCopy'
+import { useStudentSchoolSearch } from '@/composables/useStudentSchoolSearch'
+import { useBigFutureEmailFlow } from '@/composables/useBigFutureEmailFlow'
+import { useCaptureOnFirstEntry } from '@/composables/useCaptureOnFirstEntry'
+import { useStudentSignupSteps } from '@/composables/useStudentSignupSteps'
+import { useStudentEligibilityCheck } from '@/composables/useStudentEligibilityCheck'
+import { useStudentAccountSignup } from '@/composables/useStudentAccountSignup'
+import {
+  clearIsSSOSignUpRedirect,
+  hasIneligibleStudentFlag,
+} from '@/services/BrowserStorageService'
 
-export default {
-  components: {
-    Autocomplete,
-    VerificationBadge,
-    ErrorBadge,
-    GoogleLogo,
-    FormErrors,
-    FormEmail,
-    FormPassword,
-    FormInput,
-    FormSelect,
-    InternationalMessage,
-  },
-  setup() {
-    return { v$: useVuelidate() }
-  },
-  validations() {
-    return {
-      eligibility: {
-        currentGrade: { required: helpers.withMessage('Required', required) },
-        highSchool: { required: helpers.withMessage('Required', required) }, // @TODO rename highSchool -> school
-        zipCode: {
-          required: helpers.withMessage('Required', required),
-          minLength: helpers.withMessage(
-            'Must be 5 characters long',
-            minLength(5)
-          ),
-          maxLength: helpers.withMessage(
-            'Must be 5 characters long',
-            maxLength(5)
-          ),
-        },
-        studentEmail: {
-          required: helpers.withMessage(
-            'Required',
-            requiredIf(!this.skipEligibilityEmail)
-          ),
-          email: helpers.withMessage('Not a valid email address', email),
-        },
-        parentGuardianEmail: {
-          required: helpers.withMessage(
-            'Required',
-            requiredIf(this.useParentGuardianSignUpFlow)
-          ),
-          email: helpers.withMessage('Not a valid email address', email),
-        },
-        studentFirstName: {
-          required: helpers.withMessage(
-            'Required',
-            requiredIf(this.useParentGuardianSignUpFlow)
-          ),
-        },
-        studentLastName: {
-          required: helpers.withMessage(
-            'Required',
-            requiredIf(this.useParentGuardianSignUpFlow)
-          ),
-        },
-      },
-      profile: {
-        firstName: { required: helpers.withMessage('Required', required) },
-        lastName: { required: helpers.withMessage('Required', required) },
-      },
-      credentials: {
-        email: {
-          required: helpers.withMessage('Required', required),
-          email: helpers.withMessage('Not a valid email address', email),
-        },
-        password: {
-          required: helpers.withMessage('Required', required),
-          isPasswordValid: helpers.regex(this.PASSWORD_PATTERN),
-        },
-      },
+const route = useRoute()
+const router = useRouter()
+
+const gradeLevels = GRADES
+const useParentGuardianSignUpFlow = ref(false)
+const skipEligibilityEmail = ref(false)
+const errors = ref<string[]>([])
+const partnerKey = ref<LocationQueryValue | LocationQueryValue[]>()
+const studentPartner = ref<StudentPartnerOrgPublic>()
+const isCollegeConfidential = ref(false)
+const isCleverStudentRedirect = ref(false)
+const isReferred = ref(false)
+
+const {
+  eligibility,
+  profile,
+  credentials,
+  v$,
+  trimCurrentGrade,
+  hasFormValidationError,
+  cannotSubmitForm,
+  getFormValidationError,
+} = useStudentSignupForm({ skipEligibilityEmail, useParentGuardianSignUpFlow })
+const steps = useStudentSignupSteps()
+const {
+  step,
+  isDomesticIpAddress,
+  internationalPage,
+  accountPage,
+  ineligibleContinue,
+} = steps
+useCaptureOnFirstEntry(
+  EVENTS.STUDENT_ENTERED_EMAIL,
+  () => eligibility.value.email,
+  () => eligibility.value.studentEmail
+)
+useCaptureOnFirstEntry(
+  EVENTS.STUDENT_ENTERED_ZIP_CODE,
+  () => eligibility.value.zipCode
+)
+useCaptureOnFirstEntry(
+  EVENTS.STUDENT_ENTERED_FIRST_NAME,
+  () => profile.value.firstName
+)
+useCaptureOnFirstEntry(
+  EVENTS.STUDENT_ENTERED_LAST_NAME,
+  () => profile.value.lastName
+)
+useCaptureOnFirstEntry(
+  EVENTS.STUDENT_ENTERED_PASSWORD,
+  () => credentials.value.password
+)
+const {
+  getIneligibleCanAppealText,
+  getFormLabelIdentifierPossessive,
+  getFormLabelIdentifier,
+  getFormAddressee,
+} = useSignupFormCopy(useParentGuardianSignUpFlow)
+const {
+  isSubmittingAccountForm,
+  submitAccountForm,
+  signUpWithGoogle,
+  restoreFailedSsoSignUp,
+} = useStudentAccountSignup({
+  eligibility,
+  credentials,
+  profile,
+  trimCurrentGrade,
+  partnerKey,
+  errors,
+  step,
+})
+const {
+  CANNOT_FIND_SCHOOL_TEXT,
+  autocompleteSchool,
+  getSchoolDisplayName,
+  handleSelectHighSchool,
+} = useStudentSchoolSearch(eligibility)
+const {
+  showBigFutureEmailFirstFlow,
+  showBigFutureUpdatedEligibilityIntroCopy,
+  isEmailEligibilityHidden,
+  eligibilitySubStep,
+  bigFutureIntroCopy,
+  submitBigFutureEmail,
+  applyBigFuturePartner,
+} = useBigFutureEmailFlow({
+  cannotSubmitForm,
+  eligibility,
+  errors,
+  partnerKey,
+  skipEligibilityEmail,
+  v$,
+})
+const {
+  isCollegeStudent,
+  title,
+  submitEligibilityForm,
+  submitReferralEligibilityForm,
+} = useStudentEligibilityCheck({
+  eligibility,
+  credentials,
+  errors,
+  partnerKey,
+  skipEligibilityEmail,
+  useParentGuardianSignUpFlow,
+  trimCurrentGrade,
+  eligibilitySubStep,
+  steps,
+})
+
+const isCodeDotOrgStudent = computed(
+  () => studentPartner.value?.key === 'code-org'
+)
+const customEligibilityHeader = computed(() => {
+  if (studentPartner.value) {
+    if (isCodeDotOrgStudent.value) {
+      return 'Welcome to UPchieve!'
     }
-  },
-  data() {
-    return {
-      gradeLevels: GRADES,
-      msg: '',
-      errors: [],
-      invalidInputs: [],
-      eligibility: {
-        currentGrade: '',
-        highSchool: {},
-        zipCode: '',
-        studentFirstName: '',
-        studentLastName: '',
-        studentEmail: '',
-        parentGuardianEmail: '',
-      },
-      credentials: {
-        email: '',
-        password: '',
-      },
-      profile: {
-        firstName: '',
-        lastName: '',
-      },
-      step: '',
-      hasStartedSearchingForSchool: false,
-      hasEnteredEmail: false,
-      hasEnteredZipCode: false,
-      hasEnteredFirstName: false,
-      hasEnteredLastName: false,
-      hasEnteredPassword: false,
-      isCollegeStudent: false,
-      isReferred: false,
-      isSubmittingAccountForm: false,
-      partnerKey: undefined,
-      studentPartner: undefined,
-      // Reach Studies:
-      isCollegeConfidential: false,
-      showCodeDotOrgIntroCopy: false,
-      skipEligibilityEmail: false,
-      useParentGuardianSignUpFlow: false,
-      showBigFutureEmailFirstFlow: false,
-      isEmailEligibilityHidden: false,
-      showBigFutureUpdatedEligibilityIntroCopy: false,
-      eligibilitySubStep: '',
-    }
-  },
-  async mounted() {
-    const signUpPartner = getSignUpPartner(
-      this.$route.params.studentPartnerOrgKey
-    )
-    if (signUpPartner) {
-      this.studentPartner = signUpPartner
-      this.partnerKey = this.studentPartner.key
-    }
+    return `Welcome ${studentPartner.value.name} ${getFormAddressee.value}!`
+  }
+  return ''
+})
 
-    const queryParams = this.$route.query
-    if (this.shouldUseParentGuardianSignUpFlow(queryParams)) {
-      this.useParentGuardianSignUpFlow = true
-    }
-
-    localStorage.removeItem('isSSOSignUpRedirect')
-    if (this.isFailureRedirect()) {
-      this.eligibility = {
-        currentGrade: queryParams['gradeLevel'],
-        highSchool: {
-          upchieveId: queryParams['schoolId'],
-        },
-        zipCode: queryParams['zipCode'],
-        email: queryParams['email'],
-      }
-      this.partnerKey = queryParams['studentPartnerOrgKey']
-      this.credentials.email = queryParams['email']
-      this.errors.push(
-        this.$route.query['error'] ??
-          'Failed to sign up with Google. Please use password instead.'
-      )
-      this.step = 'account'
-    } else if (this.$route.query['isCleverStudentEmailRedirect'] === 'true') {
-      this.isCleverStudentRedirect = true
-      this.step = 'account'
-    } else if (this.isReferred) this.step = 'referred'
-    else this.eligibilityPage(queryParams)
-
-    if (queryParams['utm_source'] === 'collegeconfidential') {
-      this.isCollegeConfidential = true
-    }
-
-    if (queryParams['partner']) {
-      this.partnerKey = queryParams['partner']
-
-      if (
-        this.partnerKey === 'bigfuture' &&
-        this.isBigFutureEmailFirstFlowActive
-      ) {
-        this.showBigFutureEmailFirstFlow = true
-        this.isEmailEligibilityHidden = true
-        AnalyticsService.captureEvent(
-          EVENTS.BIG_FUTURE_STUDENT_SAW_EMAIL_ONLY_FLOW,
-          {
-            partnerKey: this.partnerKey,
-          }
-        )
-      }
-
-      this.skipEligibilityEmail =
-        this.eligibilityEmail && this.partnerKey === 'bigfuture'
-      if (this.skipEligibilityEmail) {
-        AnalyticsService.captureEvent(EVENTS.SKIPPING_ELIGIBILITY_EMAIL)
-      }
-
-      if (this.partnerKey === 'bigfuture') {
-        this.eligibilitySubStep = 'primary'
-        this.skipEligibilityEmail = true
-        AnalyticsService.captureEvent(
-          EVENTS.BIG_FUTURE_STUDENT_SAW_GRADE_AND_SCHOOL_ONLY_FLOW,
-          {
-            partnerKey: this.partnerKey,
-          }
-        )
-      }
-    }
-
-    const isDomesticIpAddress = await this.isDomesticIpAddress()
-    if (!isDomesticIpAddress) return this.internationalPage()
-
-    if (localStorage.getItem(INELIGIBLE_LOCAL_STORAGE_KEY)) {
-      AnalyticsService.captureEvent(
-        EVENTS.INELIGIBLE_STUDENT_RETURNED_TO_SIGN_UP,
-        {
-          partnerKey: this.partnerKey,
-        }
-      )
-    }
-  },
-  computed: {
-    ...mapPiniaState(useFeatureFlagsStore, [
-      'eligibilityEmail',
-      'isBigFutureEmailFirstFlowActive',
-    ]),
-    bigFutureIntroCopy() {
-      return BIG_FUTURE_INTRO_COPY
-    },
-    trimCurrentGrade() {
-      // extracting the first word out of the gradeLevels
-      // example: "8th grade" --> "8th"
-      return this.eligibility.currentGrade.split(' ')[0]
-    },
-    title() {
-      if (this.isCollegeStudent)
-        return "Oops, looks like you're not a middle or high school student!"
-      else return "Sorry, we can't verify your eligibility yet."
-    },
-    CANNOT_FIND_SCHOOL_TEXT() {
-      return `Can't find your school?`
-    },
-    PASSWORD_PATTERN() {
-      return /(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.{8,})/
-    },
-    customEligibilityHeader() {
-      if (this.studentPartner) {
-        if (this.isCodeDotOrgStudent) {
-          return 'Welcome to UPchieve!'
-        }
-        return `Welcome ${this.studentPartner.name} ${this.getFormAddressee}!`
-      }
-      return ''
-    },
-    isCodeDotOrgStudent() {
-      return this.studentPartner?.key === 'code-org'
-    },
-    getIneligibleCanAppealText() {
-      return signupUtils.getIneligibleCanAppealText(
-        this.useParentGuardianSignUpFlow
-      )
-    },
-    getFormLabelIdentifierPossessive() {
-      return signupUtils.getFormLabelIdentifierPossessive(
-        this.useParentGuardianSignUpFlow
-      )
-    },
-    getFormLabelIdentifier() {
-      return signupUtils.getFormLabelIdentifier(
-        this.useParentGuardianSignUpFlow
-      )
-    },
-    getFormAddressee() {
-      return signupUtils.getFormAddressee(this.useParentGuardianSignUpFlow)
-    },
-  },
-  watch: {
-    'eligibility.email': function (currentValue, oldValue) {
-      if (currentValue && !oldValue) {
-        if (!this.hasEnteredEmail)
-          AnalyticsService.captureEvent(EVENTS.STUDENT_ENTERED_EMAIL)
-        this.hasEnteredEmail = true
-      }
-    },
-    'eligibility.studentEmail': async function (currentValue, oldValue) {
-      if (currentValue && !oldValue) {
-        if (!this.hasEnteredEmail)
-          AnalyticsService.captureEvent(EVENTS.STUDENT_ENTERED_EMAIL)
-        this.hasEnteredEmail = true
-      }
-      if (
-        !this.cannotSubmitForm(this.v$.eligibility.studentEmail) &&
-        this.isBigFutureEmailFirstFlowActive &&
-        this.partnerKey === 'bigfuture'
-      )
-        await this.submitTypedBigFutureEmail()
-    },
-    'eligibility.zipCode': function (currentValue, oldValue) {
-      if (currentValue && !oldValue) {
-        if (!this.hasEnteredZipCode)
-          AnalyticsService.captureEvent(EVENTS.STUDENT_ENTERED_ZIP_CODE)
-        this.hasEnteredZipCode = true
-      }
-    },
-    'profile.firstName'(currentValue, oldValue) {
-      if (currentValue && !oldValue) {
-        if (!this.hasEnteredFirstName)
-          AnalyticsService.captureEvent(EVENTS.STUDENT_ENTERED_FIRST_NAME)
-        this.hasEnteredFirstName = true
-      }
-    },
-    'profile.lastName'(currentValue, oldValue) {
-      if (currentValue && !oldValue) {
-        if (!this.hasEnteredLastName)
-          AnalyticsService.captureEvent(EVENTS.STUDENT_ENTERED_LAST_NAME)
-        this.hasEnteredLastName = true
-      }
-    },
-    'credentials.password'(currentValue, oldValue) {
-      if (currentValue && !oldValue) {
-        if (!this.hasEnteredPassword)
-          AnalyticsService.captureEvent(EVENTS.STUDENT_ENTERED_PASSWORD)
-        this.hasEnteredPassword = true
-      }
-    },
-  },
-  methods: {
-    isFailureRedirect() {
-      return !!this.$route.query['provider']
-    },
-
-    eligibilityPage(params) {
-      this.step = 'eligibility'
-      const destination = {
-        path: `/sign-up/student/eligibility`,
-        query: params,
-      }
-      if (
-        this.$route.path !== destination.path &&
-        this.$route.query !== destination.query
-      )
-        this.$router.replace(destination).catch((err) => {
-          LoggerService.noticeError(err)
-        })
-    },
-
-    shouldUseParentGuardianSignUpFlow(params) {
-      return Object.keys(params).some((key) => key.trim() === 'parent')
-    },
-
-    async isDomesticIpAddress() {
-      try {
-        await NetworkService.checkIpAddress()
-        return true
-      } catch {
-        return false
-      }
-    },
-
-    internationalPage() {
-      this.step = 'international'
-      this.$router.replace('/sign-up/student/international')
-    },
-
-    async hasEligibilityFormErrors() {
-      this.errors = []
-
-      if (!this.eligibility.highSchool.upchieveId) {
-        this.errors.push('You must select a school.')
-      }
-
-      if (!this.eligibility.studentEmail && !this.skipEligibilityEmail) {
-        this.errors.push('An email address is required.')
-      }
-
-      if (!this.eligibility.currentGrade) {
-        this.errors.push('You must select your grade level.')
-      }
-
-      return !!this.errors.length
-    },
-
-    // transitions from the referred sign up view to account view
-    async submitReferralEligibilityForm() {
-      if (await this.hasEligibilityFormErrors()) return
-      this.accountPage()
-    },
-
-    async submitEligibilityForm() {
-      AnalyticsService.captureEvent(
-        EVENTS.STUDENT_CLICKED_CHECK_MY_ELIGIBILITY,
-        {
-          partnerKey: this.partnerKey,
-        }
-      )
-
-      // reset error msg from server
-      this.msg = ''
-
-      if (await this.hasEligibilityFormErrors()) return
-
-      if (localStorage.getItem(INELIGIBLE_LOCAL_STORAGE_KEY)) {
-        AnalyticsService.captureEvent(EVENTS.ELIGIBILITY_INELIGIBLE, {
-          partnerKey: this.partnerKey,
-          hasLocalStorageIneligible: true,
-        })
-        this.step = 'ineligible'
-        this.$router.replace('/sign-up/student/ineligible')
-        return
-      }
-
-      NetworkService.checkStudentEligibility({
-        email: this.eligibility.studentEmail,
-        gradeLevel: this.trimCurrentGrade,
-        referredByCode: window.localStorage.getItem('upcReferredByCode'),
-        schoolId: this.eligibility.highSchool.upchieveId,
-        zipCode: this.eligibility.zipCode,
-      })
-        .then(async (response) => {
-          const isEligible = response.data.isEligible
-          const isExistingUser = response.data.isExistingUser || false
-
-          if (isExistingUser) {
-            const redirectUriParams = new URLSearchParams({
-              message:
-                'Looks like you already have an UPchieve account, please sign in!',
-              email: this.eligibility.studentEmail,
-            })
-            this.$router.push('/login?' + redirectUriParams.toString())
-            return
-          }
-
-          AnalyticsService.captureEvent(
-            isEligible
-              ? EVENTS.ELIGIBILITY_ELIGIBLE
-              : EVENTS.ELIGIBILITY_INELIGIBLE,
-            {
-              partnerKey: this.partnerKey,
-            }
-          )
-          if (isEligible) {
-            // autofill the user's email
-            this.credentials.email = this.eligibility.studentEmail
-
-            // On the parent/guardian flow, eligible users can skip the eligibility screen
-            if (this.useParentGuardianSignUpFlow) {
-              await AuthService.registerStudent({
-                email: this.eligibility.studentEmail,
-                firstName: this.eligibility.studentFirstName,
-                gradeLevel: this.trimCurrentGrade,
-                lastName: this.eligibility.studentLastName,
-                parentGuardianEmail: this.eligibility.parentGuardianEmail,
-                schoolId: this.eligibility.highSchool.upchieveId,
-                studentPartnerOrgKey: this.partnerKey,
-                zipCode: this.eligibility.zipCode
-                  ? this.eligibility.zipCode
-                  : null,
-              })
-                .then(() => {
-                  this.step = 'parentGuardianConfirmation'
-                  AnalyticsService.captureGoogleAnalyticsEvent(
-                    'student_sign_up'
-                  )
-                })
-                .catch((err) => {
-                  this.errors.push(
-                    err?.response?.data?.err ?? 'Failed: Please try again.'
-                  )
-                  if (err?.response?.status !== 422) {
-                    LoggerService.noticeError(err)
-                  }
-                })
-            } else {
-              this.step = 'eligible'
-              this.$router.replace('/sign-up/student/eligible')
-            }
-          } else {
-            if (response.data.isCollegeStudent) this.isCollegeStudent = true
-            // If not eligible, isn't a college student, and is on first eligibility
-            // substep, allow the user to try another way to become eligible
-            if (
-              !this.isCollegeStudent &&
-              this.eligibilitySubStep === 'primary'
-            ) {
-              this.eligibilitySubStep = 'secondary'
-              AnalyticsService.captureEvent(
-                EVENTS.BIG_FUTURE_STUDENT_SHOWN_ZIP_CODE_ELIGIBILITY_FALL_BACK,
-                {
-                  partnerKey: this.partnerKey,
-                }
-              )
-              return
-            }
-            this.step = 'ineligible'
-            localStorage.setItem(INELIGIBLE_LOCAL_STORAGE_KEY, true)
-            this.$router.replace('/sign-up/student/ineligible')
-          }
-          const isDomesticIpAddress = await this.isDomesticIpAddress()
-          if (!isDomesticIpAddress) return this.internationalPage()
-        })
-        .catch((res) => {
-          const error = res.message ?? 'Unknown server error'
-          this.errors.push(error)
-        })
-    },
-
-    async submitBigFutureEmail() {
-      this.errors = []
-      AnalyticsService.captureEvent(
-        EVENTS.BIG_FUTURE_SUBMITTED_EMAIL_IN_EMAIL_ONLY_FLOW,
-        {
-          partnerKey: this.partnerKey,
-        }
-      )
-      if (!this.eligibility.studentEmail && !this.skipEligibilityEmail)
-        this.errors.push('An email address is required.')
-
-      try {
-        await NetworkService.saveBigFutureEmailForStudy(
-          this.eligibility.studentEmail
-        )
-        this.showBigFutureEmailFirstFlow = false
-        this.showBigFutureUpdatedEligibilityIntroCopy = true
-      } catch (res) {
-        const error =
-          (res.body && (res.body.err || res.body.message)) ||
-          'Unknown server error'
-        this.errors.push(error)
-      }
-    },
-
-    async submitTypedBigFutureEmail() {
-      try {
-        await NetworkService.saveBigFutureEmailForStudy(
-          this.eligibility.studentEmail
-        )
-      } catch {
-        // silently error
-      }
-    },
-
-    async accountPage() {
-      this.step = 'account'
-      this.$router.replace('/sign-up/student/account')
-      const isDomesticIpAddress = await this.isDomesticIpAddress()
-      if (!isDomesticIpAddress) return this.internationalPage()
-    },
-
-    ineligibleContinue() {
-      AnalyticsService.captureEvent(EVENTS.STUDENT_CLICKED_STUDENT_ACCESS_PAGE)
-      window.location = 'https://upchieve.org/request-access'
-    },
-
-    autocompleteSchool(input) {
-      this.eligibility.highSchool = {}
-
-      return new Promise((resolve) => {
-        if (input.length < 3) {
-          return resolve([])
-        }
-
-        if (!this.hasStartedSearchingForSchool)
-          AnalyticsService.captureEvent(EVENTS.STUDENT_SEARCHED_SCHOOL)
-        this.hasStartedSearchingForSchool = true
-
-        const cantFindSchoolItem = {
-          cantFindSchool: true,
-        }
-
-        NetworkService.searchSchool({ query: input })
-          .then((response) => response.data.results)
-          .then((schools) => {
-            schools.push(cantFindSchoolItem)
-            resolve(schools)
-          })
-      })
-    },
-    getSchoolDisplayName(school) {
-      if (school.cantFindSchool) {
-        return
-      }
-      return `${school.name} (${school.city}, ${school.state})`
-    },
-    handleSelectHighSchool(school) {
-      if (school.value === this.CANNOT_FIND_SCHOOL_TEXT) {
-        AnalyticsService.captureEvent(EVENTS.STUDENT_CLICKED_CANT_FIND_SCHOOL)
-      } else {
-        AnalyticsService.captureEvent(EVENTS.STUDENT_SELECTED_SCHOOL)
-        this.eligibility.highSchool = school || {}
-      }
-    },
-
-    hasAccountFormErrors(isEmailOnly) {
-      this.errors = []
-
-      if (isEmailOnly) {
-        if (!this.credentials.email) {
-          this.errors.push('Your email is required.')
-        }
-      } else {
-        if (!this.profile.firstName || !this.profile.lastName) {
-          this.errors.push('You must enter your first and last name.')
-        }
-        if (!this.credentials.password) {
-          this.errors.push('A password is required.')
-        }
-      }
-
-      return !!this.errors.length
-    },
-
-    async submitAccountForm(isEmailOnly) {
-      this.isSubmittingAccountForm = true
-      if (this.hasAccountFormErrors(isEmailOnly)) {
-        this.isSubmittingAccountForm = false
-        return
-      }
-
-      try {
-        const data = {
-          email: this.credentials.email,
-          firstName: this.profile.firstName,
-          gradeLevel: this.trimCurrentGrade || undefined,
-          lastName: this.profile.lastName,
-          password: this.credentials.password,
-          referredByCode: window.localStorage.getItem('upcReferredByCode'),
-          schoolId: this.eligibility.highSchool.upchieveId,
-          studentPartnerOrgKey: this.partnerKey,
-          validator: this.$route.query.validator || undefined,
-          zipCode: this.eligibility.zipCode ? this.eligibility.zipCode : null,
-        }
-        await AuthService.registerStudent(data)
-        AnalyticsService.captureGoogleAnalyticsEvent('student_sign_up')
-        window.localStorage.removeItem('upcReferredByCode')
-        this.$router.replace('/verify')
-      } catch (e) {
-        const errorMsg = e?.response?.data?.err ?? 'Failed: Please try again.'
-        this.errors.push(errorMsg)
-        if (errorMsg && errorMsg.match(/^Password/))
-          AnalyticsService.captureEvent(EVENTS.STUDENT_ENTERED_INVALID_PASSWORD)
-        if (e?.response?.status !== 422) {
-          LoggerService.noticeError(e)
-        }
-      } finally {
-        this.isSubmittingAccountForm = false
-      }
-    },
-    signUpWithGoogle() {
-      AnalyticsService.captureEvent(EVENTS.USER_CLICKED_SIGN_UP_WITH_GOOGLE)
-      localStorage.setItem('isSSOSignUpRedirect', true)
-      const data = {
-        email: this.eligibility.studentEmail,
-        errorRedirect: '/sign-up/student/account',
-        gradeLevel: this.trimCurrentGrade,
-        isLogin: false,
-        provider: 'google',
-        referredByCode: window.localStorage.getItem('upcReferredByCode'),
-        schoolId: this.eligibility.highSchool.upchieveId,
-        studentPartnerOrgKey: this.partnerKey,
-        zipCode: this.eligibility.zipCode,
-      }
-      // Allow for the provider to populate the email
-      if (!this.eligibility.email) delete data.email
-      if (!this.eligibility.zipCode) delete data.zipCode
-      const params = new URLSearchParams(data).toString()
-      const url = `${config.serverRoot}/auth/sso?${params}`
-      window.location.replace(url)
-    },
-
-    hasFormValidationError(el) {
-      return !!el.$errors.length
-    },
-    cannotSubmitForm(el) {
-      return !!el.$errors.length || !!el.$silentErrors.length
-    },
-    getFormValidationError(el) {
-      return el.$errors.map((e) => e.$message).join(', ')
-    },
-  },
+function isFailureRedirect() {
+  return !!route.query['provider']
 }
+
+function eligibilityPage(params: LocationQuery) {
+  step.value = 'eligibility'
+  const destination = {
+    path: `/sign-up/student/eligibility`,
+    query: params,
+  }
+  if (route.path !== destination.path && route.query !== destination.query) {
+    router.replace(destination).catch((err) => {
+      LoggerService.noticeError(err)
+    })
+  }
+}
+
+function shouldUseParentGuardianSignUpFlow(params: LocationQuery) {
+  return Object.keys(params).some((key) => key.trim() === 'parent')
+}
+
+onMounted(async () => {
+  const signUpPartner = getSignUpPartner(route.params.studentPartnerOrgKey)
+  if (signUpPartner) {
+    studentPartner.value = signUpPartner
+    partnerKey.value = signUpPartner.key
+  }
+
+  const queryParams = route.query
+  if (shouldUseParentGuardianSignUpFlow(queryParams)) {
+    useParentGuardianSignUpFlow.value = true
+  }
+
+  clearIsSSOSignUpRedirect()
+  if (isFailureRedirect()) {
+    restoreFailedSsoSignUp(queryParams)
+  } else if (route.query['isCleverStudentEmailRedirect'] === 'true') {
+    isCleverStudentRedirect.value = true
+    step.value = 'account'
+  } else if (isReferred.value) {
+    step.value = 'referred'
+  } else {
+    eligibilityPage(queryParams)
+  }
+
+  if (queryParams['utm_source'] === 'collegeconfidential') {
+    isCollegeConfidential.value = true
+  }
+
+  if (queryParams['partner']) {
+    partnerKey.value = queryParams['partner']
+    applyBigFuturePartner()
+  }
+
+  const isDomestic = await isDomesticIpAddress()
+  if (!isDomestic) return internationalPage()
+
+  if (hasIneligibleStudentFlag()) {
+    AnalyticsService.captureEvent(
+      EVENTS.INELIGIBLE_STUDENT_RETURNED_TO_SIGN_UP,
+      {
+        partnerKey: partnerKey.value,
+      }
+    )
+  }
+})
 </script>
 
 <style lang="scss" scoped>

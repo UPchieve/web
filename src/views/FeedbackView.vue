@@ -3,7 +3,7 @@
     <div class="feedback__container">
       <header class="feedback__header-container">
         <h1 class="feedback__header">Session Feedback</h1>
-        <template v-if="session.createdAt">
+        <template v-if="session?.createdAt">
           <p class="feedback__subheader">
             {{ sessionSubject }} session with {{ sessionPartnerFirstName }}
           </p>
@@ -120,9 +120,9 @@
                     :questionId="questionInfo.questionId"
                     :responseId="response.responseId"
                     :isSelected="
-                      userResponse[questionInfo.questionId].responseId &&
-                      !!userResponse[questionInfo.questionId].responseId.find(
-                        (r) => r === response.responseId
+                      isMultiselectSelected(
+                        questionInfo.questionId,
+                        response.responseId
                       )
                     "
                     @chip-click="updateUserResponseMultiselect"
@@ -167,9 +167,9 @@
                     class="question__response question__response-boxed"
                     :class="{
                       'question__response-boxed-selected':
-                        userResponse[questionInfo.questionId].responseId &&
-                        userResponse[questionInfo.questionId].responseId.find(
-                          (r) => r === response.responseId
+                        isMultiselectSelected(
+                          questionInfo.questionId,
+                          response.responseId
                         ),
                     }"
                     :key="`${response.responseId}-checkbox`"
@@ -177,9 +177,10 @@
                     :checkboxValue="response.responseId"
                     :name="questionInfo.questionId"
                     :checked="
-                      !!userResponse[
-                        questionInfo.questionId
-                      ].responseId?.includes?.(response.responseId)
+                      isMultiselectSelected(
+                        questionInfo.questionId,
+                        response.responseId
+                      )
                     "
                     :questionId="questionInfo.questionId"
                     :responseId="response.responseId"
@@ -248,8 +249,12 @@
   </div>
 </template>
 
-<script>
-import { mapActions, mapState as mapPiniaState } from 'pinia'
+<script setup lang="ts">
+import { computed, onBeforeMount, ref, useTemplateRef } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useRoute, useRouter } from 'vue-router'
+import type { PublicSessionPublic } from '@upchieve/api-contracts/sessions'
+import type { SurveyQueryResponsePublic } from '@upchieve/api-contracts/surveys'
 import { useUserStore } from '@/stores/user'
 import { useSubjectsStore } from '@/stores/subjects'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
@@ -264,571 +269,205 @@ import SurveyImage from '@/components/Surveys/SurveyImage.vue'
 import SurveyRateNumber from '@/components/Surveys/SurveyRateNumber.vue'
 import SurveyChipOption from '@/components/Surveys/SurveyChipOption.vue'
 import SurveyCheckbox from '@/components/Surveys/SurveyCheckbox.vue'
-import { map, remove, orderBy, find, forEach, isEmpty } from 'lodash-es'
+import { isEmpty } from 'lodash-es'
+import { useFeedbackSurvey } from '@/composables/useFeedbackSurvey'
 import { EVENTS } from '@/consts'
 import AnalyticsService from '@/services/AnalyticsService'
+import type { SurveyQuestionDefinition } from '@/services/SurveyService'
+import type { SessionUserRole } from '@/types/users'
+import type { Uuid } from '@/types/shared'
+import {
+  isGuidelineIssueListQuestion,
+  isHighRatingQuestion,
+  isHowFarInSchoolQuestion,
+  isOpenFeedbackQuestion,
+  isRowOfImages,
+  radioGroupAttrs,
+  titleId,
+} from '@/views/feedback-questions'
 
-export default {
-  name: 'FeedbackView',
-  components: {
-    LargeButton,
-    Loader,
-    SurveyImage,
-    SurveyRadio,
-    SurveyRateNumber,
-    SurveyChipOption,
-    SurveyCheckbox,
-    FeedbackTextarea,
-  },
-  data() {
-    return {
-      session: {},
-      isLoading: true,
-      isSubmitting: false,
-      completedFeedback: false,
-      surveyDefinition: null,
-      isFavoriteCoach: false,
-      isFavoriteCoachLimitReached: false,
-      allQuestions: [],
-      error: '',
-      userResponse: {},
-      volunteerFeedbackForStudent: '',
-    }
-  },
-  computed: {
-    ...mapPiniaState(useFeatureFlagsStore, [
-      'volunteerFeedbackForStudentFlag',
-      'getStudentPostSessionSurveyNameVariant',
-    ]),
-    ...mapPiniaState(useUserStore, {
-      userType: 'userType',
-      isVolunteer: 'isVolunteer',
-      isStudent: 'isStudent',
-      userId: (store) => store.user.id,
-    }),
-    ...mapPiniaState(useSubjectsStore, ['subjects']),
-    isSessionVolunteer() {
-      return this.session.volunteerId === this.userId
-    },
-    sessionPartnerFirstName() {
-      return this.isVolunteer
-        ? this.session.student.firstName
-        : this.session.volunteer.firstName
-    },
-    sessionSubject() {
-      const subject = this.session.subTopic
-      return this.subjects[subject]?.displayName
-    },
-    sessionTime() {
-      return dayjs(this.session.createdAt).format('LT')
-    },
-    sessionDate() {
-      return dayjs(this.session.createdAt).format('MMMM Do, YYYY')
-    },
-    questions() {
-      return this.allQuestions.map((q) => q.question)
-    },
-    filteredQuestions() {
-      return this.allQuestions.filter((q) => q.isVisible)
-    },
-    hasVolunteerFeedbackForStudent() {
-      return !isEmpty(this.volunteerFeedbackForStudent)
-    },
-  },
-  async beforeMount() {
-    this.hideSidebar()
-    const sessionId = this.$route.params.sessionId
-    const [sessionResponse, postsessionAlreadySavedResponse] =
-      await Promise.all([
-        NetworkService.getSession(sessionId),
-        NetworkService.getPostsessionSurveyResponse(sessionId, this.userType),
-      ])
+// GET /session/:id does not send volunteerId; see isSessionVolunteer
+type FeedbackSession = PublicSessionPublic & { volunteerId?: Uuid }
 
-    const {
-      data: { session },
-    } = sessionResponse
+const route = useRoute()
+const router = useRouter()
+const feedbackMainContainer = useTemplateRef<HTMLElement>(
+  'feedbackMainContainer'
+)
 
-    this.session = session
-    if (postsessionAlreadySavedResponse.data.length > 0) {
-      this.isLoading = false
-      this.completedFeedback = true
-      return
-    }
+const {
+  userResponse,
+  filteredQuestions,
+  buildQuestions,
+  loadFavoriteCoachStatus,
+  buildUserResponse,
+  isMultiselectSelected,
+  updateUserResponse,
+  updateUserResponseMultiselect,
+  shouldStarShowSelected,
+  hasAnsweredAtLeastOneQuestion,
+  getAnswerToQuestion,
+  isFavoritingCoach,
+  buildSubmissions,
+} = useFeedbackSurvey()
 
-    const postsessionSurveyDefinitionResponse =
-      await NetworkService.getPostsessionSurvey(
-        this.session.subTopic,
-        this.session.id,
-        this.userType
-      )
-    this.surveyDefinition = postsessionSurveyDefinitionResponse.data.survey
-    if (!this.surveyDefinition?.survey?.length) {
-      await this.$router.replace('/dashboard')
-      return
-    }
+const {
+  volunteerFeedbackForStudentFlag,
+  getStudentPostSessionSurveyNameVariant,
+} = storeToRefs(useFeatureFlagsStore())
+const { userType, isVolunteer, isStudent, user } = storeToRefs(useUserStore())
+const { subjects } = storeToRefs(useSubjectsStore())
+const { hide: hideSidebar } = useAppSidebarStore()
 
-    const orderedQuestions = orderBy(
-      this.surveyDefinition.survey,
-      (q) => q.displayPriority
+const session = ref<FeedbackSession>()
+const isLoading = ref(true)
+const isSubmitting = ref(false)
+const completedFeedback = ref(false)
+const surveyDefinition = ref<SurveyQueryResponsePublic>()
+const error = ref('')
+const volunteerFeedbackForStudent = ref('')
+
+const isSessionVolunteer = computed(
+  () => session.value?.volunteerId === user.value.id
+)
+const sessionPartnerFirstName = computed(() =>
+  isVolunteer.value
+    ? session.value?.student.firstName
+    : session.value?.volunteer.firstName
+)
+const sessionSubject = computed(() => {
+  const subject = session.value?.subTopic
+  return subject ? subjects.value[subject]?.displayName : undefined
+})
+const sessionTime = computed(() => dayjs(session.value?.createdAt).format('LT'))
+const sessionDate = computed(() =>
+  dayjs(session.value?.createdAt).format('MMMM Do, YYYY')
+)
+const hasVolunteerFeedbackForStudent = computed(
+  () => !isEmpty(volunteerFeedbackForStudent.value)
+)
+
+onBeforeMount(async () => {
+  hideSidebar()
+  const sessionId = route.params.sessionId as string
+  const role = userType.value as SessionUserRole
+  const [sessionResponse, postsessionAlreadySavedResponse] = await Promise.all([
+    NetworkService.getSession(sessionId),
+    NetworkService.getPostsessionSurveyResponse(sessionId, role),
+  ])
+
+  const loadedSession = sessionResponse.data.session
+  session.value = loadedSession
+  if (postsessionAlreadySavedResponse.data.length > 0) {
+    isLoading.value = false
+    completedFeedback.value = true
+    return
+  }
+  if (!loadedSession) return
+
+  const postsessionSurveyDefinitionResponse =
+    await NetworkService.getPostsessionSurvey(
+      loadedSession.subTopic,
+      loadedSession.id,
+      role
     )
+  const survey = postsessionSurveyDefinitionResponse.data.survey
+  surveyDefinition.value = survey
+  if (!survey?.survey?.length) {
+    await router.replace('/dashboard')
+    return
+  }
 
-    this.allQuestions = map(orderedQuestions, (q, index) => {
-      const isHiddenOnStart =
-        this.isLowRatingQuestion(q) ||
-        this.isHighRatingQuestion(q) ||
-        this.isGuidelineIssueListQuestion(q)
-      q.responses = orderBy(q.responses, (r) => r.displayPriority)
-      const currentSection = this.getQuestionSectionHeader(q)
-      const previousQuestion = orderedQuestions[index - 1]
-      const previousSection = previousQuestion
-        ? this.getQuestionSectionHeader(previousQuestion)
-        : undefined
+  // the contract marks response ids and text optional, the API always sends them
+  const questions = survey.survey as SurveyQuestionDefinition[]
+  buildQuestions(questions)
+  buildUserResponse(questions)
 
-      return {
-        questionId: q.questionId,
-        question: q,
-        isVisible: !isHiddenOnStart,
-        questionType: this.getQuestionDisplayType(q),
-        headerText:
-          currentSection !== previousSection ? currentSection : undefined,
-      }
-    })
-    this.buildUserResponse()
+  if (isStudent.value) {
+    await loadFavoriteCoachStatus(loadedSession.volunteer._id)
+  }
 
-    if (this.isStudent) {
-      const response = await NetworkService.checkIsFavoriteVolunteer(
-        this.session.volunteer._id
+  if (volunteerFeedbackForStudentFlag.value) {
+    AnalyticsService.captureEvent(
+      EVENTS.VOLUNTEER_SHOWN_STUDENT_FEEDBACK_QUESTION
+    )
+  }
+
+  AnalyticsService.captureEvent(EVENTS.POST_SESSION_SURVEY_SHOWN, {
+    sessionId: loadedSession.id,
+    surveyNameVariant: getStudentPostSessionSurveyNameVariant.value,
+  })
+  isLoading.value = false
+})
+
+function scrollToTop() {
+  feedbackMainContainer.value?.scrollIntoView({ behavior: 'smooth' })
+}
+
+async function submitFeedback() {
+  const currentSession = session.value
+  const definition = surveyDefinition.value
+  if (isSubmitting.value || !currentSession || !definition) return
+  isSubmitting.value = true
+  error.value = ''
+  const { submissions, hasGivenHighRating } = buildSubmissions()
+  const surveyResponse = {
+    surveyId: definition.surveyId,
+    surveyTypeId: definition.surveyTypeId,
+    sessionId: currentSession._id,
+    submissions,
+    volunteerFeedbackForStudent: hasVolunteerFeedbackForStudent.value
+      ? volunteerFeedbackForStudent.value
+      : null,
+  }
+  const requests: Promise<unknown>[] = []
+  requests.push(NetworkService.submitSurvey(surveyResponse))
+  if (isFavoritingCoach()) {
+    requests.push(
+      NetworkService.updateFavoriteVolunteerStatus(
+        currentSession.volunteer._id,
+        {
+          isFavorite: true,
+          sessionId: currentSession._id,
+        }
       )
-      this.isFavoriteCoach = response.data.isFavorite
-      if (!this.isFavoriteCoach) {
-        const response = await NetworkService.getRemainingFavoriteVolunteers()
-        this.isFavoriteCoachLimitReached = response.data.remaining === 0
+    )
+  }
+
+  if (hasVolunteerFeedbackForStudent.value) {
+    AnalyticsService.captureEvent(
+      EVENTS.VOLUNTEER_SUBMITTED_STUDENT_FEEDBACK_QUESTION,
+      {
+        response: volunteerFeedbackForStudent.value,
+        sessionId: currentSession.id,
       }
+    )
+  }
+
+  const responses = await Promise.allSettled(requests)
+  // if there is an error in saving, display it; don't block progression if the error is in favoriting
+  const rejectedSave = responses
+    .filter(
+      (result): result is PromiseRejectedResult => result.status === 'rejected'
+    )
+    .map((result) => result.reason)
+    .find((res) => res.url.endsWith('api/survey/save'))
+
+  if (rejectedSave) {
+    error.value = 'There was an error sending your feedback'
+    if (rejectedSave.status === 422) {
+      error.value = rejectedSave.body.statusText
     }
-
-    if (this.volunteerFeedbackForStudentFlag)
-      AnalyticsService.captureEvent(
-        EVENTS.VOLUNTEER_SHOWN_STUDENT_FEEDBACK_QUESTION
-      )
-
-    AnalyticsService.captureEvent(EVENTS.POST_SESSION_SURVEY_SHOWN, {
-      sessionId: this.session.id,
-      surveyNameVariant: this.getStudentPostSessionSurveyNameVariant,
+  } else {
+    AnalyticsService.captureEvent(EVENTS.POST_SESSION_SURVEY_SUBMITTED, {
+      sessionId: currentSession.id,
+      surveyNameVariant: getStudentPostSessionSurveyNameVariant.value,
     })
-    this.isLoading = false
-  },
-  methods: {
-    ...mapActions(useAppSidebarStore, { hideSidebar: 'hide' }),
-    scrollToTop() {
-      this.$refs.feedbackMainContainer.scrollIntoView({ behavior: 'smooth' })
-    },
-    titleId(questionInfo) {
-      return `question-title-${questionInfo.questionId}`
-    },
-    radioGroupAttrs(questionInfo) {
-      return questionInfo.questionType === 'number-rating'
-        ? { role: 'radiogroup', 'aria-labelledby': this.titleId(questionInfo) }
-        : {}
-    },
-    getQuestionDisplayType(question) {
-      if (question.questionType === 'multiple choice') {
-        if (question.questionText.startsWith('How do you think')) {
-          return 'emoji'
-        } else if (this.isLowRatingQuestion(question)) {
-          return 'chip'
-        } else if (this.isStarRankingQuestion(question)) {
-          return 'star'
-        } else if (
-          this.isHighRatingQuestion(question) ||
-          this.isIssuePresentQuestion(question)
-        ) {
-          return 'radio'
-        } else if (this.isGuidelineIssueListQuestion(question)) {
-          return 'checkbox'
-        } else if (this.isNumericalRatingQuestion(question)) {
-          return 'number-rating'
-        }
-      }
-      return question.questionType
-    },
-    getQuestionSectionHeader(question) {
-      if (question.questionType === 'multiple choice') {
-        if (question.questionText.startsWith('How do you think')) {
-          return "Student's Feelings"
-        } else if (this.isStarRankingQuestion(question)) {
-          return this.isVolunteer ? "Student's Progress" : 'Your Goal'
-        } else if (this.isIssuePresentQuestion(question)) {
-          return 'Your Concerns'
-        } else if (this.isHowSupportiveQuestion(question)) {
-          return 'Your Coach'
-        } else if (this.isAcademicJourneyQuestion(question)) {
-          return 'Your Academic Journey'
-        }
-      }
-      if (question.questionType === 'free response') {
-        if (this.isOpenFeedbackQuestion(question)) {
-          return 'Your Thoughts'
-        }
-      }
-      return undefined
-    },
-
-    isRowOfImages(question) {
-      return (
-        question.questionType === 'emoji' || question.questionType === 'star'
-      )
-    },
-    isStarRankingQuestion(question) {
-      return (
-        question.questionText.startsWith('Your goal for this session') ||
-        question.questionText.endsWith('achieve their goal?')
-      )
-    },
-    isGuidelineIssueListQuestion(question) {
-      return question.questionText.startsWith('Please select all that apply')
-    },
-    isIssuePresentQuestion(question) {
-      return question.questionText.startsWith('Were there any student safety')
-    },
-    isHowSupportiveQuestion(question) {
-      return question.questionText.startsWith('Overall, how supportive')
-    },
-    isOpenFeedbackQuestion(question) {
-      return (
-        question.questionText.startsWith(
-          'This can be about the web app, the student you helped, technical issues, etc.'
-        ) ||
-        question.questionText.startsWith(
-          'This can be about the web app, the Academic Coach who helped you, the services UPchieve offers, etc.'
-        )
-      )
-    },
-    isConfidenceQuestion(question) {
-      return question.questionText.startsWith(
-        'How confident are you right now that you can solve problems like the one you worked on today'
-      )
-    },
-    isHowFarInSchoolQuestion(question) {
-      return question.questionText.startsWith(
-        'How far in school do you think you will get?'
-      )
-    },
-    isSomeoneCaresAcademicallyQuestion(question) {
-      return question.questionText.startsWith(
-        `I feel like someone cares about how I'm doing academically`
-      )
-    },
-    belongToCommunityQuestion(question) {
-      return question.questionText.startsWith(`I feel like I belong to the`)
-    },
-    acceptedToCollegeQuestion(question) {
-      return question.questionText.startsWith(
-        `I can get accepted to a 4-year college/university`
-      )
-    },
-    belongInCollegeQuestion(question) {
-      return question.questionText.startsWith(
-        `I belong at a 4-year college/university`
-      )
-    },
-    canEarnADegreeQuestion(question) {
-      return question.questionText.startsWith(`I can earn a 4-year degree`)
-    },
-    isAcademicJourneyQuestion(question) {
-      return (
-        this.isConfidenceQuestion(question) ||
-        this.isSomeoneCaresAcademicallyQuestion(question) ||
-        this.belongToCommunityQuestion(question) ||
-        this.acceptedToCollegeQuestion(question) ||
-        this.belongInCollegeQuestion(question) ||
-        this.canEarnADegreeQuestion(question)
-      )
-    },
-    isNumericalRatingQuestion(question) {
-      return (
-        this.isHowSupportiveQuestion(question) ||
-        question.questionText.startsWith('Overall, how much did your coach') ||
-        question.questionText.startsWith(
-          `During today's session, I felt like someone who can succeed in`
-        ) ||
-        question.questionText.startsWith(
-          `After this session, I want to keep working on`
-        ) ||
-        this.isConfidenceQuestion(question) ||
-        this.isAcademicJourneyQuestion(question)
-      )
-    },
-
-    isHighRatingQuestion(question) {
-      return question.questionText.startsWith(
-        'Would you like to favorite your coach'
-      )
-    },
-    isHighRatingResponse(responseText) {
-      return (
-        responseText === "I'm def closer to my goal" ||
-        responseText === 'GOAL ACHIEVED' ||
-        responseText === 'Mostly' ||
-        responseText === 'A lot'
-      )
-    },
-    isLowRatingQuestion(question) {
-      return question.questionText.startsWith('Sorry to hear that')
-    },
-    isLowRatingResponse(responseText) {
-      return (
-        responseText === 'Not at all' || responseText === 'Sorta but not really'
-      )
-    },
-
-    shouldStarShowSelected(question, response) {
-      if (!this.userResponse[question.questionId]) {
-        return false
-      }
-      const currentDisplayPriority = response.responseDisplayPriority
-
-      const selectedResponseId =
-        this.userResponse[question.questionId].responseId
-      const responseForSelectedResponseId = question.responses.find(
-        (r) => r.responseId === selectedResponseId
-      )
-      if (currentDisplayPriority && responseForSelectedResponseId) {
-        return (
-          responseForSelectedResponseId.responseDisplayPriority >=
-          currentDisplayPriority
-        )
-      }
-      return false
-    },
-    hasAnsweredAtLeastOneQuestion() {
-      for (const questionInfo of this.filteredQuestions) {
-        const question = questionInfo.question
-        const response = this.userResponse[question.questionId]
-        if (response.openResponse || response.responseId) {
-          return true
-        }
-      }
-      return false
-    },
-    getAnswerToQuestion(question) {
-      const questionResponseId =
-        this.userResponse[question.questionId].responseId
-      if (!questionResponseId) {
-        return null
-      }
-      const selectedResponse = question.responses.find(
-        (r) => r.responseId === questionResponseId
-      )
-      return selectedResponse.responseText
-    },
-    isFavoritingCoach() {
-      if (this.isStudent) {
-        const coachFavoritingQuestion = this.filteredQuestions.find((q) =>
-          this.isHighRatingQuestion(q.question)
-        )
-        if (!coachFavoritingQuestion) {
-          return false
-        }
-        const coachFavoritingAnswer = this.getAnswerToQuestion(
-          coachFavoritingQuestion.question
-        )
-        return coachFavoritingAnswer && coachFavoritingAnswer === 'Yes'
-      }
-      return false
-    },
-    async submitFeedback() {
-      if (this.isSubmitting) return
-      this.isSubmitting = true
-      this.error = ''
-      const submissions = []
-      let hasGivenHighRating = false
-      for (const questionInfo of this.filteredQuestions) {
-        const question = questionInfo.question
-        const response = this.userResponse[question.questionId]
-        if (this.isHighRatingQuestion(question)) {
-          hasGivenHighRating = true
-          // the answer to the coach-favoriting question is not included in the feedback submission
-          continue
-        } else if (
-          (this.isLowRatingQuestion(question) ||
-            this.isGuidelineIssueListQuestion(question)) &&
-          response.responseId
-        ) {
-          // the answers to the what-went-wrong questions are multiselect; convert to several single-response answers for saving
-          response.responseId.forEach((resp) => {
-            submissions.push({
-              questionId: Number(question.questionId),
-              responseChoiceId: resp,
-              openResponse: response.openResponse,
-            })
-          })
-        } else {
-          const openResponse = response.openResponse?.trim() ?? ''
-          if (response.responseId || openResponse) {
-            submissions.push({
-              questionId: Number(question.questionId),
-              responseChoiceId: response.responseId,
-              openResponse,
-            })
-          }
-        }
-      }
-      const surveyResponse = {
-        surveyId: this.surveyDefinition.surveyId,
-        surveyTypeId: this.surveyDefinition.surveyTypeId,
-        sessionId: this.session._id,
-        submissions,
-        volunteerFeedbackForStudent: this.hasVolunteerFeedbackForStudent
-          ? this.volunteerFeedbackForStudent
-          : null,
-      }
-      const requests = []
-      requests.push(NetworkService.submitSurvey(surveyResponse))
-      if (this.isFavoritingCoach()) {
-        requests.push(
-          NetworkService.updateFavoriteVolunteerStatus(
-            this.session.volunteer._id,
-            { isFavorite: true, sessionId: this.session._id }
-          )
-        )
-      }
-
-      if (this.hasVolunteerFeedbackForStudent)
-        AnalyticsService.captureEvent(
-          EVENTS.VOLUNTEER_SUBMITTED_STUDENT_FEEDBACK_QUESTION,
-          {
-            response: this.volunteerFeedbackForStudent,
-            sessionId: this.session.id,
-          }
-        )
-
-      const responses = await Promise.allSettled(requests)
-      // if there is an error in saving, display it; don't block progression if the error is in favoriting
-      const rejectedSave = responses
-        .filter((result) => result.status === 'rejected')
-        .map((result) => result.reason)
-        .find((res) => res.url.endsWith('api/survey/save'))
-
-      if (rejectedSave) {
-        this.error = 'There was an error sending your feedback'
-        if (rejectedSave.status === 422) {
-          this.error = rejectedSave.body.statusText
-        }
-      } else {
-        AnalyticsService.captureEvent(EVENTS.POST_SESSION_SURVEY_SUBMITTED, {
-          sessionId: this.session.id,
-          surveyNameVariant: this.getStudentPostSessionSurveyNameVariant,
-        })
-        localStorage.setItem('high-session-rating', hasGivenHighRating)
-        this.$router.push('/dashboard')
-        await this.scrollToTop()
-      }
-      this.isSubmitting = false
-    },
-    // builds a default user response to be stored in state that maps a survey question ID to a response map
-    buildUserResponse() {
-      const userResponse = Object.assign({}, this.userResponse)
-      for (const question of this.surveyDefinition.survey) {
-        const questionResponse = {
-          responseId: null,
-          openResponse: '',
-        }
-        userResponse[question.questionId] = questionResponse
-      }
-
-      this.userResponse = userResponse
-    },
-    updateUserResponseMultiselect(questionId, responseId) {
-      let currentSelected = this.userResponse[questionId].responseId
-      if (!currentSelected) {
-        // list is currently empty, create it
-        currentSelected = [responseId]
-      } else if (currentSelected.find((r) => r === responseId)) {
-        // clicked item is already in list; deselect it
-        remove(currentSelected, (r) => r === responseId)
-      } else {
-        // clicked item is not in list yet; select it
-        currentSelected.push(responseId)
-      }
-
-      const responseAnswer = {
-        [questionId]: Object.assign({}, this.userResponse[questionId], {
-          responseId: currentSelected,
-        }),
-      }
-      this.userResponse = Object.assign({}, this.userResponse, responseAnswer)
-    },
-
-    // if question changed is ratings question, show/hide conditional questions that depend on it
-    ratingQuestionShowHide(questionId, responseId) {
-      const ratingQuestion = find(this.questions, (q) =>
-        this.isStarRankingQuestion(q)
-      )
-      if (ratingQuestion && questionId === ratingQuestion.questionId) {
-        const ratingResponse = find(
-          ratingQuestion.responses,
-          (r) => r.responseId === responseId
-        )
-        const showHighRatingQuestion =
-          this.isHighRatingResponse(ratingResponse.responseText) &&
-          !this.isFavoriteCoachLimitReached
-        const showLowRatingQuestion = this.isLowRatingResponse(
-          ratingResponse.responseText
-        )
-
-        map(this.allQuestions, (q) => {
-          if (this.isHighRatingQuestion(q.question)) {
-            q.isVisible = showHighRatingQuestion
-            return q
-          } else if (this.isLowRatingQuestion(q.question)) {
-            q.isVisible = showLowRatingQuestion
-            return q
-          }
-        })
-      }
-    },
-    // if question changed is student safety & guideline violation question, show/hide conditional question that depends on it
-    guidelineQuestionShowHide(questionId, responseId) {
-      const guidelineQuestion = find(this.questions, (q) =>
-        q.questionText.startsWith('Were there any student safety')
-      )
-      if (guidelineQuestion && questionId === guidelineQuestion.questionId) {
-        const guidelineResponse = find(
-          guidelineQuestion.responses,
-          (r) => r.responseId === responseId
-        )
-        this.allQuestions = map(this.allQuestions, (q) => {
-          const shouldToggleQuestionVisibility =
-            this.isGuidelineIssueListQuestion(q.question)
-          q.isVisible = shouldToggleQuestionVisibility
-            ? guidelineResponse.responseText === 'Yes'
-            : q.isVisible
-          return q
-        })
-      }
-    },
-
-    updateUserResponse(questionId, responseId, openResponseText = '') {
-      this.ratingQuestionShowHide(questionId, responseId)
-      this.guidelineQuestionShowHide(questionId, responseId)
-
-      // clear out responses for all hidden questions so we don't save junk data (change to actually-selected answer will handle re-render)
-      const questionIdsToClear = this.allQuestions
-        .filter((item) => !item.isVisible)
-        .map((item) => item.question.questionId)
-      forEach(questionIdsToClear, (q) => {
-        this.userResponse[q] = { responseId: null, openResponse: '' }
-      })
-
-      const responseAnswer = {
-        [questionId]: Object.assign({}, this.userResponse[questionId], {
-          responseId,
-          openResponse: openResponseText,
-        }),
-      }
-      this.userResponse = Object.assign({}, this.userResponse, responseAnswer)
-    },
-  },
+    localStorage.setItem('high-session-rating', String(hasGivenHighRating))
+    router.push('/dashboard')
+    scrollToTop()
+  }
+  isSubmitting.value = false
 }
 </script>
 

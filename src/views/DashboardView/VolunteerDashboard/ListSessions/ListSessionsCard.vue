@@ -21,6 +21,7 @@ import { useSessionOfferStore } from '@/stores/session-offer'
 import { useVolunteerStore } from '@/stores/volunteer'
 import { useSessionStore } from '@/stores/session'
 import { storeToRefs } from 'pinia'
+import type { LockedSession } from '@/composables/useLockedSessionClick'
 
 const userStore = useUserStore()
 const volunteerStore = useVolunteerStore()
@@ -31,8 +32,8 @@ const sessionPath = computed(() => sessionStore.sessionPath)
 const { isQueueEligible } = storeToRefs(useSessionOfferStore())
 
 const props = defineProps<{
-  notificationsCardWasDismissed: false
-  sessionClickOverride?: (arg: any) => void
+  notificationsCardWasDismissed: boolean
+  sessionClickOverride?: (session: LockedSession) => void
 }>()
 
 const showLockedSessions = ref<boolean>(true)

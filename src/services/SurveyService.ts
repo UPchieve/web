@@ -45,7 +45,7 @@ export type SurveyUserResponsesMap = Record<number, SurveyUserQuestionResponse>
 export type SurveyQuestionSubmission = {
   questionId: number
   openResponse: string
-  responseChoiceId?: number
+  responseChoiceId?: number | null
 }
 
 export type SurveySubmissionPayload = {

@@ -9,15 +9,14 @@
               <img
                 v-if="classData.topicId"
                 :src="topicIdToTopic[classData.topicId]?.iconLink"
-                :alt="altImageText"
                 class="subject-icon"
                 aria-hidden
               />
               <task-badge v-else class="subject-icon" aria-hidden />
               <clever-logo v-if="classData.cleverId" class="clever-logo" />
             </div>
-            <h1>{{ classData.name }}</h1>
-            <span class="students-text"
+            <h1 data-testid="class-name">{{ classData.name }}</h1>
+            <span class="students-text" data-testid="student-count"
               >{{ classData.totalStudents || '0' }}
               {{ classData.totalStudents == 1 ? 'student' : 'students' }}</span
             >
@@ -25,6 +24,7 @@
               type="button"
               v-if="!classData.cleverId"
               class="open-teacher-code-modal"
+              data-testid="class-code-btn"
               @click="openTeacherCodeModal"
             >
               <LinkUnion /><span class="class-code-text">Class Code</span>
@@ -34,6 +34,7 @@
             <button
               type="button"
               class="edit-class-btn"
+              data-testid="edit-class-btn"
               @click="openEditClassModal()"
             >
               <Pencil class="pencil" /> Edit Class
@@ -41,6 +42,7 @@
             <button
               type="button"
               class="create-assignment-btn"
+              data-testid="create-assignment-btn"
               @click="openCreateAssignmentModal()"
             >
               Assign Tutoring
@@ -71,7 +73,11 @@
       <div v-if="isSelected === 'students-tab'" class="classes-container">
         <loader v-if="isLoading" />
         <div v-else-if="!students.length">
-          <div v-if="classData.cleverId" class="empty-sessions-container">
+          <div
+            v-if="classData.cleverId"
+            class="empty-sessions-container"
+            data-testid="clever-empty-msg"
+          >
             <p>We can't seem to find any students in your Clever class</p>
             <p class="sub-text">
               If this is a mistake, try Clever Resync or reach out to your
@@ -88,6 +94,7 @@
               type="button"
               v-if="!classData.cleverId"
               class="uc-form-button"
+              data-testid="get-code-btn"
               @click="openTeacherCodeModal"
             >
               Get Code
@@ -103,7 +110,7 @@
               label="Subject"
               :placeholder="subjectPlaceholder"
               optionTextField="displayName"
-              :reduce="(option) => option.name"
+              :reduce="(option: { name: string }) => option.name"
               :options="[
                 ...topics,
                 { name: 'other', displayName: 'All Subjects' },
@@ -114,6 +121,7 @@
               class="date-input"
               label="Sessions From"
               id="session-activity-from"
+              name="session-activity-from"
               :placeholder="filters.sessionActivityFrom"
               v-model="filters.sessionActivityFrom"
             />
@@ -121,6 +129,7 @@
               class="date-input"
               label="To"
               id="session-activity-to"
+              name="session-activity-to"
               :placeholder="filters.sessionActivityTo"
               v-model="filters.sessionActivityTo"
             />
@@ -141,9 +150,15 @@
               data-testid="student-row"
             >
               <td>{{ student.firstName }} {{ student.lastName }}</td>
-              <td>{{ student.numSessions }}</td>
-              <td>{{ student.timeTutored }}</td>
-              <td>{{ student.lastSession }}</td>
+              <td data-testid="student-num-sessions">
+                {{ student.numSessions }}
+              </td>
+              <td data-testid="student-time-tutored">
+                {{ student.timeTutored }}
+              </td>
+              <td data-testid="student-last-session">
+                {{ student.lastSession }}
+              </td>
               <td>
                 <button
                   type="button"
@@ -161,14 +176,21 @@
                     @click="openStudentMenu(student)"
                     class="student-menu-btns"
                   >
-                    <MenuButtonsIcon class="menu-btns" />
+                    <MenuButtonsIcon
+                      class="menu-btns"
+                      :data-testid="`student-menu-btn-${student.id}`"
+                    />
                   </button>
                 </div>
                 <div
                   class="student-menu"
                   v-if="toggledStudentMenuId === student.id"
                 >
-                  <button type="button" @click="removeStudent(student.id)">
+                  <button
+                    type="button"
+                    data-testid="remove-student-btn"
+                    @click="removeStudent(student.id)"
+                  >
                     <p><RemoveIcon /> Remove from class</p>
                   </button>
                 </div>
@@ -197,6 +219,7 @@
           <button
             type="button"
             class="create-assignment-btn"
+            data-testid="create-assignment-empty-btn"
             @click="openCreateAssignmentModal()"
           >
             Assign Tutoring
@@ -217,6 +240,7 @@
                   <button
                     type="button"
                     class="assignment-info-btn"
+                    :data-testid="`view-assignment-btn-${assignment.id}`"
                     @click="viewAssignment(assignment.id)"
                   >
                     <h1 :data-testid="'assignment-title-' + assignment.id">
@@ -228,7 +252,10 @@
                     class="assignment-menu-btns"
                     @click="toggleAssignmentMenu(assignment.id)"
                   >
-                    <VerticalMenuButtonsIcon class="menu-btns" />
+                    <VerticalMenuButtonsIcon
+                      class="menu-btns"
+                      :data-testid="`assignment-menu-btn-${assignment.id}`"
+                    />
                   </button>
                   <div
                     v-if="toggledAssignmentMenuId === assignment.id"
@@ -236,6 +263,7 @@
                   >
                     <button
                       type="button"
+                      data-testid="delete-assignment-btn"
                       @click="
                         openRemoveAssignmentConfirmationModal(assignment.id)
                       "
@@ -247,6 +275,7 @@
                     </button>
                     <button
                       type="button"
+                      data-testid="edit-assignment-btn"
                       @click="openEditAssignmentModal(assignment)"
                     >
                       <div class="assignment-menu-item">
@@ -289,10 +318,11 @@
             <div
               v-if="toggledAssignmentId === assignment.id"
               class="students-container"
+              data-testid="completion-list"
             >
               <div
-                v-for="student in assignment.studentAssignments"
-                :key="student.assignmentId"
+                v-for="(student, index) in assignment.studentAssignments"
+                :key="index"
                 class="student-row"
               >
                 <span v-if="student.submittedAt" class="check-mark"
@@ -311,580 +341,146 @@
   </div>
 </template>
 
-<script>
-import { mapActions, mapState as mapPiniaState } from 'pinia'
+<script setup lang="ts">
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  provide,
+  ref,
+  useTemplateRef,
+} from 'vue'
+import { storeToRefs } from 'pinia'
+import { useRoute, useRouter } from 'vue-router'
 import { useSubjectsStore } from '@/stores/subjects'
-import { useAppModalStore } from '@/stores/app/modal'
-import { computed } from 'vue'
 import Loader from '@/components/Loader.vue'
-import NetworkService from '@/services/NetworkService'
-import AnalyticsService from '@/services/AnalyticsService'
-import * as AssignmentService from '@/services/AssignmentService'
-import ModalService from '@/services/ModalService'
 import LinkUnion from '@/assets/LinkUnion.svg'
 import Checklist from '@/assets/Checklist.svg'
 import Check from '@/assets/check.svg'
 import CleverLogo from '@/components/CleverLogo.vue'
 import AssignmentIcon from '@/assets/AssignmentIcon.svg'
 import Pencil from '@/assets/pencil.svg'
-import { dayjs, secondsInMs } from '@/utils/time-utils'
-import { EVENTS } from '@/consts'
+import { showToast } from '@/utils/toast'
+import { useTeacherClass } from '@/composables/useTeacherClass'
+import { useTeacherClassStudents } from '@/composables/useTeacherClassStudents'
+import { useTeacherClassAssignments } from '@/composables/useTeacherClassAssignments'
 import MenuButtonsIcon from '@/assets/Menu.svg'
 import VerticalMenuButtonsIcon from '@/assets/VerticalMenuButtons.svg'
 import TrashIcon from '@/assets/trash.svg'
 import RemoveIcon from '@/assets/Remove.svg'
-import { toastController } from '@ionic/vue'
 import FormDateInput from '@/components/FormInputs/FormDateInput.vue'
 import FormSelect from '@/components/FormInputs/FormSelect.vue'
-import {
-  getCurrentSchoolYearStartDate,
-  minutesToHoursAndMinutes,
-} from '@/utils/time-utils'
 
-export default {
-  name: 'ClassDetails',
+const route = useRoute()
+const router = useRouter()
+const { topics, topicIdToTopic } = storeToRefs(useSubjectsStore())
+const classDetails = useTemplateRef<HTMLElement>('classDetails')
 
-  provide() {
-    return {
-      classData: computed(() => this.classData),
-      assignments: computed(() => this.assignments),
-    }
-  },
+const {
+  classData,
+  classes,
+  error,
+  classId,
+  loadClass,
+  openTeacherCodeModal,
+  openEditClassModal,
+} = useTeacherClass()
+const {
+  unfilteredStudents,
+  filters,
+  subjectPlaceholder,
+  toggledStudentMenuId,
+  students,
+  initSubjectFilter,
+  getClassStudents,
+  viewStudentDetails,
+  openStudentMenu,
+  removeStudent,
+} = useTeacherClassStudents(classId, classData, error)
+const {
+  assignments,
+  toggledAssignmentId,
+  toggledAssignmentMenuId,
+  formatTimestamp,
+  openRemoveAssignmentConfirmationModal,
+  getAssignments,
+  viewAssignment,
+  toggleStudentCompletion,
+  toggleAssignmentMenu,
+  openCreateAssignmentModal,
+  openEditAssignmentModal,
+} = useTeacherClassAssignments(
+  classId,
+  classData,
+  error,
+  classes,
+  unfilteredStudents
+)
 
-  components: {
-    Loader,
-    LinkUnion,
-    Checklist,
-    AssignmentIcon,
-    Check,
-    CleverLogo,
-    Pencil,
-    MenuButtonsIcon,
-    VerticalMenuButtonsIcon,
-    RemoveIcon,
-    TrashIcon,
-    FormDateInput,
-    FormSelect,
-  },
+provide(
+  'classData',
+  computed(() => classData.value)
+)
+provide(
+  'assignments',
+  computed(() => assignments.value)
+)
 
-  data() {
-    return {
-      isLoading: true,
-      unfilteredStudents: [],
-      viewSessions: false,
-      student: {},
-      studentId: '',
-      assignments: [],
-      toggledAssignmentId: '',
-      classes: [],
-      className: '',
-      topicId: '',
-      toggledStudentMenuId: '',
-      toggledAssignmentMenuId: '',
-      classData: {},
-      filters: {
-        topic: {
-          name: '',
-        },
-        sessionActivityFrom:
-          getCurrentSchoolYearStartDate().format('YYYY-MM-DD'),
-        sessionActivityTo: dayjs().format('YYYY-MM-DD'),
-      },
-    }
-  },
+const isLoading = ref(true)
 
-  mounted() {
-    this.$refs.classDetails.addEventListener('click', this.closeMenu)
-  },
+const isSelected = computed(() =>
+  route.name === 'ClassDetailsView' ? 'students-tab' : 'assignments-tab'
+)
+const isChildRoute = computed(
+  () => route.name === 'StudentDetailsView' || route.name === 'AssignmentView'
+)
 
-  beforeUnmount() {
-    this.$refs.classDetails.removeEventListener('click', this.closeMenu)
-  },
-
-  async created() {
-    try {
-      this.isLoading = true
-      this.classData = await this.getClassInfo(this.classId)
-      this.className = this.classData.name
-      this.topicId = this.classData.topicId
-
-      // TODO: Pass teacher classes from parent view instead.
-      const {
-        data: { teacherClasses },
-      } = await NetworkService.getTeacherClasses()
-      this.classes = teacherClasses.filter((c) => !c.deactivatedOn)
-
-      await this.awaitTopics()
-      if (this.classData.topicId) {
-        const topic = this.topics.find((t) => t.id === this.classData.topicId)
-        this.filters.topic.name = topic.name
-        this.subjectPlaceholder = topic.displayName
-      } else {
-        this.filters.topic.name = 'other'
-        this.subjectPlaceholder = 'All Subjects'
-      }
-
-      await Promise.all([this.getClassStudents(), this.getAssignments()])
-    } catch {
-      this.showToast(
-        'Something went wrong. Please refresh the page and try again.',
-        true
-      )
-    } finally {
-      this.isLoading = false
-    }
-  },
-
-  computed: {
-    students() {
-      const from = new Date(this.filters.sessionActivityFrom + 'T00:00:00Z')
-      const to = new Date(this.filters.sessionActivityTo + 'T23:59:59')
-      const filteredSubjectNames = Object.values(this.subjects)
-        .filter((subject) =>
-          this.filters.topic.name === 'other'
-            ? true
-            : subject.topicName === this.filters.topic.name
-        )
-        .map((subject) => subject.name)
-
-      return this.unfilteredStudents
-        .map((student) => {
-          const filteredSessionDetails = student.sessionDetails.filter(
-            (session) =>
-              filteredSubjectNames.includes(session.name) &&
-              session.startedAt >= from &&
-              session.startedAt <= to
-          )
-          const minTutored = filteredSessionDetails.reduce(
-            (acc, curr) => acc + (curr.endedAt - curr.startedAt) / (1000 * 60),
-            0
-          )
-
-          const timeTutored = minutesToHoursAndMinutes(
-            minTutored,
-            ({ hours, minutes }) => {
-              return hours > 0
-                ? `${hours} hr and ${Math.round(minutes)} m`
-                : `${Math.round(minutes)} minutes`
-            }
-          )
-
-          const lastSessionDate = filteredSessionDetails.sort(
-            (a, b) => b.endedAt - a.endedAt
-          )[0]?.endedAt
-          const lastSession = lastSessionDate
-            ? dayjs(lastSessionDate).format('MM/DD/YYYY')
-            : 'Has not completed a session.'
-
-          return {
-            ...student,
-            numSessions: filteredSessionDetails.length,
-            timeTutored,
-            lastSession,
-          }
-        })
-        .sort((a, b) => {
-          if (a.lastSession === 'Has not completed a session.') return 1
-          if (b.lastSession === 'Has not completed a session.') return -1
-
-          const dateA = dayjs(a.lastSession, 'MM/DD/YYYY')
-          const dateB = dayjs(b.lastSession, 'MM/DD/YYYY')
-
-          return dateB.diff(dateA)
-        })
-    },
-    classId() {
-      return this.$route.params.classId
-    },
-    isSelected() {
-      return this.$route.name === 'ClassDetailsView'
-        ? 'students-tab'
-        : 'assignments-tab'
-    },
-    isChildRoute() {
-      return (
-        this.$route.name === 'StudentDetailsView' ||
-        this.$route.name === 'AssignmentView'
-      )
-    },
-    ...mapPiniaState(useSubjectsStore, [
-      'topics',
-      'subjects',
-      'topicIdToTopic',
-    ]),
-  },
-
-  methods: {
-    ...mapActions(useSubjectsStore, ['awaitTopics']),
-    ...mapActions(useAppModalStore, {
-      hideAppModal: 'hide',
-      showAppModal: 'show',
-    }),
-    async showToast(message, isError) {
-      const toast = await toastController.create({
-        message,
-        color: isError ? 'danger' : 'dark',
-        duration: secondsInMs(5),
-        position: 'bottom',
-      })
-      await toast.present()
-    },
-
-    formatTimestamp(timestamp) {
-      const date = dayjs(timestamp)
-      return date.format('MM/DD/YYYY')
-    },
-
-    closeMenu(event) {
-      if (
-        !event.target.classList.contains('menu-btns') &&
-        (this.toggledStudentMenuId || this.toggledAssignmentMenuId)
-      ) {
-        this.toggledStudentMenuId = null
-        this.toggledAssignmentMenuId = null
-      }
-    },
-
-    async getClassInfo(classId) {
-      try {
-        const {
-          data: { teacherClass },
-        } = await NetworkService.getTeacherClassById(classId)
-        return teacherClass
-      } catch (err) {
-        const error =
-          err?.response?.data?.err ??
-          'Unable to get class information. Please refresh the page and try again.'
-        this.showToast(error, true)
-      }
-    },
-
-    async getClassStudents() {
-      try {
-        const {
-          data: { students },
-        } = await NetworkService.getStudentsInTeacherClass(this.classId)
-        this.unfilteredStudents = await Promise.all(
-          students.map(async (student) => {
-            const {
-              data: { sessionDetails },
-            } = await NetworkService.getStudentSessionDetails(student.id)
-
-            return {
-              ...student,
-              sessionDetails: sessionDetails.map((session) => ({
-                name: session.name,
-                startedAt: new Date(session.createdAt),
-                endedAt: new Date(session.endedAt),
-              })),
-            }
-          })
-        )
-      } catch (err) {
-        // TODO: There is no place where this error (and others) is shown.
-        this.error =
-          err.response.data.err ??
-          'Unable to load students. Please refresh the page and try again.'
-      }
-    },
-
-    openTeacherCodeModal() {
-      const code = this.classData.code
-      this.showAppModal({
-        component: 'TeacherClassCodeModal',
-        data: {
-          code,
-        },
-      })
-    },
-
-    openEditClassModal() {
-      this.showAppModal({
-        component: 'EditTeacherClassModal',
-        data: {
-          classInfo: this.classData,
-          topics: this.topics,
-          updateTeacherClass: this.updateTeacherClass,
-          deactivateTeacherClass: this.deactivateTeacherClass,
-        },
-      })
-    },
-
-    openCreateAssignmentModal() {
-      AnalyticsService.captureEvent(EVENTS.ASSIGNMENT_OPEN_CREATE_MODAL)
-      this.showAppModal({
-        component: 'CreateAndEditAssignmentModal',
-        data: {
-          onAssignmentCreated: this.handleCreateAssignment,
-          classes: this.classes,
-          currentClass: this.classData,
-          classStudents: this.unfilteredStudents,
-          topics: this.topics,
-        },
-      })
-    },
-
-    openEditAssignmentModal(assignment) {
-      AnalyticsService.captureEvent(EVENTS.TEACHER_CLICKED_EDIT_ASSIGNMENT, {
-        isGettingStartedAssignment: assignment.isGettingStartedAssignment,
-      })
-      this.showAppModal({
-        component: 'CreateAndEditAssignmentModal',
-        data: {
-          onAssignmentEdited: this.handleEditAssignment,
-          classes: this.classes,
-          currentClass: this.classData,
-          classStudents: this.unfilteredStudents,
-          topics: this.topics,
-          assignment: assignment,
-        },
-      })
-    },
-
-    openRemoveAssignmentConfirmationModal(assignmentId) {
-      this.showAppModal({
-        component: 'RemoveAssignmentConfirmationModal',
-        data: {
-          showTemplateButtons: false,
-          deleteAssignment: this.deleteAssignment,
-          assignmentId,
-        },
-      })
-      this.toggledAssignmentMenuId = ''
-    },
-
-    async handleCreateAssignment({
-      assignmentData,
-      selectedClasses,
-      studentsToAdd,
-      files,
-    }) {
-      try {
-        const { assignments, error, savedAssignment } =
-          await AssignmentService.createAssignment(
-            assignmentData,
-            selectedClasses,
-            studentsToAdd,
-            files
-          )
-
-        if (error) {
-          this.showToast(error, true)
-          // Let the modal stay open and retry against the assignment that was
-          // already saved, if any.
-          return { savedAssignment }
-        }
-
-        const newAssignmentForThisClass = assignments.find(
-          (a) => a.classId === this.classData.id
-        )
-        if (newAssignmentForThisClass) {
-          this.assignments.push({
-            ...newAssignmentForThisClass,
-            studentIds: studentsToAdd,
-          })
-        }
-
-        await this.getStudentAssignmentCompletions()
-        this.hideAppModal()
-
-        if (!this.$route.path.includes('assignments')) {
-          this.$router.push(
-            `/dashboard/teacher/class/${this.classData.id}/assignments`
-          )
-        }
-      } catch (err) {
-        const error = err?.response?.data?.err ?? 'Unable to create assignment'
-        this.showToast(error, true)
-      }
-    },
-
-    async handleEditAssignment({
-      assignmentData,
-      selectedClasses,
-      studentsToAdd,
-      studentsToRemove,
-      selectedStudentIds,
-      files,
-    }) {
-      try {
-        const { assignments, error, savedAssignment } =
-          await AssignmentService.editAssignment(
-            assignmentData,
-            selectedClasses,
-            studentsToAdd,
-            studentsToRemove,
-            files
-          )
-
-        if (error) {
-          this.showToast(error, true)
-          return { savedAssignment }
-        }
-
-        const editedAssignmentForThisClass = assignments.find(
-          (a) => a.classId === this.classData.id
-        )
-        if (editedAssignmentForThisClass) {
-          this.assignments = this.assignments.map((a) =>
-            a.id === editedAssignmentForThisClass.id
-              ? {
-                  ...editedAssignmentForThisClass,
-                  studentIds: selectedStudentIds,
-                }
-              : a
-          )
-        }
-
-        await this.getStudentAssignmentCompletions()
-        this.hideAppModal()
-      } catch (err) {
-        const error = err?.response?.data?.err ?? 'Unable to edit assignment'
-        this.showToast(error, true)
-      }
-    },
-
-    viewStudentDetails(student) {
-      this.studentId = student.id
-      this.$router.push(
-        `/dashboard/teacher/class/${this.classData.id}/student/${student.id}`
-      )
-    },
-
-    openStudentMenu(student) {
-      if (this.toggledStudentMenuId === student.id) {
-        this.toggledStudentMenuId = null
-      } else {
-        this.toggledStudentMenuId = student.id
-      }
-    },
-
-    async getAssignments() {
-      try {
-        const {
-          data: { assignments },
-        } = await NetworkService.getAssignmentsByClassId(this.classId)
-        this.assignments = assignments
-      } catch (err) {
-        const error =
-          err?.response?.data?.err ??
-          'Unable to get assignments. Please refresh the page and try again.'
-        this.showToast(error, true)
-      }
-
-      await this.getStudentAssignmentCompletions()
-    },
-
-    async getStudentAssignmentCompletions() {
-      try {
-        this.assignments = await Promise.all(
-          this.assignments.map(async (assignment) => {
-            const {
-              data: { studentAssignments },
-            } = await NetworkService.getStudentAssignmentCompletion(
-              assignment.id
-            )
-            return { ...assignment, studentAssignments }
-          })
-        )
-      } catch (err) {
-        const error =
-          err?.response?.data?.err ??
-          'Unable to get assignment completion data. Please refresh the page and try again.'
-        this.showToast(error, true)
-      }
-    },
-
-    async openTab(tabTo) {
-      if (tabTo === 'students-tab') {
-        this.$router.push(`/dashboard/teacher/class/${this.classData.id}`)
-      } else if (tabTo === 'assignments-tab') {
-        this.$router.push(
-          `/dashboard/teacher/class/${this.classData.id}/assignments`
-        )
-      }
-    },
-
-    viewAssignment(assignmentId) {
-      this.$router.push(
-        `/dashboard/teacher/class/${this.classData.id}/assignments/${assignmentId}`
-      )
-    },
-
-    toggleStudentCompletion(assignmentId) {
-      if (this.toggledAssignmentId === assignmentId) {
-        this.toggledAssignmentId = null
-      } else {
-        this.toggledAssignmentId = assignmentId
-      }
-    },
-
-    toggleAssignmentMenu(assignmentId) {
-      if (this.toggledAssignmentMenuId === assignmentId) {
-        this.toggledAssignmentMenuId = null
-      } else {
-        this.toggledAssignmentMenuId = assignmentId
-      }
-    },
-
-    async updateTeacherClass(classData) {
-      try {
-        const {
-          data: { updatedClass },
-        } = await NetworkService.updateTeacherClass(classData)
-        this.classData = updatedClass
-      } catch (err) {
-        this.error = err.response.data.err ?? 'Unable to edit class.'
-      }
-    },
-
-    async deactivateTeacherClass(classId) {
-      try {
-        await NetworkService.deactivateTeacherClass(classId)
-        this.$router.push('/dashboard')
-      } catch (err) {
-        this.error = err.response.data.err ?? 'Unable to deactivate class.'
-      }
-    },
-
-    async removeStudent(studentId) {
-      try {
-        const {
-          data: { removedId },
-        } = await NetworkService.removeStudentFromClass({
-          studentId,
-          classId: this.classData.id,
-        })
-        if (!removedId) {
-          ModalService.showAlert(
-            'Error',
-            'This student was unable to be removed from class.'
-          )
-        }
-        this.toggledStudentMenuId = ''
-        this.unfilteredStudents = this.unfilteredStudents.filter(
-          (student) => student.userId !== removedId[0].studentid
-        )
-      } catch (err) {
-        this.error =
-          err.response.data.err ?? 'Unable to remove student from class.'
-      }
-    },
-
-    async deleteAssignment(assignmentId) {
-      try {
-        await NetworkService.deleteAssignment(assignmentId)
-        this.toggledAssignmentMenuId = ''
-        this.assignments = this.assignments.filter(
-          (assignment) => assignment.id !== assignmentId
-        )
-      } catch (err) {
-        this.error =
-          err.response.data.err ?? 'Unable to remove assignment from class.'
-      }
-    },
-  },
+function closeMenu(event: MouseEvent) {
+  if (!(event.target instanceof Element)) return
+  if (
+    !event.target.classList.contains('menu-btns') &&
+    (toggledStudentMenuId.value || toggledAssignmentMenuId.value)
+  ) {
+    toggledStudentMenuId.value = null
+    toggledAssignmentMenuId.value = null
+  }
 }
+
+function openTab(tabTo: 'students-tab' | 'assignments-tab') {
+  if (tabTo === 'students-tab') {
+    router.push(`/dashboard/teacher/class/${classData.value.id}`)
+  } else if (tabTo === 'assignments-tab') {
+    router.push(`/dashboard/teacher/class/${classData.value.id}/assignments`)
+  }
+}
+
+onMounted(() => {
+  classDetails.value?.addEventListener('click', closeMenu)
+})
+
+onBeforeUnmount(() => {
+  classDetails.value?.removeEventListener('click', closeMenu)
+})
+
+async function load() {
+  try {
+    isLoading.value = true
+    if (!(await loadClass())) return
+
+    await initSubjectFilter(classData.value.topicId)
+
+    await Promise.all([getClassStudents(), getAssignments()])
+  } catch {
+    showToast(
+      'Something went wrong. Please refresh the page and try again.',
+      true
+    )
+  } finally {
+    isLoading.value = false
+  }
+}
+
+load()
 </script>
 
 <style lang="scss" scoped>
