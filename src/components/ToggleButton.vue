@@ -33,255 +33,198 @@
   </label>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+
+type ToggleColor = {
+  checked?: string
+  unchecked?: string
+  disabled?: string
+}
+type ToggleSwitchColor = {
+  checked?: string
+  unchecked?: string
+}
+type ToggleLabels = {
+  checked?: string
+  unchecked?: string
+}
+type ToggleChangeEvent = {
+  value: boolean
+  tag: string | undefined
+  srcEvent: Event
+}
+
 const DEFAULT_COLOR_CHECKED = '#16D2AA'
 const DEFAULT_COLOR_UNCHECKED = '#F44747'
 const DEFAULT_LABEL_CHECKED = 'on'
 const DEFAULT_LABEL_UNCHECKED = 'off'
 const DEFAULT_SWITCH_COLOR = '#fff'
 
-const isString = (value) => {
-  return typeof value === 'string'
-}
+const props = withDefaults(
+  defineProps<{
+    value?: boolean
+    name?: string
+    disabled?: boolean
+    tag?: string
+    sync?: boolean
+    speed?: number
+    color?: string | ToggleColor
+    switchColor?: string | ToggleSwitchColor
+    cssColors?: boolean
+    labels?: boolean | ToggleLabels
+    height?: number
+    width?: number
+    margin?: number
+    fontSize?: number
+  }>(),
+  {
+    value: false,
+    disabled: false,
+    sync: false,
+    speed: 300,
+    cssColors: false,
+    labels: false,
+    height: 22,
+    width: 50,
+    margin: 3,
+  }
+)
 
-const isObject = (value) => {
-  return typeof value === 'object'
-}
+const emit = defineEmits<{
+  input: [toggled: boolean]
+  change: [event: ToggleChangeEvent]
+}>()
 
-const has = (object, key) => {
-  return isObject(object) && Object.prototype.hasOwnProperty.call(object, key)
-}
+const toggled = ref(!!props.value)
 
-const get = (object, key, defaultValue) => {
-  return has(object, key) ? object[key] : defaultValue
-}
+watch(
+  () => props.value,
+  (value) => {
+    if (props.sync) {
+      toggled.value = !!value
+    }
+  }
+)
 
-const px = (value) => {
+function px(value: number | string) {
   return `${value}px`
 }
 
-const translate = (x, y) => {
+function translate(x: string, y: string) {
   return `translate(${x}, ${y})`
 }
 
-export default {
-  name: 'ToggleButton',
-  emits: ['input', 'change'],
-  props: {
-    value: {
-      type: Boolean,
-      default: false,
-    },
-    name: {
-      type: String,
-    },
-    disabled: {
-      type: Boolean,
-      default: false,
-    },
-    tag: {
-      type: String,
-    },
-    sync: {
-      type: Boolean,
-      default: false,
-    },
-    speed: {
-      type: Number,
-      default: 300,
-    },
-    color: {
-      type: [String, Object],
-      validator(value) {
-        return (
-          isString(value) ||
-          has(value, 'checked') ||
-          has(value, 'unchecked') ||
-          has(value, 'disabled')
-        )
-      },
-    },
-    switchColor: {
-      type: [String, Object],
-      validator(value) {
-        return (
-          isString(value) || has(value, 'checked') || has(value, 'unchecked')
-        )
-      },
-    },
-    cssColors: {
-      type: Boolean,
-      default: false,
-    },
-    labels: {
-      type: [Boolean, Object],
-      default: false,
-      validator(value) {
-        return typeof value === 'object'
-          ? value.checked || value.unchecked
-          : typeof value === 'boolean'
-      },
-    },
-    height: {
-      type: Number,
-      default: 22,
-    },
-    width: {
-      type: Number,
-      default: 50,
-    },
-    margin: {
-      type: Number,
-      default: 3,
-    },
-    fontSize: {
-      type: Number,
-    },
+const className = computed(() => [
+  'vue-js-switch',
+  {
+    toggled: toggled.value,
+    disabled: props.disabled,
   },
-  computed: {
-    className() {
-      const { toggled, disabled } = this
+])
 
-      return [
-        'vue-js-switch',
-        {
-          toggled,
-          disabled,
-        },
-      ]
-    },
+const colorChecked = computed(() => {
+  const { color } = props
+  if (typeof color === 'object') {
+    return color.checked ?? DEFAULT_COLOR_CHECKED
+  }
+  return color || DEFAULT_COLOR_CHECKED
+})
 
-    coreStyle() {
-      return {
-        width: px(this.width),
-        height: px(this.height),
-        backgroundColor: this.cssColors
-          ? null
-          : this.disabled
-            ? this.colorDisabled
-            : this.colorCurrent,
-        borderRadius: px(Math.round(this.height / 2)),
-      }
-    },
+const colorUnchecked = computed(() =>
+  typeof props.color === 'object'
+    ? (props.color.unchecked ?? DEFAULT_COLOR_UNCHECKED)
+    : DEFAULT_COLOR_UNCHECKED
+)
 
-    buttonRadius() {
-      return this.height - this.margin * 2
-    },
+const colorCurrent = computed(() =>
+  toggled.value ? colorChecked.value : colorUnchecked.value
+)
 
-    distance() {
-      return px(this.width - this.height + this.margin)
-    },
+const colorDisabled = computed(() =>
+  typeof props.color === 'object'
+    ? (props.color.disabled ?? colorCurrent.value)
+    : colorCurrent.value
+)
 
-    buttonStyle() {
-      const transition = `transform ${this.speed}ms`
-      const margin = px(this.margin)
+const coreStyle = computed(() => ({
+  width: px(props.width),
+  height: px(props.height),
+  backgroundColor: props.cssColors
+    ? undefined
+    : props.disabled
+      ? colorDisabled.value
+      : colorCurrent.value,
+  borderRadius: px(Math.round(props.height / 2)),
+}))
 
-      const transform = this.toggled
-        ? translate(this.distance, margin)
-        : translate(margin, margin)
+const buttonRadius = computed(() => props.height - props.margin * 2)
 
-      const background = this.switchColor ? this.switchColorCurrent : null
+const distance = computed(() => px(props.width - props.height + props.margin))
 
-      return {
-        width: px(this.buttonRadius),
-        height: px(this.buttonRadius),
-        transition,
-        transform,
-        background,
-      }
-    },
+const switchColorCurrent = computed(() => {
+  const { switchColor } = props
+  if (typeof switchColor !== 'object') {
+    return switchColor || DEFAULT_SWITCH_COLOR
+  }
+  return toggled.value
+    ? (switchColor.checked ?? DEFAULT_SWITCH_COLOR)
+    : (switchColor.unchecked ?? DEFAULT_SWITCH_COLOR)
+})
 
-    labelStyle() {
-      return {
-        lineHeight: px(this.height),
-        fontSize: this.fontSize ? px(this.fontSize) : null,
-      }
-    },
+const buttonStyle = computed(() => {
+  const margin = px(props.margin)
+  return {
+    width: px(buttonRadius.value),
+    height: px(buttonRadius.value),
+    transition: `transform ${props.speed}ms`,
+    transform: toggled.value
+      ? translate(distance.value, margin)
+      : translate(margin, margin),
+    background: props.switchColor ? switchColorCurrent.value : undefined,
+  }
+})
 
-    colorChecked() {
-      const { color } = this
+const labelStyle = computed(() => ({
+  lineHeight: px(props.height),
+  fontSize: props.fontSize ? px(props.fontSize) : undefined,
+}))
 
-      if (!isObject(color)) {
-        return color || DEFAULT_COLOR_CHECKED
-      }
+const labelChecked = computed(() =>
+  typeof props.labels === 'object'
+    ? (props.labels.checked ?? DEFAULT_LABEL_CHECKED)
+    : DEFAULT_LABEL_CHECKED
+)
 
-      return get(color, 'checked', DEFAULT_COLOR_CHECKED)
-    },
+const labelUnchecked = computed(() =>
+  typeof props.labels === 'object'
+    ? (props.labels.unchecked ?? DEFAULT_LABEL_UNCHECKED)
+    : DEFAULT_LABEL_UNCHECKED
+)
 
-    colorUnchecked() {
-      return get(this.color, 'unchecked', DEFAULT_COLOR_UNCHECKED)
-    },
+function keyToggle(event: KeyboardEvent) {
+  // the key event happens whether the control is disabled or not
+  // nothing should be done if disabled is true
+  if (props.disabled) {
+    return
+  }
 
-    colorDisabled() {
-      return get(this.color, 'disabled', this.colorCurrent)
-    },
+  toggle(event)
+}
 
-    colorCurrent() {
-      return this.toggled ? this.colorChecked : this.colorUnchecked
-    },
+function toggle(event: Event) {
+  const next = !toggled.value
 
-    labelChecked() {
-      return get(this.labels, 'checked', DEFAULT_LABEL_CHECKED)
-    },
+  if (!props.sync) {
+    toggled.value = next
+  }
 
-    labelUnchecked() {
-      return get(this.labels, 'unchecked', DEFAULT_LABEL_UNCHECKED)
-    },
-
-    switchColorChecked() {
-      return get(this.switchColor, 'checked', DEFAULT_SWITCH_COLOR)
-    },
-
-    switchColorUnchecked() {
-      return get(this.switchColor, 'unchecked', DEFAULT_SWITCH_COLOR)
-    },
-
-    switchColorCurrent() {
-      if (!isObject(this.switchColor)) {
-        return this.switchColor || DEFAULT_SWITCH_COLOR
-      }
-
-      return this.toggled ? this.switchColorChecked : this.switchColorUnchecked
-    },
-  },
-  watch: {
-    value(value) {
-      if (this.sync) {
-        this.toggled = !!value
-      }
-    },
-  },
-  data() {
-    return {
-      toggled: !!this.value,
-    }
-  },
-  methods: {
-    keyToggle(event) {
-      // the key event happens whether the control is disabled or not
-      // nothing should be done if disabled is true
-      if (this.disabled) {
-        return
-      }
-
-      this.toggle(event)
-    },
-
-    toggle(event) {
-      const toggled = !this.toggled
-
-      if (!this.sync) {
-        this.toggled = toggled
-      }
-
-      this.$emit('input', toggled)
-      this.$emit('change', {
-        value: toggled,
-        tag: this.tag,
-        srcEvent: event,
-      })
-    },
-  },
+  emit('input', next)
+  emit('change', {
+    value: next,
+    tag: props.tag,
+    srcEvent: event,
+  })
 }
 </script>
 

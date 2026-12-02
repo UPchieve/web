@@ -1,0 +1,126 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+
+import { useUserStore } from '@/stores/user'
+import CalendarService from '@/services/CalendarService'
+import { dayjs } from '@/utils/time-utils'
+import { DAYS, HOURS } from '@/constants/availability'
+import type { DAYS as Day, HOURS as Hour, HeatMap } from '@/types/availability'
+import CalendarView from '@/views/CalendarView.vue'
+
+// Eastern-time availability with Monday 5p on
+function easternAvailability() {
+  return Object.fromEntries(
+    DAYS.map((day) => [
+      day,
+      Object.fromEntries(
+        HOURS.map((hour) => [hour, day === 'Monday' && hour === '5p'])
+      ),
+    ])
+  )
+}
+
+// Heat map in UTC with one cell over the 15 minute flag threshold
+function heatMapWith(day: Day, hour: Hour): HeatMap {
+  return Object.fromEntries(
+    DAYS.map((d) => [
+      d,
+      Object.fromEntries(
+        HOURS.map((h) => [h, d === day && h === hour ? 20 * 60 * 1000 : 0])
+      ),
+    ])
+  ) as HeatMap
+}
+
+async function mountView(user: Record<string, unknown>) {
+  useUserStore().setUser(user)
+  const wrapper = mount(CalendarView)
+  await flushPromises()
+  return wrapper
+}
+
+const saveButton = '[data-testid="save-availability-button"]'
+
+describe('CalendarView', () => {
+  beforeEach(() => {
+    vi.spyOn(CalendarService, 'getWaitTimes').mockResolvedValue({})
+    vi.spyOn(CalendarService, 'updateSchedule').mockResolvedValue({
+      status: 200,
+    } as never)
+  })
+
+  test('shows the saved timezone and skips the request when nothing changed', async () => {
+    const wrapper = await mountView({
+      timezone: 'America/Chicago',
+      availability: easternAvailability(),
+    })
+
+    expect(
+      wrapper.find<HTMLSelectElement>('[data-testid="tz-selector"]').element
+        .value
+    ).toBe('America/Chicago')
+
+    await wrapper.find(saveButton).trigger('click')
+
+    expect(CalendarService.updateSchedule).not.toHaveBeenCalled()
+    expect(wrapper.find(saveButton).text()).toContain('Saved')
+  })
+
+  test('falls back to the guessed timezone when the saved one is invalid', async () => {
+    vi.spyOn(dayjs.tz, 'guess').mockReturnValue('America/Denver')
+    const wrapper = await mountView({
+      timezone: 'Nope/Zone',
+      availability: easternAvailability(),
+    })
+
+    expect(
+      wrapper.find<HTMLSelectElement>('[data-testid="tz-selector"]').element
+        .value
+    ).toBe('America/Denver')
+  })
+
+  test('saves a toggled hour converted back to Eastern time', async () => {
+    const wrapper = await mountView({
+      timezone: 'America/Chicago',
+      availability: easternAvailability(),
+    })
+
+    // Central time is one hour behind Eastern, so 3p Central is 4p Eastern
+    await wrapper.find('[data-testid="tuesday-3p"]').trigger('click')
+    await wrapper.find(saveButton).trigger('click')
+    await flushPromises()
+
+    const expected = easternAvailability()
+    expected.Tuesday['4p'] = true
+    expect(CalendarService.updateSchedule).toHaveBeenCalledWith(
+      expected,
+      'America/Chicago'
+    )
+    expect(wrapper.find(saveButton).text()).toContain('Saved')
+    expect(useUserStore().user.availabilityLastModifiedAt).toBeTruthy()
+  })
+
+  test.each([
+    // Tokyo is UTC+9: Monday 11p UTC is Tuesday 8a
+    ['Asia/Tokyo', 'Monday', '11p', 'tuesday-8a'],
+    // Honolulu is UTC-10: Monday 3a UTC is Sunday 5p
+    ['Pacific/Honolulu', 'Monday', '3a', 'sunday-5p'],
+  ] as const)(
+    'flags wait times shifted to the %s day and hour',
+    async (timezone, day, hour, flaggedCell) => {
+      vi.spyOn(CalendarService, 'getWaitTimes').mockResolvedValue(
+        heatMapWith(day, hour)
+      )
+      const wrapper = await mountView({
+        timezone,
+        availability: easternAvailability(),
+      })
+
+      const flagged = wrapper
+        .findAll('[data-testid$="a"], [data-testid$="p"]')
+        .filter((cell) => cell.element.children.length > 0)
+        .map((cell) => cell.attributes('data-testid'))
+      expect(flagged).toEqual([flaggedCell])
+    }
+  )
+})

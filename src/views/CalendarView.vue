@@ -59,8 +59,9 @@
   </div>
 </template>
 
-<script>
-import { mapActions, mapState } from 'pinia'
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/stores/user'
 
 import { isEmpty, isEqual } from 'lodash-es'
@@ -73,239 +74,226 @@ import ClockIcon from '@/assets/clock.svg'
 import CalendarService from '@/services/CalendarService'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
+import { HOURS } from '@/constants/availability'
+import type {
+  Availability,
+  DAYS,
+  HeatMap,
+  HOURS as Hour,
+} from '@/types/availability'
+
+type Schedule<T> = Partial<Record<DAYS, Record<Hour, T>>>
 
 const saveStates = {
   SAVED: 'saved',
   UNSAVED: 'unsaved',
   ERROR: 'error',
   SAVING: 'saving',
+} as const
+type SaveState = (typeof saveStates)[keyof typeof saveStates]
+
+const succWeekday: Record<DAYS, DAYS> = {
+  Sunday: 'Monday',
+  Monday: 'Tuesday',
+  Tuesday: 'Wednesday',
+  Wednesday: 'Thursday',
+  Thursday: 'Friday',
+  Friday: 'Saturday',
+  Saturday: 'Sunday',
+}
+const predWeekday: Record<DAYS, DAYS> = {
+  Sunday: 'Saturday',
+  Monday: 'Sunday',
+  Tuesday: 'Monday',
+  Wednesday: 'Tuesday',
+  Thursday: 'Wednesday',
+  Friday: 'Thursday',
+  Saturday: 'Friday',
 }
 
-export default {
-  components: { AvailabilityGrid, ClockIcon, LargeButton },
-  data() {
-    return {
-      waitTimes: {},
-      availability: {},
-      tzList: Intl.supportedValuesOf('timeZone'),
-      selectedTz: '',
-      saveState: saveStates.UNSAVED,
+const { user } = storeToRefs(useUserStore())
+const { addToUser } = useUserStore()
+
+const waitTimes = ref<Partial<HeatMap>>({})
+const availability = ref<Partial<Availability>>({})
+const tzList = Intl.supportedValuesOf('timeZone')
+const selectedTz = ref('')
+const saveState = ref<SaveState>(saveStates.UNSAVED)
+
+const saveButtonClass = computed(() => [
+  'save-button',
+  'save-button--' + saveState.value,
+])
+const saveLabel = computed(() => {
+  switch (saveState.value) {
+    case saveStates.SAVED:
+      return 'Saved &#x2714;'
+    case saveStates.SAVING:
+      return 'Saving...'
+    default:
+      return 'Save'
+  }
+})
+const hasUserSchedule = computed(() => !isEmpty(availability.value))
+const hasWaitTimes = computed(() => !isEmpty(waitTimes.value))
+const hasChangedSchedule = computed(() => {
+  const estUtcOffset = dayjs.tz(Date.now(), 'America/New_York').utcOffset()
+  const userUtcOffset = dayjs.tz(Date.now(), selectedTz.value).utcOffset()
+  const offset = (userUtcOffset - estUtcOffset) / 60
+
+  return (
+    !isEqual(
+      availability.value,
+      convertAvailability(user.value.availability, offset)
+    ) || selectedTz.value !== user.value.timezone
+  )
+})
+
+initScheduleData()
+initWaitTimeData()
+
+function tzChanged() {
+  updateLocalWaitTimes()
+  someThingChanged()
+}
+
+function updateLocalAvailability(payload: { day: DAYS; hour: Hour }) {
+  const day = availability.value[payload.day]
+  if (!day) throw new TypeError(`No availability for ${payload.day}`)
+  day[payload.hour] = !day[payload.hour]
+  someThingChanged()
+}
+
+async function updateLocalWaitTimes() {
+  const originalWaitTimes = await CalendarService.getWaitTimes()
+  const userUtcOffset = dayjs.tz(Date.now(), selectedTz.value).utcOffset()
+  const offset = userUtcOffset / 60
+  waitTimes.value = convertAvailability(originalWaitTimes, offset)
+}
+
+function someThingChanged() {
+  saveState.value = saveStates.UNSAVED
+}
+
+function initScheduleData() {
+  const userTimezone = user.value.timezone
+  const hasValidTimezone = userTimezone && tzList.includes(userTimezone)
+  selectedTz.value = hasValidTimezone ? userTimezone : dayjs.tz.guess()
+
+  const estUtcOffset = dayjs.tz(Date.now(), 'America/New_York').utcOffset()
+  const userUtcOffset = dayjs.tz(Date.now(), selectedTz.value).utcOffset()
+  const offset = (userUtcOffset - estUtcOffset) / 60
+  availability.value = convertAvailability(user.value.availability, offset)
+}
+
+async function initWaitTimeData() {
+  const userTimezone = user.value.timezone
+  const hasValidTimezone = userTimezone && tzList.includes(userTimezone)
+  selectedTz.value = hasValidTimezone ? userTimezone : dayjs.tz.guess()
+
+  await updateLocalWaitTimes()
+}
+
+function convertAMPMtoTwentyFourHrs(hour: Hour) {
+  const hourRegex = /^(\d{1,2})([ap])$/
+  // capture the hour and the 'a/p' string
+  const match = hour.match(hourRegex)
+  if (!match) throw new TypeError(`Invalid hour ${hour}`)
+  const [, hr, apm] = match
+
+  if (apm === 'a') {
+    if (hr === '12') {
+      return 0
     }
-  },
-  computed: {
-    ...mapState(useUserStore, ['user']),
-    saveButtonClass() {
-      return ['save-button', 'save-button--' + this.saveState]
-    },
-    saveLabel() {
-      switch (this.saveState) {
-        case saveStates.SAVED:
-          return 'Saved &#x2714;'
-        case saveStates.SAVING:
-          return 'Saving...'
-        default:
-          return 'Save'
-      }
-    },
-    hasUserSchedule() {
-      return !isEmpty(this.availability)
-    },
-    hasWaitTimes() {
-      return !isEmpty(this.waitTimes)
-    },
-    hasChangedSchedule() {
-      const estUtcOffset = dayjs.tz(Date.now(), 'America/New_York').utcOffset()
-      const userUtcOffset = dayjs.tz(Date.now(), this.selectedTz).utcOffset()
-      const offset = (userUtcOffset - estUtcOffset) / 60
+    return parseInt(hr)
+  }
+  if (hr === '12') {
+    return 12
+  }
+  return parseInt(hr) + 12
+}
 
-      return (
-        !isEqual(
-          this.availability,
-          this.convertAvailability(this.user.availability, offset)
-        ) || this.selectedTz !== this.user.timezone
-      )
-    },
-  },
-  created() {
-    this.initScheduleData()
-    this.initWaitTimeData()
-  },
-  methods: {
-    ...mapActions(useUserStore, ['addToUser']),
-    tzChanged() {
-      this.updateLocalWaitTimes()
-      this.someThingChanged()
-    },
-    updateLocalAvailability(payload) {
-      const oldValue = this.availability[payload.day][payload.hour]
-      this.availability[payload.day][payload.hour] = !oldValue
-      this.someThingChanged()
-    },
-    async updateLocalWaitTimes() {
-      const originalWaitTimes = await CalendarService.getWaitTimes()
-      const userUtcOffset = dayjs.tz(Date.now(), this.selectedTz).utcOffset()
-      const offset = userUtcOffset / 60
-      this.waitTimes = this.convertAvailability(originalWaitTimes, offset)
-    },
-    someThingChanged() {
-      this.saveState = saveStates.UNSAVED
-    },
-    initScheduleData() {
-      const userTimezone = this.user.timezone
-      const hasValidTimezone = userTimezone && this.userTzInList(userTimezone)
-      this.selectedTz = hasValidTimezone ? userTimezone : dayjs.tz.guess()
+function convertTwentyFourHrsToAMPM(hour: number) {
+  return HOURS[hour]
+}
 
-      const originalAvailability = this.user.availability
+function keysOf<K extends string>(obj?: Partial<Record<K, unknown>>) {
+  // Object.keys types as string[]; callers pass objects keyed by K
+  return Object.keys(obj ?? {}) as K[]
+}
 
-      const estUtcOffset = dayjs.tz(Date.now(), 'America/New_York').utcOffset()
-      const userUtcOffset = dayjs.tz(Date.now(), this.selectedTz).utcOffset()
-      const offset = (userUtcOffset - estUtcOffset) / 60
-      this.availability = this.convertAvailability(originalAvailability, offset)
-    },
-    async initWaitTimeData() {
-      const userTimezone = this.user.timezone
-      const hasValidTimezone = userTimezone && this.userTzInList(userTimezone)
-      this.selectedTz = hasValidTimezone ? userTimezone : dayjs.tz.guess()
+/** Convert an availability to another timezone offset from America/New_York. */
+function convertAvailability<T>(
+  availability: Schedule<T> = {},
+  rawOffset: number
+): Schedule<T> {
+  // Round down fractional offsets
+  const offset = Math.floor(rawOffset)
 
-      await this.updateLocalWaitTimes()
-    },
-    sortTimes() {
-      const keysMap = {}
-      for (const day in this.availability) {
-        if (Object.prototype.hasOwnProperty.call(this.availability, day)) {
-          const times = this.availability[day]
-          const keys = []
-          for (const time in times) {
-            if (Object.prototype.hasOwnProperty.call(times, time)) {
-              keys.push(time)
-            }
-          }
-          if (keys[0] !== '12a') {
-            keys.reverse()
-          }
-          keysMap[day] = keys
-        }
+  const convertedAvailability: Partial<
+    Record<DAYS, Partial<Record<Hour, T | false>>>
+  > = {}
+  for (const day of keysOf(availability)) {
+    const times = availability[day]
+    if (!times) continue
+    const convertedDay: Partial<Record<Hour, T | false>> = {}
+    for (const time of keysOf(times)) {
+      convertedDay[time] = false
+    }
+    convertedAvailability[day] = convertedDay
+  }
+  for (const day of keysOf(availability)) {
+    const times = availability[day]
+    if (!times) continue
+    for (const time of keysOf(times)) {
+      let newDay = day
+      const numericHour = convertAMPMtoTwentyFourHrs(time)
+      let newHour = numericHour + offset
+      if (newHour >= 24) {
+        newHour -= 24
+        newDay = succWeekday[day]
+      } else if (newHour < 0) {
+        newHour += 24
+        newDay = predWeekday[day]
       }
-      return keysMap
-    },
-    userTzInList(tz) {
-      return this.tzList.includes(tz)
-    },
-    convertAMPMtoTwentyFourHrs(hour) {
-      const hourRegex = /^(\d{1,2})([ap])$/
-      // capture the hour and the 'a/p' string
-      const [, hr, apm] = hour.match(hourRegex)
+      const target = convertedAvailability[newDay]
+      if (!target) throw new TypeError(`No availability for ${newDay}`)
+      target[convertTwentyFourHrsToAMPM(newHour)] = times[time]
+    }
+  }
+  // Only the input's keys are filled; the `false` seed stands in for T.
+  return convertedAvailability as Schedule<T>
+}
 
-      if (apm === 'a') {
-        if (hr === '12') {
-          return 0
-        }
-        return parseInt(hr)
-      }
-      if (hr === '12') {
-        return 12
-      }
-      return parseInt(hr) + 12
-    },
-    convertTwentyFourHrsToAMPM(hour) {
-      if (hour == 0) {
-        return '12a'
-      }
-      if (hour == 12) {
-        return '12p'
-      }
-      if (hour > 12) {
-        return hour - 12 + 'p'
-      }
-      return hour + 'a'
-    },
-    /**
-     * Converts an availability to another timezone offset from America/New_York.
-     *
-     * @param {availability} the object to convert
-     * @param {offset} the user's time zone offset
-     * @return the converted availability object
-     */
-    convertAvailability(availability, rawOffset) {
-      // Round down fractional offsets
-      const offset = Math.floor(rawOffset)
-
-      const succWeekday = {
-        Sunday: 'Monday',
-        Monday: 'Tuesday',
-        Tuesday: 'Wednesday',
-        Wednesday: 'Thursday',
-        Thursday: 'Friday',
-        Friday: 'Saturday',
-        Saturday: 'Sunday',
-      }
-      const predWeekday = {
-        Sunday: 'Saturday',
-        Monday: 'Sunday',
-        Tuesday: 'Monday',
-        Wednesday: 'Tuesday',
-        Thursday: 'Wednesday',
-        Friday: 'Thursday',
-        Saturday: 'Friday',
-      }
-      const convertedAvailability = {}
-      for (const day in availability) {
-        const times = availability[day]
-        convertedAvailability[day] = {}
-        for (const time in times) {
-          convertedAvailability[day][time] = false
-        }
-      }
-      for (const day in availability) {
-        const times = availability[day]
-        for (const time in times) {
-          let newDay = day
-          const numericHour = this.convertAMPMtoTwentyFourHrs(time)
-          let newHour = numericHour + offset
-          if (newHour >= 24) {
-            newHour -= 24
-            newDay = succWeekday[day]
-          } else if (newHour < 0) {
-            newHour += 24
-            newDay = predWeekday[day]
-          }
-          convertedAvailability[newDay][
-            this.convertTwentyFourHrsToAMPM(newHour)
-          ] = availability[day][time]
-        }
-      }
-      return convertedAvailability
-    },
-    save() {
-      this.saveState = saveStates.SAVING
-      // Do not send a request to the server if there are no actual changes
-      if (!this.hasChangedSchedule) {
-        this.saveState = saveStates.SAVED
-        return
-      }
-      const estUtcOffset = dayjs.tz(Date.now(), 'America/New_York').utcOffset()
-      const userUtcOffset = dayjs.tz(Date.now(), this.selectedTz).utcOffset()
-      // Calculate the hour difference from the user's timezone to Eastern time
-      const offset = (estUtcOffset - userUtcOffset) / 60
-      CalendarService.updateSchedule(
-        this.convertAvailability(this.availability, offset),
-        this.selectedTz
-      ).then((response) => {
-        if (response.status == 200) {
-          this.saveState = saveStates.SAVED
-          AnalyticsService.captureEvent(EVENTS.AVAILABILITY_UPDATED, {
-            event: EVENTS.AVAILABILITY_UPDATED,
-          })
-
-          this.addToUser({
-            availabilityLastModifiedAt: new Date().toISOString(),
-          })
-        } else {
-          this.saveState = saveStates.ERROR
-        }
+function save() {
+  saveState.value = saveStates.SAVING
+  // Do not send a request to the server if there are no actual changes
+  if (!hasChangedSchedule.value) {
+    saveState.value = saveStates.SAVED
+    return
+  }
+  const estUtcOffset = dayjs.tz(Date.now(), 'America/New_York').utcOffset()
+  const userUtcOffset = dayjs.tz(Date.now(), selectedTz.value).utcOffset()
+  // Calculate the hour difference from the user's timezone to Eastern time
+  const offset = (estUtcOffset - userUtcOffset) / 60
+  // Save is only reachable once hasUserSchedule, so every day is present.
+  CalendarService.updateSchedule(
+    convertAvailability(availability.value, offset) as Availability,
+    selectedTz.value
+  ).then((response) => {
+    if (response.status == 200) {
+      saveState.value = saveStates.SAVED
+      AnalyticsService.captureEvent(EVENTS.AVAILABILITY_UPDATED, {
+        event: EVENTS.AVAILABILITY_UPDATED,
       })
-    },
-  },
+
+      addToUser({
+        availabilityLastModifiedAt: new Date().toISOString(),
+      })
+    } else {
+      saveState.value = saveStates.ERROR
+    }
+  })
 }
 </script>
 

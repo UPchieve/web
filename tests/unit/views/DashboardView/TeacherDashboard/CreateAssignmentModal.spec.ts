@@ -1,5 +1,6 @@
 import { useSubjectsStore } from '@/stores/subjects'
 import { mount } from '@vue/test-utils'
+import FormSelect from '@/components/FormInputs/FormSelect.vue'
 import CreateAndEditAssignmentModal from '@/components/CreateAndEditAssignmentModal.vue'
 import { describe, expect, test, vi } from 'vitest'
 import router from '@/router'
@@ -93,24 +94,35 @@ const topics = [
     trainingOrder: 6,
   },
 ]
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-const getWrapper = async (data: {}) => {
+const algebra = {
+  id: 2,
+  name: 'algebraOne',
+  displayName: 'Algebra 1',
+  topicId: 1,
+  topicName: 'math',
+}
+
+const assignment = {
+  id: 'assignment-1',
+  classId: 'class-1',
+  title: 'Fractions',
+  isRequired: false,
+  startDate: '2030-01-05T12:00:00.000Z',
+  dueDate: '2030-01-12T12:00:00.000Z',
+  numberOfSessions: 2,
+  minDurationInMinutes: 15,
+  subjectId: algebra.id,
+  studentIds: ['student-1'],
+  createdAt: '2030-01-01T12:00:00.000Z',
+}
+
+const getWrapper = (modalData: Record<string, unknown> = {}) => {
   useSubjectsStore().subjects = {
-    algebraOne: {
-      id: 2,
-      name: 'algebraOne',
-      displayName: 'Algebra 1',
-      topicId: 1,
-    },
-    biology: {
-      id: 10,
-      name: 'biology',
-      displayName: 'Biology',
-      topicId: 2,
-    },
+    algebraOne: { ...algebra, active: true },
   } as never
 
-  const onAssignmentCreatedMock = vi.fn()
+  const onAssignmentCreated = vi.fn()
+  const onAssignmentEdited = vi.fn()
 
   const wrapper = mount(CreateAndEditAssignmentModal, {
     global: {
@@ -122,80 +134,69 @@ const getWrapper = async (data: {}) => {
         currentClass: classes[0],
         classStudents,
         topics,
-        onAssignmentCreated: onAssignmentCreatedMock,
-      },
+        onAssignmentCreated,
+        onAssignmentEdited,
+        ...modalData,
+      } as never,
     },
   })
 
-  wrapper.setData({
-    ...wrapper.vm.$data,
-    ...data,
-  })
-
-  return wrapper
+  return { wrapper, onAssignmentCreated, onAssignmentEdited }
 }
+
+const assignButton = (wrapper: ReturnType<typeof getWrapper>['wrapper']) =>
+  wrapper.find('[data-testid="create-assignment-btn"]')
 
 describe('Create Assignment Modal', () => {
   test.each([
-    [{ assignmentName: '', classes }, true],
-    [{ assignmentName: 'Assignment', classes }, true],
+    ['a new assignment has no title or subject', {}, true],
+    ['an edited assignment is complete', { assignment }, false],
     [
-      {
-        assignmentName: 'Assignment',
-        classes,
-        selectedClasses: classes,
-      },
+      'an edited assignment without a title',
+      { assignment: { ...assignment, title: '' } },
       true,
     ],
     [
-      {
-        assignmentName: 'Assignment',
-        selectedClasses: classes,
-        classes,
-        selectedSessionToComplete: {
-          id: 2,
-          name: 'algebra',
-          displayName: 'Algebra',
-          topicId: 1,
-        },
-      },
-      false,
+      'an edited assignment without a session count',
+      { assignment: { ...assignment, numberOfSessions: 0 } },
+      true,
     ],
-  ])(
-    'Assign button should be disabled if missing required input',
-    async (data, disabled) => {
-      const wrapper = await getWrapper(data)
-      const assignButton = wrapper.find('[data-testid="create-assignment-btn"]')
+  ])('Assign button state: %s', (_name, modalData, disabled) => {
+    const { wrapper } = getWrapper(modalData)
 
-      if (disabled) {
-        expect(assignButton.attributes('disabled')).toBeDefined()
-        expect(assignButton.attributes('disabled')).toBe('')
-      } else {
-        expect(assignButton.attributes('disabled')).toBeUndefined()
-      }
-    }
-  )
+    expect(assignButton(wrapper).attributes('disabled') !== undefined).toBe(
+      disabled
+    )
+  })
 
-  test('onAssignmentCreated is called', async () => {
-    const data = {
-      assignmentName: 'Assignment',
-      selectedClasses: classes,
-      classes,
-      selectedSessionToComplete: {
-        id: 2,
-        name: 'algebra',
-        displayName: 'Algebra',
-        topicId: 1,
-      },
-    }
-
+  test('onAssignmentCreated is called once a title and subject are chosen', async () => {
     await router.push(`/dashboard/teacher`)
-    const wrapper = await getWrapper(data)
-    const assignButton = wrapper.find('[data-testid="create-assignment-btn"]')
+    const { wrapper, onAssignmentCreated } = getWrapper()
 
-    assignButton.trigger('click')
-    expect(wrapper.props().modalData.onAssignmentCreated).toHaveBeenCalledTimes(
-      1
+    await wrapper
+      .find('input[placeholder="Untitled Assignment"]')
+      .setValue('Assignment')
+    await wrapper
+      .findAllComponents(FormSelect)
+      .find((select) => select.props('name') === 'session-to-complete')
+      ?.setValue(algebra)
+    await assignButton(wrapper).trigger('click')
+
+    expect(onAssignmentCreated).toHaveBeenCalledTimes(1)
+  })
+
+  test('onAssignmentEdited is called with the students that changed', async () => {
+    const { wrapper, onAssignmentEdited } = getWrapper({ assignment })
+
+    await assignButton(wrapper).trigger('click')
+
+    expect(onAssignmentEdited).toHaveBeenCalledTimes(1)
+    expect(onAssignmentEdited).toHaveBeenCalledWith(
+      expect.objectContaining({
+        studentsToAdd: [],
+        studentsToRemove: [],
+        selectedStudentIds: ['student-1'],
+      })
     )
   })
 })

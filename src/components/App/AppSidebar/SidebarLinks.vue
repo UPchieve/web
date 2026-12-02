@@ -1,6 +1,6 @@
 <template>
   <div v-if="!isAutoFlowUser" class="SidebarLinks">
-    <template v-if="$route.path.indexOf('/onboarding') !== -1"></template>
+    <template v-if="route.path.indexOf('/onboarding') !== -1"></template>
 
     <div v-else-if="authenticated" class="uc-column justify-between h-full">
       <div class="top">
@@ -174,7 +174,7 @@
         </sidebar-link>
 
         <sidebar-link
-          v-if="isVolunteer | isStudent"
+          v-if="isVolunteer || isStudent"
           to="/sessions/history"
           text="Session History"
           id="session-history-sidebar-link"
@@ -221,18 +221,18 @@
   </div>
 </template>
 
-<script>
-import { mapState as mapPiniaState, mapActions } from 'pinia'
+<script setup lang="ts">
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useDirectMessagesStore } from '@/stores/direct-messages'
-import { useAppModalStore } from '@/stores/app/modal'
 import { useAppSidebarStore } from '@/stores/app/sidebar'
 import { useProductFlagsStore } from '@/stores/product-flags'
 import { useNthsStore } from '@/stores/nths'
 import { useProgressReportsStore } from '@/stores/progress-reports'
-import { defineAsyncComponent } from 'vue'
 import SidebarLink from './SidebarLink.vue'
 import BookIcon from '@/assets/icons/open_book_icon.svg'
 import CalendarIcon from '@/assets/icons/calendar_icon.svg'
@@ -263,226 +263,194 @@ import {
   NTHS_DESTINATION_PATHS,
 } from '@/views/NTHS/nths-route-helpers'
 import { renewalDotLabel } from '@/services/NTHSRenewalService'
+import config from '@/config'
+
 const AmbassadorReferralModal = defineAsyncComponent(
   () => import('@/views/AmbassadorReferralModal.vue')
 )
-import config from '@/config'
 
-export default {
-  components: {
-    SidebarLink,
-    BookIcon,
-    CalendarIcon,
-    ClockIcon,
-    FolderIcon,
-    GraduationCapIcon,
-    HandWaveIcon,
-    StarIcon,
-    HomeIcon,
-    ReferFriendIcon,
-    SlackLogoIcon,
-    CircleCommunityIcon,
-    YourProgressIcon,
-    RewardsSidebarIcon,
-    ActivityDot,
-    CompassIcon,
-    AmbassadorReferralModal,
-    GroupsIcon,
-    CalculatorIcon,
-    ChatBotIcon,
-    BellIcon,
-    MessagesIcon,
-  },
-  created() {
-    if (import.meta.env.NODE_ENV !== 'test') {
-      this.fetchNthsData()
+const props = defineProps<{
+  authenticated?: boolean
+  numberOfStudentClasses?: number
+}>()
+
+const route = useRoute()
+const { mobileMode } = storeToRefs(useAppStore())
+const { flags: productFlags } = storeToRefs(useProductFlagsStore())
+const { isCollapsed: isSidebarCollapsed } = storeToRefs(useAppSidebarStore())
+const {
+  isDisableStudentsJoinSlackCommunityEnabled,
+  isDisabledSlackButtonForUnapprovedVolunteersEnabled,
+  shouldShowStudentToVolunteerHoursPage,
+  studentToVolunteerHoursPageVariant,
+  aiTutor,
+  isDirectMessagesEnabled,
+  isMessagesForCoachesEnabled,
+} = storeToRefs(useFeatureFlagsStore())
+const {
+  user,
+  isAutoFlowUser,
+  isVolunteer,
+  hasVolunteerRole,
+  isStudent,
+  isTeacher,
+  isAdmin,
+  userType,
+} = storeToRefs(useUserStore())
+const { hasUnreadProgressOverviewReports } = storeToRefs(
+  useProgressReportsStore()
+)
+const { hasUnreadDMs, hasUnreadDirectMessages } = storeToRefs(
+  useDirectMessagesStore()
+)
+const {
+  isGroupMemberOnly: isNthsGroupMemberOnly,
+  hasAdminRole: hasNthsAdminRole,
+  renewalPrompt: nthsRenewalPrompt,
+} = storeToRefs(useNthsStore())
+const { fetchNthsData } = useNthsStore()
+const { fetchUnreadDirectMessages } = useDirectMessagesStore()
+
+const ambassadorReferralModalIsOpen = ref(false)
+
+const shouldFetchUnreadDirectMessages = computed(
+  () => props.authenticated && isDirectMessagesEnabled.value
+)
+const studentToVolunteerHoursLabel = computed(() => {
+  if (hasVolunteerRole.value) return 'Volunteer Hours'
+  return studentToVolunteerHoursPageVariant.value === 'honor-society'
+    ? 'Join Honor Society'
+    : 'Volunteer Hours'
+})
+const hasSeenCalculator = computed(() => {
+  if (shouldShowStudentToVolunteerHoursPage.value) {
+    void route.path // run this each time the route changes
+    const userIds: string[] = JSON.parse(
+      localStorage.getItem('has-seen-volunteer-calculator') ?? '[]'
+    )
+    return userIds.includes(user.value.id)
+  }
+  return true
+})
+const nthsSidebarDestination = computed(() => {
+  if (!hasVolunteerRole.value) return undefined
+  return nthsDestination()
+})
+const isNthsApplyLinkShown = computed(() => {
+  if (mobileMode.value && isSidebarCollapsed.value) return false
+  return nthsSidebarDestination.value === 'apply'
+})
+const nthsSidebarLink = computed(() => {
+  const destination = nthsSidebarDestination.value
+  if (!destination) return undefined
+  return {
+    to: NTHS_DESTINATION_PATHS[destination],
+    text: NTHS_DESTINATION_LABELS[destination],
+  }
+})
+const shouldShowNthsChapterCreationDot = computed(
+  () => nthsSidebarDestination.value === 'create'
+)
+const nthsDotLabel = computed(() => {
+  if (shouldShowNthsChapterCreationDot.value) {
+    return 'Create your NTHS chapter'
+  }
+  return renewalDotLabel(nthsRenewalPrompt.value)
+})
+const isNthsChapterCreationDotShown = computed(() => {
+  if (mobileMode.value && isSidebarCollapsed.value) return false
+  return shouldShowNthsChapterCreationDot.value
+})
+const isStandaloneAiEnabled = computed(
+  () =>
+    typeof aiTutor.value === 'string' && aiTutor.value.includes('stand-alone')
+)
+const hasIncompleteAssignments = computed(
+  () => !!getIncompleteAssignments(user.value.studentAssignments).length
+)
+const showSlackButton = computed(
+  () =>
+    !isDisableStudentsJoinSlackCommunityEnabled.value &&
+    !isDisabledSlackButtonForUnapprovedVolunteersEnabled.value
+)
+const getNthsCommunityLink = computed(() => {
+  if (!user.value.isApproved) {
+    return undefined
+  }
+  if (hasNthsAdminRole.value) {
+    return config.nths.presidentCircleCommunity
+  } else if (isNthsGroupMemberOnly.value) {
+    return config.nths.membersOnlyCircleCommunity
+  }
+
+  return undefined
+})
+
+// Fires before the route switches a student-mode user to coach mode, so
+// userType is the role they clicked from.
+function nthsSidebarLinkClicked() {
+  AnalyticsService.captureEvent(EVENTS.NTHS_SIDEBAR_LINK_CLICKED, {
+    destination: nthsSidebarDestination.value,
+    userType: userType.value,
+  })
+}
+function circleCommunityClickedEvent() {
+  AnalyticsService.captureEvent(EVENTS.NTHS_CIRCLE_COMMUNITY_LINK_CLICKED, {
+    isNthsAdmin: hasNthsAdminRole.value,
+  })
+}
+function openAmbassadorReferralModal() {
+  AnalyticsService.captureEvent(
+    EVENTS.USER_CLICKED_LEVEL_UP_IMPACT_SIDEBAR_LINK,
+    { userType: userType.value }
+  )
+  ambassadorReferralModalIsOpen.value = true
+}
+function closeAmbassadorReferralModal() {
+  AnalyticsService.captureEvent(EVENTS.REFERRAL_MODAL_CLOSE)
+  ambassadorReferralModalIsOpen.value = false
+}
+
+watch(hasUnreadProgressOverviewReports, (newVal, prevVal) => {
+  if (newVal && !prevVal)
+    AnalyticsService.captureEvent(
+      EVENTS.PROGRESS_REPORT_SIDEBAR_INDICATOR_SHOWN
+    )
+})
+watch(
+  isNthsApplyLinkShown,
+  (isShown) => {
+    if (isShown) {
+      AnalyticsService.captureEvent(EVENTS.NTHS_SIDEBAR_APPLY_LINK_SHOWN, {
+        destination: 'apply',
+        userType: userType.value,
+      })
     }
   },
-  props: {
-    authenticated: Boolean,
-    numberOfStudentClasses: Number,
-  },
-  computed: {
-    ...mapPiniaState(useAppStore, ['mobileMode']),
-    ...mapPiniaState(useProductFlagsStore, { productFlags: 'flags' }),
-    ...mapPiniaState(useAppSidebarStore, {
-      isSidebarCollapsed: 'isCollapsed',
-    }),
-    ...mapPiniaState(useFeatureFlagsStore, [
-      'isDisableStudentsJoinSlackCommunityEnabled',
-      'isDisabledSlackButtonForUnapprovedVolunteersEnabled',
-      'shouldShowStudentToVolunteerHoursPage',
-      'studentToVolunteerHoursPageVariant',
-      'aiTutor',
-      'isNTHSApplicationPageEnabled',
-      'isDirectMessagesEnabled',
-      'isMessagesForCoachesEnabled',
-    ]),
-    ...mapPiniaState(useUserStore, [
-      'user',
-      'isAutoFlowUser',
-      'isVolunteer',
-      'hasVolunteerRole',
-      'isStudent',
-      'isTeacher',
-      'isAdmin',
-      'userType',
-    ]),
-    ...mapPiniaState(useProgressReportsStore, [
-      'hasUnreadProgressOverviewReports',
-    ]),
-    ...mapPiniaState(useDirectMessagesStore, [
-      'hasUnreadDMs',
-      'hasUnreadDirectMessages',
-    ]),
-    ...mapPiniaState(useNthsStore, {
-      isNthsGroupMemberOnly: 'isGroupMemberOnly',
-      hasNthsAdminRole: 'hasAdminRole',
-      nthsRenewalPrompt: 'renewalPrompt',
-    }),
-    shouldFetchUnreadDirectMessages() {
-      return this.authenticated && this.isDirectMessagesEnabled
-    },
-    studentToVolunteerHoursLabel() {
-      if (this.hasVolunteerRole) return 'Volunteer Hours'
-      return this.studentToVolunteerHoursPageVariant === 'honor-society'
-        ? 'Join Honor Society'
-        : 'Volunteer Hours'
-    },
-    hasSeenCalculator() {
-      if (this.shouldShowStudentToVolunteerHoursPage) {
-        void this.$route.path // run this each time the route changes
-        const userIds = JSON.parse(
-          localStorage.getItem('has-seen-volunteer-calculator') ?? '[]'
-        )
-        return userIds.includes(this.user.id)
-      }
-      return true
-    },
-    nthsSidebarDestination() {
-      if (!this.hasVolunteerRole) return
-      return nthsDestination()
-    },
-    isNthsApplyLinkShown() {
-      if (this.mobileMode && this.isSidebarCollapsed) return false
-      return this.nthsSidebarDestination === 'apply'
-    },
-    nthsSidebarLink() {
-      const destination = this.nthsSidebarDestination
-      if (!destination) return
-      return {
-        to: NTHS_DESTINATION_PATHS[destination],
-        text: NTHS_DESTINATION_LABELS[destination],
-      }
-    },
-    shouldShowNthsChapterCreationDot() {
-      return this.nthsSidebarDestination === 'create'
-    },
-    nthsDotLabel() {
-      if (this.shouldShowNthsChapterCreationDot) {
-        return 'Create your NTHS chapter'
-      }
-      return renewalDotLabel(this.nthsRenewalPrompt)
-    },
-    isNthsChapterCreationDotShown() {
-      if (this.mobileMode && this.isSidebarCollapsed) return false
-      return this.shouldShowNthsChapterCreationDot
-    },
-    isStandaloneAiEnabled() {
-      return this.aiTutor && this.aiTutor.includes('stand-alone')
-    },
-    hasIncompleteAssignments() {
-      return !!getIncompleteAssignments(this.user.studentAssignments).length
-    },
-    showSlackButton() {
-      return (
-        !this.isDisableStudentsJoinSlackCommunityEnabled &&
-        !this.isDisabledSlackButtonForUnapprovedVolunteersEnabled
-      )
-    },
-    getNthsCommunityLink() {
-      if (!this.user.isApproved) {
-        return
-      }
-      if (this.hasNthsAdminRole) {
-        return config.nths.presidentCircleCommunity
-      } else if (this.isNthsGroupMemberOnly) {
-        return config.nths.membersOnlyCircleCommunity
-      }
-
-      return undefined
-    },
-  },
-  data() {
-    return {
-      ambassadorReferralModalIsOpen: false,
+  { immediate: true }
+)
+watch(
+  isNthsChapterCreationDotShown,
+  (isShown) => {
+    if (isShown) {
+      AnalyticsService.captureEvent(EVENTS.NTHS_CHAPTER_CREATION_DOT_SHOWN, {
+        destination: 'create',
+        userType: userType.value,
+      })
     }
   },
-  methods: {
-    ...mapActions(useAppModalStore, { showAppModal: 'show' }),
-    ...mapActions(useNthsStore, ['fetchNthsData']),
-    ...mapActions(useDirectMessagesStore, ['fetchUnreadDirectMessages']),
-    // Fires before the route switches a student-mode user to coach mode, so
-    // userType is the role they clicked from.
-    nthsSidebarLinkClicked() {
-      AnalyticsService.captureEvent(EVENTS.NTHS_SIDEBAR_LINK_CLICKED, {
-        destination: this.nthsSidebarDestination,
-        userType: this.userType,
-      })
-    },
-    circleCommunityClickedEvent() {
-      AnalyticsService.captureEvent(EVENTS.NTHS_CIRCLE_COMMUNITY_LINK_CLICKED, {
-        isNthsAdmin: this.hasNthsAdminRole,
-      })
-    },
-    openAmbassadorReferralModal() {
-      AnalyticsService.captureEvent(
-        EVENTS.USER_CLICKED_LEVEL_UP_IMPACT_SIDEBAR_LINK,
-        { userType: this.userType }
-      )
-      this.ambassadorReferralModalIsOpen = true
-    },
-    closeAmbassadorReferralModal() {
-      AnalyticsService.captureEvent(EVENTS.REFERRAL_MODAL_CLOSE)
-      this.ambassadorReferralModalIsOpen = false
-    },
+  { immediate: true }
+)
+watch(
+  shouldFetchUnreadDirectMessages,
+  (shouldFetch) => {
+    if (shouldFetch) fetchUnreadDirectMessages()
   },
-  watch: {
-    hasUnreadProgressOverviewReports(newVal, prevVal) {
-      if (newVal && !prevVal)
-        AnalyticsService.captureEvent(
-          EVENTS.PROGRESS_REPORT_SIDEBAR_INDICATOR_SHOWN
-        )
-    },
-    isNthsApplyLinkShown: {
-      handler(isShown) {
-        if (isShown) {
-          AnalyticsService.captureEvent(EVENTS.NTHS_SIDEBAR_APPLY_LINK_SHOWN, {
-            destination: 'apply',
-            userType: this.userType,
-          })
-        }
-      },
-      immediate: true,
-    },
-    isNthsChapterCreationDotShown: {
-      handler(isShown) {
-        if (isShown) {
-          AnalyticsService.captureEvent(
-            EVENTS.NTHS_CHAPTER_CREATION_DOT_SHOWN,
-            { destination: 'create', userType: this.userType }
-          )
-        }
-      },
-      immediate: true,
-    },
-    shouldFetchUnreadDirectMessages: {
-      handler(shouldFetch) {
-        if (shouldFetch) this.fetchUnreadDirectMessages()
-      },
-      immediate: true,
-    },
-  },
+  { immediate: true }
+)
+
+if (import.meta.env.NODE_ENV !== 'test') {
+  fetchNthsData()
 }
 </script>
 

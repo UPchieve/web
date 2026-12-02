@@ -14,10 +14,10 @@
           v-if="showQuizReview"
           class="review-buttons"
           :class="{
-            'review-buttons--align-end': quizResults.passed,
+            'review-buttons--align-end': quizOutcome?.passed,
           }"
         >
-          <template v-if="!quizResults.passed">
+          <template v-if="!quizOutcome?.passed">
             <large-button
               primary
               :showArrow="false"
@@ -129,8 +129,8 @@
           />
           <quiz-review v-if="showQuizReview" />
           <quiz-results
-            v-if="showQuizResults"
-            :quizResults="quizResults"
+            v-if="showQuizResults && quizOutcome"
+            :quizResults="quizOutcome"
             :quizLength="quizLength"
             :reloadQuiz="reloadQuiz"
             :isFirstQuiz="isFirstQuiz"
@@ -142,9 +142,11 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed, onBeforeMount, ref } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useRoute, useRouter } from 'vue-router'
 import Case from 'case'
-import { mapActions, mapState as mapPiniaState } from 'pinia'
 import { useUserStore } from '@/stores/user'
 import { useSubjectsStore } from '@/stores/subjects'
 
@@ -161,170 +163,145 @@ import LargeButton from '@/components/LargeButton.vue'
 import ArrowIcon from '@/assets/arrow.svg'
 import LoggerService from '@/services/LoggerService'
 
+type QuizResult = Awaited<ReturnType<typeof TrainingService.submitQuiz>>
+
 // TODO: Refactor this file - CSS, make use of async, and better error handling
-export default {
-  name: 'QuizView',
-  data() {
-    const category = Case.camel(this.$route.params.category)
+const route = useRoute()
+const router = useRouter()
+const userStore = useUserStore()
+const { subjects } = storeToRefs(useSubjectsStore())
+const {
+  user,
+  isQuizStudyMaterialUser,
+  hasASubjectCertification,
+  isAutoFlowUser,
+  isStudentVolunteer,
+} = storeToRefs(userStore)
 
-    return {
-      category,
-      quizLoading: true,
-      quizLength: 0,
-      questionsReview: [],
-      coverStyle: {},
-      showQuizQuestions: false,
-      showQuizResults: false,
-      showQuizReview: false,
-      showQuizStart: false,
-      quizResults: {},
-      loadingQuizResults: false,
-      isFirstQuiz: false,
-      errorMessage: '',
+const category = Case.camel(String(route.params.category))
+
+const quizLoading = ref(true)
+const quizLength = ref(0)
+const showQuizQuestions = ref(false)
+const showQuizResults = ref(false)
+const showQuizReview = ref(false)
+const showQuizStart = ref(false)
+const quizOutcome = ref<QuizResult | null>(null)
+const loadingQuizResults = ref(false)
+const isFirstQuiz = ref(false)
+const errorMessage = ref('')
+
+const showNoQuiz = computed(() => !quizLength.value)
+
+const quizName = computed(() => {
+  if (category === 'esl') return category.toUpperCase()
+  const subject = subjects.value[category]
+  if (subject) return subject.displayName
+  return category.charAt(0).toUpperCase() + category.slice(1)
+})
+
+const trainingQuizClasses = computed(() => ({
+  'training-quiz--passed': !!quizOutcome.value?.passed,
+  'training-quiz--failed': !!quizOutcome.value && !quizOutcome.value.passed,
+  'training-quiz--review-answers': showQuizReview.value,
+}))
+
+onBeforeMount(() => {
+  void loadQuiz()
+  isFirstQuiz.value = !hasASubjectCertification.value
+})
+
+function startQuiz() {
+  showQuizQuestions.value = true
+  showQuizStart.value = false
+  AnalyticsService.captureEvent(EVENTS.QUIZ_STARTED, {
+    event: EVENTS.QUIZ_STARTED,
+    subject: category,
+  })
+}
+
+async function submitQuiz() {
+  showQuizQuestions.value = false
+  loadingQuizResults.value = true
+  errorMessage.value = ''
+  try {
+    const data = await TrainingService.submitQuiz()
+    quizOutcome.value = data
+    loadingQuizResults.value = false
+    showQuizResults.value = true
+    const quizEvent = data.passed ? EVENTS.QUIZ_PASSED : EVENTS.QUIZ_FAILED
+    AnalyticsService.captureEvent(quizEvent, {
+      action: quizEvent,
+      subject: category,
+    })
+    if (isStudentVolunteer.value) {
+      AnalyticsService.captureEvent(
+        data.passed
+          ? EVENTS.ROLE_SWITCHING_USER_PASSED_CERTIFICATION_QUIZ
+          : EVENTS.ROLE_SWITCHING_USER_FAILED_CERTIFICATION_QUIZ,
+        {
+          quiz: category,
+        }
+      )
+      AnalyticsService.captureEvent(
+        EVENTS.ROLE_SWITCHING_USER_COMPLETED_CERTIFICATION_QUIZ,
+        {
+          quiz: category,
+        }
+      )
     }
-  },
-  components: {
-    LoadingMessage,
-    QuizQuestions,
-    QuizResults,
-    QuizReview,
-    LargeButton,
-    ArrowIcon,
-  },
-  computed: {
-    ...mapPiniaState(useSubjectsStore, ['subjects']),
-    ...mapPiniaState(useUserStore, {
-      user: 'user',
-      isQuizStudyMaterialUser: 'isQuizStudyMaterialUser',
-      hasCertification: 'hasASubjectCertification',
-      isAutoFlowUser: 'isAutoFlowUser',
-      isStudentVolunteer: 'isStudentVolunteer',
-    }),
-    tries() {
-      const { tries } = this.user.certifications[this.category]
-      return tries || 0
-    },
-    showNoQuiz() {
-      return !this.quizLength
-    },
-    quizName() {
-      let quizName
-      const subjects = this.subjects
-      if (this.category === 'esl') {
-        quizName = this.category.toUpperCase()
-      } else if (subjects[this.category]) {
-        quizName = subjects[this.category].displayName
-      } else {
-        quizName =
-          this.category.charAt(0).toUpperCase() + this.category.slice(1)
-      }
-      return quizName
-    },
-    trainingQuizClasses() {
-      const resultsHasEntries = Object.keys(this.quizResults).length
-      return {
-        'training-quiz--passed': resultsHasEntries && this.quizResults.passed,
-        'training-quiz--failed': resultsHasEntries && !this.quizResults.passed,
-        'training-quiz--review-answers': this.showQuizReview,
-      }
-    },
-  },
-  beforeMount() {
-    this.loadQuiz()
-    this.isFirstQuiz = !this.hasCertification
-  },
-  methods: {
-    ...mapActions(useUserStore, ['addToUser']),
-    startQuiz() {
-      this.showQuizQuestions = true
-      this.showQuizStart = false
-      AnalyticsService.captureEvent(EVENTS.QUIZ_STARTED, {
-        event: EVENTS.QUIZ_STARTED,
-        subject: this.category,
-      })
-    },
-    submitQuiz() {
-      this.showQuizQuestions = false
-      this.loadingQuizResults = true
-      this.errorMessage = ''
-      TrainingService.submitQuiz()
-        .then((data) => {
-          this.quizResults = data
-          this.loadingQuizResults = false
-          this.showQuizResults = true
-          const quizEvent = data.passed
-            ? EVENTS.QUIZ_PASSED
-            : EVENTS.QUIZ_FAILED
-          AnalyticsService.captureEvent(quizEvent, {
-            action: quizEvent,
-            subject: this.category,
-          })
-          if (this.isStudentVolunteer) {
-            AnalyticsService.captureEvent(
-              data.passed
-                ? EVENTS.ROLE_SWITCHING_USER_PASSED_CERTIFICATION_QUIZ
-                : EVENTS.ROLE_SWITCHING_USER_FAILED_CERTIFICATION_QUIZ,
-              {
-                quiz: this.category,
-              }
-            )
-            AnalyticsService.captureEvent(
-              EVENTS.ROLE_SWITCHING_USER_COMPLETED_CERTIFICATION_QUIZ,
-              {
-                quiz: this.category,
-              }
-            )
-          }
 
-          if (data.passed) {
-            const updatedCerts = Object.assign(this.user.certifications, {
-              [this.category]: { passed: true, tries: data.tries },
-            })
-            this.addToUser({
-              certifications: updatedCerts,
-              totalQuizzesPassed: this.user.totalQuizzesPassed + 1,
-            })
-          }
-        })
-        .catch((err) => {
-          this.loadingQuizResults = false
-          this.errorMessage =
-            'Something went wrong, please resubmit. If the issue persists, please reach out to UPchieve.'
-          LoggerService.noticeError(err)
-        })
-    },
-    showReview() {
-      this.showQuizResults = false
-      this.showQuizReview = true
-    },
-    reloadQuiz() {
-      this.loadQuiz()
-    },
-    async loadQuiz() {
-      this.quizLoading = true
-      try {
-        const quizLength = await TrainingService.loadQuiz(this.category)
-        this.quizLength = quizLength
-        this.showQuizStart = !!quizLength
-      } catch (err) {
-        this.quizLength = 0
-        this.showQuizStart = false
-        LoggerService.noticeError(err)
-      } finally {
-        this.quizLoading = false
-        this.showQuizResults = false
-        this.showQuizReview = false
-        this.quizResults = {}
-      }
-    },
-    goToStudyMaterials() {
-      this.$router.push(`/training/review/${Case.kebab(this.category)}`)
-    },
-    goToSubjectsPage() {
-      if (this.isAutoFlowUser) this.$router.push('/welcome')
-      else this.$router.push('/training')
-    },
-  },
+    if (data.passed) {
+      const updatedCerts = Object.assign(user.value.certifications, {
+        [category]: { passed: true, tries: data.tries },
+      })
+      userStore.addToUser({
+        certifications: updatedCerts,
+        totalQuizzesPassed: user.value.totalQuizzesPassed + 1,
+      })
+    }
+  } catch (err) {
+    loadingQuizResults.value = false
+    errorMessage.value =
+      'Something went wrong, please resubmit. If the issue persists, please reach out to UPchieve.'
+    LoggerService.noticeError(err)
+  }
+}
+
+function showReview() {
+  showQuizResults.value = false
+  showQuizReview.value = true
+}
+
+function reloadQuiz() {
+  void loadQuiz()
+}
+
+async function loadQuiz() {
+  quizLoading.value = true
+  try {
+    const length = await TrainingService.loadQuiz(category)
+    quizLength.value = length
+    showQuizStart.value = !!length
+  } catch (err) {
+    quizLength.value = 0
+    showQuizStart.value = false
+    LoggerService.noticeError(err)
+  } finally {
+    quizLoading.value = false
+    showQuizResults.value = false
+    showQuizReview.value = false
+    quizOutcome.value = null
+  }
+}
+
+function goToStudyMaterials() {
+  void router.push(`/training/review/${Case.kebab(category)}`)
+}
+
+function goToSubjectsPage() {
+  if (isAutoFlowUser.value) void router.push('/welcome')
+  else void router.push('/training')
 }
 </script>
 

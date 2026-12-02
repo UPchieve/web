@@ -13,6 +13,7 @@
         <div class="assignment-details-row">
           <FormDateInput
             label="Start Date"
+            name="start-date"
             class="date-input assignment-name"
             v-model="startDate"
             :placeholder="startDate"
@@ -20,6 +21,7 @@
           />
           <FormDateInput
             label="Due Date"
+            name="due-date"
             class="date-input assignment-name"
             v-model="dueDate"
             :placeholder="dueDate"
@@ -158,8 +160,9 @@
   </modal>
 </template>
 
-<script>
-import { mapActions, mapState as mapPiniaState } from 'pinia'
+<script setup lang="ts">
+import { computed, ref, useTemplateRef } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useSubjectsStore } from '@/stores/subjects'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useAppModalStore } from '@/stores/app/modal'
@@ -173,246 +176,287 @@ import FileDialog from '@/components/FileDialog.vue'
 import PhotoUploadIcon from '@/assets/whiteboard_icons/photo-upload.svg'
 import ModalService from '@/services/ModalService'
 import { BYTES_PER_MEGABYTE, formatBytes } from '@/utils/bytes'
-import { processImage, isAllowedImageMime } from '@/utils/image-pipeline.js'
+import { processImage, isAllowedImageMime } from '@/utils/image-pipeline'
+import type { TeacherAssignmentPublic } from '@/types/assignments'
+import type {
+  StudentUserProfilePublic,
+  TeacherClassPublic,
+} from '@/types/teachers'
+import type { SubjectWithTopicPublic, TopicPublic } from '@/types/subjects'
 
-export default {
-  components: {
-    Modal,
-    FormInput,
-    FormDateInput,
-    FormSelect,
-    Loader,
-    FileDialog,
-    PhotoUploadIcon,
-  },
-  name: 'CreateAndEditAssignmentModal',
+type ActiveSubject = Pick<
+  SubjectWithTopicPublic,
+  'id' | 'name' | 'displayName' | 'topicId' | 'topicName'
+>
 
-  props: {
-    modalData: {
-      type: Object,
-      required: true,
-    },
-  },
+type ActiveTopic = {
+  topicId: number
+  topicName: string
+  subjects: ActiveSubject[]
+}
 
-  computed: {
-    ...mapPiniaState(useFeatureFlagsStore, ['subjectRequestRollout']),
-    ...mapPiniaState(useSubjectsStore, ['subjects']),
-    isFormValid() {
-      return (
-        this.assignmentName &&
-        this.startDate &&
-        this.dueDate &&
-        this.selectedClasses.length >= 1 &&
-        Object.keys(this.selectedSessionToComplete).length &&
-        this.numSessions &&
-        this.numMinutes
-      )
-    },
-    disableClassSelection() {
-      return this.isEdit || !!this.assignmentId
-    },
-    showStudentsInClassDisabled() {
-      return this.selectedClasses.length !== 1
-    },
-    minDueDate() {
-      return dayjs(this.startDate).add(1, 'day').endOf('day').toDate()
-    },
-    MAX_UPLOAD_SIZE_BYTES() {
-      return BYTES_PER_MEGABYTE * 5
-    },
-  },
+type AssignmentData = {
+  id?: string
+  description: string | null
+  title: string
+  numberOfSessions: number | string
+  minDurationInMinutes: number | string
+  dueDate: Date
+  startDate: Date
+  isRequired: boolean
+  subjectId?: number
+  classId: string
+}
 
-  data() {
-    return {
-      assignmentName: '',
-      startDate: dayjs().format('YYYY-MM-DD'),
-      dueDate: dayjs().add(7, 'days').endOf('day').format('YYYY-MM-DD'),
-      classes: [],
-      selectedClasses: [],
-      allSubjects: [],
-      selectedSessionToComplete: {},
-      numSessions: 1,
-      numMinutes: 10,
-      description: null,
-      classStudents: [],
-      selectedStudents: [],
-      headingText: 'Create a',
-      isEdit: false,
-      assignmentId: '',
-      files: [],
-      isSubmitting: false,
+type AssignmentSubmission = {
+  assignmentData: AssignmentData
+  selectedClasses: TeacherClassPublic[]
+  studentsToAdd: string[]
+  files: File[]
+}
+
+type CreateAssignmentSubmission = AssignmentSubmission & {
+  currentClass: TeacherClassPublic
+}
+
+type EditAssignmentSubmission = AssignmentSubmission & {
+  studentsToRemove: string[]
+  selectedStudentIds: string[]
+}
+
+type EditableAssignment = TeacherAssignmentPublic & { studentIds: string[] }
+
+type CreateAndEditAssignmentModalData = {
+  classes: TeacherClassPublic[]
+  currentClass: TeacherClassPublic
+  classStudents?: StudentUserProfilePublic[]
+  topics: Pick<TopicPublic, 'id' | 'name' | 'displayName'>[]
+} & (
+  | {
+      assignment?: undefined
+      onAssignmentCreated: (
+        submission: CreateAssignmentSubmission
+      ) => Promise<{ savedAssignment?: { id: string } } | undefined>
     }
-  },
-
-  async created() {
-    this.allSubjects = this.getActiveSubjects(this.subjects)
-
-    if (this.modalData.assignment) {
-      this.isEdit = true
-      this.headingText = 'Edit'
-
-      const { assignment } = this.modalData
-
-      this.assignmentId = assignment.id
-      this.assignmentName = assignment.title
-      this.startDate = dayjs(assignment.startDate).format('YYYY-MM-DD')
-      this.dueDate = dayjs(assignment.dueDate).format('YYYY-MM-DD')
-      this.numSessions = assignment.numberOfSessions
-      this.numMinutes = assignment.minDurationInMinutes
-      this.description = assignment.description || ''
-
-      const assignmentSubject = Object.values(this.subjects).find(
-        (subject) => subject.id === assignment.subjectId
-      )
-
-      if (assignmentSubject) {
-        const filteredSubjects =
-          this.allSubjects.find(
-            (subj) => subj.topicId === assignmentSubject.topicId
-          )?.subjects || []
-
-        this.selectedSessionToComplete = filteredSubjects.filter(
-          (subj) => subj.id === assignment.subjectId
-        )[0]
-      }
+  | {
+      assignment: EditableAssignment
+      onAssignmentEdited: (
+        submission: EditAssignmentSubmission
+      ) => Promise<unknown>
     }
+)
 
-    this.classes = this.modalData.classes
-    this.selectedClasses = this.classes.filter(
-      (c) => c.id === this.modalData.currentClass.id
+const props = defineProps<{
+  modalData: CreateAndEditAssignmentModalData
+}>()
+
+const MAX_UPLOAD_SIZE_BYTES = BYTES_PER_MEGABYTE * 5
+
+const { subjectRequestRollout } = storeToRefs(useFeatureFlagsStore())
+const { subjects } = storeToRefs(useSubjectsStore())
+const { hide: hideAppModal } = useAppModalStore()
+
+const fileDialog = useTemplateRef<InstanceType<typeof FileDialog>>('fileDialog')
+
+function getActiveSubjects(): ActiveTopic[] {
+  const currentTopicId = props.modalData.currentClass.topicId
+
+  const filteredSubjects = Object.values(subjects.value)
+    .filter(
+      (subject) =>
+        subject.active || subjectRequestRollout.value.includes(subject.name)
     )
-    this.classStudents = this.modalData.classStudents ?? []
-    this.selectedStudents = this.modalData.assignment
-      ? this.classStudents.filter((student) =>
-          this.modalData.assignment.studentIds.includes(student.id)
-        )
-      : this.classStudents
-  },
+    .map(
+      (subject): ActiveSubject => ({
+        id: subject.id,
+        name: subject.name,
+        displayName: subject.displayName,
+        topicId: subject.topicId,
+        topicName: subject.topicName,
+      })
+    )
 
-  methods: {
-    ...mapActions(useAppModalStore, { hideAppModal: 'hide' }),
-    close() {
-      this.hideAppModal()
-    },
+  const topicsAndSubjects: Record<string, ActiveTopic> = {}
+  props.modalData.topics.forEach((topic) => {
+    topicsAndSubjects[topic.name] = {
+      topicId: topic.id,
+      topicName: topic.displayName,
+      subjects: filteredSubjects.filter(
+        (subj) => subj.topicName === topic.name
+      ),
+    }
+  })
 
-    openFileDialog(event) {
-      this.$refs.fileDialog.openFileDialog(event)
-    },
+  return Object.values(topicsAndSubjects).sort((a, b) =>
+    a.topicId === currentTopicId ? -1 : b.topicId === currentTopicId ? 1 : 0
+  )
+}
 
-    async uploadDocument(eventData) {
-      const files = eventData.files
-      for (let file of files) {
-        if (isAllowedImageMime(file.type)) {
-          const processed = await processImage(file)
-          if (processed) file = processed
-        }
-        this.files.push(file)
-      }
-    },
+const assignmentName = ref('')
+const startDate = ref(dayjs().format('YYYY-MM-DD'))
+const dueDate = ref(dayjs().add(7, 'days').endOf('day').format('YYYY-MM-DD'))
+const selectedClasses = ref<TeacherClassPublic[]>([])
+const allSubjects = ref<ActiveTopic[]>(getActiveSubjects())
+const selectedSessionToComplete = ref<Partial<ActiveSubject>>({})
+const numSessions = ref<number | string>(1)
+const numMinutes = ref<number | string>(10)
+const description = ref<string | null>(null)
+const selectedStudents = ref<StudentUserProfilePublic[]>([])
+const headingText = ref('Create a')
+const isEdit = ref(false)
+const assignmentId = ref('')
+const files = ref<File[]>([])
+const isSubmitting = ref(false)
 
-    deleteFile(index) {
-      this.files.splice(index, 1)
-    },
+const { assignment } = props.modalData
+if (assignment) {
+  isEdit.value = true
+  headingText.value = 'Edit'
 
-    handleFileTooLarge(files) {
-      const fileNames = files.map((file) => file.name).join(', ')
-      const maxLabel = formatBytes(this.MAX_UPLOAD_SIZE_BYTES)
-      void ModalService.showAlert(
-        'File Too Large',
-        `${fileNames} ${files.length > 1 ? 'are' : 'is'} too large! Max size allowed is ${maxLabel}. Please try again.`
+  assignmentId.value = assignment.id
+  assignmentName.value = assignment.title ?? ''
+  startDate.value = dayjs(assignment.startDate).format('YYYY-MM-DD')
+  dueDate.value = dayjs(assignment.dueDate).format('YYYY-MM-DD')
+  numSessions.value = assignment.numberOfSessions ?? ''
+  numMinutes.value = assignment.minDurationInMinutes ?? ''
+  description.value = assignment.description || ''
+
+  const assignmentSubject = Object.values(subjects.value).find(
+    (subject) => subject.id === assignment.subjectId
+  )
+
+  if (assignmentSubject) {
+    const filteredSubjects =
+      allSubjects.value.find(
+        (subj) => subj.topicId === assignmentSubject.topicId
+      )?.subjects || []
+
+    selectedSessionToComplete.value = filteredSubjects.filter(
+      (subj) => subj.id === assignment.subjectId
+    )[0]
+  }
+}
+
+const classes = props.modalData.classes
+selectedClasses.value = classes.filter(
+  (c) => c.id === props.modalData.currentClass.id
+)
+const classStudents = props.modalData.classStudents ?? []
+selectedStudents.value = assignment
+  ? classStudents.filter((student) =>
+      assignment.studentIds.includes(student.id)
+    )
+  : classStudents
+
+const isFormValid = computed(
+  () =>
+    assignmentName.value &&
+    startDate.value &&
+    dueDate.value &&
+    selectedClasses.value.length >= 1 &&
+    Object.keys(selectedSessionToComplete.value).length &&
+    numSessions.value &&
+    numMinutes.value
+)
+
+const disableClassSelection = computed(
+  () => isEdit.value || !!assignmentId.value
+)
+
+const showStudentsInClassDisabled = computed(
+  () => selectedClasses.value.length !== 1
+)
+
+const minDueDate = computed(() =>
+  dayjs(startDate.value).add(1, 'day').endOf('day').toDate()
+)
+
+function close() {
+  hideAppModal()
+}
+
+function openFileDialog(event: Event) {
+  fileDialog.value?.openFileDialog(event)
+}
+
+async function uploadDocument(eventData: { files: File[] }) {
+  for (let file of eventData.files) {
+    if (isAllowedImageMime(file.type)) {
+      const processed = await processImage(file)
+      if (processed) file = processed
+    }
+    files.value.push(file)
+  }
+}
+
+function deleteFile(index: number) {
+  files.value.splice(index, 1)
+}
+
+function handleFileTooLarge(oversizedFiles: File[]) {
+  const fileNames = oversizedFiles.map((file) => file.name).join(', ')
+  const maxLabel = formatBytes(MAX_UPLOAD_SIZE_BYTES)
+  void ModalService.showAlert(
+    'File Too Large',
+    `${fileNames} ${oversizedFiles.length > 1 ? 'are' : 'is'} too large! Max size allowed is ${maxLabel}. Please try again.`
+  )
+}
+
+async function createAssignment() {
+  try {
+    isSubmitting.value = true
+    const { modalData } = props
+    const assignmentData: AssignmentData = {
+      description: description.value,
+      title: assignmentName.value,
+      numberOfSessions: numSessions.value,
+      minDurationInMinutes: numMinutes.value,
+      dueDate: dayjs(dueDate.value).endOf('day').toDate(),
+      startDate: dayjs(startDate.value).startOf('day').toDate(),
+      isRequired: false,
+      subjectId: selectedSessionToComplete.value.id,
+      classId: modalData.currentClass.id,
+    }
+    if (assignmentId.value) {
+      assignmentData.id = assignmentId.value
+    }
+    if (modalData.assignment) {
+      const currentStudentsAssigned = modalData.assignment.studentIds
+      const selectedStudentIds = selectedStudents.value.map(
+        (student) => student.id
       )
-    },
 
-    getActiveSubjects(allSubj) {
-      const properties = ['id', 'name', 'displayName', 'topicId', 'topicName']
-      const currentTopicId = this.modalData.currentClass.topicId
-      const topicList = this.modalData.topics
+      const studentsToRemove = currentStudentsAssigned.filter(
+        (id) => !selectedStudentIds.includes(id)
+      )
+      const studentsToAdd = selectedStudentIds.filter(
+        (id) => !currentStudentsAssigned.includes(id)
+      )
 
-      const filteredSubjects = Object.values(allSubj)
-        .filter(
-          (subject) =>
-            subject.active || this.subjectRequestRollout.includes(subject.name)
-        )
-        .map((subject) => {
-          const filteredSubject = {}
-          properties.forEach((prop) => {
-            filteredSubject[prop] = subject[prop]
-          })
-          return filteredSubject
-        })
-
-      const topicsAndSubjects = {}
-      topicList.forEach((topic) => {
-        topicsAndSubjects[topic.name] = {
-          topicId: topic.id,
-          topicName: topic.displayName,
-          subjects: filteredSubjects.filter(
-            (subj) => subj.topicName === topic.name
-          ),
-        }
+      await modalData.onAssignmentEdited({
+        assignmentData,
+        selectedClasses: selectedClasses.value,
+        studentsToAdd,
+        studentsToRemove,
+        selectedStudentIds,
+        files: files.value,
+      })
+    } else {
+      const result = await modalData.onAssignmentCreated({
+        assignmentData,
+        selectedClasses: selectedClasses.value,
+        studentsToAdd: selectedStudents.value.map((s) => s.id),
+        files: files.value,
+        currentClass: modalData.currentClass,
       })
 
-      return Object.values(topicsAndSubjects).sort((a, b) =>
-        a.topicId === currentTopicId ? -1 : b.topicId === currentTopicId ? 1 : 0
-      )
-    },
-
-    async createAssignment() {
-      try {
-        this.isSubmitting = true
-        const assignmentData = {
-          description: this.description,
-          title: this.assignmentName,
-          numberOfSessions: this.numSessions,
-          minDurationInMinutes: this.numMinutes,
-          dueDate: dayjs(this.dueDate).endOf('day').toDate(),
-          startDate: dayjs(this.startDate).startOf('day').toDate(),
-          isRequired: false,
-          subjectId: this.selectedSessionToComplete.id,
-          classId: this.modalData.currentClass.id,
-        }
-        if (this.assignmentId) {
-          assignmentData.id = this.assignmentId
-        }
-        if (this.isEdit) {
-          const currentStudentsAssigned = this.modalData.assignment.studentIds
-          const selectedStudentIds = this.selectedStudents.map(
-            (student) => student.id
-          )
-
-          const studentsToRemove = currentStudentsAssigned.filter(
-            (id) => !selectedStudentIds.includes(id)
-          )
-          const studentsToAdd = selectedStudentIds.filter(
-            (id) => !currentStudentsAssigned.includes(id)
-          )
-
-          await this.modalData.onAssignmentEdited({
-            assignmentData,
-            selectedClasses: this.selectedClasses,
-            studentsToAdd,
-            studentsToRemove,
-            selectedStudentIds,
-            files: this.files,
-          })
-        } else {
-          const result = await this.modalData.onAssignmentCreated({
-            assignmentData,
-            selectedClasses: this.selectedClasses,
-            studentsToAdd: this.selectedStudents.map((s) => s.id),
-            files: this.files,
-            currentClass: this.modalData.currentClass,
-          })
-
-          if (result?.savedAssignment) {
-            this.assignmentId = result.savedAssignment.id
-          }
-        }
-      } finally {
-        this.isSubmitting = false
+      if (result?.savedAssignment) {
+        assignmentId.value = result.savedAssignment.id
       }
-    },
-  },
+    }
+  } finally {
+    isSubmitting.value = false
+  }
 }
 </script>
 

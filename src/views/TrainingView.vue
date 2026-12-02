@@ -104,6 +104,7 @@
           ref="trainingCoursesAccordion"
         >
           <training-drop-down
+            v-if="trainingCourseData"
             :headers="['Training', 'Progress', 'Actions']"
             :trainingCourseData="trainingCourseData"
           />
@@ -145,7 +146,7 @@
           :label="computedSubjectsHeader.header"
           :sublabel="computedSubjectsHeader.subheader"
           buttonSize="large"
-          v-if="currentSubject.computedSubjects.length > 0"
+          v-if="currentSubject.computedSubjects?.length"
           :isInitiallyOpen="
             initiallyOpenAccordion(currentSubject.computedSubjects)
           "
@@ -164,8 +165,17 @@
   </div>
 </template>
 
-<script>
-import { mapActions, mapState as mapPiniaState } from 'pinia'
+<script setup lang="ts">
+import {
+  computed,
+  nextTick,
+  onBeforeMount,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue'
+import { storeToRefs } from 'pinia'
+import { useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useSubjectsStore } from '@/stores/subjects'
 import AccordionItem from '@/components/AccordionItem.vue'
@@ -183,235 +193,220 @@ import ModalService from '@/services/ModalService'
 import { dayjs } from '@/utils/time-utils'
 import { isTrainingComplete } from '@/utils/get-training-progress'
 import { UpchieveTrainingCourseKeyEnum } from '@/views/TrainingCourseView/types'
+import type { UpchieveTrainingCourse } from '@/views/TrainingCourseView/types'
+import type {
+  TrainingPerTopicPublic,
+  TrainingRowPublic,
+} from '@/types/training'
 
-export default {
-  name: 'Training',
-  components: {
-    AccordionItem,
-    TrainingDropDown,
-    SubjectCertsDropDown,
-    AdditionalSubjectsDropDown,
-    Loader,
-    CertificateIcon,
-    DownloadIcon,
-    Check,
-    DisabledCertificateIcon,
-    IonPopover,
-  },
-  data() {
-    return {
-      currentTopic: '',
-      trainingCourseData: null,
-      fetchingTrainingError: false,
-      isLoadingTrainingCourse: true,
-      firstSessionDate: null,
-    }
-  },
+type AccordionRef = InstanceType<typeof AccordionItem>
 
-  async created() {
-    if (Object.entries(this.training).length === 0)
-      await this.getTrainingSubjects()
-    else this.setInitialTopic()
-  },
+const route = useRoute()
+const subjectsStore = useSubjectsStore()
+const { getTrainingSubjects } = subjectsStore
+const { isFetchingTraining, activeTraining: training } =
+  storeToRefs(subjectsStore)
+const {
+  user,
+  isVolunteer,
+  hasCompletedVolunteerTraining,
+  hasASubjectCertification,
+} = storeToRefs(useUserStore())
 
-  async beforeMount() {
-    try {
-      this.isLoadingTrainingCourse = true
-      await this.getTrainingCourseData()
-    } catch {
-      this.fetchingTrainingError = true
-    } finally {
-      this.isLoadingTrainingCourse = false
-    }
-    await this.getFirstSessionDate()
-  },
-  computed: {
-    ...mapPiniaState(useSubjectsStore, {
-      isFetchingTraining: 'isFetchingTraining',
-      training: 'activeTraining',
-    }),
-    ...mapPiniaState(useUserStore, [
-      'user',
-      'isVolunteer',
-      'hasCompletedVolunteerTraining',
-      'hasASubjectCertification',
-    ]),
-    currentSectionRef() {
-      if (this.openToSubject && this.currentSubject) {
-        if (
-          this.currentSubject.certifications?.some(
-            (cert) => cert.key === this.openToSubject
-          )
-        ) {
-          return this.$refs.subjectCertificationsAccordion
-        } else if (
-          this.currentSubject.additionalSubjects?.some(
-            (cert) => cert.key === this.openToSubject
-          )
-        ) {
-          return this.$refs.additionalSubjectsAccordion
-        } else if (
-          this.currentSubject.computedSubjects?.some(
-            (cert) => cert.key === this.openToSubject
-          )
-        ) {
-          return this.$refs.computedSubjectsAccordion
-        }
-      }
-      return undefined
-    },
-    currentSubject() {
-      return this.training[this.currentTopic]
-    },
-    // get the amount of required training material a user must complete
-    requiredTrainingMessage() {
-      return !this.hasCompletedVolunteerTraining ? '1 course required' : ''
-    },
-    additionalSubjectsColHeaders() {
-      return ['Subject', 'Alternative Certifications', '']
-    },
-    additionalSubjectsAccordionHeader() {
-      return {
-        header: 'Additional Subjects',
-        subheader: `We're always improving our training, here's a list of older certifications that will unlock subjects. We'd still recommend getting your new certifications as our training has improved!`,
-      }
-    },
-    computedSubjectsHeader() {
-      if (this.currentTopic === 'math')
-        return {
-          header: 'Integrated Math',
-          subheader: 'Click here to learn more about Integrated Math',
-        }
-      else
-        return {
-          header: 'Computed Subjects',
-          subheader:
-            'These are subjects that require multiple certifications to be completed',
-        }
-    },
-    subjectTypes() {
-      return (
-        this.training.subjectTypes?.filter(
-          (subjectType) =>
-            this.training[subjectType.key].certifications.length > 0
-        ) || []
-      )
-    },
-    canDownloadCertificate() {
-      return (
-        this.hasCompletedVolunteerTraining &&
-        this.hasASubjectCertification &&
-        !!this.firstSessionDate
-      )
-    },
-    openToSubject() {
-      return this.$route.query?.openTo
-    },
-    effectiveDate() {
-      return this.firstSessionDate
-        ? dayjs(this.firstSessionDate).format('MM/DD/YYYY')
-        : ''
-    },
-    volunteerFullName() {
-      return `${this.user.firstName} ${this.user.lastName}`
-    },
-  },
-  methods: {
-    ...mapActions(useSubjectsStore, ['getTrainingSubjects']),
-    async getTrainingCourseData() {
-      const trainingCourseResponse = await NetworkService.getTrainingCourse(
-        UpchieveTrainingCourseKeyEnum.CURRENT
-      )
-      this.trainingCourseData = {
-        ...trainingCourseResponse.data.course,
-        isComplete: isTrainingComplete(),
-      }
-    },
-    initiallyOpenAccordion(certifications) {
-      return (
-        this.openToSubject &&
-        certifications.some((cert) => cert.key === this.openToSubject)
-      )
-    },
-    showTopicTraining(topic) {
-      this.currentTopic = topic
-    },
-    setInitialTopic() {
-      this.currentTopic = this.subjectTypes[0].key
-    },
-    async getFirstSessionDate() {
-      try {
-        const {
-          data: { firstSessionDate },
-        } = await NetworkService.getVolunteerFirstSessionDate()
-        this.firstSessionDate = firstSessionDate ?? null
-      } catch {
-        this.firstSessionDate = null
-      }
-    },
-    downloadCertificate() {
-      const canvas = document.createElement('canvas')
-      canvas.width = 2892
-      canvas.height = 1623
-      const ctx = canvas.getContext('2d')
+const certificationsAccordion = useTemplateRef<AccordionRef>(
+  'subjectCertificationsAccordion'
+)
+const additionalAccordion = useTemplateRef<AccordionRef>(
+  'additionalSubjectsAccordion'
+)
+const computedAccordion = useTemplateRef<AccordionRef>(
+  'computedSubjectsAccordion'
+)
 
-      const certificateImg = new Image()
-      certificateImg.src = '/blank_tutor_certificate.png'
+const currentTopic = ref('')
+const trainingCourseData = ref<UpchieveTrainingCourse | null>(null)
+const fetchingTrainingError = ref(false)
+const isLoadingTrainingCourse = ref(true)
+const firstSessionDate = ref<string | null>(null)
 
-      certificateImg.onload = () => {
-        ctx.drawImage(certificateImg, 0, 0, canvas.width, canvas.height)
-
-        ctx.font = "80px 'Brush Script MT', cursive"
-        ctx.fillStyle = '#000'
-        ctx.textAlign = 'center'
-        ctx.fillText(this.volunteerFullName, canvas.width / 2, 850)
-
-        ctx.font = "40px 'Times New Roman', serif"
-        ctx.fillText(this.effectiveDate, canvas.width / 2 - 840, 1275)
-
-        const link = document.createElement('a')
-        link.href = canvas.toDataURL('image/png')
-        link.download = 'UPchieveTutorCertificate.png'
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
-      }
-
-      certificateImg.onerror = () => {
-        void ModalService.showAlert(
-          'Error',
-          'Could not load certificate background image. Please try again later.'
-        )
-      }
-    },
-  },
-  watch: {
-    'training.subjectTypes': {
-      handler(newValue, oldValue) {
-        const nowLoaded = newValue && !oldValue
-        if (nowLoaded) this.setInitialTopic()
-      },
-      deep: true,
-    },
-    currentSubject(newValue, oldValue) {
-      /*
-      When the current subject loads, we check if there is the `openTo` route query parameter and then
-      scroll the correct dropdown into view.
-       */
-      if (!oldValue && newValue) {
-        if (this.openToSubject) {
-          this.$nextTick(() => {
-            // Refs are available after render
-            const ref = this.currentSectionRef
-            if (ref) {
-              ref?.$el.scrollIntoView({ behavior: 'smooth', block: 'end' })
-            }
-          })
-        }
-      }
-    },
-  },
+function topicTraining(key: string): TrainingPerTopicPublic | undefined {
+  const topic = training.value[key]
+  return topic && !Array.isArray(topic) ? topic : undefined
 }
+
+const openToSubject = computed(() => route.query.openTo)
+const currentSubject = computed(() => topicTraining(currentTopic.value))
+
+const requiredTrainingMessage = computed(() =>
+  !hasCompletedVolunteerTraining.value ? '1 course required' : ''
+)
+const additionalSubjectsColHeaders = [
+  'Subject',
+  'Alternative Certifications',
+  '',
+]
+const additionalSubjectsAccordionHeader = {
+  header: 'Additional Subjects',
+  subheader: `We're always improving our training, here's a list of older certifications that will unlock subjects. We'd still recommend getting your new certifications as our training has improved!`,
+}
+const computedSubjectsHeader = computed(() =>
+  currentTopic.value === 'math'
+    ? {
+        header: 'Integrated Math',
+        subheader: 'Click here to learn more about Integrated Math',
+      }
+    : {
+        header: 'Computed Subjects',
+        subheader:
+          'These are subjects that require multiple certifications to be completed',
+      }
+)
+const subjectTypes = computed(() => {
+  const types = training.value.subjectTypes
+  if (!Array.isArray(types)) return []
+  return types.filter(
+    (subjectType) =>
+      (topicTraining(subjectType.key)?.certifications.length ?? 0) > 0
+  )
+})
+const canDownloadCertificate = computed(
+  () =>
+    hasCompletedVolunteerTraining.value &&
+    hasASubjectCertification.value &&
+    !!firstSessionDate.value
+)
+const effectiveDate = computed(() =>
+  firstSessionDate.value
+    ? dayjs(firstSessionDate.value).format('MM/DD/YYYY')
+    : ''
+)
+const volunteerFullName = computed(
+  () => `${user.value.firstName} ${user.value.lastName}`
+)
+
+function currentSectionRef() {
+  const subject = currentSubject.value
+  if (!openToSubject.value || !subject) return undefined
+  const hasCert = (rows?: TrainingRowPublic[]) =>
+    !!rows?.some((cert) => cert.key === openToSubject.value)
+  if (hasCert(subject.certifications)) return certificationsAccordion.value
+  if (hasCert(subject.additionalSubjects)) return additionalAccordion.value
+  if (hasCert(subject.computedSubjects)) return computedAccordion.value
+  return undefined
+}
+
+async function getTrainingCourseData() {
+  const trainingCourseResponse = await NetworkService.getTrainingCourse(
+    UpchieveTrainingCourseKeyEnum.CURRENT
+  )
+  trainingCourseData.value = {
+    ...trainingCourseResponse.data.course,
+    isComplete: isTrainingComplete(),
+  }
+}
+
+function initiallyOpenAccordion(certifications: TrainingRowPublic[]) {
+  // `?openTo=` (empty) opens every accordion: AccordionItem casts '' to true
+  if (openToSubject.value === '') return true
+  return (
+    !!openToSubject.value &&
+    certifications.some((cert) => cert.key === openToSubject.value)
+  )
+}
+
+function showTopicTraining(topic: string) {
+  currentTopic.value = topic
+}
+
+function setInitialTopic() {
+  currentTopic.value = subjectTypes.value[0].key
+}
+
+async function getFirstSessionDate() {
+  try {
+    const {
+      data: { firstSessionDate: date },
+    } = await NetworkService.getVolunteerFirstSessionDate()
+    firstSessionDate.value = date ?? null
+  } catch {
+    firstSessionDate.value = null
+  }
+}
+
+function downloadCertificate() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 2892
+  canvas.height = 1623
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+
+  const certificateImg = new Image()
+  certificateImg.src = '/blank_tutor_certificate.png'
+
+  certificateImg.onload = () => {
+    ctx.drawImage(certificateImg, 0, 0, canvas.width, canvas.height)
+
+    ctx.font = "80px 'Brush Script MT', cursive"
+    ctx.fillStyle = '#000'
+    ctx.textAlign = 'center'
+    ctx.fillText(volunteerFullName.value, canvas.width / 2, 850)
+
+    ctx.font = "40px 'Times New Roman', serif"
+    ctx.fillText(effectiveDate.value, canvas.width / 2 - 840, 1275)
+
+    const link = document.createElement('a')
+    link.href = canvas.toDataURL('image/png')
+    link.download = 'UPchieveTutorCertificate.png'
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+  }
+
+  certificateImg.onerror = () => {
+    void ModalService.showAlert(
+      'Error',
+      'Could not load certificate background image. Please try again later.'
+    )
+  }
+}
+
+onBeforeMount(async () => {
+  if (Object.entries(training.value).length === 0) await getTrainingSubjects()
+  else setInitialTopic()
+})
+
+onBeforeMount(async () => {
+  try {
+    isLoadingTrainingCourse.value = true
+    await getTrainingCourseData()
+  } catch {
+    fetchingTrainingError.value = true
+  } finally {
+    isLoadingTrainingCourse.value = false
+  }
+  await getFirstSessionDate()
+})
+
+watch(
+  () => training.value.subjectTypes,
+  (newValue, oldValue) => {
+    const nowLoaded = newValue && !oldValue
+    if (nowLoaded) setInitialTopic()
+  },
+  { deep: true }
+)
+
+watch(currentSubject, (newValue, oldValue) => {
+  // Scroll the dropdown named by the `openTo` query parameter into view once the subject loads
+  if (!oldValue && newValue && openToSubject.value) {
+    void nextTick(() => {
+      currentSectionRef()?.$el.scrollIntoView({
+        behavior: 'smooth',
+        block: 'end',
+      })
+    })
+  }
+})
 </script>
 
 <style lang="scss" scoped>

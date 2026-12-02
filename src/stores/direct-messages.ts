@@ -4,7 +4,7 @@ import SessionService from '@/services/SessionService'
 import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
 import type { Uuid } from '@/types/shared'
-import type { UserMessage } from '@/types/sessions'
+import type { ChatBotMessage, UserMessage } from '@/types/sessions'
 
 export const useDirectMessagesStore = defineStore('direct-messages', () => {
   const sessionsWithUnreadDMs = ref<string[]>([])
@@ -21,7 +21,7 @@ export const useDirectMessagesStore = defineStore('direct-messages', () => {
     recapSession.value = session
   }
 
-  function pushRecapMessage(message: UserMessage) {
+  function pushRecapMessage(message: UserMessage | ChatBotMessage) {
     recapSession.value.messages.push(message)
   }
 

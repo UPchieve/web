@@ -4,6 +4,7 @@ import { describe, beforeEach, it, vi } from 'vitest'
 import NetworkService from '@/services/NetworkService'
 import { useUserStore } from '@/stores/user'
 import { nextTick } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import { axiosResponse } from '../fixtures/axios-response'
 
 vi.mock('@/services/NetworkService')
@@ -18,29 +19,21 @@ const DEFAULT_ROUTE_QUERY = {
   volunteerId: 'coach-456',
   hasUnreadDMs: 'false',
 }
-const MOCK_PUSH = vi.fn()
-const MOCK_ROUTER = {
-  push: MOCK_PUSH,
-}
-function getWrapper(
+async function getWrapper(
   overrides: { route?: { path: string; query: Record<string, string> } } = {}
 ) {
-  const defaultRoute = {
+  const route = {
     path: ROUTE_PATH,
     query: DEFAULT_ROUTE_QUERY,
+    ...(overrides.route ?? {}),
   }
-  useUserStore().setUser({ userType: 'volunteer' })
-  return shallowMount(SessionHistoryView, {
-    global: {
-      mocks: {
-        $route: {
-          ...defaultRoute,
-          ...(overrides.route ?? {}),
-        },
-        $router: MOCK_ROUTER,
-      },
-    },
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: ROUTE_PATH, component: { template: '<div />' } }],
   })
+  await router.push(route)
+  useUserStore().setUser({ userType: 'volunteer' })
+  return shallowMount(SessionHistoryView, { global: { plugins: [router] } })
 }
 
 beforeEach(() => {
@@ -94,7 +87,7 @@ describe('Filtering sessions', () => {
           ...testCase.query,
         },
       }
-      const wrapper = getWrapper({ route: mockRoute })
+      const wrapper = await getWrapper({ route: mockRoute })
       await flushPromises()
       await nextTick()
       await nextTick()

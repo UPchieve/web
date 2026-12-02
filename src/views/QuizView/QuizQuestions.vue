@@ -8,7 +8,7 @@
       />
     </div>
 
-    <div class="quiz-body">
+    <div ref="quizBody" class="quiz-body">
       <div v-if="questionNumber" class="question-number">
         Question {{ questionNumber }}
       </div>
@@ -123,232 +123,225 @@
   </div>
 </template>
 
-<script>
-import TrainingService from '@/services/TrainingService'
+<script setup lang="ts">
+import {
+  computed,
+  nextTick,
+  onMounted,
+  ref,
+  useTemplateRef,
+  type CSSProperties,
+} from 'vue'
+import TrainingService, { type QuizQuestion } from '@/services/TrainingService'
 import ProgressBar from './ProgressBar.vue'
 import ImageExpandIcon from '@/assets/image-expand.svg'
 import ImageCollapseIcon from '@/assets/image-collapse.svg'
 import LoggerService from '@/services/LoggerService'
 import LargeButton from '@/components/LargeButton.vue'
 
-export default {
-  props: {
-    quizLength: { type: Number, required: true },
-  },
-  emits: ['submitQuiz'],
-  components: {
-    ProgressBar,
-    ImageExpandIcon,
-    ImageCollapseIcon,
-    LargeButton,
-  },
-  data() {
-    return {
-      picked: '',
-      showPrevious: false,
-      showNext: false,
-      showSubmit: false,
-      questionNumber: 0,
-      barWidth: 0,
-      questionText: '',
-      items: [],
-      imageStyle: {},
-      errorMsg: '',
-      imageSrc: '',
-      isImageExpanded: false,
+const props = defineProps<{
+  quizLength: number
+}>()
+
+const emit = defineEmits<{
+  submitQuiz: []
+}>()
+
+const quizBody = useTemplateRef<HTMLElement>('quizBody')
+
+const picked = ref('')
+const showPrevious = ref(false)
+const showNext = ref(false)
+const showSubmit = ref(false)
+const questionNumber = ref(0)
+const barWidth = ref(0)
+const questionText = ref('')
+const items = ref<QuizQuestion['possibleAnswers']>([])
+const imageStyle = ref<CSSProperties>({})
+const errorMsg = ref('')
+const imageSrc = ref<string | undefined>('')
+const isImageExpanded = ref(false)
+
+const answersWithLabels = computed(() =>
+  items.value.map((item) => ({
+    ...item,
+    label: `${item.val}. ${item.txt}`,
+  }))
+)
+
+onMounted(() => {
+  getFirstQuestion()
+  void nextTick(rerenderMathJaxElements)
+})
+
+function clearMathJaxElements() {
+  if (!quizBody.value) {
+    LoggerService.noticeError(
+      'Missing quiz body - cannot clear MathJax elements'
+    )
+    return
+  }
+
+  if (!window.MathJax?.typesetClear) {
+    LoggerService.noticeError('MathJax typesetClear is not available')
+    return
+  }
+
+  window.MathJax.typesetClear([quizBody.value])
+}
+
+async function rerenderMathJaxElements() {
+  if (!quizBody.value) {
+    LoggerService.noticeError(
+      'Missing quiz body - cannot rerender MathJax elements'
+    )
+    return
+  }
+
+  if (!window.MathJax?.typesetPromise) {
+    LoggerService.noticeError('MathJax typesetPromise is not available')
+    return
+  }
+
+  try {
+    await window.MathJax.typesetPromise([quizBody.value])
+  } catch (error) {
+    LoggerService.noticeError(error)
+  }
+}
+
+function updateProgressBar() {
+  const index = TrainingService.getIndex()
+  questionNumber.value = index + 1
+  barWidth.value = (100 / (props.quizLength - 1)) * index
+
+  for (let i = 1; i < props.quizLength + 1; i++) {
+    const element = document.getElementById(`circle-${i}`)
+    if (!element) continue
+
+    element.style.background = i < index + 2 ? '#16D2AA' : '#EEEEEE'
+  }
+}
+
+function styleImage(src?: string) {
+  if (src) {
+    imageStyle.value = {
+      backgroundImage: `url(${src})`,
+      width: '100%',
+      height: '100%',
+      display: 'flex',
+      backgroundSize: 'contain',
+      backgroundRepeat: 'no-repeat',
+      backgroundPosition: 'center',
     }
-  },
-  computed: {
-    answersWithLabels() {
-      return this.items.map((item) => ({
-        ...item,
-        label: `${item.val}. ${item.txt}`,
-      }))
-    },
-  },
-  mounted() {
-    this.getFirstQuestion()
-    this.$nextTick(() => {
-      void this.rerenderMathJaxElements()
-    })
-  },
+  } else {
+    imageStyle.value = {}
+  }
+}
 
-  methods: {
-    clearMathJaxElements() {
-      const quizBody = this.$el?.querySelector('.quiz-body')
-      if (!quizBody) {
-        LoggerService.noticeError(
-          'Missing quiz body - cannot clear MathJax elements'
-        )
-        return
-      }
+function getFirstQuestion() {
+  const question = TrainingService.getFirstQuestion()
+  questionText.value = question.questionText
+  styleImage(question.imageSrc)
+  imageSrc.value = question.imageSrc
+  items.value = question.possibleAnswers
+  showNext.value = true
 
-      if (!window.MathJax?.typesetClear) {
-        LoggerService.noticeError('MathJax typesetClear is not available')
-        return
-      }
+  if (!TrainingService.hasNext()) {
+    showNext.value = false
+    showSubmit.value = true
+  }
 
-      window.MathJax.typesetClear([quizBody])
-    },
+  questionNumber.value = TrainingService.getIndex() + 1
+}
 
-    async rerenderMathJaxElements() {
-      const quiz = this.$el?.querySelector('.quiz-body')
-      if (!quiz) {
-        LoggerService.noticeError(
-          'Missing quiz body - cannot rerender MathJax elements'
-        )
-        return
-      }
+function previous() {
+  clearMathJaxElements()
 
-      if (!window.MathJax?.typesetPromise) {
-        LoggerService.noticeError('MathJax typesetPromise is not available')
-        return
-      }
+  TrainingService.saveAnswer(picked.value)
+  picked.value = ''
 
-      try {
-        await window.MathJax.typesetPromise([quiz])
-      } catch (error) {
-        LoggerService.noticeError(error)
-      }
-    },
+  const data = TrainingService.getPreviousQuestion()
+  if (!data) throw new TypeError('No question available')
+  const { question } = data
 
-    updateProgressBar() {
-      const index = TrainingService.getIndex(this)
-      this.questionNumber = index + 1
-      this.barWidth = (100 / (this.quizLength - 1)) * index
+  picked.value = data.picked
+  questionText.value = question.questionText
+  imageSrc.value = question.imageSrc
+  styleImage(question.imageSrc)
+  items.value = question.possibleAnswers
 
-      for (let i = 1; i < this.quizLength + 1; i++) {
-        const element = document.getElementById(`circle-${i}`)
-        if (!element) continue
+  updateProgressBar()
 
-        element.style.background = i < index + 2 ? '#16D2AA' : '#EEEEEE'
-      }
-    },
+  if (!TrainingService.hasPrevious()) {
+    showPrevious.value = false
+  }
 
-    styleImage(imageSrc) {
-      if (imageSrc) {
-        this.imageStyle = {
-          backgroundImage: `url(${imageSrc})`,
-          width: '100%',
-          height: '100%',
-          display: 'flex',
-          backgroundSize: 'contain',
-          backgroundRepeat: 'no-repeat',
-          backgroundPosition: 'center',
-        }
-      } else {
-        this.imageStyle = {}
-      }
-    },
+  if (errorMsg.value) {
+    errorMsg.value = ''
+  }
 
-    getFirstQuestion() {
-      const question = TrainingService.getFirstQuestion()
-      this.questionText = question.questionText
-      this.styleImage(question.imageSrc)
-      this.imageSrc = question.imageSrc
-      this.items = question.possibleAnswers
-      this.showNext = true
+  showSubmit.value = false
+  showNext.value = true
 
-      if (!TrainingService.hasNext()) {
-        this.showNext = false
-        this.showSubmit = true
-      }
+  void nextTick(rerenderMathJaxElements)
+}
 
-      this.questionNumber = TrainingService.getIndex(this) + 1
-    },
+function next() {
+  clearMathJaxElements()
 
-    previous() {
-      this.clearMathJaxElements()
+  TrainingService.saveAnswer(picked.value)
+  picked.value = ''
 
-      TrainingService.saveAnswer(this.picked)
-      this.picked = ''
+  const data = TrainingService.getNextQuestion()
+  if (!data) throw new TypeError('No question available')
+  const { question } = data
 
-      const data = TrainingService.getPreviousQuestion(this)
-      const { question } = data
+  picked.value = data.picked
+  questionText.value = question.questionText
+  imageSrc.value = question.imageSrc
+  styleImage(imageSrc.value)
+  items.value = question.possibleAnswers
 
-      this.picked = data.picked
-      this.questionText = question.questionText
-      this.imageSrc = question.imageSrc
-      this.styleImage(question.imageSrc)
-      this.items = question.possibleAnswers
+  updateProgressBar()
 
-      this.updateProgressBar()
+  if (!TrainingService.hasNext()) {
+    showNext.value = false
+    showSubmit.value = true
+  }
 
-      if (!TrainingService.hasPrevious(this)) {
-        this.showPrevious = false
-      }
+  showPrevious.value = true
 
-      if (this.errorMsg) {
-        this.errorMsg = ''
-      }
+  void nextTick(rerenderMathJaxElements)
+}
 
-      this.showSubmit = false
-      this.showNext = true
+function submit() {
+  TrainingService.saveAnswer(picked.value)
 
-      this.$nextTick(() => {
-        void this.rerenderMathJaxElements()
-      })
-    },
+  if (!TrainingService.hasCompleted()) {
+    errorMsg.value = 'You must answer all questions before submitting the quiz!'
+  } else {
+    emit('submitQuiz')
+  }
+}
 
-    next() {
-      this.clearMathJaxElements()
+function handleImageExpansion(event: MouseEvent) {
+  event.stopImmediatePropagation()
+  const { target } = event
 
-      TrainingService.saveAnswer(this.picked)
-      this.picked = ''
+  if (
+    isImageExpanded.value &&
+    target instanceof Element &&
+    target.classList.contains('question-image--expanded')
+  ) {
+    return
+  }
 
-      const data = TrainingService.getNextQuestion(this)
-      const { question } = data
+  isImageExpanded.value = !isImageExpanded.value
+}
 
-      this.picked = data.picked
-      this.questionText = question.questionText
-      this.imageSrc = question.imageSrc
-      this.styleImage(this.imageSrc)
-      this.items = question.possibleAnswers
-
-      this.updateProgressBar()
-
-      if (!TrainingService.hasNext(this)) {
-        this.showNext = false
-        this.showSubmit = true
-      }
-
-      this.showPrevious = true
-
-      this.$nextTick(() => {
-        void this.rerenderMathJaxElements()
-      })
-    },
-
-    submit() {
-      TrainingService.saveAnswer(this.picked)
-
-      if (!TrainingService.hasCompleted()) {
-        this.errorMsg =
-          'You must answer all questions before submitting the quiz!'
-      } else {
-        this.$emit('submitQuiz')
-      }
-    },
-
-    handleImageExpansion(event) {
-      event.stopImmediatePropagation()
-      const { target } = event
-
-      if (
-        this.isImageExpanded &&
-        target &&
-        target.classList.contains('question-image--expanded')
-      ) {
-        return
-      }
-
-      this.isImageExpanded = !this.isImageExpanded
-    },
-
-    selectAnswer(value) {
-      this.picked = value
-    },
-  },
+function selectAnswer(value: string) {
+  picked.value = value
 }
 </script>
 <style lang="scss" scoped>

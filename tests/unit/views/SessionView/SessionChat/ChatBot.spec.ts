@@ -10,6 +10,7 @@ import {
   getSessionEndedMessage,
 } from '@/utils/chatbot-utils'
 import { dayjs } from '@/utils/time-utils'
+import type { CurrentSessionPublic } from '@/types/sessions'
 
 describe('ChatBot', () => {
   beforeEach(() => {
@@ -35,7 +36,7 @@ describe('ChatBot', () => {
     const defaultProps = {
       isSessionRecapBot: false,
       isInRecap: false,
-      currentSession: {},
+      currentSession: {} as CurrentSessionPublic,
       isDisplayingLanguagesSpoken: false,
     }
     useUserStore().setUser(overrides?.user ?? {})

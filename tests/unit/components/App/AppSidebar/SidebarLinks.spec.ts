@@ -1,6 +1,7 @@
 import { config, shallowMount, type VueWrapper } from '@vue/test-utils'
 import { h, nextTick, type Component } from 'vue'
 import { vi, type MockInstance } from 'vitest'
+import { routeLocationKey } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import { useAppSidebarStore } from '@/stores/app/sidebar'
@@ -69,6 +70,7 @@ const ADMIN_LINK = { to: '/admin', text: 'Admin' }
 const NTHS_APPLY_LINK = { to: '/groups/apply', text: 'Apply to NTHS' }
 const NTHS_CREATE_TEAM_LINK = { to: '/groups/create', text: 'NTHS' }
 const NTHS_TEAM_LINK = { to: '/groups', text: 'NTHS' }
+const NTHS_EXPIRED_LINK = { to: '/groups/application-expired' }
 const NTHS_PENDING_LINK = {
   to: '/groups/application-pending',
   text: 'Join NTHS',
@@ -121,6 +123,7 @@ type WrapperOptions = {
   user?: Record<string, unknown>
   featureFlags?: Partial<Record<POSTHOG_FEATURE_FLAGS, boolean>>
   nths?: { state?: Record<string, unknown> }
+  renderSlots?: boolean
 }
 
 const getWrapper = (options: WrapperOptions = {}) => {
@@ -148,17 +151,27 @@ const getWrapper = (options: WrapperOptions = {}) => {
     ...(options.nths?.state ?? {}),
   })
 
-  return shallowMount(SidebarLinks, {
+  const route = { path: options.path ?? DEFAULTS.path, query: {} }
+  const previousRenderSlots = config.global.renderStubDefaultSlot
+  if (options.renderSlots) config.global.renderStubDefaultSlot = true
+  const wrapper = shallowMount(SidebarLinks, {
     global: {
       stubs: options.stubs,
-      mocks: { $route: { path: options.path ?? DEFAULTS.path, query: {} } },
+      provide: { [routeLocationKey as symbol]: route },
     },
     props: {
       ...DEFAULTS.props,
       ...(options.props ?? {}),
     },
   })
+  config.global.renderStubDefaultSlot = previousRenderSlots
+  return wrapper
 }
+
+const hasChapterCreationDot = (wrapper: VueWrapper) =>
+  wrapper
+    .findAllComponents(ActivityDot)
+    .some((dot) => dot.props('label') === 'Create your NTHS chapter')
 
 describe('SidebarLinks', () => {
   it('layout', async () => {
@@ -477,6 +490,7 @@ describe('SidebarLinks', () => {
 
       it('Renders the "Join NTHS" link while an application is under review', async () => {
         const wrapper = getWrapper({
+          renderSlots: true,
           props: {
             authenticated: true,
           },
@@ -504,7 +518,7 @@ describe('SidebarLinks', () => {
         )
         expect(pendingLinkPresent).toEqual(true)
         expect(applyLinkPresent).toEqual(false)
-        expect(wrapper.vm.shouldShowNthsChapterCreationDot).toEqual(false)
+        expect(hasChapterCreationDot(wrapper)).toEqual(false)
       })
 
       it('Renders the "Join NTHS" link while the application page is flagged off', async () => {
@@ -566,6 +580,7 @@ describe('SidebarLinks', () => {
 
       it('Renders the "Create Team" link if the application was approved and the user has no group', async () => {
         const wrapper = getWrapper({
+          renderSlots: true,
           props: {
             authenticated: true,
           },
@@ -593,7 +608,7 @@ describe('SidebarLinks', () => {
           )
         })
         expect(isTargetLinkPresent).toEqual(true)
-        expect(wrapper.vm.shouldShowNthsChapterCreationDot).toEqual(true)
+        expect(hasChapterCreationDot(wrapper)).toEqual(true)
       })
 
       it.each([
@@ -637,6 +652,7 @@ describe('SidebarLinks', () => {
 
       it('does not show the chapter creation dot when the approval has expired', () => {
         const wrapper = getWrapper({
+          renderSlots: true,
           props: { authenticated: true },
           user: {
             userType: 'volunteer',
@@ -651,8 +667,12 @@ describe('SidebarLinks', () => {
           },
         })
 
-        expect(wrapper.vm.nthsSidebarDestination).toEqual('expired')
-        expect(wrapper.vm.shouldShowNthsChapterCreationDot).toEqual(false)
+        expect(
+          wrapper
+            .findAllComponents(SidebarLink)
+            .some((link) => link.props('to') === NTHS_EXPIRED_LINK.to)
+        ).toEqual(true)
+        expect(hasChapterCreationDot(wrapper)).toEqual(false)
       })
 
       it('Hides the "Create Team" link when only the approved-president flag is set', async () => {
@@ -679,6 +699,7 @@ describe('SidebarLinks', () => {
 
       it('Renders the "My Team" link if the user is in a group', async () => {
         const wrapper = getWrapper({
+          renderSlots: true,
           props: {
             authenticated: true,
           },
@@ -706,7 +727,7 @@ describe('SidebarLinks', () => {
           )
         })
         expect(isTargetLinkPresent).toEqual(true)
-        expect(wrapper.vm.shouldShowNthsChapterCreationDot).toEqual(false)
+        expect(hasChapterCreationDot(wrapper)).toEqual(false)
       })
     })
   })

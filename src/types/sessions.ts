@@ -61,7 +61,7 @@ type Message = {
   createdAt: DateString | Date
 }
 
-type ChatBotMessage = Message & {
+export type ChatBotMessage = Message & {
   user: null
   hasHtml: boolean
 }

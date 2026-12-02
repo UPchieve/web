@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 
 import router from '@/router'
@@ -94,6 +94,11 @@ describe('TrainingView subjects', () => {
 })
 
 describe('TrainingView certificate', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
   beforeEach(() => {
     NetworkService.getTrainingSubjects = vi
       .fn()
@@ -143,11 +148,31 @@ describe('TrainingView certificate', () => {
     const wrapper = getWrapper()
     await flushPromises()
 
-    expect(wrapper.vm.volunteerFullName).toBe(
-      `${CERTIFIED_VOLUNTEER.firstName} ${CERTIFIED_VOLUNTEER.lastName}`
+    const fillText = vi.fn()
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage: vi.fn(),
+      fillText,
+    } as unknown as CanvasRenderingContext2D)
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('')
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    vi.stubGlobal(
+      'Image',
+      class {
+        onload?: () => void
+        set src(_value: string) {
+          setTimeout(() => this.onload?.(), 0)
+        }
+      }
     )
-    expect(wrapper.vm.effectiveDate).toBe(
-      dayjs(firstSessionDate).format('MM/DD/YYYY')
-    )
+
+    await wrapper
+      .find('[data-testid="download-certificate-button"]')
+      .trigger('click')
+    await vi.waitFor(() => expect(fillText).toHaveBeenCalledTimes(2))
+
+    expect(fillText.mock.calls.map(([text]) => text)).toEqual([
+      `${CERTIFIED_VOLUNTEER.firstName} ${CERTIFIED_VOLUNTEER.lastName}`,
+      dayjs(firstSessionDate).format('MM/DD/YYYY'),
+    ])
   })
 })

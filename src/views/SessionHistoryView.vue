@@ -73,11 +73,11 @@
           message="Retrieving your session history"
           class="session-history-loader"
         />
-        <div v-else-if="!this.sessions.length" class="info">
+        <div v-else-if="!sessions.length" class="info">
           You haven't had any sessions matching the filters.
         </div>
         <ul class="session-list" v-else>
-          <li v-for="(session, index) in sessions" :key="session._id">
+          <li v-for="(session, index) in sessions" :key="session.id">
             <div class="session-list__session session-list__session--grid-4">
               <div class="session-list__subject-container">
                 <img
@@ -187,13 +187,13 @@
             message="Retrieving your session history"
             class="session-history-loader"
           />
-          <div v-else-if="!this.sessions.length" class="info">
+          <div v-else-if="!sessions.length" class="info">
             You don't haven't had any sessions matching the filters.
           </div>
           <ul v-else class="mobile-session-list">
             <li
               v-for="(session, index) in sessions"
-              :key="session._id"
+              :key="session.id"
               @click="
                 routeToSessionRecap(
                   session.id,
@@ -294,9 +294,13 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed, onBeforeMount, ref, watch } from 'vue'
+import { useRoute, useRouter, type LocationQueryValue } from 'vue-router'
+import { storeToRefs } from 'pinia'
+import { isAxiosError } from 'axios'
+import type { SessionForSessionHistoryPublic } from '@upchieve/api-contracts/sessions'
 import { dayjs } from '@/utils/time-utils'
-import { mapState as mapPiniaState } from 'pinia'
 import { useUserStore } from '@/stores/user'
 import { useDirectMessagesStore } from '@/stores/direct-messages'
 import { useSubjectsStore } from '@/stores/subjects'
@@ -316,243 +320,225 @@ import Loader from '@/components/Loader.vue'
 import BellIcon from '@/assets/BellIcon.svg'
 import RequestCoachButton from '@/components/RequestCoachButton.vue'
 
-export default {
-  name: 'session-history-view',
-  components: {
-    CaretIcon,
-    FavoritingToggle,
-    FormCheckBox,
-    FormSelect,
-    LargeButton,
-    Loader,
-    FormSearchableSelect,
-    BellIcon,
-    RequestCoachButton,
-  },
-  data() {
+const route = useRoute()
+const router = useRouter()
+const { mobileMode } = storeToRefs(useAppStore())
+const { subjectsByTopics } = storeToRefs(useSubjectsStore())
+const { sessionsWithUnreadDMs } = storeToRefs(useDirectMessagesStore())
+const { isVolunteer, isStudent, user } = storeToRefs(useUserStore())
+const { sessionPartner } = storeToRefs(useSessionStore())
+
+const sessionLimitPerPage = 5
+const sessions = ref<SessionForSessionHistoryPublic[]>([])
+const filteredSessions = ref<SessionForSessionHistoryPublic[]>([])
+const allSessions = ref<SessionForSessionHistoryPublic[]>([])
+const filters = ref({
+  firstName: '',
+  subjectName: '',
+  studentId: '',
+  volunteerId: '',
+  hasUnreadDMs: false,
+})
+const page = ref(1)
+const isFetchingSessions = ref(false)
+const isLastPage = ref(false)
+const error = ref('')
+
+const userId = computed(() => user.value.id)
+
+const filterBySubjectOptions = computed(() => {
+  /**
+   * when there are duplicate subject displayNames (e.g. `Applications` in College Counseling),
+   * we only want to show one in the drop down. it's fine to drop the other since we query history
+   * by displayName, not id
+   */
+  return subjectsByTopics.value.map((topic) => {
+    const dedupedSubjects = [
+      ...new Set(topic.subjects.map(({ displayName }) => displayName)),
+    ]
     return {
-      sessions: [],
-      filteredSessions: [],
-      filters: {
-        firstName: '',
-        subjectName: '',
-        studentId: '',
-        volunteerId: '',
-        hasUnreadDMs: false,
-      },
-      page: 1,
-      isFetchingSessions: false,
-      isLastPage: false,
-      error: '',
-      allSessions: [],
-      sessionLimitPerPage: 5,
+      ...topic,
+      subjects: dedupedSubjects,
     }
-  },
-  computed: {
-    ...mapPiniaState(useAppStore, ['mobileMode']),
-    ...mapPiniaState(useSubjectsStore, ['subjectsByTopics']),
-    ...mapPiniaState(useDirectMessagesStore, ['sessionsWithUnreadDMs']),
-    ...mapPiniaState(useUserStore, {
-      isVolunteer: 'isVolunteer',
-      isStudent: 'isStudent',
-      userId: (store) => store.user.id,
-    }),
-    ...mapPiniaState(useSessionStore, ['sessionPartner']),
-    filterBySubjectOptions() {
-      /**
-       * when there are duplicate subject displayNames (e.g. `Applications` in College Counseling),
-       * we only want to show one in the drop down. it's fine to drop the other since we query history
-       * by displayName, not id
-       */
-      return this.subjectsByTopics.map((topic) => {
-        const dedupedSubjects = [
-          ...new Set(topic.subjects.map(({ displayName }) => displayName)),
-        ]
-        return {
-          ...topic,
-          subjects: dedupedSubjects,
-        }
-      })
-    },
-    isFirstPage() {
-      return this.page === 1
-    },
-    isFilteredFromSession() {
-      return this.$route.query.studentId && this.$route.query.volunteerId
-    },
-    title() {
-      return this.isFilteredFromSession
-        ? `Session History with ${this.sessionPartner?.firstname}`
-        : `Session History`
-    },
-    firstNames() {
-      const sessionFirstNames = new Set()
-      const firstName = this.isVolunteer
-        ? 'studentFirstName'
-        : 'volunteerFirstName'
-      this.allSessions.forEach((session) => {
-        if (!sessionFirstNames.has(session[firstName])) {
-          sessionFirstNames.add(session[firstName])
-        }
-      })
-      return Array.from(sessionFirstNames.values())
-    },
-  },
-  async created() {
-    this.setStateFromQuery(this.$route.query)
-    await this.fetchSessionHistory()
-  },
-  methods: {
-    setStateFromQuery(query) {
-      this.page = parseInt(query.page) || 1
-      this.filters.firstName = query.firstName || ''
-      this.filters.subjectName = query.subjectName || ''
-      this.filters.studentId = query.studentId || ''
-      this.filters.volunteerId = query.volunteerId || ''
-      this.filters.hasUnreadDMs = query.hasUnreadDMs === 'true'
-    },
-    navigateTo(query = {}) {
-      this.$router
-        .push({
-          query: {
-            page: query.page ?? this.page,
-            firstName: query.firstName ?? this.filters.firstName,
-            subjectName: query.subjectName ?? this.filters.subjectName,
-            studentId: query.studentId ?? this.filters.studentId,
-            volunteerId: query.volunteerId ?? this.filters.volunteerId,
-            hasUnreadDMs: String(
-              query.hasUnreadDMs ?? this.filters.hasUnreadDMs
-            ),
-          },
-        })
-        .catch(() => {})
-    },
-    applyFilter() {
-      const { firstName, subjectName, studentId, volunteerId, hasUnreadDMs } =
-        this.filters
-      this.filteredSessions = this.allSessions.filter((session) => {
-        const matchesName =
-          !firstName ||
-          session[
-            this.isVolunteer ? 'studentFirstName' : 'volunteerFirstName'
-          ] === firstName
-        const matchesSubject = !subjectName || session.subject === subjectName
-        const matchesStudent = !studentId || session.studentId === studentId
-        const matchesVolunteer =
-          !volunteerId || session.volunteerId === volunteerId
-        const matchesUnreadDMs =
-          !hasUnreadDMs || this.sessionsWithUnreadDMs.includes(session.id)
-        return (
-          matchesName &&
-          matchesSubject &&
-          matchesStudent &&
-          matchesVolunteer &&
-          matchesUnreadDMs
-        )
-      })
-    },
-    goToNextPage() {
-      if (this.isLastPage) return
+  })
+})
+const isFirstPage = computed(() => page.value === 1)
+const isFilteredFromSession = computed(
+  () => !!(route.query.studentId && route.query.volunteerId)
+)
+const title = computed(() =>
+  isFilteredFromSession.value
+    ? `Session History with ${sessionPartner.value?.firstname}`
+    : `Session History`
+)
+const firstNames = computed(() => {
+  const firstName = isVolunteer.value
+    ? 'studentFirstName'
+    : 'volunteerFirstName'
+  return [...new Set(allSessions.value.map((session) => session[firstName]))]
+})
 
-      AnalyticsService.captureEvent(
-        EVENTS.USER_CLICKED_NEXT_SESSION_HISTORY_PAGE
-      )
-      this.navigateTo({ page: this.page + 1 })
-    },
-    goToPreviousPage() {
-      if (this.isFirstPage) return
-
-      AnalyticsService.captureEvent(
-        EVENTS.USER_CLICKED_PREVIOUS_SESSION_HISTORY_PAGE
-      )
-      this.navigateTo({ page: this.page - 1 })
-    },
-    filter() {
-      this.navigateTo({ page: 1 })
-    },
-    onChangeUnreadDMs(hasUnreadDMs) {
-      this.filters.hasUnreadDMs = hasUnreadDMs
-      this.filter()
-    },
-    clearFilters() {
-      this.filters.firstName = ''
-      this.filters.subjectName = ''
-      this.filters.studentId = ''
-      this.filters.volunteerId = ''
-      this.filters.hasUnreadDMs = false
-      this.page = 1
-      this.filter()
-    },
-
-    paginate() {
-      const start = (this.page - 1) * this.sessionLimitPerPage
-      const end = this.page * this.sessionLimitPerPage
-      this.isLastPage = end >= this.filteredSessions.length
-      this.sessions = this.filteredSessions.slice(start, end)
-    },
-    async fetchSessionHistory() {
-      this.isFetchingSessions = true
-      try {
-        const queryFilters = {
-          [`${this.isVolunteer ? 'student' : 'volunteer'}FirstName`]:
-            this.filters.firstName,
-          subjectName: this.filters.subjectName,
-          studentId: this.filters.studentId,
-          volunteerId: this.filters.volunteerId,
-        }
-        const {
-          data: { pastSessions },
-        } = await NetworkService.getSessionHistory(queryFilters)
-        this.allSessions = pastSessions
-
-        this.applyFilter()
-        this.paginate()
-      } catch (error) {
-        LoggerService.noticeError(error.response.data.err)
-        this.error =
-          'We were unable to load your history. Please try again later.'
-      } finally {
-        this.isFetchingSessions = false
-      }
-    },
-    getSessionTime(sessionCreatedAt) {
-      return dayjs(sessionCreatedAt).format('l @ h:mm A')
-    },
-    getSessionTimeForMobile(sessionCreatedAt) {
-      return dayjs(sessionCreatedAt).format('l h:mm A')
-    },
-    getSessionDuration(timeTutored) {
-      const duration = Math.ceil(timeTutored / (1000 * 60))
-      return duration
-    },
-    updateFavoritedVolunteers(volunteerId, isFavorited) {
-      this.sessions = this.sessions.map((session) => ({
-        ...session,
-        isFavorited:
-          session.volunteerId === volunteerId
-            ? isFavorited
-            : session.isFavorited,
-      }))
-    },
-    routeToSessionRecap(sessionId, hasNewMessage) {
-      if (hasNewMessage && this.isStudent) {
-        AnalyticsService.captureEvent(EVENTS.STUDENT_CLICKED_NEW_MESSAGE)
-      } else if (hasNewMessage && this.isVolunteer) {
-        AnalyticsService.captureEvent(EVENTS.VOLUNTEER_CLICKED_NEW_MESSAGE)
-      }
-      this.$router.push(`/sessions/${sessionId}/recap`)
-    },
-  },
-  watch: {
-    '$route.query': {
-      handler(query) {
-        this.setStateFromQuery(query)
-        this.applyFilter()
-        this.paginate()
-      },
-    },
-  },
+function queryText(value: LocationQueryValue | LocationQueryValue[]) {
+  return typeof value === 'string' ? value : ''
 }
+
+function setStateFromQuery(query: typeof route.query) {
+  page.value = parseInt(queryText(query.page)) || 1
+  filters.value.firstName = queryText(query.firstName)
+  filters.value.subjectName = queryText(query.subjectName)
+  filters.value.studentId = queryText(query.studentId)
+  filters.value.volunteerId = queryText(query.volunteerId)
+  filters.value.hasUnreadDMs = query.hasUnreadDMs === 'true'
+}
+
+function navigateTo({ page: nextPage }: { page: number }) {
+  router
+    .push({
+      query: {
+        page: nextPage,
+        firstName: filters.value.firstName,
+        subjectName: filters.value.subjectName,
+        studentId: filters.value.studentId,
+        volunteerId: filters.value.volunteerId,
+        hasUnreadDMs: String(filters.value.hasUnreadDMs),
+      },
+    })
+    .catch(() => {})
+}
+
+function applyFilter() {
+  const { firstName, subjectName, studentId, volunteerId, hasUnreadDMs } =
+    filters.value
+  filteredSessions.value = allSessions.value.filter((session) => {
+    const matchesName =
+      !firstName ||
+      session[isVolunteer.value ? 'studentFirstName' : 'volunteerFirstName'] ===
+        firstName
+    const matchesSubject = !subjectName || session.subject === subjectName
+    const matchesStudent = !studentId || session.studentId === studentId
+    const matchesVolunteer = !volunteerId || session.volunteerId === volunteerId
+    const matchesUnreadDMs =
+      !hasUnreadDMs || sessionsWithUnreadDMs.value.includes(session.id)
+    return (
+      matchesName &&
+      matchesSubject &&
+      matchesStudent &&
+      matchesVolunteer &&
+      matchesUnreadDMs
+    )
+  })
+}
+
+function goToNextPage() {
+  if (isLastPage.value) return
+
+  AnalyticsService.captureEvent(EVENTS.USER_CLICKED_NEXT_SESSION_HISTORY_PAGE)
+  navigateTo({ page: page.value + 1 })
+}
+
+function goToPreviousPage() {
+  if (isFirstPage.value) return
+
+  AnalyticsService.captureEvent(
+    EVENTS.USER_CLICKED_PREVIOUS_SESSION_HISTORY_PAGE
+  )
+  navigateTo({ page: page.value - 1 })
+}
+
+function filter() {
+  navigateTo({ page: 1 })
+}
+
+function onChangeUnreadDMs(hasUnreadDMs: boolean) {
+  filters.value.hasUnreadDMs = hasUnreadDMs
+  filter()
+}
+
+function clearFilters() {
+  filters.value.firstName = ''
+  filters.value.subjectName = ''
+  filters.value.studentId = ''
+  filters.value.volunteerId = ''
+  filters.value.hasUnreadDMs = false
+  page.value = 1
+  filter()
+}
+
+function paginate() {
+  const start = (page.value - 1) * sessionLimitPerPage
+  const end = page.value * sessionLimitPerPage
+  isLastPage.value = end >= filteredSessions.value.length
+  sessions.value = filteredSessions.value.slice(start, end)
+}
+
+async function fetchSessionHistory() {
+  isFetchingSessions.value = true
+  try {
+    const queryFilters = {
+      [`${isVolunteer.value ? 'student' : 'volunteer'}FirstName`]:
+        filters.value.firstName,
+      subjectName: filters.value.subjectName,
+      studentId: filters.value.studentId,
+      volunteerId: filters.value.volunteerId,
+    }
+    const {
+      data: { pastSessions },
+    } = await NetworkService.getSessionHistory(queryFilters)
+    allSessions.value = pastSessions
+
+    applyFilter()
+    paginate()
+  } catch (e) {
+    if (!isAxiosError<{ err: string }>(e) || !e.response) throw e
+    LoggerService.noticeError(e.response.data.err)
+    error.value = 'We were unable to load your history. Please try again later.'
+  } finally {
+    isFetchingSessions.value = false
+  }
+}
+
+function getSessionTime(sessionCreatedAt: string) {
+  return dayjs(sessionCreatedAt).format('l @ h:mm A')
+}
+
+function getSessionTimeForMobile(sessionCreatedAt: string) {
+  return dayjs(sessionCreatedAt).format('l h:mm A')
+}
+
+function getSessionDuration(timeTutored: number) {
+  return Math.ceil(timeTutored / (1000 * 60))
+}
+
+function updateFavoritedVolunteers(volunteerId: string, isFavorited: boolean) {
+  sessions.value = sessions.value.map((session) => ({
+    ...session,
+    isFavorited:
+      session.volunteerId === volunteerId ? isFavorited : session.isFavorited,
+  }))
+}
+
+function routeToSessionRecap(sessionId: string, hasNewMessage: boolean) {
+  if (hasNewMessage && isStudent.value) {
+    AnalyticsService.captureEvent(EVENTS.STUDENT_CLICKED_NEW_MESSAGE)
+  } else if (hasNewMessage && isVolunteer.value) {
+    AnalyticsService.captureEvent(EVENTS.VOLUNTEER_CLICKED_NEW_MESSAGE)
+  }
+  router.push(`/sessions/${sessionId}/recap`)
+}
+
+watch(
+  () => route.query,
+  (query) => {
+    setStateFromQuery(query)
+    applyFilter()
+    paginate()
+  }
+)
+
+setStateFromQuery(route.query)
+onBeforeMount(fetchSessionHistory)
+
+defineExpose({ filters })
 </script>
 
 <style lang="scss" scoped>

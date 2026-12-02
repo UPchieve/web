@@ -40,9 +40,10 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useSessionStore } from '@/stores/session'
-import { mapActions, mapState as mapPiniaState } from 'pinia'
 import { useUserStore } from '@/stores/user'
 import ChatBotIcon from '@/assets/chat-bot-icon.svg'
 import LoggerService from '@/services/LoggerService'
@@ -53,219 +54,205 @@ import {
   getSessionEndDMsMessage,
   getSessionEndedMessage,
 } from '@/utils/chatbot-utils'
+import type { CurrentSessionPublic } from '@/types/sessions'
 
-export default {
-  name: 'chat-bot',
+type BotMessage = {
+  msg: string
+  hasHtml?: boolean
+}
 
-  components: { ChatBotIcon },
+const props = withDefaults(
+  defineProps<{
+    currentSession: CurrentSessionPublic
+    languages?: string[]
+    isInRecap?: boolean
+    isDisplayingLanguagesSpoken?: boolean
+    isExclusiveSession?: boolean
+  }>(),
+  {
+    isInRecap: false,
+    isDisplayingLanguagesSpoken: false,
+    isExclusiveSession: false,
+  }
+)
 
-  data() {
-    return {
-      unsentBotMessages: [],
-      sentBotMessages: [],
-      botInterval: null,
-      isSessionRecapEligible: null,
-      isFetchingIsSessionRecapEligible: false,
-    }
-  },
+const emit = defineEmits<{
+  'new-bot-message': []
+  'recap-eligible': []
+  'loading-chatbot-message': []
+}>()
 
-  props: {
-    currentSession: { type: Object },
-    languages: { type: Array },
-    isInRecap: { type: Boolean },
-    isDisplayingLanguagesSpoken: { type: Boolean, default: false },
-    isExclusiveSession: { type: Boolean, default: false },
-  },
+const { addMessage } = useSessionStore()
+const userStore = useUserStore()
+const { user, firstName, isStudent, isVolunteer } = storeToRefs(userStore)
 
-  computed: {
-    ...mapPiniaState(useSessionStore, ['latestSession']),
-    ...mapPiniaState(useUserStore, [
-      'user',
-      'firstName',
-      'isStudent',
-      'isVolunteer',
-    ]),
-    canSendDms() {
-      return this.isVolunteer || this.isStudent
-    },
-    isSessionOver() {
-      return !!this.currentSession?.endedAt
-    },
-    isSessionWaitingForVolunteer() {
-      return !this.currentSession?.volunteer
-    },
-    isStillMessaging() {
-      return this.unsentBotMessages.length > 0
-    },
-    isSessionStudent() {
-      return this.currentSession.student.id === this.user.id
-    },
-    dmsSystemMessage() {
-      return getSessionEndDMsMessage(this.isSessionStudent, this.isInRecap)
-    },
-  },
+const unsentBotMessages = ref<BotMessage[]>([])
+const sentBotMessages = ref<BotMessage[]>([])
+const isFetchingIsSessionRecapEligible = ref(false)
+let botInterval: ReturnType<typeof setInterval> | undefined
 
-  created() {
-    if (this.isSessionOver && this.canSendDms) {
-      const hasAlreadySentDms = this.currentSession.messages.some(
-        (message) =>
-          message.createdAt > this.currentSession.endedAt && message.user
-      )
-      if (!hasAlreadySentDms) {
-        this.launchSessionEndedChatBot()
-      }
-    } else if (this.isDisplayingLanguagesSpoken) {
-      const formattedLanguages = this.formatLanguagesListWithEnglish(
-        this.languages
-      )
-      const languageSupportMessage =
-        this.languages.length > 1
-          ? "Feel free to use the language you're most comfortable with — if it helps!"
-          : "We'll let you know if future tutors speak other languages!"
-      const botMessages = [
+const canSendDms = computed(() => isVolunteer.value || isStudent.value)
+const isSessionOver = computed(() => !!props.currentSession?.endedAt)
+const isSessionWaitingForVolunteer = computed(
+  () => !props.currentSession?.volunteer
+)
+const isStillMessaging = computed(() => unsentBotMessages.value.length > 0)
+const isSessionStudent = computed(
+  () => props.currentSession.student.id === user.value.id
+)
+const dmsSystemMessage = computed(() =>
+  getSessionEndDMsMessage(isSessionStudent.value, props.isInRecap)
+)
+
+function showBotMessage() {
+  const newMessage = unsentBotMessages.value.shift()
+
+  if (!newMessage) {
+    return clearInterval(botInterval)
+  }
+
+  sentBotMessages.value.push(newMessage)
+
+  emit('new-bot-message')
+}
+
+/**
+ * We must know if a session is eligible for session recap/history in order
+ * to know what message the chatbot should send the user. Eligibility for a session
+ * determines on the `time_tutored`, which is processd via an event and not immediately
+ * after a session ends. We're using a small delay to account for the delay in the time_tutored
+ * calculation. This should alleviate most cases of potential race conditions for the moment
+ *
+ * TODO: Use sockets to send a message to the client when session metrics have been calculated
+ */
+function launchSessionEndedChatBot() {
+  isFetchingIsSessionRecapEligible.value = true
+  setTimeout(async () => {
+    try {
+      const volunteer = props.currentSession.volunteer
+      if (!volunteer) throw new TypeError('Session has no volunteer')
+      const response = await NetworkService.isSessionRecapEligible(
+        props.currentSession.id,
         {
-          msg: `Your tutor speaks ${formattedLanguages}. ${languageSupportMessage}`,
+          studentId: props.currentSession.student.id,
+          volunteerId: volunteer.id,
+        }
+      )
+      isFetchingIsSessionRecapEligible.value = false
+      if (response.data.isEligible) {
+        emit('recap-eligible')
+        addMessage({
+          sessionId: props.currentSession.id,
+          contents: dmsSystemMessage.value,
+          createdAt: new Date().toISOString(),
+          user: null,
+          hasHtml: true,
+        })
+        const event = isStudent.value
+          ? EVENTS.CHAT_BOT_STUDENT_DMS_MESSAGE_SHOWN
+          : EVENTS.CHAT_BOT_VOLUNTEER_DMS_MESSAGE_SHOWN
+        AnalyticsService.captureEvent(event, {
+          sessionId: props.currentSession.id,
+        })
+      } else {
+        addMessage({
+          sessionId: props.currentSession.id,
+          contents: getSessionEndedMessage(isSessionStudent.value),
+          createdAt: new Date().toISOString(),
+          user: null,
+          hasHtml: true,
+        })
+        AnalyticsService.captureEvent(
+          EVENTS.CHAT_BOT_SEE_YOU_SOON_MESSAGE_SHOWN,
+          {
+            sessionId: props.currentSession.id,
+          }
+        )
+      }
+    } catch (error) {
+      LoggerService.noticeError(error)
+    } finally {
+      isFetchingIsSessionRecapEligible.value = false
+      showBotMessage()
+    }
+  }, 2000)
+}
+
+function formatLanguagesListWithEnglish(languages: string[] = []) {
+  const allLanguages = ['English', ...languages]
+  if (allLanguages.length === 1) return allLanguages[0]
+  if (allLanguages.length === 2)
+    return `${allLanguages[0]} and ${allLanguages[1]}`
+  return `${allLanguages.slice(0, -1).join(', ')}, and ${allLanguages[allLanguages.length - 1]}`
+}
+
+watch(isFetchingIsSessionRecapEligible, (currentVal, prevVal) => {
+  if (currentVal && !prevVal)
+    // Force scroll the chat to the bottom to view what the chatbot has to stay
+    emit('loading-chatbot-message')
+})
+
+const endedAt = props.currentSession?.endedAt
+if (endedAt && canSendDms.value) {
+  const hasAlreadySentDms = props.currentSession.messages.some(
+    (message) => message.createdAt > endedAt && message.user
+  )
+  if (!hasAlreadySentDms) {
+    launchSessionEndedChatBot()
+  }
+} else if (props.isDisplayingLanguagesSpoken) {
+  const languages = props.languages ?? []
+  const formattedLanguages = formatLanguagesListWithEnglish(languages)
+  const languageSupportMessage =
+    languages.length > 1
+      ? "Feel free to use the language you're most comfortable with — if it helps!"
+      : "We'll let you know if future tutors speak other languages!"
+  unsentBotMessages.value = [
+    {
+      msg: `Your tutor speaks ${formattedLanguages}. ${languageSupportMessage}`,
+    },
+  ]
+  showBotMessage()
+  AnalyticsService.captureEvent(
+    EVENTS.CHAT_BOT_SENT_STUDENT_VOLUNTEER_LANGUAGES,
+    {
+      sessionId: props.currentSession.id,
+      languages,
+      languageCount: languages.length,
+    }
+  )
+} else if (isSessionWaitingForVolunteer.value && !isSessionOver.value) {
+  unsentBotMessages.value = props.isExclusiveSession
+    ? [
+        {
+          msg: `Hey ${firstName.value}! I'm the UPchieve Bot.`,
+        },
+        {
+          msg: "We've messaged your requested tutor to let them know you'd like to work together again! If they're available, they'll join you here soon.",
+        },
+        {
+          msg: "If you'd rather not wait, tap “Open to all tutors” at the top to let any available tutor pick up your session.",
+        },
+        {
+          msg: 'While you wait, you can save time by telling us what you need help with in the chat — or sketch the problem on the whiteboard.',
         },
       ]
-      this.unsentBotMessages = botMessages
-      this.showBotMessage()
-      AnalyticsService.captureEvent(
-        EVENTS.CHAT_BOT_SENT_STUDENT_VOLUNTEER_LANGUAGES,
+    : [
         {
-          sessionId: this.currentSession.id,
-          languages: this.languages,
-          languageCount: this.languages.length,
-        }
-      )
-    } else if (this.isSessionWaitingForVolunteer && !this.isSessionOver) {
-      const botMessages = this.isExclusiveSession
-        ? [
-            {
-              msg: `Hey ${this.firstName}! I'm the UPchieve Bot.`,
-            },
-            {
-              msg: "We've messaged your requested tutor to let them know you'd like to work together again! If they're available, they'll join you here soon.",
-            },
-            {
-              msg: "If you'd rather not wait, tap “Open to all tutors” at the top to let any available tutor pick up your session.",
-            },
-            {
-              msg: 'While you wait, you can save time by telling us what you need help with in the chat — or sketch the problem on the whiteboard.',
-            },
-          ]
-        : [
-            {
-              msg: `Hey ${this.firstName}! I'm the UPchieve Bot.`,
-            },
-            {
-              msg: "Right now we're searching for a live coach to pair you with. This process should only take 5-10 minutes, so please hang tight!",
-            },
-            {
-              msg: "While you're waiting, you can save time by telling us what you need help with in the chat! You can also write out a problem you're working on on the whiteboard.",
-            },
-          ]
+          msg: `Hey ${firstName.value}! I'm the UPchieve Bot.`,
+        },
+        {
+          msg: "Right now we're searching for a live coach to pair you with. This process should only take 5-10 minutes, so please hang tight!",
+        },
+        {
+          msg: "While you're waiting, you can save time by telling us what you need help with in the chat! You can also write out a problem you're working on on the whiteboard.",
+        },
+      ]
 
-      this.unsentBotMessages = botMessages
-
-      setTimeout(() => {
-        this.showBotMessage()
-        this.botInterval = setInterval(this.showBotMessage, 4500)
-      }, 3000)
-    }
-  },
-  emits: ['new-bot-message', 'recap-eligible', 'loading-chatbot-message'],
-  methods: {
-    ...mapActions(useSessionStore, ['addMessage']),
-    showBotMessage() {
-      const newMessage = this.unsentBotMessages.shift()
-
-      if (!newMessage) {
-        return clearInterval(this.botInterval)
-      }
-
-      this.sentBotMessages.push(newMessage)
-
-      this.$emit('new-bot-message')
-    },
-
-    /**
-     *
-     * We must know if a session is eligible for session recap/history in order
-     * to know what message the chatbot should send the user. Eligibility for a session
-     * determines on the `time_tutored`, which is processd via an event and not immediately
-     * after a session ends. We're using a small delay to account for the delay in the time_tutored
-     * calculation. This should alleviate most cases of potential race conditions for the moment
-     *
-     *
-     * TODO: Use sockets to send a message to the client when session metrics have been calculated
-     *
-     */
-    async launchSessionEndedChatBot() {
-      this.isFetchingIsSessionRecapEligible = true
-      setTimeout(async () => {
-        try {
-          const response = await NetworkService.isSessionRecapEligible(
-            this.currentSession.id,
-            {
-              studentId: this.currentSession.student.id,
-              volunteerId: this.currentSession.volunteer.id,
-            }
-          )
-          this.isFetchingIsSessionRecapEligible = false
-          if (response.data.isEligible) {
-            this.$emit('recap-eligible')
-            this.addMessage({
-              sessionId: this.currentSession.id,
-              contents: this.dmsSystemMessage,
-              createdAt: new Date().toISOString(),
-              user: null,
-              hasHtml: true,
-            })
-            const event = this.isStudent
-              ? EVENTS.CHAT_BOT_STUDENT_DMS_MESSAGE_SHOWN
-              : EVENTS.CHAT_BOT_VOLUNTEER_DMS_MESSAGE_SHOWN
-            AnalyticsService.captureEvent(event, {
-              sessionId: this.currentSession.id,
-            })
-          } else {
-            this.addMessage({
-              sessionId: this.currentSession.id,
-              contents: getSessionEndedMessage(this.isSessionStudent),
-              createdAt: new Date().toISOString(),
-              user: null,
-              hasHtml: true,
-            })
-            AnalyticsService.captureEvent(
-              EVENTS.CHAT_BOT_SEE_YOU_SOON_MESSAGE_SHOWN,
-              {
-                sessionId: this.currentSession.id,
-              }
-            )
-          }
-        } catch (error) {
-          LoggerService.noticeError(error)
-        } finally {
-          this.isFetchingIsSessionRecapEligible = false
-          this.showBotMessage()
-        }
-      }, 2000)
-    },
-
-    formatLanguagesListWithEnglish(languages = []) {
-      const allLanguages = ['English', ...languages]
-      if (allLanguages.length === 1) return allLanguages[0]
-      if (allLanguages.length === 2)
-        return `${allLanguages[0]} and ${allLanguages[1]}`
-      return `${allLanguages.slice(0, -1).join(', ')}, and ${allLanguages[allLanguages.length - 1]}`
-    },
-  },
-  watch: {
-    isFetchingIsSessionRecapEligible(currentVal, prevVal) {
-      if (currentVal && !prevVal)
-        // Force scroll the chat to the bottom to view what the chatbot has to stay
-        this.$emit('loading-chatbot-message')
-    },
-  },
+  setTimeout(() => {
+    showBotMessage()
+    botInterval = setInterval(showBotMessage, 4500)
+  }, 3000)
 }
 </script>
 

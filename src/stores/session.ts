@@ -11,6 +11,7 @@ import { useNotificationsStore } from '@/stores/notifications'
 import { useDirectMessagesStore } from '@/stores/direct-messages'
 import { useAmericaCountsVolunteerStore } from '@/stores/america-counts-volunteer'
 import type {
+  ChatBotMessage,
   CurrentSessionPublic,
   SessionMessage,
   PendingMessage,
@@ -305,8 +306,10 @@ export const useSessionStore = defineStore('session', () => {
     }
   }
 
-  function removePendingMessage(message: PendingMessage | UserMessage) {
-    if (message)
+  function removePendingMessage(
+    message: PendingMessage | UserMessage | ChatBotMessage
+  ) {
+    if ('msgId' in message)
       session.value.pendingMessages =
         session.value.pendingMessages?.filter(
           (m: PendingMessage) => m?.msgId !== message.msgId
@@ -331,7 +334,7 @@ export const useSessionStore = defineStore('session', () => {
     }, 7000)
   }
 
-  function addMessage(message: UserMessage) {
+  function addMessage(message: UserMessage | ChatBotMessage) {
     removePendingMessage(message)
     const directMessages = useDirectMessagesStore()
     if (message.sessionId === session.value.id) {
