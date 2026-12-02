@@ -173,6 +173,7 @@ lint:
   script:
     - pnpm run lint:dry
     - pnpm run lint:styles
+    - pnpm run type-check
   rules:
     - if: '$TEST_DISABLED'
       when: never

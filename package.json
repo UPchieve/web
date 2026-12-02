@@ -16,7 +16,7 @@
     "start": "node server.js",
     "capacitor:sync": "cap sync",
     "lint": "eslint --ext .js,.vue,.ts --fix src tests",
-    "lint:dry": "eslint --ext .js,.vue,.ts --no-fix src tests",
+    "lint:dry": "eslint --ext .js,.vue,.ts --no-fix --max-warnings 0 src tests",
     "lint:styles": "stylelint \"src/**/*.{vue,scss}\"",
     "html-validate": "html-validate --ext html,vue src",
     "test:watch": "vitest --project unit --watch",

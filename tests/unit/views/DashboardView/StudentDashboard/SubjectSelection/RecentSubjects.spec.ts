@@ -49,7 +49,9 @@ describe('RecentSubjects', () => {
 
   it('sends the college journey card to /journeys', async () => {
     const { wrapper, router } = mountWithSubjects()
-    await wrapper.findAll('[data-testid="recent-subject-card"]')[0].trigger('click')
+    await wrapper
+      .findAll('[data-testid="recent-subject-card"]')[0]
+      .trigger('click')
     expect(AnalyticsService.captureEvent).toHaveBeenCalledWith(
       EVENTS.GUIDED_JOURNEY_BANNER_CLICKED
     )
@@ -59,7 +61,9 @@ describe('RecentSubjects', () => {
 
   it('opens the subject modal for a recent subject', async () => {
     const { wrapper } = mountWithSubjects()
-    await wrapper.findAll('[data-testid="recent-subject-card"]')[1].trigger('click')
+    await wrapper
+      .findAll('[data-testid="recent-subject-card"]')[1]
+      .trigger('click')
     const modal = useAppModalStore()
     expect(modal.component).toBe('SubjectSelectionModal')
     expect(modal.modalTemplateProps).toEqual({
