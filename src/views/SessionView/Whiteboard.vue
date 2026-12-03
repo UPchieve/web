@@ -1,5 +1,8 @@
 <template>
-  <div class="zwib-wrapper" :class="toolClass">
+  <div
+    class="zwib-wrapper"
+    :class="[toolClass, { 'whiteboard-open': isWhiteboardOpen }]"
+  >
     <transition name="whiteboard-warning">
       <div
         v-if="!loadingText && !isConnected && !isSessionOver"
@@ -15,14 +18,9 @@
         v-else-if="loadingText"
       />
     </transition>
-    <div
-      id="zwib-div"
-      ref="zwibDiv"
-      data-testid="whiteboard-board"
-      :class="{ 'whiteboard-open': isWhiteboardOpen }"
-    ></div>
+    <div id="zwib-div" ref="zwibDiv" data-testid="whiteboard-board"></div>
     <div id="partner-cursor" ref="partnerCursor"></div>
-    <div id="toolbar" class="toolbar">
+    <div id="toolbar" class="toolbar" ref="toolbar">
       <div v-if="allowScreenshare" class="toolbar-item" tabindex="0">
         <ScreenShareToolbarButton
           :hasMeetingEnded="!meetingHasNotEnded"
@@ -558,6 +556,7 @@ export default {
       zwibblerCtx: null,
       canvasHeight: 2800,
       canvasWidth: 1000,
+      bottomScrollPadding: 0,
       // Component state.
       loadingText: 'Attempting to connect the whiteboard',
       isConnected: false,
@@ -870,8 +869,45 @@ export default {
     isMobile() {
       return /iPhone|iPad|iPod/i.test(navigator.userAgent)
     },
-    resizeViewRectangle() {
-      this.zwibblerCtx.setZoom('width')
+    resizeViewRectangle(fitWidth = false) {
+      const ctx = this.zwibblerCtx
+      if (!ctx || !this.$refs.zwibDiv || !this.$refs.toolbar) return
+
+      const canvas = this.$refs.zwibDiv.getBoundingClientRect()
+      const toolbar = this.$refs.toolbar.getBoundingClientRect()
+      // Leave enough room to scroll the last line above the toolbar
+      const bottomPadding = Math.max(
+        0,
+        Math.ceil(canvas.bottom - toolbar.top) + 8
+      )
+      const paddingChanged = bottomPadding !== this.bottomScrollPadding
+      // If the padding is the same, leave the view alone unless we're fitting the board
+      if (!fitWidth && !paddingChanged) return
+
+      this.bottomScrollPadding = bottomPadding
+      if (fitWidth) {
+        ctx.setZoom('width')
+      }
+      const view = ctx.getViewRectangle()
+      if (view.width && view.height) {
+        // Save the current view so a redraw doesn't jump back to the top
+        ctx.setViewRectangle(view, false)
+      }
+    },
+    extendBottomScrollBounds() {
+      const ctx = this.zwibblerCtx
+      // viewMargin clips the grid behind the toolbar in our Zwibbler build
+      const view = ctx.da?.view
+      const getBounds = view?.Xg
+      if (typeof getBounds !== 'function') return
+
+      view.Xg = () => {
+        // Call the original method with the same `this`
+        const bounds = getBounds.call(view)
+        // Convert screen pixels to page units and extend just the bottom edge
+        bounds.height += this.bottomScrollPadding / ctx.getCanvasScale()
+        return bounds
+      }
     },
     moveMouseEvent(event) {
       const now = Date.now()
@@ -1336,7 +1372,8 @@ export default {
       this.zwibblerCtx = markRaw(zwibblerCtx)
       useSessionStore().setZwibbler(this.zwibblerCtx)
       this.zwibblerCtx.setPaperSize(this.canvasWidth, this.canvasHeight)
-      this.resizeViewRectangle()
+      this.extendBottomScrollBounds()
+      this.resizeViewRectangle(true)
       this.addListeners()
 
       this.zwibblerCtx.on('set-keys', (keys) => {
@@ -1392,10 +1429,14 @@ export default {
 
       // Keep the canvas as read-only until connected.
       this.zwibblerCtx.setConfig('readOnly', true)
+      let hasConnected = false
       this.zwibblerCtx.on('connected', () => {
         this.isConnected = true
         this.loadingText = null
-        this.resizeViewRectangle()
+        if (!hasConnected) {
+          this.resizeViewRectangle(true)
+          hasConnected = true
+        }
         this.zwibblerCtx.setConfig('readOnly', false)
 
         LoggerService.log('Zwibbler: Connected', {
@@ -1735,6 +1776,15 @@ export default {
   width: 100%;
   position: relative;
 
+  &.whiteboard-open {
+    @media only screen and (orientation: landscape) and (max-height: 500px) {
+      position: fixed;
+      inset: 0;
+      background: #fff;
+      z-index: 100;
+    }
+  }
+
   &--crosshair-cursor {
     cursor: crosshair !important;
   }
@@ -1751,16 +1801,6 @@ export default {
 #zwib-div {
   height: 100%;
   width: 100%;
-
-  &.whiteboard-open {
-    @media only screen and (orientation: landscape) and (max-height: 500px) {
-      position: fixed !important;
-      top: 0;
-      left: 0;
-      background: #fff;
-      z-index: 100;
-    }
-  }
 }
 
 .zwibbler-canvas-holder,

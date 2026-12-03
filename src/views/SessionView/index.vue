@@ -1306,6 +1306,10 @@ $ios-keyboard-bar-clearance: 130px;
     .toggleButton.back {
       bottom: calc(100% - 140px);
       right: 35px;
+
+      @media only screen and (orientation: landscape) and (max-height: 500px) {
+        z-index: 101;
+      }
     }
   }
 }
