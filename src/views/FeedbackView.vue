@@ -34,6 +34,34 @@
                 ),
               }"
             >
+              <div
+                v-if="
+                  isStudent &&
+                  isDirectMessagesEnabled &&
+                  isOpenFeedbackQuestion(questionInfo.question)
+                "
+                class="keep-going"
+              >
+                <div>
+                  <h2 class="keep-going__title">Keep the conversation going</h2>
+                  <p>
+                    You can message {{ sessionPartnerFirstName }} anytime from
+                    My Coaches. Ask a follow-up question or share how it went.
+                    If they are offline, your message waits for them.
+                  </p>
+                  <a
+                    href="/my-coaches"
+                    target="_blank"
+                    class="keep-going__link"
+                  >
+                    Go to My Coaches <external-page />
+                  </a>
+                </div>
+                <example-chat
+                  role="img"
+                  aria-label="Example conversation with a coach"
+                />
+              </div>
               <div v-if="questionInfo.headerText">
                 <hr />
                 <div class="question__section-header">
@@ -269,6 +297,8 @@ import SurveyImage from '@/components/Surveys/SurveyImage.vue'
 import SurveyRateNumber from '@/components/Surveys/SurveyRateNumber.vue'
 import SurveyChipOption from '@/components/Surveys/SurveyChipOption.vue'
 import SurveyCheckbox from '@/components/Surveys/SurveyCheckbox.vue'
+import ExternalPage from '@/assets/ExternalPage.svg'
+import ExampleChat from '@/assets/example-chat.svg'
 import { isEmpty } from 'lodash-es'
 import { useFeedbackSurvey } from '@/composables/useFeedbackSurvey'
 import { EVENTS } from '@/consts'
@@ -314,6 +344,7 @@ const {
 const {
   volunteerFeedbackForStudentFlag,
   getStudentPostSessionSurveyNameVariant,
+  isDirectMessagesEnabled,
 } = storeToRefs(useFeatureFlagsStore())
 const { userType, isVolunteer, isStudent, user } = storeToRefs(useUserStore())
 const { subjects } = storeToRefs(useSubjectsStore())
@@ -495,7 +526,7 @@ async function submitFeedback() {
   }
 
   &__header {
-    @include font-category('display-small');
+    font-weight: $font-weight-medium;
   }
 
   &__subheader {
@@ -595,6 +626,33 @@ async function submitFeedback() {
 
   &__free-response {
     width: 100%;
+  }
+}
+
+.keep-going {
+  @include flex-container($align-items: center);
+  flex-wrap: wrap;
+  gap: 2em;
+  margin-bottom: 3em;
+  padding: 1.5em;
+  border-radius: 24px;
+  background-color: #f1f5fc;
+
+  > * {
+    flex: 1 1 300px;
+  }
+
+  &__title {
+    font-weight: $font-weight-medium;
+    font-size: 20px;
+  }
+
+  &__link {
+    display: inline-flex;
+    gap: 0.5em;
+    color: $c-information-blue;
+    font-weight: $font-weight-medium;
+    text-decoration: underline;
   }
 }
 
