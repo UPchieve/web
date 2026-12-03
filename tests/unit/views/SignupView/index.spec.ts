@@ -126,10 +126,4 @@ describe('SignupView', () => {
     expect(wrapper.text()).toContain('Welcome to UPchieve!')
     expect(window.localStorage.getItem('upcReferredByCode')).toBeNull()
   })
-
-  test('stores the team invite code from the route', async () => {
-    await mountAt('/join/TEAM1/student')
-
-    expect(window.localStorage.getItem('joinedTeamCode')).toBe('TEAM1')
-  })
 })

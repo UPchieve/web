@@ -49,6 +49,34 @@ beforeEach(() => {
   NetworkService.user = vi.fn().mockResolvedValue({ user: volunteer })
 })
 
+describe('NTHS signup handoff', () => {
+  it.each(['/welcome', '/dashboard'])(
+    'opens the joined screen before %s for a newly signed-up volunteer',
+    async (destination) => {
+      localStorage.setItem(
+        'nthsSignupHandoff',
+        JSON.stringify({ inviteCode: 'TEAM123', userId: volunteer.id })
+      )
+      useUserStore().user = { ...volunteer }
+      await visit(destination)
+      expect(router.currentRoute.value.fullPath).toBe(
+        '/join-team/TEAM123?joined=1'
+      )
+      expect(localStorage.getItem('nthsSignupHandoff')).toBeNull()
+    }
+  )
+  it('ignores an abandoned signup handoff for a different account', async () => {
+    localStorage.setItem(
+      'nthsSignupHandoff',
+      JSON.stringify({ inviteCode: 'TEAM123', userId: 'another-user' })
+    )
+    useUserStore().user = { ...volunteer }
+    await visit('/dashboard')
+    expect(router.currentRoute.value.path).not.toBe('/join-team/TEAM123')
+    expect(localStorage.getItem('nthsSignupHandoff')).toBeNull()
+  })
+})
+
 describe('quiz route alias redirect', () => {
   beforeEach(() => {
     NetworkService.getSubjects = vi.fn().mockResolvedValue({ subjects })

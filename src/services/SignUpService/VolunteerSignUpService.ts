@@ -219,6 +219,12 @@ export async function createAccount( // exported for testing
           [InputName.SIGNUP_SOURCE_ID]: data.signupSourceId,
         })
     window.localStorage.removeItem('upcReferredByCode')
+    if (data.inviteCode && result.user?.id) {
+      localStorage.setItem(
+        'nthsSignupHandoff',
+        JSON.stringify({ inviteCode: data.inviteCode, userId: result.user.id })
+      )
+    }
     AnalyticsService.registerVolunteer(result.user)
     return getSubmitResponse(SignUpPage.verify)
   } catch (err) {

@@ -62,8 +62,7 @@ export default {
   async firstTransitionToHonorSocietyCoachMode(router: Router) {
     await NetworkService.joinNThs()
     await router.push({
-      path: '/building-your-coach-experience',
-      query: { destination: 'nths' },
+      path: '/nths/coach-transition',
     })
   },
 }

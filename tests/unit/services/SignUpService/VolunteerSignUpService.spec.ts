@@ -4,6 +4,7 @@ import NetworkService, { NetworkError } from '@/services/NetworkService'
 import { faker } from '@faker-js/faker'
 import type { SubmitButtonFormElement } from '@/services/SignUpService'
 import LoggerService from '@/services/LoggerService'
+import AnalyticsService from '@/services/AnalyticsService'
 import { signInWithSso } from '@/services/SsoService'
 import { START_LOCATION, createMemoryHistory, createRouter } from 'vue-router'
 import type { NavigationGuardNext, RouteLocationNormalized } from 'vue-router'
@@ -275,5 +276,23 @@ describe('createAccount registration endpoint', () => {
     expect(mockedNetworkService.registerPartnerVolunteer).toHaveBeenCalledWith(
       expect.objectContaining({ volunteerPartnerOrg: PARTNER_KEY })
     )
+  })
+
+  it('stores the invite handoff only after account creation, scoped to the new user', async () => {
+    localStorage.removeItem('nthsSignupHandoff')
+    mockedNetworkService.registerOpenVolunteer.mockResolvedValue({
+      user: { id: 'new-user' },
+    } as never)
+    vi.spyOn(AnalyticsService, 'registerVolunteer').mockImplementation(() => {})
+    await VolunteerSignUpService.createAccount({
+      email: 'volunteer@example.com',
+      password: 'Password123',
+      inviteCode: 'TEAM123',
+    })
+    expect(JSON.parse(localStorage.getItem('nthsSignupHandoff')!)).toEqual({
+      userId: 'new-user',
+      inviteCode: 'TEAM123',
+    })
+    localStorage.removeItem('nthsSignupHandoff')
   })
 })

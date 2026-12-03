@@ -32,6 +32,21 @@ type NTHSGroupInStore = NTHSGroupWithMemberInfoPublic &
 
 export const useNthsStore = defineStore('nths', () => {
   const NTHSGroups = ref<NTHSGroupInStore[]>([])
+  // Temporary handoff across the coach-mode transition, not a saved agreement.
+  const pendingInviteAgreement = ref<{
+    userId: string
+    inviteCode: string
+  } | null>(null)
+  const pendingStudentInvite = ref<{
+    userId: string
+    inviteCode: string
+    grade?: string
+    secondaryEmail?: string
+    hadDetails: boolean
+    agreed: boolean
+    error?: string
+    errorCode?: string
+  } | null>(null)
   const NTHSGroupActions = ref<
     Record<
       string,
@@ -302,6 +317,8 @@ export const useNthsStore = defineStore('nths', () => {
 
   return {
     NTHSGroups,
+    pendingInviteAgreement,
+    pendingStudentInvite,
     NTHSGroupActions,
     NTHSChecklistData,
     NTHSCandidateApplicationStatus,

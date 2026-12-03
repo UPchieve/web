@@ -1844,9 +1844,15 @@ export default {
     inviteCode: string
   }) {
     return httpPost<
-      NTHSJoinGroupResponse,
+      NTHSJoinGroupResponse & { isExistingStudent?: boolean },
       { email: string; inviteCode: string }
     >(`${API_PUBLIC_ROOT}/nths-groups/join`, { email, inviteCode })
+  },
+  joinStudentToNTHSGroup(inviteCode: string, secondaryEmail?: string) {
+    return httpPost<
+      Pick<NTHSGroupsResponse, 'groups'>,
+      { inviteCode: string; secondaryEmail?: string }
+    >(`${API_ROOT}/nths-groups/invite/student`, { inviteCode, secondaryEmail })
   },
   createNTHSGroup(name: string) {
     return httpPost<NTHSNewGroupResponse, { name: string }>(

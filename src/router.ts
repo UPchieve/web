@@ -148,6 +148,7 @@ import { getStatus } from '@/services/AuthService'
 import LoggerService from './services/LoggerService'
 import { EVENTS } from './consts'
 import CoachModeTransition from '@/views/CoachModeTransition.vue'
+import NTHSJoinTransition from '@/views/NTHS/NTHSJoinTransition.vue'
 import { toastController } from '@ionic/vue'
 
 const autoflowRedirect: NavigationGuard = (_to, _from, next) => {
@@ -1127,6 +1128,12 @@ const routes: RouteRecordRaw[] = [
     meta: { protected: true, requiresAdmin: true, hideNavigation: true },
   },
   {
+    path: '/nths/coach-transition',
+    name: 'NTHSJoinTransition',
+    component: NTHSJoinTransition,
+    meta: { protected: true, hideNavigation: true },
+  },
+  {
     path: '/building-your-coach-experience',
     name: 'CoachModeTransition',
     component: CoachModeTransition,
@@ -1241,6 +1248,35 @@ router.beforeEach(async (to, _from, next) => {
               query: { redirect: to.fullPath },
             })
         } else {
+          let joinedTeamCode: string | undefined
+          if (to.path === '/dashboard' || to.path === '/welcome') {
+            const handoff = localStorage.getItem('nthsSignupHandoff')
+            if (handoff) {
+              localStorage.removeItem('nthsSignupHandoff')
+              try {
+                const parsed = JSON.parse(handoff)
+                if (
+                  parsed.userId === useUserStore().user?.id &&
+                  typeof parsed.inviteCode === 'string'
+                )
+                  joinedTeamCode = parsed.inviteCode
+              } catch {
+                // Ignore an invalid or outdated handoff.
+              }
+            }
+            if (
+              to.path === '/dashboard' &&
+              typeof to.query.inviteCode === 'string'
+            )
+              joinedTeamCode = to.query.inviteCode
+          }
+          if (joinedTeamCode) {
+            return next({
+              name: 'JoinNTHSGroupView',
+              params: { inviteCode: joinedTeamCode },
+              query: { joined: '1' },
+            })
+          }
           next()
         }
       })

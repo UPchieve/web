@@ -150,10 +150,6 @@ async function init() {
       isCheckingReferral.value = false
     }
   }
-  if (route.params.inviteCode) {
-    localStorage.setItem('joinedTeamCode', String(route.params.inviteCode))
-  }
-
   userSelectionFrom(route.params)
 }
 

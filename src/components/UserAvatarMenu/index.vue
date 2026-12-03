@@ -254,30 +254,28 @@ function resetErrorMessage() {
           <hr />
           <table>
             <tr>
-              <td>
-                <div
-                  role="button"
-                  tabindex="0"
-                  @click.stop="goTo('/profile')"
-                  @keydown.stop.enter="goTo('/profile')"
-                  data-testid="menu-row-profile"
-                >
-                  Profile
-                </div>
+              <td
+                role="button"
+                tabindex="0"
+                @click.stop="goTo('/profile')"
+                @keydown.stop.enter="goTo('/profile')"
+                @keydown.stop.space.prevent="goTo('/profile')"
+                data-testid="menu-row-profile"
+              >
+                Profile
               </td>
             </tr>
             <hr />
             <tr>
-              <td>
-                <div
-                  role="button"
-                  tabindex="0"
-                  @click.stop="logout"
-                  @keydown.stop.enter="logout"
-                  data-testid="menu-row-logout"
-                >
-                  Log out of UPchieve
-                </div>
+              <td
+                role="button"
+                tabindex="0"
+                @click.stop="logout"
+                @keydown.stop.enter="logout"
+                @keydown.stop.space.prevent="logout"
+                data-testid="menu-row-logout"
+              >
+                Log out of UPchieve
               </td>
             </tr>
           </table>
@@ -318,8 +316,12 @@ tr {
   display: flex;
   flex-direction: row;
   align-items: center;
-  padding: 2px 0px 2px 8px;
   color: var(--text-color);
+}
+
+td {
+  flex: 1;
+  padding: 2px 0 2px 8px;
 }
 
 hr {
