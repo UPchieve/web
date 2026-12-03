@@ -569,5 +569,10 @@ form {
   justify-content: end;
   align-items: center;
   gap: 12px;
+
+  @include breakpoint-below('small') {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
 }
 </style>

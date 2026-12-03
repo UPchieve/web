@@ -21,6 +21,10 @@ const props = defineProps<{
 
 const router = useRouter()
 
+const showStandingChip = computed(
+  () => !!props.impact && !(props.orientationPending && !props.impact.official)
+)
+
 const tabs = computed(() =>
   [
     {
@@ -84,11 +88,16 @@ watch(
           v-if="!gated || orientationPending || orientationActive"
           class="chip-row"
         >
-          <span v-if="orientationPending" class="pending-status">Pending</span>
-          <template v-else-if="impact">
+          <template v-if="showStandingChip && impact">
             <span class="status-label">Chapter status:</span>
             <StandingChip :impact="impact" />
           </template>
+          <span
+            v-if="orientationPending && impact"
+            class="pending-status"
+            data-testid="orientation-pending"
+            >Orientation pending</span
+          >
         </div>
         <div class="title-line">
           <p class="chapter-name">{{ name }}</p>
@@ -206,6 +215,10 @@ $fade: 40px;
   opacity: 0.5;
 }
 .chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
   // Reserves the chip's height so nothing moves when it arrives.
   min-height: 24px;
 
