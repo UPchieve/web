@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
 import { useSessionStore } from '@/stores/session'
-import StarIcon from '@/assets/icons/star_icon.svg'
+import FavoriteStarIcon from '@/components/FavoriteStarIcon.vue'
 
 const sessionStore = useSessionStore()
 const props = defineProps<{
@@ -17,7 +17,8 @@ const sessionPartner = computed(() => sessionStore.sessionPartner)
     <div>
       <div class="name">
         {{ sessionPartner?.firstname ?? 'Partner' }}
-        <StarIcon class="star-icon" v-if="props.isFavoriteVolunteer" />
+        <FavoriteStarIcon v-if="props.isFavoriteVolunteer" />
+        <slot name="after-name" />
       </div>
       <div class="status">
         {{ props.partnerPresence }}
@@ -64,15 +65,5 @@ const sessionPartner = computed(() => sessionStore.sessionPartner)
 .status {
   font-size: 12px;
   font-weight: 400;
-}
-
-.star-icon {
-  width: 20px;
-  height: 20px;
-}
-
-:deep(.star-icon path) {
-  fill: $c-success-green;
-  stroke: $c-success-green;
 }
 </style>

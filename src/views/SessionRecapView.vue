@@ -59,7 +59,7 @@
                 :initialIsFavorite="session.isFavorited"
                 :volunteerName="session.volunteerFirstName"
                 :volunteerId="session.volunteerId"
-                class="heart"
+                class="favoriting-toggle"
               />
             </div>
             <template v-if="canRequestSessionWithSameTutor">
@@ -858,10 +858,9 @@ loadRecap()
   width: 24px;
 }
 
-.heart {
-  width: 18.46px;
-  height: 17.14px;
-  padding-left: 4px;
+.favoriting-toggle {
+  width: 18px;
+  height: 18px;
 }
 
 #zwibbler-container {

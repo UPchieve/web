@@ -246,7 +246,7 @@ async function onEditButtonClick() {
       <TutorInfoCard
         v-if="sharesProfileInfo"
         :info="sharedInfoPreview"
-        viewer-role="volunteer"
+        :showOnlineStatus="sharesOnlineStatus"
         class="tutor-info-card"
       />
       <div

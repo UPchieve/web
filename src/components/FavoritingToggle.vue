@@ -10,9 +10,14 @@
       data-testid="favorite-badge"
       @click="toggleFavoritedStatus"
     >
-      <star-icon-filled aria-hidden="true" />
+      <favorite-star-icon :active="isFavorite" :size="28" />
     </button>
-    <star-icon v-else :class="starClass" v-on:click="toggleFavoritedStatus" />
+    <favorite-star-icon
+      v-else
+      :active="isFavorite"
+      :class="starClass"
+      v-on:click="toggleFavoritedStatus"
+    />
     <favorited-list-full-modal
       v-if="showFavoritedListFullModal"
       :closeModal="toggleFavoritedListFullModal"
@@ -22,8 +27,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import StarIcon from '@/assets/icons/star_icon.svg'
-import StarIconFilled from '@/assets/icons/star_icon_filled.svg'
+import FavoriteStarIcon from '@/components/FavoriteStarIcon.vue'
 import FavoritedListFullModal from '@/views/FavoritedListFullModal.vue'
 import NetworkService, { isNetworkError } from '@/services/NetworkService'
 
@@ -102,38 +106,13 @@ function toggleFavoritedListFullModal() {
 </script>
 
 <style lang="scss">
-.star-icon {
-  &-favorited {
-    cursor: pointer;
-    fill: $c-success-green;
-    transition: all 0.3s ease-in-out;
+.star-icon-favorited,
+.star-icon-unfavorited {
+  cursor: pointer;
+  transition: transform 0.3s ease-in-out;
 
-    & path {
-      stroke: $c-success-green;
-      fill: $c-success-green;
-    }
-
-    &:active {
-      transform: scale(0.9);
-    }
-
-    &:hover path {
-      stroke: $c-success-green;
-      fill: $c-success-green;
-    }
-  }
-
-  &-unfavorited {
-    cursor: pointer;
-    transition: all 0.3s ease-in-out;
-
-    &:hover path {
-      stroke: $c-success-green;
-    }
-
-    &:active {
-      transform: scale(0.9);
-    }
+  &:active {
+    transform: scale(0.9);
   }
 }
 
@@ -146,24 +125,6 @@ function toggleFavoritedListFullModal() {
   background: none;
   cursor: pointer;
   transition: transform 0.15s ease-in-out;
-  color: #fff;
-
-  svg {
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-    stroke: $c-soft-black;
-    stroke-width: 0.5;
-    stroke-linejoin: round;
-  }
-
-  &--active {
-    color: $c-college;
-
-    svg {
-      filter: drop-shadow(1.5px 1.5px 0 $c-soft-black);
-    }
-  }
 
   &:active {
     transform: scale(0.9);

@@ -162,7 +162,18 @@
           @toggleMutePartner="toggleMutePartner"
           @audioUiLoaded="onAudioUiLoaded"
           :isFavoriteVolunteer="isFavoriteVolunteer"
-        />
+        >
+          <template v-if="showCoachInfoDropdown" #after-partner-name>
+            <CoachInfoDropdown
+              :name="sessionPartner.firstName"
+              :info="partnerSharedInfo"
+              :status="isPartnerOnline ? 'online' : 'offline'"
+              :isFavorite="isFavoriteVolunteer"
+              :sessionId="sessionId"
+              :volunteerId="sessionPartner.id"
+            />
+          </template>
+        </LiveMediaChatHeader>
       </div>
       <div
         class="chat-container"
@@ -171,17 +182,6 @@
           'chat-container--hidden': shouldHideChatSection,
         }"
       >
-        <div
-          v-if="isStudent && isShowInfoOptInEnabled && hasPartnerSharedInfo"
-          class="tutor-info"
-        >
-          <TutorInfoCard
-            :info="partnerSharedInfo"
-            viewerRole="student"
-            :sessionId="sessionId"
-            :volunteerId="sessionPartner?.id"
-          />
-        </div>
         <div
           v-if="showSessionMetadataContainer"
           class="about-session-container"
@@ -384,7 +384,8 @@ import {
   hasSeenScreenShareDisclaimerThisSession,
   setHasSeenScreenShareDisclaimerThisSession,
 } from '@/utils/session'
-import TutorInfoCard from '@/components/TutorInfoCard.vue'
+import CoachInfoDropdown from './CoachInfoDropdown.vue'
+import { hasSharedInfo } from '@/utils/volunteer-shared-stats'
 //import { createBrowserInspector } from '@statelyai/inspect'
 
 const meetingActor = ref(null)
@@ -412,7 +413,7 @@ export default {
     LiveMediaChatHeader,
     PartnerAckScreenShareInfractionModal,
     AckPartnerIntiatedPotentialBan,
-    TutorInfoCard,
+    CoachInfoDropdown,
   },
 
   setup() {
@@ -657,7 +658,15 @@ export default {
       return this.sessionPartner?.publicProfileStats ?? {}
     },
     hasPartnerSharedInfo() {
-      return Object.keys(this.partnerSharedInfo).length > 0
+      return hasSharedInfo(this.partnerSharedInfo)
+    },
+    showCoachInfoDropdown() {
+      return (
+        this.isStudent &&
+        this.isShowInfoOptInEnabled &&
+        this.hasPartnerSharedInfo &&
+        !!this.sessionPartner?.firstName
+      )
     },
     micState() {
       if (
@@ -1537,10 +1546,5 @@ $ios-keyboard-bar-clearance: 130px;
 
 .no-pointer-events {
   pointer-events: none;
-}
-
-.tutor-info {
-  background-color: #fff;
-  padding: 16px;
 }
 </style>

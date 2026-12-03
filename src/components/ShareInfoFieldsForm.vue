@@ -155,7 +155,7 @@ defineExpose({
       <TutorInfoCard
         v-if="sharesProfileInfo"
         :info="previewInfo"
-        viewer-role="volunteer"
+        :showOnlineStatus="sharesOnlineStatus"
         data-testid="share-info-preview"
       />
       <p

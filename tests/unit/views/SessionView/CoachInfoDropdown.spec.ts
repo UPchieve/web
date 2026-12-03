@@ -1,4 +1,4 @@
-import TutorInfoCard from '@/components/TutorInfoCard.vue'
+import CoachInfoDropdown from '@/views/SessionView/CoachInfoDropdown.vue'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
 import { it, describe, expect, vi, beforeEach } from 'vitest'
@@ -9,14 +9,13 @@ const INFO = {
   numSessionsTutored: 12,
 }
 
-function getWrapper(props = {}) {
-  return mount(TutorInfoCard, {
+function getWrapper() {
+  return mount(CoachInfoDropdown, {
     props: {
+      name: 'Nalini',
       info: INFO,
-      viewerRole: 'student',
       sessionId: 'session-1',
       volunteerId: 'volunteer-1',
-      ...props,
     },
   })
 }
@@ -27,7 +26,7 @@ function captureCalls(event: string) {
   )
 }
 
-describe('TutorInfoCard analytics', () => {
+describe('CoachInfoDropdown analytics', () => {
   beforeEach(() => {
     vi.spyOn(AnalyticsService, 'captureEvent').mockImplementation(() => {})
     ;(AnalyticsService.captureEvent as any).mockClear()
@@ -48,16 +47,10 @@ describe('TutorInfoCard analytics', () => {
     ])
   })
 
-  it('does not record a view for the volunteer preview', () => {
-    getWrapper({ viewerRole: 'volunteer' })
-
-    expect(captureCalls(EVENTS.STUDENT_SAW_LEARN_MORE_ABOUT_COACH)).toEqual([])
-  })
-
   it('records the first expand with the session and coach', async () => {
     const wrapper = getWrapper()
 
-    await wrapper.find('.tutor-info-toggle').trigger('click')
+    await wrapper.find('[data-testid="coach-info-toggle"]').trigger('click')
 
     expect(captureCalls(EVENTS.STUDENT_CLICKED_LEARN_MORE_ABOUT_COACH)).toEqual(
       [

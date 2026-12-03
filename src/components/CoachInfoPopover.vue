@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
-import StarIconFilled from '@/assets/icons/star_icon_filled.svg'
 import CoachAvatar from '@/components/CoachAvatar.vue'
+import FavoriteStarIcon from '@/components/FavoriteStarIcon.vue'
 import type { VolunteerPublicProfileStatsPublic } from '@upchieve/api-contracts/sessions'
 import type { VolunteerStatus } from '@/types/users'
 import {
@@ -30,11 +30,7 @@ const details = computed(() => [
     <div class="coach-info__header">
       <CoachAvatar :status="status">
         <template v-if="isFavorite" #badge>
-          <StarIconFilled
-            class="coach-info__star"
-            data-testid="coach-info-favorite"
-            aria-hidden="true"
-          />
+          <FavoriteStarIcon :size="28" data-testid="coach-info-favorite" />
         </template>
       </CoachAvatar>
       <div class="coach-info__identity">
@@ -68,7 +64,7 @@ const details = computed(() => [
 .coach-info {
   width: 380px;
   max-width: calc(100vw - 32px);
-  padding: 24px;
+  padding: 16px;
   border: 1px solid $c-border-grey;
   border-radius: 16px;
   background-color: #fff;
@@ -76,21 +72,8 @@ const details = computed(() => [
   text-align: left;
 
   &__header {
-    display: flex;
-    align-items: center;
+    @include flex-container(row, flex-start, center);
     gap: 16px;
-  }
-
-  &__star {
-    display: block;
-    width: 28px;
-    height: 28px;
-    overflow: visible;
-    color: $c-college;
-    stroke: $c-soft-black;
-    stroke-width: 0.5;
-    stroke-linejoin: round;
-    filter: drop-shadow(1.5px 1.5px 0 $c-soft-black);
   }
 
   &__identity {
@@ -112,6 +95,7 @@ const details = computed(() => [
     font-size: 16px;
     line-height: 1.5;
     color: $c-soft-black;
+    font-weight: $font-weight-regular;
   }
 
   &__dot {
@@ -119,8 +103,7 @@ const details = computed(() => [
   }
 
   &__stats {
-    display: flex;
-    justify-content: space-around;
+    @include flex-container(row, space-around, center);
     gap: 12px;
     margin: 20px 0 0;
     padding: 16px 12px;
@@ -129,9 +112,8 @@ const details = computed(() => [
   }
 
   &__stat {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
+    @include flex-container(column, center, center);
+    gap: 4px;
   }
 
   &__stat-value {
@@ -144,6 +126,7 @@ const details = computed(() => [
     margin: 0;
     font-size: 14px;
     color: $c-secondary-grey;
+    font-weight: $font-weight-regular;
   }
 }
 </style>

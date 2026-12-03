@@ -68,7 +68,11 @@ const mobileMode = computed(() => appStore.mobileMode)
       class="grow"
       :partnerPresence="props.partnerPresence"
       :isFavoriteVolunteer="props.isFavoriteVolunteer"
-    />
+    >
+      <template v-if="$slots['after-partner-name']" #after-name>
+        <slot name="after-partner-name" />
+      </template>
+    </PartnerInfo>
     <div class="session-buttons" :class="userType">
       <!--        There is no session header in mobile mode, in which case
 render the session control buttons in here-->
@@ -99,6 +103,7 @@ render the session control buttons in here-->
 
 <style scoped lang="scss">
 .live-media-header {
+  position: relative;
   background-color: $c-information-blue;
   display: flex;
   justify-content: start;
@@ -106,7 +111,7 @@ render the session control buttons in here-->
   padding: 8px 12px;
   border-radius: 8px 8px 0 0;
   gap: 12px;
-  z-index: 1;
+  z-index: 2;
   min-height: 64px;
   @include breakpoint-below('medium') {
     border-radius: 0;
