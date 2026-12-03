@@ -35,6 +35,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   'send-failed': [error: string]
+  'confirm-clicked': []
 }>()
 
 const userStore = useUserStore()
@@ -117,6 +118,7 @@ async function sendCode() {
 
 async function confirmVerificationCode() {
   if (isSubmitting.value) return
+  emit('confirm-clicked')
   error.value = ''
 
   if (!isValidVerificationCode.value) {
