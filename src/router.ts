@@ -92,6 +92,8 @@ const SocialMediaSharingInstructions = () =>
 const JourneysView = () => import('./views/JourneysView.vue')
 const VolunteerHoursView = () => import('@/components/VolunteerHours.vue')
 const NTHSGroupsView = () => import('./views/NTHS/NTHSGroupsView.vue')
+const NTHSOrientationView = () =>
+  import('@/components/NTHS/Orientation/OrientationFlow.vue')
 const NTHSCreateGroupView = () => import('./views/NTHS/NTHSCreateGroupView.vue')
 const NTHSHomeView = () => import('./views/NTHS/Tabs/NTHSHomeView.vue')
 const NTHSToDoView = () => import('./views/NTHS/Tabs/NTHSToDoView.vue')
@@ -1091,6 +1093,11 @@ const routes: RouteRecordRaw[] = [
         path: '/groups/resources',
         name: 'NTHSResourcesView',
         component: NTHSResourcesView,
+      },
+      {
+        path: '/groups/orientation',
+        name: 'NTHSOrientationView',
+        component: NTHSOrientationView,
       },
       { path: '', redirect: '/groups/home' },
       { path: '/groups/dashboard', redirect: '/groups/home' },

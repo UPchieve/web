@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useUserStore } from '@/stores/user'
-import { RouterView, useRouter } from 'vue-router'
+import { RouterView, useRoute, useRouter } from 'vue-router'
 import { useDocumentVisibility } from '@vueuse/core'
 import LargeButton from '@/components/LargeButton.vue'
 import Callout from '@/components/Callout.vue'
@@ -30,7 +30,22 @@ const userStore = useUserStore()
 const nths = useNthsStore()
 const volunteer = useVolunteerStore()
 const router = useRouter()
-const orientationStarted = ref(false)
+const route = useRoute()
+const orientationStarted = computed(() => route.name === 'NTHSOrientationView')
+const orientationReturnPath = computed(() =>
+  route.query.from === 'resources' ? '/groups/resources' : '/groups/home'
+)
+
+function startOrientation() {
+  return router.push({
+    name: 'NTHSOrientationView',
+    query: route.path === '/groups/resources' ? { from: 'resources' } : {},
+  })
+}
+
+function leaveOrientation() {
+  return router.replace(orientationReturnPath.value)
+}
 const chapterHq = ref<HTMLElement | null>(null)
 watch(orientationStarted, async (started, wasStarted) => {
   if (started || !wasStarted) return
@@ -141,7 +156,6 @@ async function loadOrientationStatus(groupId: string) {
 watch(
   () => group.value?.groupInfo?.id,
   (groupId) => {
-    orientationStarted.value = false
     if (groupId) void loadOrientationStatus(groupId)
   },
   { immediate: true }
@@ -156,7 +170,7 @@ async function finishOrientation() {
       chapterId: groupId,
       replay: true,
     })
-    orientationStarted.value = false
+    await leaveOrientation()
     return
   }
   savingOrientation.value = true
@@ -176,7 +190,6 @@ async function finishOrientation() {
       clearOrientationProgress(groupId, userStore.user.id)
     }
     nths.addNTHSGroupAction(groupId, action)
-    orientationStarted.value = false
     await router.replace('/groups/home')
   } catch (error) {
     LoggerService.noticeError(error, 'Could not save orientation completion')
@@ -314,8 +327,12 @@ watch(useDocumentVisibility(), (visibility) => {
         </Callout>
       </div>
       <OrientationFlow
-        v-else-if="orientationStarted"
-        @back="orientationStarted = false"
+        v-else-if="
+          orientationStarted &&
+          (orientationStatus === 'complete' ||
+            (orientationStatus === 'incomplete' && isGroupAdmin))
+        "
+        @back="leaveOrientation"
         @finish="finishOrientation"
         :chapter-id="group?.groupInfo?.id"
         :replay="orientationStatus === 'complete'"
@@ -348,7 +365,7 @@ watch(useDocumentVisibility(), (visibility) => {
       </p>
       <OrientationWelcome
         v-else-if="orientationStatus === 'incomplete'"
-        @start="orientationStarted = true"
+        @start="startOrientation"
       />
       <template v-else>
         <RenewalBanner
@@ -356,10 +373,7 @@ watch(useDocumentVisibility(), (visibility) => {
           :groupId="group.groupInfo.id"
         />
         <RouterView v-slot="{ Component }">
-          <component
-            :is="Component"
-            @replay-orientation="orientationStarted = true"
-          />
+          <component :is="Component" @replay-orientation="startOrientation" />
         </RouterView>
       </template>
     </div>

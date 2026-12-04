@@ -5,13 +5,15 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ModalService from '@/services/ModalService'
 import LoggerService from '@/services/LoggerService'
-import { h } from 'vue'
+import { defineComponent, h } from 'vue'
 import { useAppModalStore } from '@/stores/app/modal'
 import { useNthsStore } from '@/stores/nths'
 import { useUserStore } from '@/stores/user'
 import { impact, nthsGroup } from '../../fixtures/nths'
 import { injectChapterImpact } from '@/composables/useChapterImpact'
 import type { NTHSRenewalPrompt, Role } from '@/services/NTHSGroupService'
+import { getNTHSGroupActions } from '@/services/NetworkService'
+import { saveOrientationProgress } from '@/components/NTHS/Orientation/orientationProgress'
 
 type UserOverrides = {
   occupation?: string[] | null
@@ -113,7 +115,25 @@ async function getWrapper(
           render: () => h('div', { 'data-testid': 'routed-manage' }),
         },
       },
-      { path: '/groups/resources', component: { template: '<div />' } },
+      {
+        path: '/groups/resources',
+        component: defineComponent({
+          emits: ['replay-orientation'],
+          setup(_props, { emit }) {
+            return () =>
+              h(
+                'button',
+                { onClick: () => emit('replay-orientation') },
+                'Review'
+              )
+          },
+        }),
+      },
+      {
+        path: '/groups/orientation',
+        name: 'NTHSOrientationView',
+        component: { render: () => null },
+      },
     ],
   })
   router.push(initialPath)
@@ -136,6 +156,60 @@ describe('NTHSGroupsView', () => {
     useAppModalStore().hide()
     vi.restoreAllMocks()
     getImpact.mockReset().mockResolvedValue({ impact: impact() })
+  })
+
+  it('opens required orientation at its own URL and returns to the welcome screen', async () => {
+    const wrapper = await getWrapper('/groups/home')
+    useNthsStore().setNTHSGroupActions('group-123', [])
+    await flushPromises()
+
+    await wrapper.get('.orientation-welcome button').trigger('click')
+    await flushPromises()
+    expect(wrapper.vm.$route.path).toBe('/groups/orientation')
+    expect(wrapper.text()).toContain('President orientation')
+
+    await wrapper.findAll('.orientation .actions button')[0].trigger('click')
+    await flushPromises()
+    expect(wrapper.vm.$route.path).toBe('/groups/home')
+    expect(wrapper.text()).toContain('Start your president orientation')
+  })
+
+  it('returns a replay to resources and blocks members from starting incomplete orientation', async () => {
+    const wrapper = await getWrapper('/groups/resources', 'member')
+    await wrapper.get('.content button').trigger('click')
+    await flushPromises()
+    expect(wrapper.vm.$route.fullPath).toBe(
+      '/groups/orientation?from=resources'
+    )
+
+    await wrapper.findAll('.orientation .actions button')[0].trigger('click')
+    await flushPromises()
+    expect(wrapper.vm.$route.path).toBe('/groups/resources')
+
+    useNthsStore().setNTHSGroupActions('group-123', [])
+    await wrapper.vm.$router.push('/groups/orientation')
+    await flushPromises()
+    expect(wrapper.text()).toContain(
+      'Your chapter president needs to complete orientation'
+    )
+    expect(wrapper.find('.orientation').exists()).toBe(false)
+  })
+
+  it('resumes saved progress when opening the orientation URL', async () => {
+    saveOrientationProgress('group-123', 'user-1', {
+      currentStep: 3,
+      answers: {},
+      tutorCount: 3,
+      safetyAnswers: [],
+      safetyChecked: false,
+      conductAgreed: false,
+      recruitName: '',
+      recruitReason: '',
+    })
+    vi.mocked(getNTHSGroupActions).mockResolvedValueOnce({ groupActions: [] })
+    const wrapper = await getWrapper('/groups/orientation')
+    expect(wrapper.text()).toContain('What makes your chapter official?')
+    localStorage.removeItem('nths-orientation:v1:group-123:user-1')
   })
 
   it.each<Role>(['member', 'admin'])(
