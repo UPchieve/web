@@ -12,16 +12,20 @@
     </div>
     <div class="session-header__right">
       <report-session-button
-        v-if="sessionId && canReport"
+        v-if="isSessionView && sessionId && canReport"
         :variant="'tertiary'"
       />
-      <end-session-button v-if="sessionId" :variant="'secondary'" />
+      <end-session-button
+        v-if="isSessionView && sessionId"
+        :variant="'secondary'"
+      />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useRoute } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import logoUrl from '@/assets/logos/header-logo-teal.svg?url'
 import ReportSessionButton from '@/components/ReportSessionButton.vue'
@@ -33,6 +37,9 @@ defineOptions({ name: 'session-header' })
 
 const { isVolunteer, isStudent } = storeToRefs(useUserStore())
 const { session, isSessionWaitingForVolunteer } = storeToRefs(useSessionStore())
+
+const route = useRoute()
+const isSessionView = computed(() => route.name === 'SessionView')
 
 const sessionId = computed(() => session.value?.id)
 const canReport = computed(

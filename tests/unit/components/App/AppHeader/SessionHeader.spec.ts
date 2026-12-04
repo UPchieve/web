@@ -1,10 +1,15 @@
-import { beforeEach, expect, it } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import { RouterLinkStub, shallowMount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import SessionHeader from '@/components/App/AppHeader/SessionHeader.vue'
 import ReportSessionButton from '@/components/ReportSessionButton.vue'
 import { useSessionStore } from '@/stores/session'
 import { useUserStore } from '@/stores/user'
+
+vi.mock('vue-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('vue-router')>()),
+  useRoute: () => ({ name: 'SessionView' }),
+}))
 
 beforeEach(() => {
   setActivePinia(createPinia())
