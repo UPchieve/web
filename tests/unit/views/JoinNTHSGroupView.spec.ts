@@ -426,6 +426,25 @@ describe('JoinNTHSGroupView', () => {
     expect(mockedNetworkService.joinVolunteerToNTHSGroup).not.toHaveBeenCalled()
   })
 
+  it('tells existing members they already belong to a chapter', async () => {
+    useNthsStore().setNTHSGroups([
+      { groupInfo: { id: 'g1', name: 'Existing Chapter' } },
+    ] as never)
+    const wrapper = mountView({ id: 'user-1', email: 'coach@example.com' })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain("You're already part of Existing Chapter")
+    expect(wrapper.find('a[href="mailto:nths@upchieve.org"]').exists()).toBe(
+      true
+    )
+    expect(mockedNetworkService.joinVolunteerToNTHSGroup).not.toHaveBeenCalled()
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Go to chapter HQ')!
+      .trigger('click')
+    expect(push).toHaveBeenCalledWith('/groups')
+  })
+
   it('shows the closed chapter instead of claiming signup joined it', async () => {
     route.query = { joined: '1' }
     mockedNetworkService.getNTHSGroupByCode.mockResolvedValue({

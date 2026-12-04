@@ -61,6 +61,7 @@ const inviteCode = ref<string | undefined>(
 const askForInviteCode = ref<boolean>(!inviteCode.value)
 const isLoading = ref(true)
 const membershipLoadError = ref(false)
+const alreadyInChapter = ref(false)
 const isFormerMember = ref(false)
 const hasJoined = ref(false)
 const conductAgreed = ref(false)
@@ -104,6 +105,7 @@ onBeforeMount(() => {
 async function initializeInvite() {
   isLoading.value = true
   membershipLoadError.value = false
+  alreadyInChapter.value = false
 
   // The router checks auth only on protected routes, so opening an invite link
   // directly arrives without the signed-in user.
@@ -154,7 +156,8 @@ async function initializeInvite() {
     }
   }
   if (nths.NTHSGroups.length) {
-    $router.replace('/groups')
+    alreadyInChapter.value = true
+    isLoading.value = false
     return
   }
 
@@ -447,6 +450,23 @@ async function joinStudent() {
                   Try again
                 </button>
               </div>
+              <div v-else-if="alreadyInChapter">
+                <h1>
+                  You're already part of
+                  {{ nths.NTHSGroups[0]?.groupInfo.name || 'an NTHS chapter' }}
+                </h1>
+                <p class="mt-4">
+                  If you have questions, contact us at
+                  <a href="mailto:nths@upchieve.org">nths@upchieve.org</a>.
+                </p>
+                <button
+                  type="button"
+                  class="uc-form-button"
+                  @click="$router.push('/groups')"
+                >
+                  Go to chapter HQ
+                </button>
+              </div>
               <div v-else-if="hasJoined" class="joined-screen">
                 <h1>You've joined {{ team.name }}</h1>
                 <p>You can find NTHS any time in the sidebar.</p>
@@ -700,7 +720,9 @@ async function joinStudent() {
           </div>
         </div>
         <div
-          v-if="!hasJoined && !isFormerMember && !team.closedAt"
+          v-if="
+            !hasJoined && !alreadyInChapter && !isFormerMember && !team.closedAt
+          "
           class="invite-benefits"
         >
           <div
