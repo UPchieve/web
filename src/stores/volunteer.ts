@@ -15,6 +15,8 @@ import { useAppStore } from '@/stores/app'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useAmericaCountsVolunteerStore } from '@/stores/america-counts-volunteer'
 import { useSessionStore } from '@/stores/session'
+import AnalyticsService from '@/services/AnalyticsService'
+import { EVENTS } from '@/consts'
 
 type RouterContext = { $router: Router }
 type VolunteerFacingStats = Awaited<
@@ -185,7 +187,7 @@ export const useVolunteerStore = defineStore('volunteer', () => {
         })
       } else {
         notifications
-          .filter(({ type }) => type !== 'session-offer')
+          .filter(({ type }) => type === 'secondary')
           .forEach(({ id }) => notificationsStore.remove(id))
         notificationsStore.add({
           id: 'rollup-alert',
@@ -193,9 +195,21 @@ export const useVolunteerStore = defineStore('volunteer', () => {
           title: `There are ${sessionsToJoin.length} students that need help`,
           cta: {
             text: 'Go to dashboard',
-            action: () => context.$router.push('/'),
+            action: async () => {
+              AnalyticsService.captureEvent(
+                EVENTS.VOLUNTEER_JOINED_SESSION_FROM_NOTIFICATION
+              )
+              await context.$router.push('/')
+            },
           },
-          secondaryCta: { text: 'Pass' },
+          secondaryCta: {
+            text: 'Pass',
+            action: () => {
+              AnalyticsService.captureEvent(
+                EVENTS.VOLUNTEER_DISMISSED_NOTIFICATION
+              )
+            },
+          },
           type: 'secondary',
           duration: 1000 * 15,
         })
@@ -214,9 +228,21 @@ export const useVolunteerStore = defineStore('volunteer', () => {
           .join(' · '),
         cta: {
           text: 'Join',
-          action: () => gotoSession({ context, session }),
+          action: () => {
+            AnalyticsService.captureEvent(
+              EVENTS.VOLUNTEER_JOINED_SESSION_FROM_NOTIFICATION
+            )
+            gotoSession({ context, session })
+          },
         },
-        secondaryCta: { text: 'Pass' },
+        secondaryCta: {
+          text: 'Pass',
+          action: () => {
+            AnalyticsService.captureEvent(
+              EVENTS.VOLUNTEER_DISMISSED_NOTIFICATION
+            )
+          },
+        },
         type: 'secondary',
         duration: 1000 * 15,
       })

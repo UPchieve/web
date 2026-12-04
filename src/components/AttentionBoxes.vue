@@ -3,7 +3,7 @@
     <div
       v-if="notifications[0]?.modal"
       class="backdrop"
-      @click="frontBoxes?.[0]?.clickSecondaryCta()"
+      @click="onBackdropClick"
     />
     <transition-group class="transition-group" name="list" tag="div">
       <attention-box
@@ -43,6 +43,11 @@ const othersWaiting = computed(() => {
   const frontId = notifications.value[0]?.id
   return availableSessions.value.filter(({ id }) => id !== frontId).length
 })
+
+function onBackdropClick() {
+  if (!notifications.value[0]?.dismissOnBackdropClick) return
+  frontBoxes.value?.[0]?.clickSecondaryCta()
+}
 </script>
 
 <style lang="scss" scoped>

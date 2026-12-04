@@ -4,6 +4,7 @@ import router from '@/router'
 import { socket } from '@/socket'
 import { useUserStore } from '@/stores/user'
 import type {
+  CheckIn,
   SessionOffer,
   SessionOfferClosed,
   UserMessage,
@@ -225,6 +226,15 @@ export const useSocketStore = defineStore('socket', () => {
 
     socket.on('queue:left', ({ reason }: { reason: LeaveQueueReason }) => {
       useSessionOfferStore().onLeftQueue(reason)
+    })
+
+    socket.on('queue:check-in', (checkIn: CheckIn) => {
+      if (!useUserStore().isVolunteer) return
+      useSessionOfferStore().showCheckIn(checkIn)
+    })
+
+    socket.on('queue:checked-in', () => {
+      useSessionOfferStore().clearCheckIn()
     })
 
     // @TODO: Delete me once high-line is deployed and listening for queue:joined instead

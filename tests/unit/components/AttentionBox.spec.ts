@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import AttentionBox from '@/components/AttentionBox.vue'
 import LargeButton from '@/components/LargeButton.vue'
 import ButtonTemplate from '@/components/ButtonTemplate.vue'
 import AnalyticsService from '@/services/AnalyticsService'
+import LoggerService from '@/services/LoggerService'
 import { EVENTS } from '@/consts'
 import {
   useNotificationsStore,
@@ -12,6 +13,7 @@ import {
 } from '@/stores/notifications'
 
 vi.mock('@/services/AnalyticsService')
+vi.mock('@/services/LoggerService')
 
 const cta = () => ({ text: 'Join', action: vi.fn() })
 
@@ -37,20 +39,20 @@ afterEach(() => {
 })
 
 describe('AttentionBox', () => {
-  it('runs the primary action, reports the join and removes itself', async () => {
+  it('runs the primary action and removes itself, leaving the join report to the action', async () => {
     const primary = cta()
     const { wrapper, store } = mountBox({ cta: primary })
 
     await wrapper.getComponent(ButtonTemplate).trigger('click')
 
     expect(primary.action).toHaveBeenCalledTimes(1)
-    expect(AnalyticsService.captureEvent).toHaveBeenCalledWith(
+    expect(AnalyticsService.captureEvent).not.toHaveBeenCalledWith(
       EVENTS.VOLUNTEER_JOINED_SESSION_FROM_NOTIFICATION
     )
     expect(store.notifications).toHaveLength(0)
   })
 
-  it('runs the secondary action, reports the dismissal and removes itself', async () => {
+  it('runs the secondary action and removes itself, leaving the dismissal report to the action', async () => {
     const action = vi.fn()
     const { wrapper, store } = mountBox({
       secondaryCta: { text: 'Pass', action },
@@ -59,13 +61,27 @@ describe('AttentionBox', () => {
     await wrapper.getComponent(ButtonTemplate).trigger('click')
 
     expect(action).toHaveBeenCalledTimes(1)
-    expect(AnalyticsService.captureEvent).toHaveBeenCalledWith(
+    expect(AnalyticsService.captureEvent).not.toHaveBeenCalledWith(
       EVENTS.VOLUNTEER_DISMISSED_NOTIFICATION
     )
     expect(store.notifications).toHaveLength(0)
   })
 
-  it('dismisses on the secondary button when it has no action', async () => {
+  it('logs the error and stays open when an action fails', async () => {
+    const error = new Error('network down')
+    const { wrapper, store } = mountBox({
+      cta: { text: 'Join', action: vi.fn().mockRejectedValue(error) },
+    })
+
+    await wrapper.getComponent(ButtonTemplate).trigger('click')
+    await flushPromises()
+
+    expect(LoggerService.noticeError).toHaveBeenCalledWith(error)
+    expect(wrapper.find('[role="alert"]').exists()).toBe(true)
+    expect(store.notifications).toHaveLength(1)
+  })
+
+  it('removes itself on the secondary button when it has no action', async () => {
     const { wrapper, store } = mountBox({
       secondaryCta: { text: 'Pass' },
     })
@@ -74,9 +90,6 @@ describe('AttentionBox', () => {
       wrapper.getComponent(ButtonTemplate).trigger('click')
     ).resolves.not.toThrow()
 
-    expect(AnalyticsService.captureEvent).toHaveBeenCalledWith(
-      EVENTS.VOLUNTEER_DISMISSED_NOTIFICATION
-    )
     expect(store.notifications).toHaveLength(0)
   })
 

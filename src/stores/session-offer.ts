@@ -5,12 +5,16 @@ import SessionService from '@/services/SessionService'
 import { socket } from '@/socket'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
-import type { SessionOffer } from '@/types/sessions'
+import type { CheckIn, CheckInReason, SessionOffer } from '@/types/sessions'
 import sendWebNotification from '@/utils/send-web-notification'
-import { useNotificationsStore } from '@/stores/notifications'
+import {
+  useNotificationsStore,
+  type Notification as AttentionNotification,
+} from '@/stores/notifications'
 import { useVolunteerStore } from '@/stores/volunteer'
 import { useSessionStore } from '@/stores/session'
 import StudentIcon from '@/assets/user_avatars/student-icon.svg?component'
+import PencilIcon from '@/assets/pencil.svg?component'
 import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
 
@@ -27,6 +31,13 @@ export type LeaveQueueReason =
   | 'inactive'
   | 'joined session'
   | 'switched role'
+  | 'missed check-in'
+
+const CHECK_IN_NOTIFICATION_ID = 'queue-check-in'
+const CHECK_IN_DESCRIPTIONS: Record<CheckInReason, string> = {
+  'missed offer':
+    "A session offer ran out before you chose Join or Pass. If you can't take it, remember to click Pass so our students get matched as quickly as possible.",
+}
 
 const IN_QUEUE_STATES = new Set<QueueJoiningState>([
   'joining',
@@ -36,7 +47,6 @@ const IN_QUEUE_STATES = new Set<QueueJoiningState>([
 
 export const useSessionOfferStore = defineStore('sessionOffer', () => {
   const offer = shallowRef<SessionOffer | null>(null)
-  let webNotification: Notification | undefined
 
   const queueJoiningState = ref<QueueJoiningState>('not in queue')
   const isInQueue = computed(() => IN_QUEUE_STATES.has(queueJoiningState.value))
@@ -67,12 +77,20 @@ export const useSessionOfferStore = defineStore('sessionOffer', () => {
    */
   async function loadQueueStatus() {
     try {
-      const { isInQueue, inQueueSince: since } =
-        await NetworkService.getVolunteerQueueStatus()
+      const {
+        isInQueue,
+        inQueueSince: since,
+        checkIn,
+      } = await NetworkService.getVolunteerQueueStatus()
       setQueueStatus(
         isInQueue ? 'joined' : 'not in queue',
         since ? new Date(since) : null
       )
+      if (!checkIn) {
+        clearCheckIn()
+        return
+      }
+      showCheckIn(checkIn)
     } catch (error) {
       // keep whatever state we had; the next load will try again
       LoggerService.noticeError(error)
@@ -96,16 +114,18 @@ export const useSessionOfferStore = defineStore('sessionOffer', () => {
     await loadQueueStatus()
   }
 
-  async function leaveQueue() {
+  async function leaveQueue(): Promise<boolean> {
     // still in the queue until the leave succeeds, so keep inQueueSince
     setQueueStatus('leaving', inQueueSince.value)
     try {
       await NetworkService.leaveVolunteerQueue()
       setQueueStatus('not in queue', null)
+      return true
     } catch (error) {
       LoggerService.noticeError(error)
       AnalyticsService.captureEvent(EVENTS.OFFERS_LEAVE_QUEUE_FAILED)
       setQueueStatus('leave failed', inQueueSince.value)
+      return false
     }
   }
 
@@ -118,8 +138,74 @@ export const useSessionOfferStore = defineStore('sessionOffer', () => {
   }
 
   function onLeftQueue(reason: LeaveQueueReason) {
+    clearCheckIn()
     setQueueStatus('not in queue', null)
     leftQueueReason.value = reason
+  }
+
+  function showCheckIn({ reason, expiresAt }: CheckIn) {
+    /** prevent showing check in when racing against joining a session */
+    if (useSessionStore().isSessionAlive) return
+    const isShowing = useNotificationsStore().notifications.some(
+      ({ id }) => id === CHECK_IN_NOTIFICATION_ID
+    )
+    if (isShowing) return
+
+    const captureEvent = (event: string) =>
+      AnalyticsService.captureEvent(event, { reason })
+
+    raiseAlert(
+      {
+        id: CHECK_IN_NOTIFICATION_ID,
+        type: CHECK_IN_NOTIFICATION_ID,
+        icon: PencilIcon,
+        label: 'Still there?',
+        title: 'Psst... still with us?',
+        description: CHECK_IN_DESCRIPTIONS[reason],
+        cta: {
+          text: "I'm here!",
+          action: async () => {
+            const { checkedIn } = await NetworkService.checkInToVolunteerQueue()
+            clearCheckIn()
+            if (!checkedIn) {
+              captureEvent(EVENTS.OFFERS_CHECK_IN_REJECTED)
+              await loadQueueStatus()
+              return
+            }
+            captureEvent(EVENTS.OFFERS_CHECKED_IN)
+          },
+        },
+        secondaryCta: {
+          text: 'Leave queue',
+          action: async () => {
+            if (!(await leaveQueue()))
+              throw new Error('Failed to leave the queue from the check-in')
+            captureEvent(EVENTS.OFFERS_LEFT_QUEUE_FROM_CHECK_IN)
+            clearCheckIn()
+          },
+        },
+        duration: new Date(expiresAt).getTime() - Date.now(),
+        countdown: true,
+        onExpire: () => {
+          captureEvent(EVENTS.OFFERS_CHECK_IN_TIMED_OUT)
+          clearCheckIn()
+        },
+        modal: true,
+      },
+      !offer.value,
+      'Are you still there?',
+      {
+        body: 'Open UPchieve to stay in the queue or leave it.',
+        tag: CHECK_IN_NOTIFICATION_ID,
+        requireInteraction: true,
+      },
+      { type: CHECK_IN_NOTIFICATION_ID, reason }
+    )
+    captureEvent(EVENTS.OFFERS_SAW_CHECK_IN)
+  }
+
+  function clearCheckIn() {
+    useNotificationsStore().remove(CHECK_IN_NOTIFICATION_ID)
   }
 
   function clearLeftQueueReason() {
@@ -145,7 +231,7 @@ export const useSessionOfferStore = defineStore('sessionOffer', () => {
           useVolunteerStore().exclusiveSessions.length,
       })
 
-    useNotificationsStore().add(
+    raiseAlert(
       {
         id: notificationId(sessionId),
         type: 'session-offer',
@@ -156,6 +242,9 @@ export const useSessionOfferStore = defineStore('sessionOffer', () => {
         cta: {
           text: 'Join',
           action: () => {
+            AnalyticsService.captureEvent(
+              EVENTS.VOLUNTEER_JOINED_SESSION_FROM_NOTIFICATION
+            )
             captureEvent(EVENTS.OFFERS_ACCEPTED_SESSION)
             clear(sessionId)
             SessionService.goToSession({
@@ -168,6 +257,9 @@ export const useSessionOfferStore = defineStore('sessionOffer', () => {
         secondaryCta: {
           text: 'Pass',
           action: () => {
+            AnalyticsService.captureEvent(
+              EVENTS.VOLUNTEER_DISMISSED_NOTIFICATION
+            )
             captureEvent(EVENTS.OFFERS_DECLINED_OFFER)
             socket.emit('session-offer:decline', { sessionId })
             clear(sessionId)
@@ -179,12 +271,13 @@ export const useSessionOfferStore = defineStore('sessionOffer', () => {
           captureEvent(EVENTS.OFFERS_OFFER_TIMED_OUT)
           clear(sessionId)
         },
+        onRemove: () => {
+          offer.value = null
+        },
         modal: true,
+        dismissOnBackdropClick: true,
       },
-      true
-    )
-    useVolunteerStore().playAudio()
-    webNotification = sendWebNotification(
+      true,
       `${studentFirstName} has requested ${article(subjectDisplayName)} ${subjectDisplayName} tutor`,
       {
         body: `We're holding this session for you. Accept in the next ${totalSeconds} seconds.`,
@@ -196,11 +289,7 @@ export const useSessionOfferStore = defineStore('sessionOffer', () => {
   }
 
   function clear(sessionId: string) {
-    if (offer.value?.sessionId !== sessionId) return
     useNotificationsStore().remove(notificationId(sessionId))
-    webNotification?.close()
-    webNotification = undefined
-    offer.value = null
   }
 
   return {
@@ -217,9 +306,30 @@ export const useSessionOfferStore = defineStore('sessionOffer', () => {
     onLeftQueue,
     onJoinedQueue,
     clearLeftQueueReason,
+    showCheckIn,
+    clearCheckIn,
     isQueueEligible,
   }
 })
+
+function raiseAlert(
+  notification: AttentionNotification,
+  toFront: boolean,
+  ...webNotificationArgs: Parameters<typeof sendWebNotification>
+) {
+  const webNotification = sendWebNotification(...webNotificationArgs)
+  useNotificationsStore().add(
+    {
+      ...notification,
+      onRemove: () => {
+        webNotification?.close()
+        notification.onRemove?.()
+      },
+    },
+    toFront
+  )
+  useVolunteerStore().playAudio()
+}
 
 function notificationId(sessionId: string) {
   return `session-offer-${sessionId}`

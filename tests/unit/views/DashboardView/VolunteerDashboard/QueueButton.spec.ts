@@ -22,7 +22,7 @@ function getWrapper(
     .mockResolvedValue(undefined)
   const leaveQueue = vi
     .spyOn(sessionOfferStore, 'leaveQueue')
-    .mockResolvedValue(undefined)
+    .mockResolvedValue(true)
   const captureEvent = vi
     .spyOn(AnalyticsService, 'captureEvent')
     .mockImplementation(() => {})

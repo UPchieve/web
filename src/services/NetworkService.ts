@@ -69,7 +69,11 @@ import type {
   RosterRangeBounds,
 } from './NTHSRosterService'
 import type { AdvisorInfo } from '@/components/NTHS/SchoolAffiliation/school-affiliation-machine'
-import type { SessionMeetingResponse } from '@/types/sessions'
+import type {
+  CheckIn,
+  CheckInToQueueResponse,
+  SessionMeetingResponse,
+} from '@/types/sessions'
 import type {
   AdminSessionViewResponse,
   CurrentSessionLookupResponse,
@@ -1370,8 +1374,15 @@ export default {
   leaveVolunteerQueue() {
     return httpPost<void>(`${API_ROOT}/volunteers/queue/leave`)
   },
+  checkInToVolunteerQueue() {
+    return httpPost<CheckInToQueueResponse>(
+      `${API_ROOT}/volunteers/queue/check-in`
+    )
+  },
   getVolunteerQueueStatus() {
-    return httpGet<GetQueueStatusResponse>(`${API_ROOT}/volunteers/queue`)
+    return httpGet<GetQueueStatusResponse & { checkIn?: CheckIn | null }>(
+      `${API_ROOT}/volunteers/queue`
+    )
   },
   searchSchool({ query }: { query: string }) {
     return httpGet<SchoolSearchResponse>(

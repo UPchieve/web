@@ -6,8 +6,9 @@ import { useNotificationsStore } from '@/stores/notifications'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useVolunteerStore } from '@/stores/volunteer'
 import { useSessionStore, type SessionState } from '@/stores/session'
-import { POSTHOG_FEATURE_FLAGS } from '@/consts'
+import { EVENTS, POSTHOG_FEATURE_FLAGS } from '@/consts'
 import sendWebNotification from '@/utils/send-web-notification'
+import AnalyticsService from '@/services/AnalyticsService'
 
 vi.mock('@/services/AmericaCountsVolunteerService', { spy: true })
 vi.mock('@/utils/send-web-notification')
@@ -331,7 +332,7 @@ describe('alertVolunteer', () => {
     return store
   }
 
-  it('keeps a session offer when replacing session alerts with the rollup', async () => {
+  it('keeps the session offer and check-in when replacing session alerts with the rollup', async () => {
     const sessions = [1, 2, 3, 4, 5].map((n) => buildSession(`session-${n}`))
     const store = seedReadyCoach(sessions)
     const notificationsStore = useNotificationsStore()
@@ -340,7 +341,16 @@ describe('alertVolunteer', () => {
       title: 'Offer',
       type: 'session-offer',
     })
-    notificationsStore.add({ id: 'session-1', title: 'Algebra 1' })
+    notificationsStore.add({
+      id: 'queue-check-in',
+      title: 'Still there?',
+      type: 'queue-check-in',
+    })
+    notificationsStore.add({
+      id: 'session-1',
+      title: 'Algebra 1',
+      type: 'secondary',
+    })
 
     store.alertVolunteer({
       context: {
@@ -351,8 +361,27 @@ describe('alertVolunteer', () => {
 
     expect(notificationsStore.notifications.map(({ id }) => id)).toEqual([
       'offer',
+      'queue-check-in',
       'rollup-alert',
     ])
+  })
+
+  it('passes on the rollup without waiting for analytics', () => {
+    vi.spyOn(AnalyticsService, 'captureEvent').mockReturnValue(
+      new Promise(() => {})
+    )
+    const sessions = [1, 2, 3, 4, 5].map((n) => buildSession(`session-${n}`))
+    const store = seedReadyCoach(sessions)
+
+    store.alertVolunteer({
+      context: {
+        $router: { currentRoute: { value: { path: '/profile' } } },
+      } as never,
+      session: sessions[4],
+    })
+    const [rollup] = useNotificationsStore().notifications
+
+    expect(rollup.secondaryCta!.action!()).toBeUndefined()
   })
 
   function alertOn(path: string) {
@@ -379,5 +408,34 @@ describe('alertVolunteer', () => {
     const [alert] = alertOn('/dashboard')
 
     expect(alert.duration).toBe(15000)
+  })
+
+  it('counts joining and passing from a session alert', async () => {
+    vi.spyOn(AnalyticsService, 'captureEvent').mockImplementation(() => {})
+    const [alert] = alertOn('/dashboard')
+
+    await alert.cta!.action()
+
+    expect(AnalyticsService.captureEvent).toHaveBeenCalledWith(
+      EVENTS.VOLUNTEER_JOINED_SESSION_FROM_NOTIFICATION
+    )
+    expect(AnalyticsService.captureEvent).not.toHaveBeenCalledWith(
+      EVENTS.VOLUNTEER_DISMISSED_NOTIFICATION
+    )
+
+    await alert.secondaryCta!.action!()
+
+    expect(AnalyticsService.captureEvent).toHaveBeenCalledWith(
+      EVENTS.VOLUNTEER_DISMISSED_NOTIFICATION
+    )
+  })
+
+  it('passes on a session alert without waiting for analytics', () => {
+    vi.spyOn(AnalyticsService, 'captureEvent').mockReturnValue(
+      new Promise(() => {})
+    )
+    const [alert] = alertOn('/dashboard')
+
+    expect(alert.secondaryCta!.action!()).toBeUndefined()
   })
 })

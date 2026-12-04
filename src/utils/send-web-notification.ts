@@ -1,15 +1,25 @@
 import LogoIcon from '@/assets/logos/logo-02.png'
 import getNotificationPermission from '@/utils/get-notification-permission'
 import AnalyticsService from '@/services/AnalyticsService'
+import LoggerService from '@/services/LoggerService'
 import { EVENTS } from '@/consts'
 
 type NotificationData = {
   body: string
   tag?: string
+  requireInteraction?: boolean
 }
 
 type AnalyticsMetadata = {
   [key: string]: unknown
+}
+
+function createNotification(title: string, options: NotificationOptions) {
+  try {
+    return new Notification(title, options)
+  } catch (error) {
+    LoggerService.noticeError(error)
+  }
 }
 
 const sendWebNotification = (
@@ -21,7 +31,8 @@ const sendWebNotification = (
   if (!('Notification' in window)) return
 
   if (getNotificationPermission() === 'granted') {
-    const notification = new Notification(title, { icon: LogoIcon, ...data })
+    const notification = createNotification(title, { icon: LogoIcon, ...data })
+    if (!notification) return
     const payload = {
       title,
       ...data,

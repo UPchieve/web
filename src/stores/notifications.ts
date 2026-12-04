@@ -8,18 +8,20 @@ export type Notification = {
   description?: string
   cta?: {
     text: string
-    action: () => void
+    action: () => void | Promise<void>
   }
   secondaryCta?: {
     text: string
-    action?: () => void
+    action?: () => void | Promise<void>
   }
   label?: string
   type?: string
   duration?: number
   countdown?: boolean
   onExpire?: () => void
+  onRemove?: () => void
   modal?: boolean
+  dismissOnBackdropClick?: boolean
 }
 
 export const useNotificationsStore = defineStore('notifications', () => {
@@ -42,15 +44,18 @@ export const useNotificationsStore = defineStore('notifications', () => {
   }
 
   function remove(notificationId: Notification['id']) {
-    const index = _notifications.value.findIndex(
-      ({ id }) => id === notificationId
+    const removed = _notifications.value.find(({ id }) => id === notificationId)
+    if (!removed) return
+    _notifications.value = _notifications.value.filter(
+      (notification) => notification !== removed
     )
-    if (index === -1) return
-    _notifications.value = _notifications.value.filter((_, i) => i !== index)
+    removed.onRemove?.()
   }
 
   function clear() {
+    const removed = _notifications.value
     _notifications.value = []
+    removed.forEach((notification) => notification.onRemove?.())
   }
 
   function updateTitle({

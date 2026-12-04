@@ -1,18 +1,22 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { useUserStore } from '@/stores/user'
 import { useSessionOfferStore } from '@/stores/session-offer'
 import { useSessionStore, type SessionState } from '@/stores/session'
 import { useNotificationsStore } from '@/stores/notifications'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import AttentionBoxes from '@/components/AttentionBoxes.vue'
 import { socket } from '@/socket'
 import router from '@/router'
 import sendWebNotification from '@/utils/send-web-notification'
 import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
-import { POSTHOG_FEATURE_FLAGS } from '@/consts'
+import AnalyticsService from '@/services/AnalyticsService'
+import { EVENTS, POSTHOG_FEATURE_FLAGS } from '@/consts'
 import { USER_BAN_TYPES } from '@/constants/user'
 import type { JoinQueueResultPublic } from '@upchieve/api-contracts/volunteers'
+import type { CheckIn } from '@/types/sessions'
 
 vi.mock('@/socket', () => ({ socket: { emit: vi.fn() } }))
 vi.mock('@/router', () => ({ default: { push: vi.fn() } }))
@@ -20,7 +24,11 @@ vi.mock('@/services/AnalyticsService')
 vi.mock('@/services/PresenceService')
 vi.mock('@/utils/send-web-notification')
 
+enableAutoUnmount(afterEach)
+
 const webNotification = { close: vi.fn() }
+// the API sends an ISO string; the store keeps a Date
+const JOINED_AT_ISO = '2026-11-13T15:00:00.000Z'
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -28,6 +36,7 @@ beforeEach(() => {
   vi.mocked(sendWebNotification).mockReturnValue(
     webNotification as unknown as Notification
   )
+  vi.spyOn(LoggerService, 'noticeError').mockImplementation(() => {})
 })
 
 function buildOffer(overrides = {}) {
@@ -59,6 +68,7 @@ describe('show', () => {
       title: 'Algebra 1',
       description: 'Ada',
       modal: true,
+      dismissOnBackdropClick: true,
       countdown: true,
     })
   })
@@ -135,6 +145,9 @@ describe('responding to the offer', () => {
       sessionId: 'session-1',
     })
     expect(useSessionOfferStore().offer).toBeNull()
+    expect(AnalyticsService.captureEvent).toHaveBeenCalledWith(
+      EVENTS.VOLUNTEER_DISMISSED_NOTIFICATION
+    )
   })
 
   it('goes to the offered session when the coach accepts', () => {
@@ -147,6 +160,9 @@ describe('responding to the offer', () => {
     )
     expect(useSessionOfferStore().offer).toBeNull()
     expect(socket.emit).not.toHaveBeenCalled()
+    expect(AnalyticsService.captureEvent).toHaveBeenCalledWith(
+      EVENTS.VOLUNTEER_JOINED_SESSION_FROM_NOTIFICATION
+    )
   })
 
   it('clears the offer without declining it when the countdown ends', () => {
@@ -159,14 +175,244 @@ describe('responding to the offer', () => {
   })
 })
 
-describe('queue', () => {
-  // the API sends an ISO string; the store keeps a Date
-  const JOINED_AT_ISO = '2026-11-13T15:00:00.000Z'
-  const JOINED_AT = new Date(JOINED_AT_ISO)
+describe('check-in', () => {
+  function buildCheckIn(overrides = {}) {
+    return {
+      reason: 'missed offer' as const,
+      expiresAt: new Date(Date.now() + 30_000).toISOString(),
+      ...overrides,
+    }
+  }
+
+  function checkInNotification() {
+    return useNotificationsStore().notifications.find(
+      ({ type }) => type === 'queue-check-in'
+    )!
+  }
+
+  function mockQueueStatus(checkIn: CheckIn | null) {
+    vi.spyOn(NetworkService, 'getVolunteerQueueStatus').mockResolvedValue({
+      isInQueue: true,
+      inQueueSince: JOINED_AT_ISO,
+      checkIn,
+    })
+  }
 
   beforeEach(() => {
-    vi.spyOn(LoggerService, 'noticeError').mockImplementation(() => {})
+    vi.spyOn(NetworkService, 'checkInToVolunteerQueue').mockResolvedValue({
+      checkedIn: true,
+    })
+    vi.spyOn(NetworkService, 'leaveVolunteerQueue').mockResolvedValue()
   })
+
+  describe('showCheckIn', () => {
+    it('shows the check-in in front, counting down to when subway takes the coach out of the queue', () => {
+      useNotificationsStore().add({ id: 'other', title: 'Other' })
+
+      useSessionOfferStore().showCheckIn(buildCheckIn())
+
+      expect(useNotificationsStore().notifications[0]).toBe(
+        checkInNotification()
+      )
+      const { countdown, duration } = checkInNotification()
+      expect(countdown).toBe(true)
+      expect(duration).toBeGreaterThanOrEqual(29_000)
+      expect(duration).toBeLessThanOrEqual(30_000)
+      expect(sendWebNotification).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ requireInteraction: true }),
+        { type: 'queue-check-in', reason: 'missed offer' }
+      )
+    })
+
+    it('does not show while the coach is in a live session', () => {
+      useSessionStore().setSession({
+        createdAt: new Date().toISOString(),
+      } as SessionState)
+
+      useSessionOfferStore().showCheckIn(buildCheckIn())
+
+      expect(useNotificationsStore().notifications).toHaveLength(0)
+      expect(sendWebNotification).not.toHaveBeenCalled()
+    })
+
+    it('stays behind an offer that is showing', () => {
+      useSessionOfferStore().show(buildOffer())
+
+      useSessionOfferStore().showCheckIn(buildCheckIn())
+
+      expect(useNotificationsStore().notifications[0]).toBe(offerNotification())
+      expect(useNotificationsStore().notifications[1]).toBe(
+        checkInNotification()
+      )
+    })
+  })
+
+  describe('responding to the check-in', () => {
+    function mountCheckIn() {
+      useSessionOfferStore().showCheckIn(buildCheckIn())
+      return mount(AttentionBoxes)
+    }
+
+    async function click(
+      wrapper: ReturnType<typeof mountCheckIn>,
+      selector: string
+    ) {
+      await wrapper.find(selector).trigger('click')
+      await flushPromises()
+    }
+
+    it("tells subway the coach is here when they click I'm here", async () => {
+      const wrapper = mountCheckIn()
+
+      await click(wrapper, '.cta-action')
+
+      expect(NetworkService.checkInToVolunteerQueue).toHaveBeenCalledTimes(1)
+      expect(NetworkService.leaveVolunteerQueue).not.toHaveBeenCalled()
+      expect(checkInNotification()).toBeUndefined()
+      expect(webNotification.close).toHaveBeenCalledTimes(1)
+      expect(AnalyticsService.captureEvent).toHaveBeenCalledWith(
+        EVENTS.OFFERS_CHECKED_IN,
+        { reason: 'missed offer' }
+      )
+    })
+
+    it('closes and reloads the queue status when subway no longer holds the coach', async () => {
+      vi.mocked(NetworkService.checkInToVolunteerQueue).mockResolvedValue({
+        checkedIn: false,
+      })
+      vi.spyOn(NetworkService, 'getVolunteerQueueStatus').mockResolvedValue({
+        isInQueue: false,
+        inQueueSince: null,
+        checkIn: null,
+      })
+      const wrapper = mountCheckIn()
+
+      await click(wrapper, '.cta-action')
+
+      expect(checkInNotification()).toBeUndefined()
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+      expect(useSessionOfferStore().queueJoiningState).toBe('not in queue')
+      expect(AnalyticsService.captureEvent).toHaveBeenCalledWith(
+        EVENTS.OFFERS_CHECK_IN_REJECTED,
+        { reason: 'missed offer' }
+      )
+      expect(AnalyticsService.captureEvent).not.toHaveBeenCalledWith(
+        EVENTS.OFFERS_CHECKED_IN,
+        expect.anything()
+      )
+    })
+
+    it('leaves the queue when the coach clicks Leave queue', async () => {
+      const wrapper = mountCheckIn()
+
+      await click(wrapper, '.cta-secondary-action')
+
+      expect(NetworkService.leaveVolunteerQueue).toHaveBeenCalledTimes(1)
+      expect(NetworkService.checkInToVolunteerQueue).not.toHaveBeenCalled()
+      expect(checkInNotification()).toBeUndefined()
+      expect(useSessionOfferStore().queueJoiningState).toBe('not in queue')
+    })
+
+    it("stays open with an error the coach can retry when I'm here fails", async () => {
+      vi.mocked(NetworkService.checkInToVolunteerQueue).mockRejectedValue(
+        new Error('network down')
+      )
+      const wrapper = mountCheckIn()
+
+      await click(wrapper, '.cta-action')
+
+      expect(checkInNotification()).toBeDefined()
+      expect(wrapper.find('[role="alert"]').exists()).toBe(true)
+      expect(wrapper.find('.cta-action').attributes('disabled')).toBeUndefined()
+      expect(webNotification.close).not.toHaveBeenCalled()
+    })
+
+    it('stays open with an error when leaving the queue fails', async () => {
+      vi.mocked(NetworkService.leaveVolunteerQueue).mockRejectedValue(
+        new Error('network down')
+      )
+      const wrapper = mountCheckIn()
+
+      await click(wrapper, '.cta-secondary-action')
+
+      expect(checkInNotification()).toBeDefined()
+      expect(wrapper.find('[role="alert"]').exists()).toBe(true)
+      expect(useSessionOfferStore().queueJoiningState).toBe('leave failed')
+    })
+
+    it('ignores clicks outside the check-in', async () => {
+      const wrapper = mountCheckIn()
+
+      await click(wrapper, '.backdrop')
+
+      expect(NetworkService.leaveVolunteerQueue).not.toHaveBeenCalled()
+      expect(checkInNotification()).toBeDefined()
+    })
+
+    it('clears the check-in without calling subway when the countdown ends', () => {
+      useSessionOfferStore().showCheckIn(buildCheckIn())
+
+      checkInNotification().onExpire!()
+
+      expect(NetworkService.checkInToVolunteerQueue).not.toHaveBeenCalled()
+      expect(NetworkService.leaveVolunteerQueue).not.toHaveBeenCalled()
+      expect(checkInNotification()).toBeUndefined()
+      expect(webNotification.close).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('clears the check-in when subway takes the coach out of the queue', () => {
+    useSessionOfferStore().showCheckIn(buildCheckIn())
+
+    useSessionOfferStore().onLeftQueue('missed check-in')
+
+    expect(useNotificationsStore().notifications).toHaveLength(0)
+    expect(webNotification.close).toHaveBeenCalledTimes(1)
+    expect(useSessionOfferStore().leftQueueReason).toBe('missed check-in')
+  })
+
+  it('shows a pending check-in when loading the queue status', async () => {
+    mockQueueStatus(buildCheckIn())
+
+    await useSessionOfferStore().loadQueueStatus()
+
+    expect(checkInNotification()).toBeDefined()
+  })
+
+  it('does not alert again when reloading a queue status with the same check-in', async () => {
+    mockQueueStatus(buildCheckIn())
+
+    await useSessionOfferStore().loadQueueStatus()
+    await useSessionOfferStore().loadQueueStatus()
+
+    expect(sendWebNotification).toHaveBeenCalledTimes(1)
+    expect(useNotificationsStore().notifications).toHaveLength(1)
+  })
+
+  it('clears a check-in subway no longer has when reloading the queue status', async () => {
+    useSessionOfferStore().showCheckIn(buildCheckIn())
+    mockQueueStatus(null)
+
+    await useSessionOfferStore().loadQueueStatus()
+
+    expect(useNotificationsStore().notifications).toHaveLength(0)
+    expect(webNotification.close).toHaveBeenCalledTimes(1)
+  })
+
+  it('clears the check-in and offer when the attention boxes are cleared for a session', () => {
+    useSessionOfferStore().show(buildOffer())
+    useSessionOfferStore().showCheckIn(buildCheckIn())
+
+    useNotificationsStore().clear()
+
+    expect(useSessionOfferStore().offer).toBeNull()
+    expect(webNotification.close).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('queue', () => {
+  const JOINED_AT = new Date(JOINED_AT_ISO)
 
   const queueState = (store: ReturnType<typeof useSessionOfferStore>) =>
     store.queueJoiningState

@@ -73,3 +73,14 @@ export type SessionMeetingResponse = {
 }
 
 export type ChatLogMessage = SessionMessagePublic & { type?: string }
+
+export type CheckInReason = 'missed offer'
+
+export type CheckIn = {
+  reason: CheckInReason
+  expiresAt: string
+}
+
+export type CheckInToQueueResponse = {
+  checkedIn: boolean
+}

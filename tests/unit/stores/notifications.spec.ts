@@ -1,7 +1,21 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { useNotificationsStore } from '@/stores/notifications'
 
 describe('`notifications` store', () => {
+  it('runs onRemove once, only for the removed notification', () => {
+    const store = useNotificationsStore()
+    const onRemoveA = vi.fn()
+    const onRemoveB = vi.fn()
+    store.add({ id: 'a', title: 'A', onRemove: onRemoveA })
+    store.add({ id: 'b', title: 'B', onRemove: onRemoveB })
+
+    store.remove('a')
+    store.remove('a')
+
+    expect(onRemoveA).toHaveBeenCalledTimes(1)
+    expect(onRemoveB).not.toHaveBeenCalled()
+  })
+
   it('removes only the notification with the given id', () => {
     const store = useNotificationsStore()
     store.add({ id: 'a', title: 'A' })

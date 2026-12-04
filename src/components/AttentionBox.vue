@@ -14,12 +14,24 @@
     <div v-if="notification.description" class="description">
       {{ notification.description }}
     </div>
+    <div v-if="hasActionFailed" class="error" role="alert">
+      Something went wrong. Please try again.
+    </div>
     <div v-if="notification.cta || notification.secondaryCta" class="footer">
+      <spinner
+        v-if="isActionPending"
+        :container-width="24"
+        :container-height="24"
+        :width="24"
+        :height="24"
+        :thickness="3"
+      />
       <large-button
         v-if="notification.secondaryCta"
         class="cta-secondary-action"
         variant="secondary"
         @click="clickSecondaryCta"
+        :disabled="isActionPending"
         :showArrow="false"
         >{{ notification.secondaryCta.text }}
         <span v-if="notification.countdown" class="countdown"
@@ -30,6 +42,7 @@
         v-if="notification.cta"
         class="cta-action"
         @click="clickCta"
+        :disabled="isActionPending"
         primary
         :showArrow="false"
         >{{ notification.cta.text }}</large-button
@@ -46,7 +59,9 @@ import {
   type Notification,
 } from '@/stores/notifications'
 import LargeButton from '@/components/LargeButton.vue'
+import Spinner from '@/components/Spinner.vue'
 import AnalyticsService from '@/services/AnalyticsService'
+import LoggerService from '@/services/LoggerService'
 
 const URGENT_SECONDS = 7
 
@@ -65,26 +80,34 @@ function duration() {
 }
 
 const secondsLeft = ref(Math.ceil(duration() / 1000))
+const isActionPending = ref(false)
+const hasActionFailed = ref(false)
 
 const isUrgent = computed(
   () => props.notification.countdown && secondsLeft.value < URGENT_SECONDS
 )
 
 function clickCta() {
-  AnalyticsService.captureEvent(
-    EVENTS.VOLUNTEER_JOINED_SESSION_FROM_NOTIFICATION
-  )
-  props.notification.cta?.action()
-  close()
+  return runAction(props.notification.cta?.action)
 }
 
 function clickSecondaryCta() {
-  props.notification.secondaryCta?.action?.()
-  dismiss()
+  return runAction(props.notification.secondaryCta?.action)
 }
 
-function dismiss() {
-  AnalyticsService.captureEvent(EVENTS.VOLUNTEER_DISMISSED_NOTIFICATION)
+async function runAction(action?: () => void | Promise<void>) {
+  if (isActionPending.value) return
+  isActionPending.value = true
+  hasActionFailed.value = false
+  try {
+    await action?.()
+  } catch (error) {
+    LoggerService.noticeError(error)
+    hasActionFailed.value = true
+    return
+  } finally {
+    isActionPending.value = false
+  }
   close()
 }
 
@@ -171,10 +194,17 @@ defineExpose({ clickSecondaryCta })
   grid-column: 2/-1;
 }
 
+.error {
+  @include font-category('body');
+  color: $c-error-red;
+  grid-column: 2/-1;
+}
+
 .footer {
   grid-column: 1/-1;
   display: flex;
   justify-content: end;
+  align-items: center;
   gap: 12px;
   margin-top: 36px;
 }
@@ -224,6 +254,14 @@ defineExpose({ clickSecondaryCta })
     border-radius: inherit;
     pointer-events: none;
     animation: flash 1.5s ease-out 2;
+  }
+}
+
+.queue-check-in {
+  background: $c-backdrop-warn;
+
+  .cta-secondary-action {
+    background: transparent;
   }
 }
 
