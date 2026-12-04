@@ -187,6 +187,7 @@ describe('queue', () => {
       vi.spyOn(NetworkService, 'getVolunteerQueueStatus').mockResolvedValue({
         isInQueue: true,
         inQueueSince: JOINED_AT_ISO,
+        checkIn: null,
       })
       const store = getStore()
 
@@ -200,6 +201,7 @@ describe('queue', () => {
       vi.spyOn(NetworkService, 'getVolunteerQueueStatus').mockResolvedValue({
         isInQueue: false,
         inQueueSince: null,
+        checkIn: null,
       })
       const store = queuedStore()
 
@@ -234,6 +236,7 @@ describe('queue', () => {
       vi.spyOn(NetworkService, 'getVolunteerQueueStatus').mockResolvedValue({
         isInQueue: true,
         inQueueSince: JOINED_AT_ISO,
+        checkIn: null,
       })
       const store = getStore()
 

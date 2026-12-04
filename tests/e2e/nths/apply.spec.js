@@ -44,6 +44,11 @@ test.describe('NTHS president application', () => {
     await page.keyboard.press('Escape')
     await expect(page.getByRole('radio', { name: '10th grade' })).toBeHidden()
     await page.getByRole('button', { name: 'Continue' }).click()
+    // Continue checks the school with the API before showing step two, and
+    // .all() below does not wait.
+    await expect(
+      page.getByRole('button', { name: 'Submit application' })
+    ).toBeVisible()
 
     // CI loads reCAPTCHA, which adds a hidden g-recaptcha-response textarea.
     for (const answer of await page.locator('textarea:visible').all()) {

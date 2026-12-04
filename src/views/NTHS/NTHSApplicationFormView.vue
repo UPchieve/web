@@ -47,9 +47,10 @@ const userStore = useUserStore()
 const nths = useNthsStore()
 const v = useVuelidate()
 
-const step = ref<'school' | 'questions'>('school')
+const step = ref<'school' | 'questions' | 'schoolHasChapter'>('school')
 const isLoading = ref(true)
 const isSubmitting = ref(false)
+const isCheckingSchool = ref(false)
 const error = ref<string>('')
 
 const profileCountry = userStore.user?.country
@@ -169,9 +170,36 @@ function saveDraft() {
   })
 }
 
-function goToQuestions() {
-  if (!canLeaveSchoolStep.value) return
+async function continueFromSchool() {
+  if (!canLeaveSchoolStep.value || isCheckingSchool.value) return
   error.value = ''
+  if (school.schoolId) {
+    isCheckingSchool.value = true
+    try {
+      // Straight to the API: the nths store feeds route guards, which must not
+      // see a per-school answer.
+      const { reasons } = await NetworkService.getNTHSApplicationEligibility(
+        school.schoolId
+      )
+      if (reasons.includes('schoolHasChapter')) {
+        AnalyticsService.captureEvent(
+          EVENTS.NTHS_APPLICATION_SCHOOL_HAS_CHAPTER,
+          { gradeLevel: submittedGradeLevel.value }
+        )
+        step.value = 'schoolHasChapter'
+        return
+      }
+    } catch {
+      error.value = 'We could not check your school. Please try again.'
+      return
+    } finally {
+      isCheckingSchool.value = false
+    }
+  }
+  goToQuestions()
+}
+
+function goToQuestions() {
   AnalyticsService.captureEvent(EVENTS.NTHS_APPLICATION_STEP_COMPLETED, {
     step: 'school',
     usedUnlistedSchool: !school.schoolId,
@@ -317,7 +345,7 @@ function submitErrorClass(httpStatus?: number) {
     <div class="container">
       <loader v-if="isLoading" />
       <template v-else>
-        <header class="heading">
+        <header v-if="step !== 'schoolHasChapter'" class="heading">
           <p class="eyebrow">
             {{ step === 'school' ? 'Step 1 of 2' : 'Step 2 of 2' }}
           </p>
@@ -333,9 +361,36 @@ function submitErrorClass(httpStatus?: number) {
 
         <FormErrors :errors="error ? [error] : []" />
 
+        <section
+          v-if="step === 'schoolHasChapter'"
+          class="heading"
+          data-testid="nths-school-has-chapter"
+        >
+          <h1 class="title">Your school already has an NTHS chapter</h1>
+          <p>
+            Good news: there's already an NTHS chapter at your school. Email
+            <a
+              href="mailto:support@upchieve.org"
+              data-testid="nths-support-email"
+              >support@upchieve.org</a
+            >
+            to get in touch with its president.
+          </p>
+          <div class="footer">
+            <LargeButton
+              variant="primary-blue"
+              data-testid="nths-go-to-dashboard"
+              :showArrow="false"
+              @click="router.push('/dashboard')"
+              >Go to dashboard</LargeButton
+            >
+          </div>
+        </section>
+
         <form
-          v-if="step === 'school'"
-          @submit.prevent="goToQuestions"
+          v-else-if="step === 'school'"
+          data-testid="nths-school-step"
+          @submit.prevent="continueFromSchool"
           autocomplete="off"
         >
           <p class="help">
@@ -432,7 +487,8 @@ function submitErrorClass(httpStatus?: number) {
               variant="primary-blue"
               type="submit"
               :showArrow="false"
-              :disabled="!canLeaveSchoolStep"
+              :disabled="!canLeaveSchoolStep || isCheckingSchool"
+              data-testid="nths-school-continue"
               >Continue</LargeButton
             >
           </div>

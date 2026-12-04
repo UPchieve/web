@@ -7,6 +7,8 @@ import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
 import NTHSApplicationFormView from '@/views/NTHS/NTHSApplicationFormView.vue'
 import FormSelect from '@/components/FormInputs/FormSelect.vue'
+import FormInput from '@/components/FormInput.vue'
+import FormSchoolSearch from '@/components/FormSchoolSearch.vue'
 import { EVENTS, US_COUNTRY } from '@/consts'
 import AnalyticsService from '@/services/AnalyticsService'
 import {
@@ -482,5 +484,118 @@ describe('NTHSApplicationFormView unlisted school', () => {
       country: 'Canada',
       region: 'Ontario',
     })
+  })
+})
+
+describe('NTHSApplicationFormView school with a chapter', () => {
+  beforeEach(() => {
+    useNthsStore().setNTHSCandidateApplicationStatus(undefined)
+    useUserStore().setUser({ id: USER_ID })
+    localStorage.clear()
+  })
+
+  const SCHOOL_STEP_FORM = '[data-testid="nths-school-step"]'
+  const SCHOOL_HAS_CHAPTER = '[data-testid="nths-school-has-chapter"]'
+  const SUPPORT_EMAIL = '[data-testid="nths-support-email"]'
+  const STEP_TWO_QUESTION = `[data-testid="nths-question-${NTHS_APPLICATION_QUESTIONS[0].key}"]`
+
+  function eligibility(reasons: string[]) {
+    return vi
+      .spyOn(NetworkService, 'getNTHSApplicationEligibility')
+      .mockResolvedValue({
+        eligible: reasons.length === 0,
+        reasons,
+      } as never)
+  }
+
+  function fieldNamed(
+    wrapper: ReturnType<typeof mount>,
+    component: typeof FormInput | typeof FormSelect,
+    name: string
+  ) {
+    return wrapper
+      .findAllComponents(component)
+      .find((field) => field.props('name') === name)!
+  }
+
+  async function continueFromSchoolStep(schoolId: string | null) {
+    const wrapper = mount(NTHSApplicationFormView, {
+      global: { plugins: [router] },
+    })
+    await flushPromises()
+    if (schoolId) {
+      wrapper
+        .findComponent(FormSchoolSearch)
+        .vm.$emit('update:modelValue', schoolId)
+    } else {
+      wrapper
+        .findComponent(FormSchoolSearch)
+        .vm.$emit('update:cannotFindSchool', true)
+      await flushPromises()
+      fieldNamed(wrapper, FormInput, 'school-name').vm.$emit(
+        'update:modelValue',
+        'Riverside High'
+      )
+      fieldNamed(wrapper, FormInput, 'school-city').vm.$emit(
+        'update:modelValue',
+        'Riverside'
+      )
+      fieldNamed(wrapper, FormSelect, 'school-state').vm.$emit(
+        'update:modelValue',
+        'CA'
+      )
+    }
+    fieldNamed(wrapper, FormSelect, 'grade level').vm.$emit(
+      'update:modelValue',
+      '10th grade'
+    )
+    await flushPromises()
+    await wrapper.find(SCHOOL_STEP_FORM).trigger('submit')
+    await flushPromises()
+    return wrapper
+  }
+
+  it('shows the chapter page instead of step two', async () => {
+    const check = eligibility(['schoolHasChapter'])
+    const wrapper = await continueFromSchoolStep('school-1')
+    const push = vi.spyOn(router, 'push').mockResolvedValue()
+
+    expect(check).toHaveBeenCalledWith('school-1')
+    expect(wrapper.find(SCHOOL_HAS_CHAPTER).exists()).toBe(true)
+    expect(wrapper.find(SUPPORT_EMAIL).text()).toBe('support@upchieve.org')
+    expect(wrapper.find(STEP_TWO_QUESTION).exists()).toBe(false)
+
+    await wrapper.find('[data-testid="nths-go-to-dashboard"]').trigger('click')
+    expect(push).toHaveBeenCalledWith('/dashboard')
+    expect(getNTHSApplicationDraft(USER_ID)).toBeDefined()
+  })
+
+  it('goes to step two when the school has no chapter', async () => {
+    eligibility([])
+    const wrapper = await continueFromSchoolStep('school-1')
+    expect(wrapper.find(SCHOOL_HAS_CHAPTER).exists()).toBe(false)
+    expect(wrapper.find(STEP_TWO_QUESTION).exists()).toBe(true)
+  })
+
+  it('never checks a hand-entered school', async () => {
+    const check = eligibility(['schoolHasChapter'])
+    const wrapper = await continueFromSchoolStep(null)
+    expect(check).not.toHaveBeenCalled()
+    expect(wrapper.find(STEP_TWO_QUESTION).exists()).toBe(true)
+  })
+
+  it('keeps the coach on step one when the check fails, and lets them retry', async () => {
+    const check = vi
+      .spyOn(NetworkService, 'getNTHSApplicationEligibility')
+      .mockRejectedValueOnce(networkFailure())
+    const wrapper = await continueFromSchoolStep('school-1')
+    expect(wrapper.find(SCHOOL_HAS_CHAPTER).exists()).toBe(false)
+    expect(wrapper.find(STEP_TWO_QUESTION).exists()).toBe(false)
+    expect(wrapper.text()).toContain('We could not check your school')
+
+    check.mockResolvedValueOnce({ eligible: true, reasons: [] } as never)
+    await wrapper.find(SCHOOL_STEP_FORM).trigger('submit')
+    await flushPromises()
+    expect(wrapper.find(STEP_TWO_QUESTION).exists()).toBe(true)
   })
 })

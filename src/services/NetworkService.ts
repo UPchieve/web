@@ -1878,9 +1878,10 @@ export default {
       advisorInfo
     )
   },
-  getNTHSApplicationEligibility() {
+  getNTHSApplicationEligibility(schoolId?: string) {
     return httpGet<NTHSApplicationEligibilityResponse>(
-      `${API_ROOT}/nths-application/eligibility`
+      `${API_ROOT}/nths-application/eligibility`,
+      schoolId ? { params: { schoolId } } : undefined
     )
   },
   submitNTHSApplication(data: {
