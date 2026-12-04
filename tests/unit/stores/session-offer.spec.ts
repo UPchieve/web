@@ -73,6 +73,12 @@ describe('show', () => {
     })
   })
 
+  it("includes the student's grade level when there is one", () => {
+    useSessionOfferStore().show(buildOffer({ studentGradeLevel: '9th' }))
+
+    expect(offerNotification().description).toBe('Ada · 9th')
+  })
+
   it('counts down to when the offer expires', () => {
     useSessionOfferStore().show(buildOffer())
 

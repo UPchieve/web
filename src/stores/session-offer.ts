@@ -238,7 +238,9 @@ export const useSessionOfferStore = defineStore('sessionOffer', () => {
         icon: StudentIcon,
         label: 'Your next match',
         title: subjectDisplayName,
-        description: studentFirstName,
+        description: [studentFirstName, newOffer.studentGradeLevel]
+          .filter(Boolean)
+          .join(' · '),
         cta: {
           text: 'Join',
           action: () => {
