@@ -20,7 +20,11 @@ import type {
   SubmitFormRow,
 } from '@/services/SignUpService'
 import { UserType } from '@/services/SignUpService/types'
-import { networkErrorFromServer } from '../../helpers/network-error'
+import {
+  actualNetworkErrorFromServer,
+  networkErrorFromServer,
+  restoreIsNetworkError,
+} from '../../helpers/network-error'
 import { getAcademicYear } from '@/utils/academic-year'
 import { useAppStore } from '@/stores/app'
 
@@ -859,6 +863,38 @@ describe('StudentSignUpService', () => {
         expect(result[1]).toBe(
           'The email address you entered is already in use'
         )
+      })
+    })
+
+    describe('createAccountWithMissingEmail', () => {
+      const data = {
+        email: 'existing@student.org',
+        validator: 'sso-validator-123',
+      }
+      let routerReplaceSpy: ReturnType<typeof vi.spyOn>
+
+      beforeEach(() => {
+        vi.resetAllMocks()
+        routerReplaceSpy = vi
+          .spyOn(router, 'replace')
+          .mockImplementation(() => Promise.resolve())
+      })
+
+      test('sends the user to sign in when the email belongs to an existing account', async () => {
+        await restoreIsNetworkError()
+        mockedAuthService.registerStudent.mockRejectedValue(
+          await actualNetworkErrorFromServer(409, {
+            err: 'You already have an UPchieve account with this email. Sign in to connect it to Clever.',
+            linkProvider: 'clever',
+          })
+        )
+
+        const result = await __test__.createAccountWithMissingEmail(data)
+
+        expect(routerReplaceSpy).toHaveBeenCalledWith(
+          '/login?linkProvider=clever'
+        )
+        expect(result).toEqual([null, null])
       })
     })
   })

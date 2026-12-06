@@ -4,6 +4,7 @@ import type {
   RouteLocationNormalized,
   RouteLocationRaw,
 } from 'vue-router'
+import router from '@/router'
 import { useAppStore } from '@/stores/app'
 import { GRADES, EVENTS, BIG_FUTURE_INTRO_COPY } from '@/consts'
 import AnalyticsService from '@/services/AnalyticsService'
@@ -30,11 +31,15 @@ import type {
   SubmitActionResponse,
   PageDetailsUnion,
 } from '@/services/SignUpService'
-import NetworkService, { type NetworkError } from '@/services/NetworkService'
+import NetworkService, {
+  isNetworkError,
+  type NetworkError,
+} from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
 import { SsoProvider } from '@/services/SsoService'
 import { getAcademicYear } from '@/utils/academic-year'
 import { getFormAddressee, getLabelPrefix } from '@/utils/signup-utils'
+import type { SsoLinkRequiredResponse } from '@/contracts/auth'
 
 const RoutePath = {
   account: `/sign-up/student/${SignUpPage.account}`,
@@ -473,6 +478,17 @@ async function createAccountWithMissingEmail(
 
     return getSubmitResponse(SignUpPage.verify, data)
   } catch (err) {
+    const linkProvider =
+      isNetworkError(err) && err.status === 409
+        ? (err.responseData as SsoLinkRequiredResponse | undefined)
+            ?.linkProvider
+        : undefined
+    if (linkProvider) {
+      router.replace(
+        '/login?' + new URLSearchParams({ linkProvider }).toString()
+      )
+      return getSubmitResponse(null, null)
+    }
     LoggerService.noticeError(err)
     return getSubmitResponse(null, null, err)
   }
@@ -933,4 +949,5 @@ export const __test__ = {
   checkEligibility,
   ineligibleContinue,
   createAccount,
+  createAccountWithMissingEmail,
 }

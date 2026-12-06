@@ -73,6 +73,7 @@ import getNotificationPermission from '@/utils/get-notification-permission'
 import { EVENTS, MAX_MOBILE_MODE_WIDTH } from '@/consts'
 import RouteLoadingIndicator from '@/components/RouteLoadingIndicator.vue'
 import AppTheme from './AppTheme.vue'
+import { showToast } from '@/utils/toast'
 import UserService from '@/services/UserService'
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
@@ -364,6 +365,11 @@ window
   .addEventListener('change', updateMotionPreference)
 
 onMounted(() => {
+  const ssoNotLinkedToast = sessionStorage.getItem('ssoNotLinkedToast')
+  if (ssoNotLinkedToast) {
+    sessionStorage.removeItem('ssoNotLinkedToast')
+    void showToast(ssoNotLinkedToast)
+  }
   if (mobileMode.value) {
     Gleap.hide()
   }

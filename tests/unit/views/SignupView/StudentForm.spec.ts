@@ -8,6 +8,7 @@ import NetworkService from '@/services/NetworkService'
 import AnalyticsService from '@/services/AnalyticsService'
 import config from '@/config'
 import type { SchoolPublic } from '@upchieve/api-contracts/eligibility'
+import type { NewUserPublic } from '@upchieve/api-contracts/users'
 import type { StudentPartnerOrgPublic } from '@/contracts/partner-orgs'
 import vuetify from '@/plugins/vuetify'
 import {
@@ -248,7 +249,7 @@ describe('StudentForm', () => {
       undefined
     )
     vi.spyOn(NetworkService, 'registerStudent').mockResolvedValue({
-      user: { id: 'user-1' },
+      user: { id: 'user-1' } as NewUserPublic,
     })
   })
 
@@ -638,6 +639,23 @@ describe('StudentForm', () => {
         expect(LoggerService.noticeError).toHaveBeenCalledTimes(logged)
       }
     )
+
+    it('sends the student to the link page when the email belongs to an account an SSO sign-in is waiting on', async () => {
+      vi.spyOn(NetworkService, 'registerStudent').mockRejectedValue(
+        networkErrorFromServer(409, {
+          err: 'You already have an UPchieve account with this email. Sign in to connect it to Clever.',
+          linkProvider: 'clever',
+        })
+      )
+      await reachAccountStep()
+      await fillAccount()
+      await wrapper.find(ACCOUNT_FORM).trigger('submit')
+      await flushPromises()
+
+      expect(router.currentRoute.value.fullPath).toBe(
+        '/login?linkProvider=clever'
+      )
+    })
 
     it('captures the invalid-password event when the server rejects the password', async () => {
       vi.spyOn(NetworkService, 'registerStudent').mockRejectedValue(

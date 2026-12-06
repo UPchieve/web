@@ -46,11 +46,11 @@ export default {
       return Promise.reject('Invalid login form submission')
     }
 
-    const { user } = await NetworkService.login(creds)
+    const { user, linkedProvider } = await NetworkService.login(creds)
     if (!user) {
       throw new Error('No user returned from auth service')
     }
-    return user
+    return { user, linkedProvider }
   },
 
   async registerStudent(signupData: StudentRegistrationData) {

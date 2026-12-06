@@ -216,7 +216,6 @@ import type {
   LogoutResponse,
   AuthStatusResponse,
   CheckCredentialResponse,
-  ExistingUserResponse,
   NewUserResponse,
   NewVolunteerResponse,
   ResetPasswordResponse,
@@ -227,7 +226,11 @@ import type {
   VolunteerPartnerOrgsResponse,
 } from '@upchieve/api-contracts/auth'
 import type { UserByReferralCodeResponse } from '@upchieve/api-contracts/users'
-import type { AuthPayload } from '@/contracts/auth'
+import type {
+  AuthPayload,
+  PendingSsoLinkResponse,
+  SsoLoginResponse,
+} from '@/contracts/auth'
 import type {
   NTHSChecklistResponse,
   UpdateNTHSChecklistItemProgressRequest,
@@ -478,7 +481,7 @@ export function authStatus() {
 }
 
 export function login(data: AuthPayload) {
-  return httpPost<LoginResponse>(`${AUTH_ROOT}/login`, data)
+  return httpPost<SsoLoginResponse>(`${AUTH_ROOT}/login`, data)
 }
 
 export function logout() {
@@ -572,6 +575,20 @@ export function reportDirectMessage(
 
 export function getPastVolunteers() {
   return httpGet<PastVolunteersResponse>(`${API_ROOT}/students/past-volunteers`)
+}
+
+export function getPendingSsoLink() {
+  return httpGet<PendingSsoLinkResponse>(`${AUTH_ROOT}/sso/pending-link`)
+}
+
+export function sendPendingSsoLinkCode() {
+  return httpPost<void>(`${AUTH_ROOT}/sso/pending-link/send-code`, {})
+}
+
+export function confirmPendingSsoLinkCode(code: string) {
+  return httpPost<LoginResponse>(`${AUTH_ROOT}/sso/pending-link/confirm-code`, {
+    code,
+  })
 }
 
 export function getNTHSChecklist(groupId: string) {
@@ -850,7 +867,7 @@ export default {
   },
   async registerStudent(data: StudentRegistrationData) {
     const config = await getAdditionalConfig('registerStudent')
-    return httpPost<NewUserResponse | ExistingUserResponse>(
+    return httpPost<NewUserResponse>(
       `${AUTH_ROOT}/register/student`,
       data,
       config

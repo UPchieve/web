@@ -18,6 +18,7 @@ import {
 import { EVENTS } from '@/consts'
 import type { useStudentSignupForm } from '@/composables/useStudentSignupForm'
 import type { StudentSignupStep } from '@/composables/useStudentSignupSteps'
+import type { SsoLinkRequiredResponse } from '@/contracts/auth'
 
 type Form = ReturnType<typeof useStudentSignupForm>
 
@@ -108,6 +109,17 @@ export function useStudentAccountSignup({
       clearReferredByCode()
       router.replace('/verify')
     } catch (e) {
+      const linkProvider =
+        isNetworkError(e) && e.status === 409
+          ? (e.responseData as SsoLinkRequiredResponse | undefined)
+              ?.linkProvider
+          : undefined
+      if (linkProvider) {
+        router.replace(
+          '/login?' + new URLSearchParams({ linkProvider }).toString()
+        )
+        return
+      }
       const errorMsg =
         (isNetworkError(e) ? e.serverMessage : undefined) ??
         'Failed: Please try again.'
