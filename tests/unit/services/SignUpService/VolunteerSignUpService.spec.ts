@@ -296,3 +296,44 @@ describe('createAccount registration endpoint', () => {
     localStorage.removeItem('nthsSignupHandoff')
   })
 })
+
+describe('createAccount error reporting', () => {
+  const accountData = {
+    email: 'volunteer@example.com',
+    password: 'Password123',
+  }
+
+  it.each([
+    ['a non-network error', 1, new Error('x')],
+    [
+      'a network error with status 500',
+      1,
+      new NetworkError('Server error', { status: 500 }),
+    ],
+    [
+      'a network error with status 403',
+      0,
+      new NetworkError('Email domain not allowed', { status: 403 }),
+    ],
+    [
+      'a network error with status 409',
+      0,
+      new NetworkError('Already in use', { status: 409 }),
+    ],
+    [
+      'a network error with status 422',
+      0,
+      new NetworkError('Invalid', { status: 422 }),
+    ],
+  ])('reports %s to New Relic %i time(s)', async (_, expectedCalls, error) => {
+    mockedNetworkService.registerOpenVolunteer.mockRejectedValue(error)
+    const logError = vi
+      .spyOn(LoggerService, 'noticeError')
+      .mockImplementation(() => {})
+
+    const response = await VolunteerSignUpService.createAccount(accountData)
+
+    expect(response).toEqual([null, error.message])
+    expect(logError).toHaveBeenCalledTimes(expectedCalls)
+  })
+})

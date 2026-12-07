@@ -292,6 +292,13 @@ export class NetworkError extends Error {
   }
 }
 
+export class RecaptchaError extends Error {
+  constructor(cause: unknown) {
+    super('Failed: Please try again.', { cause })
+    this.name = 'RecaptchaError'
+  }
+}
+
 export function isNetworkError(err: unknown): err is NetworkError {
   return err instanceof NetworkError
 }
@@ -343,10 +350,14 @@ const axiosFetchInstance = axios.create({
 async function getRecaptchaToken(action: string): Promise<string> {
   return new Promise<string>((resolve, reject) => {
     window.grecaptcha.ready(() => {
-      window.grecaptcha.execute(config.googleRecaptchaKey, { action }).then(
-        (token: string) => resolve(token),
-        () => reject()
-      )
+      try {
+        window.grecaptcha.execute(config.googleRecaptchaKey, { action }).then(
+          (token: string) => resolve(token),
+          (cause: unknown) => reject(new RecaptchaError(cause))
+        )
+      } catch (cause) {
+        reject(new RecaptchaError(cause))
+      }
     })
   })
 }

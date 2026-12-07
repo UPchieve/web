@@ -3,6 +3,18 @@ import { isSocketDisconnectError } from '@/utils/custom-error-handlers'
 
 const newrelic = window.newrelic
 
+function withCause(err: unknown, customData: unknown): unknown {
+  if (!(err instanceof Error) || err.cause === undefined) return customData
+  const cause =
+    err.cause instanceof Error ? err.cause.message : String(err.cause)
+  const isPlainObject =
+    typeof customData === 'object' &&
+    customData !== null &&
+    !Array.isArray(customData)
+  if (isPlainObject) return { ...customData, cause }
+  return customData === undefined ? { cause } : { context: customData, cause }
+}
+
 export default class LoggerService {
   static init() {
     if (!newrelic) return
@@ -54,8 +66,9 @@ export default class LoggerService {
 
   static noticeError(err: unknown, customData?: unknown) {
     if (newrelic) {
-      newrelic.noticeError(err, customData)
-      newrelic.log(err, { customAttributes: customData, level: 'error' })
+      const attributes = withCause(err, customData)
+      newrelic.noticeError(err, attributes)
+      newrelic.log(err, { customAttributes: attributes, level: 'error' })
     } else {
       // eslint-disable-next-line no-console
       console.error(err, customData)

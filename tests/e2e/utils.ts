@@ -228,6 +228,24 @@ export const setFeatureFlags = async (page: Page, featureFlags: any) => {
   })
 }
 
+export const stubRecaptcha = async (page: Page) => {
+  await page.route(
+    'https://www.google.com/recaptcha/api.js*',
+    async (route) => {
+      await route.fulfill({
+        contentType: 'application/javascript',
+        body: `
+        window.grecaptcha = {
+          ready: (cb) => cb(),
+          execute: () => Promise.resolve('e2e-recaptcha-token'),
+        }
+        ;(window.___grecaptcha_cfg?.fns || []).forEach((fn) => fn())
+      `,
+      })
+    }
+  )
+}
+
 export async function control(
   page: Page,
   testId: string,

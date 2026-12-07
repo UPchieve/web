@@ -1,5 +1,6 @@
 import { faker } from '@faker-js/faker'
 import { test, expect } from '@playwright/test'
+import { stubRecaptcha } from '../../utils'
 
 const BASE_SIGN_UP_URL = '/sign-up'
 
@@ -29,6 +30,10 @@ test.describe('Open sign-up index page', () => {
 })
 
 test.describe('[OLD DESIGN]', async () => {
+  test.beforeEach(async ({ page }) => {
+    await stubRecaptcha(page)
+  })
+
   function getFormFields(page) {
     return {
       gradeInput: {

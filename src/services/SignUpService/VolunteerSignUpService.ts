@@ -228,6 +228,12 @@ export async function createAccount( // exported for testing
     AnalyticsService.registerVolunteer(result.user)
     return getSubmitResponse(SignUpPage.verify)
   } catch (err) {
+    if (
+      !isNetworkError(err) ||
+      (err.status !== 403 && err.status !== 409 && err.status !== 422)
+    ) {
+      LoggerService.noticeError(err)
+    }
     return getSubmitResponse(null, null, err)
   }
 }

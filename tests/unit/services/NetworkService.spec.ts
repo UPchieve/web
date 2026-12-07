@@ -3,6 +3,7 @@ import type { AxiosAdapter } from 'axios'
 import NetworkService, {
   axiosInstance,
   NetworkError,
+  RecaptchaError,
   httpPatch,
   httpPostKeepAlive,
   toNetworkError,
@@ -275,6 +276,45 @@ describe('moved request methods return data and throw NetworkError', () => {
         status: 422,
         serverMessage: 'bad',
       })
+    }
+  )
+})
+
+describe('reCAPTCHA failure', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  const googleError = new Error('google said no')
+  it.each([
+    ['rejects', () => Promise.reject(googleError)],
+    [
+      'throws',
+      () => {
+        throw googleError
+      },
+    ],
+  ])(
+    'rejects with a RecaptchaError and sends no request when execute %s',
+    async (_name, execute) => {
+      vi.stubGlobal('grecaptcha', {
+        ready: (cb: () => void) => cb(),
+        execute,
+      })
+      const post = vi.spyOn(axiosInstance, 'post')
+
+      const err = await NetworkService.registerStudent(
+        {} as Parameters<typeof NetworkService.registerStudent>[0]
+      ).catch((e) => e)
+
+      expect(err).toBeInstanceOf(RecaptchaError)
+      expect(err).toMatchObject({
+        name: 'RecaptchaError',
+        message: 'Failed: Please try again.',
+        cause: googleError,
+      })
+      expect(post).not.toHaveBeenCalled()
     }
   )
 })

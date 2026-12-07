@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { faker } from '@faker-js/faker'
 import { getClient } from '../../db.ts'
-import { createPassword } from '../../utils'
+import { createPassword, stubRecaptcha } from '../../utils'
 import { VolunteerSignUp } from '../../page-object-models/volunteer-sign-up.js'
 
 const PARTNER = {
@@ -12,6 +12,10 @@ const PARTNER = {
 
 test.describe('Volunteer partner sign-up', () => {
   const dbClient = getClient()
+
+  test.beforeEach(async ({ page }) => {
+    await stubRecaptcha(page)
+  })
 
   test('signs up from a partner link as a volunteer of that partner', async ({
     page,
