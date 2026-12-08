@@ -1,6 +1,6 @@
 import { render } from 'vitest-browser-vue'
 import { expect, test } from 'vitest'
-import { page } from '@vitest/browser/context'
+import { page } from 'vitest/browser'
 import OnboardingModal from '@/components/OnboardingModal.vue'
 
 const emptyImage = { url: '', type: '', fallback: { url: '', type: '' } }
@@ -44,7 +44,7 @@ const labelIsClipped = (button: ReturnType<typeof page.getByRole>) => {
 }
 
 test('the forward button shows its full label instead of truncating it', async () => {
-  renderModal()
+  await renderModal()
 
   const next = page.getByRole('button', { name: 'Next' })
   await expect.element(next).toBeVisible()
@@ -53,7 +53,7 @@ test('the forward button shows its full label instead of truncating it', async (
 })
 
 test('the back button shows its full label instead of truncating it', async () => {
-  renderModal()
+  await renderModal()
   await page.getByRole('button', { name: 'Next' }).click()
 
   const back = page.getByRole('button', { name: 'Back' })
@@ -63,7 +63,7 @@ test('the back button shows its full label instead of truncating it', async () =
 })
 
 test('the final-page accept button shows its full label instead of truncating it', async () => {
-  renderModal()
+  await renderModal()
   await page.getByRole('button', { name: 'Next' }).click()
 
   const accept = page.getByRole('button', { name: 'Get started!' })
@@ -73,7 +73,7 @@ test('the final-page accept button shows its full label instead of truncating it
 })
 
 test('the progress dots stay centred even though the two buttons differ in width', async () => {
-  renderModal()
+  await renderModal()
   await page.getByRole('button', { name: 'Next' }).click()
 
   const back = page.getByRole('button', { name: 'Back' })

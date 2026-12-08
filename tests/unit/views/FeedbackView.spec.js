@@ -6,7 +6,7 @@ import {
 } from '@vue/test-utils'
 import { useUserStore } from '@/stores/user'
 import { vi } from 'vitest'
-import { page, userEvent } from '@vitest/browser/context'
+import { page, userEvent } from 'vitest/browser'
 import FeedbackView from '@/views/FeedbackView.vue'
 import Loader from '@/components/Loader.vue'
 import NetworkService from '@/services/NetworkService'

@@ -9,7 +9,7 @@ import { signInWithSso } from '@/services/SsoService'
 import { START_LOCATION, createMemoryHistory, createRouter } from 'vue-router'
 import type { NavigationGuardNext, RouteLocationNormalized } from 'vue-router'
 
-vi.mock('@/services/NetworkService')
+vi.mock('@/services/NetworkService', { spy: true })
 vi.mock('@/services/SsoService', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/services/SsoService')>()),
   signInWithSso: vi.fn(),

@@ -5,6 +5,7 @@
   "compilerOptions": {
     "composite": true,
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.vitest.tsbuildinfo",
+    "moduleResolution": "bundler",
 
     "types": ["node", "vitest/globals"]
   }

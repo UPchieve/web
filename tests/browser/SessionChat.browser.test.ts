@@ -1,6 +1,6 @@
 import { render } from 'vitest-browser-vue'
 import { expect, test, vi } from 'vitest'
-import { page } from '@vitest/browser/context'
+import { page } from 'vitest/browser'
 import SessionChat from '@/views/SessionView/SessionChat/index.vue'
 import {
   setUpVoiceChatStore,
@@ -14,7 +14,7 @@ test('voice chat in-progress captions render correctly', async () => {
   setUpVoiceChatStore()
   const mockSession = createVoiceChatMockSession()
 
-  render(SessionChat, {
+  await render(SessionChat, {
     props: {
       currentSession: mockSession,
       isSocketSessionRoomConnected: true,
@@ -35,7 +35,9 @@ test('voice chat in-progress captions render correctly', async () => {
   })
 
   await expect
-    .element(page.getByText('This is a really long message from me'))
+    .element(
+      page.getByText('This is a really long message from me', { exact: false })
+    )
     .toBeVisible()
   await expect
     .element(page.getByText('Hello, this is a completed message'))

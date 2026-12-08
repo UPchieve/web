@@ -30,7 +30,7 @@ import { useAppStore } from '@/stores/app'
 
 vi.mock('@/services/AnalyticsService')
 vi.mock('@/services/AuthService')
-vi.mock('@/services/NetworkService')
+vi.mock('@/services/NetworkService', { spy: true })
 const mockedAuthService = vi.mocked(AuthService)
 const mockedNetworkService = vi.mocked(NetworkService)
 

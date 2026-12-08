@@ -11,7 +11,7 @@ import NetworkService from '@/services/NetworkService'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
 import Loader from '@/components/Loader.vue'
-import { networkErrorFromServer } from '../helpers/network-error'
+import { actualNetworkErrorFromServer } from '../helpers/network-error'
 
 vi.mock('@/services/NetworkService')
 vi.mock('@/services/AnalyticsService')
@@ -129,7 +129,9 @@ it('submits a Like right away and shows no follow-up form', async () => {
 })
 
 it('shows an error when saving a Like fails', async () => {
-  submitSurvey.mockRejectedValue(networkErrorFromServer(500, { err: 'boom' }))
+  submitSurvey.mockRejectedValue(
+    await actualNetworkErrorFromServer(500, { err: 'boom' })
+  )
   const wrapper = await mountSurvey()
 
   await ratingOptions(wrapper)[0].trigger('click')
@@ -204,7 +206,7 @@ it.each([500, 422])(
   'shows a generic error and stays on the form when submitting fails with %s',
   async (status) => {
     submitSurvey.mockRejectedValue(
-      networkErrorFromServer(status, { err: 'server detail' })
+      await actualNetworkErrorFromServer(status, { err: 'server detail' })
     )
     const wrapper = await openProblemForm()
 

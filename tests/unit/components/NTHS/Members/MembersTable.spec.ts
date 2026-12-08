@@ -1,7 +1,7 @@
 import MembersTable from '@/components/NTHS/Members/MembersTable.vue'
 import vuetify from '@/plugins/vuetify'
 import { enableAutoUnmount, mount, type VueWrapper } from '@vue/test-utils'
-import { page } from '@vitest/browser/context'
+import { page } from 'vitest/browser'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import type { RosterRange } from '@/services/NTHSRosterService'

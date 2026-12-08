@@ -1,4 +1,4 @@
-import { page } from '@vitest/browser/context'
+import { page } from 'vitest/browser'
 import type { SurveyQuestionDefinition } from '@/services/SurveyService'
 
 export const caresQuestion: SurveyQuestionDefinition = {
