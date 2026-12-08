@@ -72,7 +72,8 @@ import LoggerService from '@/services/LoggerService'
 import type { Session } from '@/services/SessionService'
 import AttentionBoxes from '@/components/AttentionBoxes.vue'
 import { socket } from '@/socket'
-import sound from '@/assets/audio/alert.mp3'
+import SessionAlertSound from '@/assets/audio/alert.mp3'
+import SessionOfferAlertSound from '@/assets/audio/session-offer-alert.mp3'
 import RefreshAppAlert from '@/views/RefreshAppAlert.vue'
 import Celebration from '@/components/Celebration.vue'
 import getNotificationPermission from '@/utils/get-notification-permission'
@@ -123,7 +124,8 @@ const {
   isTeacher,
 } = storeToRefs(userStore)
 
-const audioAlert = new Audio(sound)
+const sessionAlertSound = new Audio(SessionAlertSound)
+const sessionOfferAlertSound = new Audio(SessionOfferAlertSound)
 let docHiddenProperty: DocHiddenProperty | null = null
 let mobileModeMediaQuery: MediaQueryList | null = null
 
@@ -407,7 +409,8 @@ onMounted(() => {
   if (mobileMode.value) {
     Gleap.hide()
   }
-  volunteerStore.setNewWaitingStudentAudioElement(audioAlert)
+  volunteerStore.setNewWaitingStudentAudioElement(sessionAlertSound)
+  volunteerStore.setSessionOfferAudioElement(sessionOfferAlertSound)
 })
 
 onBeforeUnmount(() => {

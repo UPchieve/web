@@ -25,11 +25,13 @@ type VolunteerFacingStats = Awaited<
 >
 
 const STATS_POLL_INTERVAL_MS = secondsInMs(10)
+type AlertType = 'new session' | 'session offer'
 
 export const useVolunteerStore = defineStore('volunteer', () => {
   const newWaitingStudentAudioElement = shallowRef<HTMLAudioElement | null>(
     null
   )
+  const sessionOfferAudioElement = shallowRef<HTMLAudioElement | null>(null)
   const allOpenSessions = ref<Session[]>([])
   const tickIntervalId = ref<ReturnType<typeof setInterval> | null>(null)
   const ticks = ref(0)
@@ -55,6 +57,10 @@ export const useVolunteerStore = defineStore('volunteer', () => {
 
   function setNewWaitingStudentAudioElement(element: HTMLAudioElement | null) {
     newWaitingStudentAudioElement.value = element
+  }
+
+  function setSessionOfferAudioElement(element: HTMLAudioElement | null) {
+    sessionOfferAudioElement.value = element
   }
 
   const isOnboardedAndApproved = computed(() => {
@@ -155,12 +161,16 @@ export const useVolunteerStore = defineStore('volunteer', () => {
     }
   }
 
-  function playAudio() {
+  function playAudio({ alertType }: { alertType: AlertType }) {
+    const audio =
+      alertType === 'session offer'
+        ? sessionOfferAudioElement.value
+        : newWaitingStudentAudioElement.value
     try {
-      newWaitingStudentAudioElement.value?.play()
+      audio?.play()
     } catch (error) {
       // eslint-disable-next-line no-console
-      console.log('Unable to play audio', error)
+      console.log('Unable to play audio', { error, alertType })
     }
   }
 
@@ -177,7 +187,7 @@ export const useVolunteerStore = defineStore('volunteer', () => {
       return
     }
 
-    playAudio()
+    playAudio({ alertType: 'new session' })
     sendWebNotification(
       `${session.student?.firstname ?? 'A student'} needs help`,
       {
@@ -415,6 +425,7 @@ export const useVolunteerStore = defineStore('volunteer', () => {
 
   return {
     newWaitingStudentAudioElement,
+    sessionOfferAudioElement,
     allOpenSessions,
     tickIntervalId,
     ticks,
@@ -429,6 +440,7 @@ export const useVolunteerStore = defineStore('volunteer', () => {
     setShowLockedSessions,
     autoJoinableSessions,
     setNewWaitingStudentAudioElement,
+    setSessionOfferAudioElement,
     fetchStats,
     startPollingStats,
     stopPollingStats,

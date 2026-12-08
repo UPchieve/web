@@ -348,7 +348,7 @@ function raiseAlert(
     },
     toFront
   )
-  useVolunteerStore().playAudio()
+  useVolunteerStore().playAudio({ alertType: 'session offer' })
 }
 
 function notificationId(sessionId: string) {
