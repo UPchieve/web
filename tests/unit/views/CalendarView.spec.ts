@@ -110,6 +110,45 @@ describe('CalendarView', () => {
   })
 
   test.each([
+    ['Asia/Calcutta', 'monday-1p'],
+    ['Asia/Katmandu', 'sunday-12a'],
+    ['Pacific/Marquesas', 'saturday-11p'],
+    ['America/New_York', 'sunday-12a'],
+    ['America/Phoenix', 'saturday-11p'],
+    ['Asia/Tokyo', 'monday-1p'],
+  ])(
+    'keeps the selected %s slot after saving and reloading',
+    async (timezone, cell) => {
+      vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-07T12:00:00Z'))
+      const emptyAvailability = easternAvailability()
+      emptyAvailability.Monday['5p'] = false
+      const wrapper = await mountView({
+        timezone: 'America/New_York',
+        availability: emptyAvailability,
+      })
+
+      await wrapper.find('[data-testid="tz-selector"]').setValue(timezone)
+      await wrapper.find(`[data-testid="${cell}"]`).trigger('click')
+      expect(wrapper.find(`[data-testid="${cell}"]`).classes()).toContain(
+        'Cell-selectable--selected'
+      )
+      await wrapper.find(saveButton).trigger('click')
+      await flushPromises()
+
+      const saved = vi.mocked(NetworkService.updateSchedule).mock.lastCall?.[0]
+      expect(saved).toBeDefined()
+      wrapper.unmount()
+      const reloaded = await mountView({
+        timezone: saved!.tz,
+        availability: saved!.availability,
+      })
+      expect(reloaded.find(`[data-testid="${cell}"]`).classes()).toContain(
+        'Cell-selectable--selected'
+      )
+    }
+  )
+
+  test.each([
     // Tokyo is UTC+9: Monday 11p UTC is Tuesday 8a
     ['Asia/Tokyo', 'Monday', '11p', 'tuesday-8a'],
     // Honolulu is UTC-10: Monday 3a UTC is Sunday 5p

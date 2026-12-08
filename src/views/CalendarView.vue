@@ -274,8 +274,8 @@ function save() {
   }
   const estUtcOffset = dayjs.tz(Date.now(), 'America/New_York').utcOffset()
   const userUtcOffset = dayjs.tz(Date.now(), selectedTz.value).utcOffset()
-  // Calculate the hour difference from the user's timezone to Eastern time
-  const offset = (estUtcOffset - userUtcOffset) / 60
+  // Invert the rounded display offset so saving and loading are symmetric.
+  const offset = -Math.floor((userUtcOffset - estUtcOffset) / 60)
   // Save is only reachable once hasUserSchedule, so every day is present.
   CalendarService.updateSchedule(
     convertAvailability(availability.value, offset) as Availability,
