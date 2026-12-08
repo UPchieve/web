@@ -13,6 +13,7 @@ export const useAppStore = defineStore('app', () => {
   const isLoading = ref(true)
   const fromRoute = ref('')
   const fadeInContent = ref(false)
+  const hasQueueDrawer = ref(false)
 
   const widthLessThanPx = computed(() => (px: number) => windowWidth.value < px)
   const isMobileLandscape = computed(
@@ -42,6 +43,9 @@ export const useAppStore = defineStore('app', () => {
   }
   function setFadeInContent(value: boolean) {
     fadeInContent.value = value
+  }
+  function setHasQueueDrawer(value: boolean) {
+    hasQueueDrawer.value = value
   }
 
   function showNavigation() {
@@ -75,6 +79,7 @@ export const useAppStore = defineStore('app', () => {
     isLoading,
     fromRoute,
     fadeInContent,
+    hasQueueDrawer,
     widthLessThanPx,
     isMobileLandscape,
     isMobilePortrait,
@@ -83,6 +88,7 @@ export const useAppStore = defineStore('app', () => {
     setIsLoading,
     setFromRoute,
     setFadeInContent,
+    setHasQueueDrawer,
     showNavigation,
     hideNavigation,
     windowResize,

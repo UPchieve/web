@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils'
 import router from '@/router'
+import vuetify from '@/plugins/vuetify'
 import { useAppStore } from '@/stores/app'
 import { useAppHeaderStore } from '@/stores/app/header'
 import { useAppSidebarStore } from '@/stores/app/sidebar'
@@ -8,6 +9,10 @@ import App from '@/components/App/index.vue'
 import AppHeader from '@/components/App/AppHeader/index.vue'
 import AppSidebar from '@/components/App/AppSidebar/index.vue'
 import AppModal from '@/components/App/AppModal/index.vue'
+import QueueDrawer from '@/views/Queue/QueueDrawer.vue'
+import { useUserStore } from '@/stores/user'
+import { useSessionStore } from '@/stores/session'
+import { nextTick } from 'vue'
 
 const getWrapper = (options = {}) => {
   options = {
@@ -30,7 +35,7 @@ const getWrapper = (options = {}) => {
   return mount(App, {
     attachTo: window.document.body,
     global: {
-      plugins: [router],
+      plugins: [router, vuetify],
       mocks: {
         $route: options.mockRoute,
       },
@@ -126,5 +131,82 @@ describe('App', () => {
     const wrapper = getWrapper({ mockRoute: mockSessionRoute })
     const refreshAppAlert = wrapper.find('[data-testid="refresh-app-alert"]')
     expect(refreshAppAlert.exists()).toBeFalsy()
+  })
+
+  describe('queue drawer', () => {
+    const coach = { id: 'coach-1', userType: 'volunteer' }
+
+    const mountWithOpenDrawer = async () => {
+      useUserStore().setUser(coach)
+      useAppStore().setHasQueueDrawer(true)
+      const wrapper = getWrapper({
+        showSidebar: false,
+        stubs: { QueueDrawer: true },
+      })
+      await nextTick()
+      return wrapper
+    }
+
+    it('is mounted for a logged-in coach who opened it', async () => {
+      const wrapper = await mountWithOpenDrawer()
+      expect(wrapper.findComponent(QueueDrawer).exists()).toBe(true)
+    })
+
+    it('is unmounted and reset when the user logs out', async () => {
+      const wrapper = await mountWithOpenDrawer()
+
+      useUserStore().clear()
+      await nextTick()
+
+      expect(wrapper.findComponent(QueueDrawer).exists()).toBe(false)
+      expect(wrapper.find('.coach-dock').exists()).toBe(false)
+      expect(useAppStore().hasQueueDrawer).toBe(false)
+    })
+
+    it('is unmounted and reset when the user switches to student mode', async () => {
+      const wrapper = await mountWithOpenDrawer()
+
+      useUserStore().addToUser({ userType: 'student' })
+      await nextTick()
+
+      expect(wrapper.findComponent(QueueDrawer).exists()).toBe(false)
+      expect(wrapper.find('.coach-dock').exists()).toBe(false)
+      expect(useAppStore().hasQueueDrawer).toBe(false)
+    })
+
+    it('closes when a session starts and stays closed after it ends', async () => {
+      const wrapper = await mountWithOpenDrawer()
+      const createdAt = new Date().toISOString()
+
+      useSessionStore().setSession({ createdAt })
+      await nextTick()
+      expect(wrapper.findComponent(QueueDrawer).exists()).toBe(false)
+      expect(useAppStore().hasQueueDrawer).toBe(false)
+
+      useSessionStore().setSession({
+        createdAt,
+        endedAt: new Date().toISOString(),
+      })
+      await nextTick()
+      expect(wrapper.findComponent(QueueDrawer).exists()).toBe(false)
+      expect(useAppStore().hasQueueDrawer).toBe(false)
+    })
+
+    it('does not open from a click made during a session once it ends', async () => {
+      const wrapper = await mountWithOpenDrawer()
+      const createdAt = new Date().toISOString()
+      useSessionStore().setSession({ createdAt })
+      await nextTick()
+
+      useAppStore().setHasQueueDrawer(true)
+      await nextTick()
+      useSessionStore().setSession({
+        createdAt,
+        endedAt: new Date().toISOString(),
+      })
+      await nextTick()
+
+      expect(wrapper.findComponent(QueueDrawer).exists()).toBe(false)
+    })
   })
 })

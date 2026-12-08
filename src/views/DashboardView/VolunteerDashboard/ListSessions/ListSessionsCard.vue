@@ -1,25 +1,21 @@
-<script lang="ts">
-export function getShowLockedSessionKey(userId?: string) {
-  return `SHOW_LOCKED_SESSIONS-${userId}`
-}
-</script>
-
 <script lang="ts" setup>
 import TaskCard from '@/components/TaskCard.vue'
 import WebNotificationsButton from '@/components/WebNotificationsButton.vue'
 import ListSessions from '@/views/DashboardView/VolunteerDashboard/ListSessions/ListSessions.vue'
 import { useUserStore } from '@/stores/user'
-import { computed, onBeforeMount, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import MenuContent from '@/views/DashboardView/VolunteerDashboard/ListSessions/MenuContent.vue'
 import Menu from '@/components/Menu.vue'
 import LargeButton from '@/components/LargeButton.vue'
 import { rejoinSession } from '@/utils/session'
 import GearIcon from '@/assets/icons/gear.svg'
-import QueueButton from '@/views/DashboardView/VolunteerDashboard/QueueButton.vue'
+import PopoutIcon from '@/assets/icons/popout.svg'
+import QueueButton from '@/views/Queue/QueueButton.vue'
 import { useSessionOfferStore } from '@/stores/session-offer'
 import { useVolunteerStore } from '@/stores/volunteer'
 import { useSessionStore } from '@/stores/session'
+import { useAppStore } from '@/stores/app'
 import { storeToRefs } from 'pinia'
 import type { LockedSession } from '@/composables/useLockedSessionClick'
 
@@ -29,36 +25,15 @@ const sessionStore = useSessionStore()
 const router = useRouter()
 const isSessionAlive = computed(() => sessionStore.isSessionAlive)
 const sessionPath = computed(() => sessionStore.sessionPath)
-const { isQueueEligible } = storeToRefs(useSessionOfferStore())
+const appStore = useAppStore()
+const { isEligibleToJoinQueue } = storeToRefs(useSessionOfferStore())
 
 const props = defineProps<{
   notificationsCardWasDismissed: boolean
   sessionClickOverride?: (session: LockedSession) => void
 }>()
 
-const showLockedSessions = ref<boolean>(true)
-const showLockedSessionsKey = computed(() => {
-  return getShowLockedSessionKey(userStore.user?.id)
-})
-const shouldShowLockedSessions = computed(() => {
-  const localStorageValue: string | null = localStorage.getItem(
-    showLockedSessionsKey.value
-  )
-  if (!localStorageValue) return showLockedSessions.value
-  return JSON.parse(localStorageValue)
-})
-
-function toggleShowLockedSessions() {
-  showLockedSessions.value = !showLockedSessions.value
-  localStorage.setItem(
-    showLockedSessionsKey.value,
-    JSON.stringify(showLockedSessions.value)
-  )
-}
-
-onBeforeMount(() => {
-  showLockedSessions.value = shouldShowLockedSessions.value
-})
+const { showLockedSessions } = storeToRefs(volunteerStore)
 
 function rejoinHelpSession() {
   const role = sessionStore.roleInCurrentSession
@@ -89,6 +64,10 @@ const heading = ref()
 function scrollToTop() {
   heading.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
+
+function toggleQueueDrawer() {
+  appStore.setHasQueueDrawer(!appStore.hasQueueDrawer)
+}
 </script>
 
 <template>
@@ -101,23 +80,35 @@ function scrollToTop() {
       <template v-slot:header>
         <div ref="heading" class="header">
           <span class="title">Students</span>
-          <Menu
-            location="bottom center"
-            :buttonHeightPx="20"
-            caretThickness="bold"
-            :isOpen="isMenuOpen"
-            @update:isOpen="toggleMenuOpen"
-          >
-            <template v-slot:icon>
-              <GearIcon class="icon" />
-            </template>
-            <template v-slot:content>
-              <MenuContent
-                :showLockedSessions="showLockedSessions"
-                @toggleShowLockedSessions="toggleShowLockedSessions"
-              />
-            </template>
-          </Menu>
+          <div class="header-actions">
+            <button
+              v-if="userStore.isVolunteer && !isSessionAlive"
+              type="button"
+              data-testid="queue-drawer-popout"
+              @click="toggleQueueDrawer"
+            >
+              <PopoutIcon class="icon" />
+            </button>
+            <Menu
+              location="bottom center"
+              :buttonHeightPx="20"
+              caretThickness="bold"
+              @update:isOpen="toggleMenuOpen"
+              v-model:isOpen="isMenuOpen"
+            >
+              <template v-slot:icon>
+                <GearIcon class="icon" />
+              </template>
+              <template v-slot:content>
+                <MenuContent
+                  :showLockedSessions="showLockedSessions"
+                  @toggleShowLockedSessions="
+                    volunteerStore.setShowLockedSessions(!showLockedSessions)
+                  "
+                />
+              </template>
+            </Menu>
+          </div>
         </div>
         <div class="notifications-button-container">
           <WebNotificationsButton
@@ -128,7 +119,7 @@ function scrollToTop() {
       </template>
       <template v-slot:content>
         <QueueButton
-          v-if="isQueueEligible"
+          v-if="isEligibleToJoinQueue"
           class="queue-button"
           data-testid="queue-button"
         />
@@ -186,5 +177,41 @@ function scrollToTop() {
   width: var(--queue-width);
   position: absolute;
   top: calc(-1 * (var(--queue-width) / 2)); // shift it up by 1/2 the size of it
+
+  :deep(button) {
+    --width: 77px;
+
+    // shape and size
+    width: var(--width);
+    height: var(--width);
+    padding: 0 4px;
+    border-width: 2px;
+    border-radius: 50%;
+    box-shadow: 0 4px var(--box-shadow-color);
+
+    // font
+    font-size: 18px;
+    font-weight: $font-weight-medium;
+
+    // center the button over the ring
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    // margins rather than translate, which the error shake animates
+    margin: calc(var(--width) / -2) 0 0 calc(var(--width) / -2);
+  }
+
+  // Smaller text for the long "Unavailable during session" label. "Joining"
+  // and "Leaving" (pending) are disabled too, but keep the normal size.
+  &:not(.main-container--pending) :deep(button:disabled) {
+    font-size: 12px;
+  }
+}
+
+.header-actions {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
 }
 </style>

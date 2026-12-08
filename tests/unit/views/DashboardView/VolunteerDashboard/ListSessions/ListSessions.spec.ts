@@ -352,7 +352,7 @@ describe('Locked sessions', () => {
     }
     const rowIds = () =>
       getSessionRows(wrapper).map((row) => row.attributes('id'))
-    expect(rowIds()).toContain('session-4')
+    expect(rowIds()).toContain('v-0-session-4')
 
     vi.useFakeTimers()
     try {
@@ -362,7 +362,7 @@ describe('Locked sessions', () => {
         sessions: testSessions.filter((s) => s.id !== 'session-4'),
       })
       await nextTick()
-      expect(rowIds()).toContain('session-4')
+      expect(rowIds()).toContain('v-0-session-4')
       // Locked sessions just linger; they don't get the "Claimed!" badge
       expect(
         wrapper.find('[data-testid="claimed-badge-session-4"]').exists()
@@ -375,7 +375,7 @@ describe('Locked sessions', () => {
         sessions: testSessions.filter((s) => s.id !== 'session-4'),
       })
       await nextTick()
-      expect(rowIds()).toContain('session-4')
+      expect(rowIds()).toContain('v-0-session-4')
 
       vi.advanceTimersByTime(30 * 1000)
       await nextTick()
@@ -548,7 +548,9 @@ describe('Pagination', () => {
     await nextTick()
 
     expect(range()).toEqual('1–5 of 12') // back on page 1
-    expect(getSessionRows(wrapper)[0].attributes('id')).toEqual('exclusive-1')
+    expect(getSessionRows(wrapper)[0].attributes('id')).toEqual(
+      'v-0-exclusive-1'
+    )
   })
 })
 
@@ -590,7 +592,11 @@ describe('Claimed sessions', () => {
     await nextTick()
 
     // It keeps its place in the list, with a badge instead of a wait time
-    expect(rowIds()).toEqual(['session-1', 'session-2', 'session-3'])
+    expect(rowIds()).toEqual([
+      'v-0-session-1',
+      'v-0-session-2',
+      'v-0-session-3',
+    ])
     expect(
       wrapper.find('[data-testid="claimed-badge-session-2"]').text()
     ).toContain('Claimed!')
@@ -604,6 +610,6 @@ describe('Claimed sessions', () => {
 
     vi.advanceTimersByTime(1000)
     await nextTick()
-    expect(rowIds()).toEqual(['session-1', 'session-3'])
+    expect(rowIds()).toEqual(['v-0-session-1', 'v-0-session-3'])
   })
 })

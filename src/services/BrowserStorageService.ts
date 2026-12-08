@@ -186,3 +186,20 @@ export function hasIneligibleStudentFlag(): boolean {
 export function setIneligibleStudentFlag(): void {
   localStorage.setItem(INELIGIBLE_LOCAL_STORAGE_KEY, 'true')
 }
+
+function getShowLockedSessionKey(userId?: string) {
+  return `SHOW_LOCKED_SESSIONS-${userId}`
+}
+
+export function getShowLockedSessions(userId: string): boolean {
+  return !!localStorage.getItem(getShowLockedSessionKey(userId))
+}
+
+export function setShowLockedSessions(userId: string, show: boolean) {
+  const key = getShowLockedSessionKey(userId)
+  if (show) {
+    localStorage.setItem(key, 'true')
+  } else {
+    localStorage.removeItem(key)
+  }
+}

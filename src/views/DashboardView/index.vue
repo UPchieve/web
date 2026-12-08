@@ -11,7 +11,7 @@ import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 
-import LeftQueueToast from './LeftQueueToast.vue'
+import LeftQueueToast from '@/views/Queue/LeftQueueToast.vue'
 import StudentDashboard from './StudentDashboard/index.vue'
 import TeacherDashboard from './TeacherDashboard/index.vue'
 import VolunteerDashboard from './VolunteerDashboard/index.vue'

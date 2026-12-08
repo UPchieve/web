@@ -17,7 +17,13 @@
               'App-router-view-wrapper--sidebar': showSidebar,
             }"
           >
-            <attention-boxes v-if="isReadyToTutor" />
+            <div
+              :class="['coach-dock', { 'coach-dock--header': showHeader }]"
+              v-if="showCoachDock"
+            >
+              <QueueDrawer v-if="showQueueDrawer" />
+              <attention-boxes />
+            </div>
             <router-view v-slot="{ Component, route }">
               <component
                 :is="Component"
@@ -75,6 +81,7 @@ import RouteLoadingIndicator from '@/components/RouteLoadingIndicator.vue'
 import AppTheme from './AppTheme.vue'
 import { showToast } from '@/utils/toast'
 import UserService from '@/services/UserService'
+import QueueDrawer from '@/views/Queue/QueueDrawer.vue'
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 const MOBILE_MODE_QUERY = `(max-width: ${MAX_MOBILE_MODE_WIDTH}px)`
@@ -100,7 +107,6 @@ const directMessagesStore = useDirectMessagesStore()
 const progressReportsStore = useProgressReportsStore()
 const americaCountsVolunteerStore = useAmericaCountsVolunteerStore()
 const volunteerStore = useVolunteerStore()
-const { isReadyToTutor } = storeToRefs(volunteerStore)
 const bannerStore = useAppBannerStore()
 const { isShown: bannerIsShown, component: bannerComponent } =
   storeToRefs(bannerStore)
@@ -120,6 +126,34 @@ const {
 const audioAlert = new Audio(sound)
 let docHiddenProperty: DocHiddenProperty | null = null
 let mobileModeMediaQuery: MediaQueryList | null = null
+
+// The coach dock only exists for a logged-in user in coach mode. Logging out
+// clears the user and switching to student mode changes their userType, so
+// either one unmounts the dock and everything in it.
+const showCoachDock = computed(
+  () => userAuthenticated.value && isVolunteer.value
+)
+
+// The drawer may only be open in the coach dock, and never during a session.
+const canShowQueueDrawer = computed(
+  () => showCoachDock.value && !sessionStore.isSessionAlive
+)
+
+// Only coaches who clicked the popout button should see the drawer.
+const showQueueDrawer = computed(
+  () => canShowQueueDrawer.value && appStore.hasQueueDrawer
+)
+
+// Whenever the drawer can't be shown (logged out, student mode, or in a
+// session), close it for good rather than just hiding it. Then it never comes
+// back on its own after the next login, the switch back to coach mode, or the
+// end of the session: only another click on the popout button opens it.
+watch(
+  [canShowQueueDrawer, () => appStore.hasQueueDrawer],
+  ([canShow, isOpen]) => {
+    if (!canShow && isOpen) appStore.setHasQueueDrawer(false)
+  }
+)
 
 const isSocketReadyToGetWaitingStudents = computed(
   () =>
@@ -430,6 +464,38 @@ ion-content {
 
   &--sidebar {
     @include bind-app-sidebar-width(padding-left, 0);
+  }
+}
+
+.coach-dock {
+  // positioning
+  z-index: get-z('coach dock');
+  position: fixed;
+  top: 0;
+  right: 24px;
+  bottom: 24px;
+
+  // layout
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end; // children stack from the bottom
+  padding-top: 24px;
+  align-items: flex-end;
+  gap: 16px;
+
+  // the empty part of the dock shouldn't block clicks on the page.
+  // have children of this opt back into pointer-events!!
+  pointer-events: none;
+
+  @include breakpoint-below('small') {
+    left: 12px;
+    right: 12px;
+    align-items: stretch;
+  }
+
+  // keep last: overrides `top: 0` above
+  &--header {
+    @include bind-app-header-height(top);
   }
 }
 </style>

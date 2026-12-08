@@ -51,14 +51,14 @@ function onBackdropClick() {
 </script>
 
 <style lang="scss" scoped>
+// positioned by the dock in App/index.vue
 .notifications-container {
-  position: fixed;
-  inset: auto 24px 24px auto;
   width: 480px;
-  z-index: get-z('modal');
+  max-width: 100%;
+  // the attention boxes take precedence over the rest of the dock
+  flex-shrink: 0;
   pointer-events: none;
   @include breakpoint-below('small') {
-    inset: auto 12px 24px;
     width: auto;
   }
 }
@@ -77,14 +77,25 @@ function onBackdropClick() {
 }
 
 .transition-group {
+  --behind-offset: 12px;
   display: grid;
   align-items: end;
+
+  // the boxes behind the front one are shifted up with a transform, which
+  // doesn't take up layout space. reserve that room so whatever sits above
+  // the stack doesn't overlap them.
+  &:has(> :nth-child(2)) {
+    padding-top: var(--behind-offset);
+  }
+  &:has(> :nth-child(3)) {
+    padding-top: calc(2 * var(--behind-offset));
+  }
 
   > * {
     grid-area: 1/1;
     z-index: calc(-1 * var(--depth));
     transform-origin: top;
-    transform: translateY(calc(var(--depth) * -12px))
+    transform: translateY(calc(var(--depth) * -1 * var(--behind-offset)))
       scale(calc(1 - var(--depth) * 0.05));
     transition: 0.3s;
   }

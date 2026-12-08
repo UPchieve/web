@@ -13,6 +13,7 @@ import {
 } from '@/stores/notifications'
 import { useVolunteerStore } from '@/stores/volunteer'
 import { useSessionStore } from '@/stores/session'
+import { useUserStore } from '@/stores/user'
 import StudentIcon from '@/assets/user_avatars/student-icon.svg?component'
 import PencilIcon from '@/assets/pencil.svg?component'
 import NetworkService from '@/services/NetworkService'
@@ -44,6 +45,7 @@ const IN_QUEUE_STATES = new Set<QueueJoiningState>([
   'joined',
   'leave failed',
 ])
+export type QueueState = QueueJoiningState | 'disabled'
 
 export const useSessionOfferStore = defineStore('sessionOffer', () => {
   const offer = shallowRef<SessionOffer | null>(null)
@@ -56,14 +58,32 @@ export const useSessionOfferStore = defineStore('sessionOffer', () => {
   // toast while it's set, and clears it when the toast closes
   const leftQueueReason = ref<LeaveQueueReason | null>(null)
 
+  const isQueuePending = computed((): boolean => {
+    return (
+      queueJoiningState.value === 'joining' ||
+      queueJoiningState.value === 'leaving'
+    )
+  })
+
+  const isJoinQueueDisabled = computed((): boolean => {
+    return isQueuePending.value || useSessionStore().isSessionAlive
+  })
+
+  const queueState = computed((): QueueState => {
+    return useSessionStore().isSessionAlive
+      ? 'disabled'
+      : queueJoiningState.value
+  })
+
   // sets both together, so inQueueSince can't drift from the joining state
   function setQueueStatus(joiningState: QueueJoiningState, since: Date | null) {
     queueJoiningState.value = joiningState
     inQueueSince.value = since
   }
 
-  const isQueueEligible = computed((): boolean => {
+  const isEligibleToJoinQueue = computed((): boolean => {
     return (
+      useUserStore().isVolunteer &&
       useVolunteerStore().isReadyToTutor &&
       !useSessionStore().isSessionAlive &&
       useFeatureFlagsStore().isSessionOffersEnabledForCoach
@@ -100,18 +120,13 @@ export const useSessionOfferStore = defineStore('sessionOffer', () => {
   async function joinQueue() {
     setQueueStatus('joining', null)
     try {
-      await NetworkService.joinVolunteerQueue()
+      const { joinedAt } = await NetworkService.joinVolunteerQueue()
+      setQueueStatus('joined', joinedAt ? new Date(joinedAt) : new Date())
     } catch (error) {
       LoggerService.noticeError(error)
       AnalyticsService.captureEvent(EVENTS.OFFERS_JOIN_QUEUE_FAILED)
       setQueueStatus('join failed', null)
-      return
     }
-    // count from now until subway tells us the join time
-    setQueueStatus('joined', new Date())
-    // subway keeps the original join time if the coach was already in the
-    // queue (e.g. joined in another tab), so use its time
-    await loadQueueStatus()
   }
 
   async function leaveQueue(): Promise<boolean> {
@@ -310,7 +325,10 @@ export const useSessionOfferStore = defineStore('sessionOffer', () => {
     clearLeftQueueReason,
     showCheckIn,
     clearCheckIn,
-    isQueueEligible,
+    isEligibleToJoinQueue,
+    queueState,
+    isJoinQueueDisabled,
+    isQueuePending,
   }
 })
 

@@ -482,14 +482,10 @@ describe('queue', () => {
       let resolveJoin: () => void = () => {}
       vi.spyOn(NetworkService, 'joinVolunteerQueue').mockReturnValue(
         new Promise<JoinQueueResultPublic>(
-          (resolve) => (resolveJoin = () => resolve({ joinedAt: null }))
+          (resolve) =>
+            (resolveJoin = () => resolve({ joinedAt: JOINED_AT_ISO }))
         )
       )
-      vi.spyOn(NetworkService, 'getVolunteerQueueStatus').mockResolvedValue({
-        isInQueue: true,
-        inQueueSince: JOINED_AT_ISO,
-        checkIn: null,
-      })
       const store = getStore()
 
       const joining = store.joinQueue()
@@ -501,16 +497,13 @@ describe('queue', () => {
       expect(inQueueSince(store)).toEqual(JOINED_AT)
     })
 
-    it('counts from when the join succeeded if reading the join time fails', async () => {
+    it('counts from when the join succeeded if subway sends no join time', async () => {
       vi.useFakeTimers({ toFake: ['Date'] })
       vi.setSystemTime(new Date('2026-11-13T16:30:00.000Z'))
       try {
         vi.spyOn(NetworkService, 'joinVolunteerQueue').mockResolvedValue({
           joinedAt: null,
         })
-        vi.spyOn(NetworkService, 'getVolunteerQueueStatus').mockRejectedValue(
-          new Error('network down')
-        )
         const store = getStore()
 
         await store.joinQueue()
@@ -587,7 +580,7 @@ describe('queue', () => {
     )
   })
 
-  describe('isQueueEligible', () => {
+  describe('isEligibleToJoinQueue', () => {
     const readyCoach = {
       userType: 'volunteer',
       isOnboarded: true,
@@ -607,7 +600,7 @@ describe('queue', () => {
     })
 
     it('Returns true for a ready-to-tutor coach who is not in a session and is targeted by the feature flag', () => {
-      expect(getStore().isQueueEligible).toBe(true)
+      expect(getStore().isEligibleToJoinQueue).toBe(true)
     })
 
     it.each([
@@ -617,7 +610,7 @@ describe('queue', () => {
     ])('Returns false if the coach is not ready to tutor (%s)', (_, user) => {
       useUserStore().setUser({ ...readyCoach, ...user })
 
-      expect(getStore().isQueueEligible).toBe(false)
+      expect(getStore().isEligibleToJoinQueue).toBe(false)
     })
 
     it.each([USER_BAN_TYPES.COMPLETE, USER_BAN_TYPES.SHADOW])(
@@ -625,7 +618,7 @@ describe('queue', () => {
       (banType) => {
         useUserStore().setUser({ ...readyCoach, banType })
 
-        expect(getStore().isQueueEligible).toBe(false)
+        expect(getStore().isEligibleToJoinQueue).toBe(false)
       }
     )
 
@@ -635,7 +628,7 @@ describe('queue', () => {
         banType: USER_BAN_TYPES.LIVE_MEDIA,
       })
 
-      expect(getStore().isQueueEligible).toBe(true)
+      expect(getStore().isEligibleToJoinQueue).toBe(true)
     })
 
     it('Returns false if the coach is in a session', () => {
@@ -643,7 +636,7 @@ describe('queue', () => {
         createdAt: new Date().toISOString(),
       } as SessionState)
 
-      expect(getStore().isQueueEligible).toBe(false)
+      expect(getStore().isEligibleToJoinQueue).toBe(false)
     })
 
     it('Is true again once the session has ended', () => {
@@ -652,7 +645,7 @@ describe('queue', () => {
         endedAt: new Date().toISOString(),
       } as SessionState)
 
-      expect(getStore().isQueueEligible).toBe(true)
+      expect(getStore().isEligibleToJoinQueue).toBe(true)
     })
 
     it.each(['control', ''])(
@@ -660,7 +653,7 @@ describe('queue', () => {
       (variant) => {
         setSessionOffersFlag(variant)
 
-        expect(getStore().isQueueEligible).toBe(false)
+        expect(getStore().isEligibleToJoinQueue).toBe(false)
       }
     )
   })

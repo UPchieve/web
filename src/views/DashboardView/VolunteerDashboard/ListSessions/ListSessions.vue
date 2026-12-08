@@ -31,7 +31,7 @@
         <tr
           v-for="session in paginatedSessions"
           :key="session.id"
-          :id="session.id"
+          :id="getId(session.id)"
           :data-testid="`session-row-${session.id}`"
           class="session-row"
           :class="{
@@ -115,7 +115,7 @@
       Currently there are no students waiting for help.
       <div v-if="isVolunteer && !isAmbassador">
         <div
-          id="no-students-ambassador-message"
+          :id="getId('no-students-ambassador-message')"
           data-testid="no-students-ambassador-message"
         >
           While you wait, you can still earn volunteer hours by
@@ -150,6 +150,7 @@ import {
   ref,
   watch,
   onBeforeUnmount,
+  useId,
 } from 'vue'
 import { useRouter } from 'vue-router'
 import HyperlinkButton from '@/components/HyperlinkButton.vue'
@@ -159,6 +160,12 @@ import { IonIcon } from '@ionic/vue'
 import { chevronBackOutline, chevronForwardOutline } from 'ionicons/icons'
 import SessionListItem from '@/views/DashboardView/VolunteerDashboard/ListSessions/SessionListItem.vue'
 import { minutesInMs } from '@/utils/time-utils'
+
+const id = useId()
+function getId(suffix: string): string {
+  return `${id}-${suffix}`
+}
+
 const AmbassadorReferralModal = defineAsyncComponent(
   () => import('@/views/AmbassadorReferralModal.vue')
 )

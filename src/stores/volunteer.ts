@@ -1,4 +1,4 @@
-import { computed, ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { defineStore } from 'pinia'
 import type { Router } from 'vue-router'
 import Case from 'case'
@@ -7,6 +7,7 @@ import sendWebNotification from '@/utils/send-web-notification'
 import StudentIcon from '@/assets/user_avatars/student-icon.svg?component'
 import * as AmericaCountsVolunteerService from '@/services/AmericaCountsVolunteerService'
 import NetworkService from '@/services/NetworkService'
+import * as BrowserStorageService from '@/services/BrowserStorageService'
 import LoggerService from '@/services/LoggerService'
 import { secondsInMs } from '@/utils/time-utils'
 import type { Session } from '@/services/SessionService'
@@ -34,6 +35,23 @@ export const useVolunteerStore = defineStore('volunteer', () => {
   const ticks = ref(0)
   const stats = ref<VolunteerFacingStats | null>(null)
   const statsPollIntervalId = ref<ReturnType<typeof setInterval> | null>(null)
+
+  const showLockedSessions = ref<boolean>(false)
+  watch(
+    () => useUserStore().user.id,
+    (userId) => {
+      showLockedSessions.value = userId
+        ? BrowserStorageService.getShowLockedSessions(userId)
+        : false
+    },
+    { immediate: true }
+  )
+
+  function setShowLockedSessions(show: boolean) {
+    showLockedSessions.value = show
+    const userId = useUserStore().user.id
+    if (userId) BrowserStorageService.setShowLockedSessions(userId, show)
+  }
 
   function setNewWaitingStudentAudioElement(element: HTMLAudioElement | null) {
     newWaitingStudentAudioElement.value = element
@@ -407,6 +425,8 @@ export const useVolunteerStore = defineStore('volunteer', () => {
     availableSessions,
     lockedOpenSessions,
     exclusiveSessions,
+    showLockedSessions,
+    setShowLockedSessions,
     autoJoinableSessions,
     setNewWaitingStudentAudioElement,
     fetchStats,

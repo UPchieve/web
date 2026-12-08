@@ -1,12 +1,13 @@
 import { it, expect, vi, describe, afterEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import QueueButton from '@/views/DashboardView/VolunteerDashboard/QueueButton.vue'
+import QueueButton from '@/views/Queue/QueueButton.vue'
 import {
   useSessionOfferStore,
   type QueueJoiningState,
 } from '@/stores/session-offer'
 import AnalyticsService from '@/services/AnalyticsService'
+import NetworkService from '@/services/NetworkService'
 import { EVENTS } from '@/consts'
 
 function getWrapper(
@@ -28,7 +29,7 @@ function getWrapper(
     .mockImplementation(() => {})
   const wrapper = mount(QueueButton, {
     global: {
-      stubs: { QueueRing: true },
+      stubs: { QueueStatusRing: true },
     },
   })
   return { wrapper, joinQueue, leaveQueue, captureEvent }
@@ -36,6 +37,33 @@ function getWrapper(
 
 afterEach(() => {
   vi.restoreAllMocks()
+})
+
+describe('when the coach joins and leaves the queue', () => {
+  it('updates the button without remounting', async () => {
+    const { wrapper, joinQueue, leaveQueue } = getWrapper('not in queue')
+    // run the real store actions, so the button reacts to the state they set
+    joinQueue.mockRestore()
+    leaveQueue.mockRestore()
+    vi.spyOn(NetworkService, 'joinVolunteerQueue').mockResolvedValue({
+      joinedAt: '2026-11-13T15:00:00.000Z',
+    })
+    vi.spyOn(NetworkService, 'leaveVolunteerQueue').mockResolvedValue()
+    const button = wrapper.get('button')
+    expect(button.text()).toBe('Join queue')
+
+    await button.trigger('click')
+    await flushPromises()
+
+    expect(button.classes()).toContain('joined')
+    expect(wrapper.find('.joined-label--queued').exists()).toBe(true)
+
+    await button.trigger('click')
+    await flushPromises()
+
+    expect(button.classes()).not.toContain('joined')
+    expect(button.text()).toBe('Join queue')
+  })
 })
 
 describe('when a queue request failed', () => {

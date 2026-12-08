@@ -1,92 +1,31 @@
 <script lang="ts" setup>
-import QueueRing from '@/assets/dashboard_icons/volunteer/queue-button-ring.svg'
 import { computed, onMounted } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useAppStore } from '@/stores/app'
-import { useSessionStore } from '@/stores/session'
 import TimeCounter from '@/components/TimeCounter.vue'
-import {
-  useSessionOfferStore,
-  type QueueJoiningState,
-} from '@/stores/session-offer'
+import { useSessionOfferStore } from '@/stores/session-offer'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
+import QueueStatusRing from '@/views/Queue/QueueStatusRing.vue'
+import { BUTTON_STATES } from '@/views/Queue/button-states'
 
-const sessionStore = useSessionStore()
 const appStore = useAppStore()
 const sessionOfferStore = useSessionOfferStore()
-const { queueJoiningState, inQueueSince } = storeToRefs(sessionOfferStore)
+const {
+  inQueueSince,
+  queueState,
+  isQueuePending: isPending,
+  isJoinQueueDisabled: isDisabled,
+} = storeToRefs(sessionOfferStore)
 const prefersReducedMotion = computed(
   (): boolean => appStore.prefersReducedMotion
 )
 const RADAR_RING_COUNT = 3
-const isPending = computed(
-  () =>
-    queueJoiningState.value === 'joining' ||
-    queueJoiningState.value === 'leaving'
-)
-const isSessionAlive = computed((): boolean => sessionStore.isSessionAlive)
-const isDisabled = computed(() => isPending.value || isSessionAlive.value)
 
-type QueueState = QueueJoiningState | 'disabled'
-const queueState = computed((): QueueState => {
-  return isSessionAlive.value ? 'disabled' : queueJoiningState.value
-})
-type ButtonAction = 'join queue' | 'leave queue' | 'none'
-type ButtonState = {
-  // null while a join or leave request is in flight
-  action: ButtonAction | null
-  text: string
-  // a join or leave request failed; the button offers to try it again
-  isFailed: boolean
-}
-const BUTTON_STATES: Record<QueueState, ButtonState> = {
-  'not in queue': {
-    action: 'join queue',
-    text: 'Join queue',
-    isFailed: false,
-  },
-  joining: {
-    action: null,
-    text: 'Joining',
-    isFailed: false,
-  },
-  joined: {
-    action: 'leave queue',
-    text: 'Leave queue',
-    isFailed: false,
-  },
-  leaving: {
-    action: null,
-    text: 'Leaving',
-    isFailed: false,
-  },
-  'join failed': {
-    action: 'join queue',
-    text: 'Try again',
-    isFailed: true,
-  },
-  'leave failed': {
-    action: 'leave queue',
-    text: 'Try again',
-    isFailed: true,
-  },
-  disabled: {
-    action: null,
-    text: 'Unavailable during session',
-    isFailed: false,
-  },
-}
 const buttonState = computed(() => BUTTON_STATES[queueState.value])
 
 async function onClick() {
-  if (buttonState.value.action === 'join queue') {
-    AnalyticsService.captureEvent(EVENTS.CLICKED_JOINED_QUEUE)
-    await sessionOfferStore.joinQueue()
-  } else if (buttonState.value.action === 'leave queue') {
-    AnalyticsService.captureEvent(EVENTS.CLICKED_LEAVE_QUEUE)
-    await sessionOfferStore.leaveQueue()
-  }
+  await buttonState.value.handler?.()
 }
 
 onMounted(() => {
@@ -111,7 +50,7 @@ onMounted(() => {
     >
       <span v-for="ring in RADAR_RING_COUNT" :key="ring" class="radar__ring" />
     </div>
-    <QueueRing class="queue-ring" />
+    <QueueStatusRing variant="large" />
     <button
       :disabled="isDisabled"
       @click="onClick"
@@ -147,34 +86,6 @@ onMounted(() => {
   // own stacking context, so the radar can sit behind the ring (z-index: -1)
   // without dropping behind the card
   isolation: isolate;
-}
-
-// joining and leaving states: the hand-drawn yellow ring spins and wobbles
-// while the request is in flight
-.main-container--animated.main-container--pending
-  .queue-ring
-  :deep(path:first-child) {
-  transform-box: view-box;
-  transform-origin: 50% 50%;
-  animation: ring-wobble 1.2s linear infinite;
-}
-
-@keyframes ring-wobble {
-  0% {
-    transform: rotate(0deg) scale(1.03, 0.97);
-  }
-  25% {
-    transform: rotate(90deg) scale(0.97, 1.03);
-  }
-  50% {
-    transform: rotate(180deg) scale(1.03, 0.97);
-  }
-  75% {
-    transform: rotate(270deg) scale(0.97, 1.03);
-  }
-  100% {
-    transform: rotate(360deg) scale(1.03, 0.97);
-  }
 }
 
 // joined state: rings pulse out from the yellow ring and fade, like radar
@@ -222,27 +133,14 @@ onMounted(() => {
     transform: translate(-50%, -50%) scale(1.45);
   }
 }
+// Shape, size and font (width, height, padding, border-width, border-radius,
+// box-shadow, font-size, font-weight) come from the class the parent passes
+// in. This component only owns the styles that follow the queue state.
 button {
-  --width: 77px;
-  --half-width: calc(var(--width) / 2);
-  --margin: calc(-1 * var(--half-width));
   --box-shadow-color: #16173a;
 
-  // Button shape and size
-  width: var(--width);
-  height: var(--width);
-  margin: var(--margin) 0 0 var(--margin);
-  border-width: 2px;
-  box-shadow: 0 4px var(--box-shadow-color);
-  padding: 0 4px;
-  border-radius: 50%;
-
-  // Font
-  color: white;
-  font-size: 18px;
-  font-weight: $font-weight-medium;
-
   // Colors
+  color: white;
   background-color: $c-information-blue;
   border-color: var(--box-shadow-color);
   // fade between the state colors (blue, green, red)
@@ -260,9 +158,8 @@ button {
   align-items: center;
   justify-content: center;
   text-align: center;
-  position: absolute;
-  left: 50%;
-  top: 50%;
+  // anchors the error badge
+  position: relative;
 }
 
 .joined {
@@ -304,19 +201,15 @@ button:not(:disabled):is(:hover, :focus-visible) {
   }
 }
 
-button:disabled,
-button:disabled:hover {
+// .main-container raises the specificity above the parent's :deep(button)
+// styles, so a parent's border color doesn't win over the disabled one
+.main-container button:disabled,
+.main-container button:disabled:hover {
   --box-shadow-color: #{$c-soft-black};
   background-color: $c-secondary-grey;
   border-color: var(--box-shadow-color);
   color: $c-disabled-grey;
   cursor: not-allowed;
-}
-
-// Smaller text for the long "Unavailable during session" label. "Joining" and
-// "Leaving" (pending) are disabled too, but keep the normal size.
-.main-container:not(.main-container--pending) button:disabled {
-  font-size: 12px;
 }
 
 // the "!" badge on the button's top-right edge in the error state
@@ -346,11 +239,6 @@ button:disabled:hover {
 
   button {
     --shake-distance: 4px;
-    animation: shake $shake-duration ease-out;
-  }
-
-  .queue-ring :deep(path:first-child) {
-    --shake-distance: calc(4px * 168 / 118);
     animation: shake $shake-duration ease-out;
   }
 }
