@@ -223,6 +223,31 @@ describe('getPageDetails', () => {
   })
 
   it.each([
+    `/sign-up/volunteer?partnerKey=${PARTNER_KEY}`,
+    `/sign-up/volunteer?partnerId=${PARTNER_KEY}`,
+    `/sign-up/volunteer/account?error=Unknown+server+error.&volunteerPartnerOrgKey=${PARTNER_KEY}`,
+  ])('signs up with Google under the partner from %s', async (path) => {
+    const to = resolve(path)
+    const details = await VolunteerSignUpService.getPageDetails(to as any)
+    const googleButton = details.rows
+      .flatMap((row) => row?.elements ?? [])
+      .find(
+        (el) => el.element === 'SsoButton'
+      ) as SubmitButtonFormElement<VolunteerSignUpService.VolunteerAccountFormData>
+
+    await googleButton.submitAction(
+      to.query as VolunteerSignUpService.VolunteerAccountFormData
+    )
+
+    expect(mockedNetworkService.getVolunteerPartner).toHaveBeenCalledWith(
+      PARTNER_KEY
+    )
+    expect(signInWithSso).toHaveBeenCalledWith(
+      expect.objectContaining({ volunteerPartnerOrgKey: PARTNER_KEY })
+    )
+  })
+
+  it.each([
     ['partner link', { partnerId: PARTNER_KEY }, { partnerKey: PARTNER_KEY }],
     ['team invite', { inviteCode: INVITE_CODE }, { inviteCode: INVITE_CODE }],
     ['open sign-up', {}, {}],

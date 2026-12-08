@@ -117,9 +117,11 @@ function isAccountRoute(to: RouteLocation) {
 function getPartnerKey(
   source: Record<string, unknown> | LocationQuery
 ): string | undefined {
-  const key = [source.partnerKey, source.partnerId].find(
-    (k) => typeof k === 'string' && k
-  )
+  const key = [
+    source.partnerKey,
+    source.partnerId,
+    source.volunteerPartnerOrgKey,
+  ].find((k) => typeof k === 'string' && k)
   return key as string | undefined
 }
 
@@ -358,6 +360,7 @@ function createAccountWithProvider(
     [InputName.INVITE_CODE]: data.inviteCode,
     [InputName.REFERRED_BY_CODE]:
       window.localStorage.getItem('upcReferredByCode') ?? undefined,
+    volunteerPartnerOrgKey: getPartnerKey(data),
   })
 }
 
