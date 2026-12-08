@@ -1394,6 +1394,11 @@ export default {
       ongoingSessions: number
       studentsOnline?: number // Remove after merge and make the below non-optional
       studentsServedThisYear?: number
+      activeSessions?: {
+        id: string
+        subjectDisplayName: string
+        durationMinutes: number
+      }[]
     }>(`${API_ROOT}/stats/volunteer`)
   },
   joinVolunteerQueue() {
