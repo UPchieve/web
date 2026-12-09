@@ -953,6 +953,7 @@ export const EVENTS = {
     'VOLUNTEER_CHOSE_TO_SHOW_ONLINE_STATUS',
   VOLUNTEER_CHOSE_NOT_TO_SHOW_ONLINE_STATUS:
     'VOLUNTEER_CHOSE_NOT_TO_SHOW_ONLINE_STATUS',
+  VOLUNTEER_TOGGLED_ONLINE_STATUS: 'VOLUNTEER_TOGGLED_ONLINE_STATUS',
   OFFERS_DECLINED_OFFER: 'OFFERS_DECLINED_OFFER',
   OFFERS_ACCEPTED_SESSION: 'OFFERS_ACCEPTED_SESSION',
   OFFERS_OFFER_TIMED_OUT: 'OFFERS_OFFER_TIMED_OUT',
@@ -1029,6 +1030,7 @@ export enum POSTHOG_FEATURE_FLAGS {
   DIRECT_MESSAGES = 'direct-messages',
   SHOW_COACH_STATUS = 'show-coach-status',
   TURN_MESSAGES_ON_FOR_COACHES = 'turn-messages-on-for-coaches',
+  VOLUNTEERS_SHARE_ONLINE_STATUS = 'volunteers-share-online-status',
   SESSION_OFFERS_COACH = 'session-offers-coach',
 }
 
@@ -1133,7 +1135,6 @@ export const SHARE_INFO_FIELDS = [
   { key: 'numSessionsTutored', label: 'Number of sessions tutored' },
   { key: 'numStudentsHelped', label: 'Number of students tutored' },
   { key: 'totalVolunteerHours', label: 'Total hours of tutoring' },
-  { key: 'onlineStatus', label: 'Online status' },
 ] as const
 
 export type ShareInfoFieldKey = (typeof SHARE_INFO_FIELDS)[number]['key']

@@ -2,11 +2,7 @@
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { computed, ref } from 'vue'
 import { useUserStore } from '@/stores/user'
-import {
-  EVENTS,
-  SHARED_ONLINE_STATUS_DESCRIPTION,
-  type ShareInfoFieldKey,
-} from '@/consts'
+import { EVENTS, type ShareInfoFieldKey } from '@/consts'
 import UserService from '@/services/UserService'
 import BackGroundInfoField from '@/components/BackgroundInfoField.vue'
 import ShareInfoFieldsForm from '@/components/ShareInfoFieldsForm.vue'
@@ -14,7 +10,6 @@ import PencilIcon from '@/assets/pencil.svg'
 import { VolunteerOccupations } from '@/services/VolunteerService'
 import AnalyticsService from '@/services/AnalyticsService'
 import {
-  isProfileInfoField,
   toPublicProfileInfoShared,
   volunteerDataFromUser,
 } from '@/utils/build-share-info-message'
@@ -47,12 +42,7 @@ const publicProfileKeys = computed<ShareInfoFieldKey[]>(
 // null means the coach hasn't saved a choice yet (dismissing the dashboard
 // modal doesn't count), so they get a second prompt here
 const hasChosenSharing = computed(() => user.value.publicProfileKeys != null)
-const sharesProfileInfo = computed(() =>
-  publicProfileKeys.value.some(isProfileInfoField)
-)
-const sharesOnlineStatus = computed(() =>
-  publicProfileKeys.value.includes('onlineStatus')
-)
+const sharesProfileInfo = computed(() => publicProfileKeys.value.length > 0)
 const showShareInfoModal = ref(false)
 
 if (occupations.value.length === 0) {
@@ -246,13 +236,9 @@ async function onEditButtonClick() {
       <TutorInfoCard
         v-if="sharesProfileInfo"
         :info="sharedInfoPreview"
-        :showOnlineStatus="sharesOnlineStatus"
         class="tutor-info-card"
       />
-      <div
-        v-else-if="hasChosenSharing && !sharesOnlineStatus"
-        class="description"
-      >
+      <div v-else-if="hasChosenSharing" class="description">
         Nothing will be shared with your students.
       </div>
       <div
@@ -274,13 +260,6 @@ async function onEditButtonClick() {
         >
           Choose what to share
         </button>
-      </div>
-      <div
-        v-if="sharesOnlineStatus"
-        class="description"
-        data-testid="shared-online-status"
-      >
-        {{ SHARED_ONLINE_STATUS_DESCRIPTION }}
       </div>
       <VolunteerShareInfoModal
         v-if="showShareInfoModal"

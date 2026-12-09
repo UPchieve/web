@@ -15,6 +15,8 @@ import MazPhoneNumberInput from 'maz-ui/components/MazPhoneNumberInput'
 import { nextTick } from 'vue'
 import vuetify from '@/plugins/vuetify'
 import { VolunteerOccupations } from '@/services/VolunteerService'
+import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 
 const realSetProfile = UserService.setProfile
 
@@ -312,6 +314,69 @@ describe('ProfileView', () => {
       expect(
         wrapper.find('[data-testid="delete-phone-button"]').exists()
       ).toBeFalsy()
+    })
+  })
+
+  describe('Online status', () => {
+    const toggleInput = (wrapper) =>
+      wrapper.find(
+        '[data-testid="online-status-toggle"] [data-testid="toggle-input"]'
+      )
+    const getVolunteerWrapper = (state = {}) =>
+      getWrapper({
+        user: { state: { userType: 'volunteer', ...state } },
+      })
+
+    beforeEach(() => {
+      useFeatureFlagsStore().toggleFlags[
+        POSTHOG_FEATURE_FLAGS.VOLUNTEERS_SHARE_ONLINE_STATUS
+      ] = true
+    })
+
+    test('is on by default', () => {
+      const wrapper = getVolunteerWrapper()
+
+      expect(toggleInput(wrapper).element.checked).toBe(true)
+    })
+
+    test('shows the saved choice', () => {
+      const wrapper = getVolunteerWrapper({ isSharingOnlineStatus: false })
+
+      expect(toggleInput(wrapper).element.checked).toBe(false)
+    })
+
+    test.each([true, false])(
+      'saves isSharingOnlineStatus %s when toggled',
+      async (isSharingOnlineStatus) => {
+        const wrapper = getVolunteerWrapper({
+          isSharingOnlineStatus: !isSharingOnlineStatus,
+        })
+
+        await toggleInput(wrapper).setValue(isSharingOnlineStatus)
+        await flushPromises()
+
+        expect(UserService.setProfile).toHaveBeenCalledWith({
+          isSharingOnlineStatus,
+        })
+      }
+    )
+
+    test('switches back when the save fails', async () => {
+      UserService.setProfile.mockRejectedValueOnce(new Error('offline'))
+      const wrapper = getVolunteerWrapper()
+
+      await toggleInput(wrapper).setValue(false)
+      await flushPromises()
+
+      expect(toggleInput(wrapper).element.checked).toBe(true)
+    })
+
+    test('is hidden for students', () => {
+      const wrapper = getWrapper()
+
+      expect(
+        wrapper.find('[data-testid="online-status-toggle"]').exists()
+      ).toBe(false)
     })
   })
 

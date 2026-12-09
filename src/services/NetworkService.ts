@@ -755,6 +755,7 @@ type ProfileUpdate = {
   country?: string
   gradeLevel?: string
   isDeactivated?: boolean
+  isSharingOnlineStatus?: boolean
   mutedSubjectAlerts?: string[]
   occupation?: string[]
   preferredLanguage?: string

@@ -6,14 +6,8 @@ import TutorInfoCard from '@/components/TutorInfoCard.vue'
 import AnalyticsService from '@/services/AnalyticsService'
 import LoggerService from '@/services/LoggerService'
 import UserService from '@/services/UserService'
+import { EVENTS, SHARE_INFO_FIELDS, type ShareInfoFieldKey } from '@/consts'
 import {
-  EVENTS,
-  SHARE_INFO_FIELDS,
-  SHARED_ONLINE_STATUS_DESCRIPTION,
-  type ShareInfoFieldKey,
-} from '@/consts'
-import {
-  isProfileInfoField,
   toPublicProfileInfoShared,
   type ShareableVolunteerData,
 } from '@/utils/build-share-info-message'
@@ -27,14 +21,12 @@ const props = withDefaults(
     // Undecided coaches start with adults on and high schoolers off, instead
     // of everything off
     applyOptInDefaults?: boolean
-    defaultOnlineStatusOn?: boolean
     eventSource?: 'dashboard_modal' | 'profile_modal' | 'profile'
   }>(),
   {
     showButtons: true,
     stackedLayout: false,
     applyOptInDefaults: false,
-    defaultOnlineStatusOn: false,
     eventSource: 'profile',
   }
 )
@@ -57,7 +49,7 @@ function initialSelection(): ShareInfoFieldKey[] {
   // be stale (graduated coaches still listed as high school), which errs safe.
   if (isHighSchoolCoach()) return []
   if (props.applyOptInDefaults) return [...ALL_FIELDS]
-  return props.defaultOnlineStatusOn ? ['onlineStatus'] : []
+  return []
 }
 
 function isHighSchoolCoach() {
@@ -89,10 +81,7 @@ function toggleField(key: ShareInfoFieldKey, checked: boolean) {
     : selectedFields.value.filter((field) => field !== key)
 }
 
-const sharesProfileInfo = computed(() =>
-  selectedFields.value.some(isProfileInfoField)
-)
-const sharesOnlineStatus = computed(() => isSelected('onlineStatus'))
+const sharesProfileInfo = computed(() => selectedFields.value.length > 0)
 const allSelected = computed(() =>
   ALL_FIELDS.every((field) => selectedFields.value.includes(field))
 )
@@ -155,22 +144,14 @@ defineExpose({
       <TutorInfoCard
         v-if="sharesProfileInfo"
         :info="previewInfo"
-        :showOnlineStatus="sharesOnlineStatus"
         data-testid="share-info-preview"
       />
       <p
-        v-else-if="!sharesOnlineStatus"
+        v-else
         class="preview-text preview-text--empty"
         data-testid="share-info-preview"
       >
         Nothing will be shared with your student.
-      </p>
-      <p
-        v-if="sharesOnlineStatus"
-        class="preview-text preview-text--status"
-        data-testid="share-info-online-status-preview"
-      >
-        {{ SHARED_ONLINE_STATUS_DESCRIPTION }}
       </p>
     </div>
     <div
@@ -282,14 +263,9 @@ defineExpose({
   font-style: italic;
 }
 
-.preview-text--empty,
-.preview-text--status {
+.preview-text--empty {
   color: $c-secondary-grey;
   font-style: normal;
-}
-
-.preview > * + .preview-text--status {
-  margin-top: 12px;
 }
 
 .uc-form-button {

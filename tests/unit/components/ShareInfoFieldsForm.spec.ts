@@ -4,7 +4,6 @@ import AnalyticsService from '@/services/AnalyticsService'
 import LoggerService from '@/services/LoggerService'
 import { VolunteerOccupations } from '@/services/VolunteerService'
 import { EVENTS, SHARE_INFO_FIELDS } from '@/consts'
-import TutorInfoCard from '@/components/TutorInfoCard.vue'
 import { it, describe, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { useUserStore } from '@/stores/user'
@@ -103,52 +102,6 @@ describe('ShareInfoFieldsForm', () => {
     expect(wrapper.text()).toContain(
       'Nothing will be shared with your student.'
     )
-  })
-
-  describe('with online status on by default', () => {
-    it('starts an undecided adult coach with only online status on', async () => {
-      const wrapper = getWrapper(
-        { occupations: [VolunteerOccupations.WORKING_FULL_TIME] },
-        { defaultOnlineStatusOn: true }
-      )
-
-      expect(
-        wrapper
-          .find('[data-testid="share-info-online-status-preview"]')
-          .exists()
-      ).toBe(true)
-      expect(wrapper.findComponent(TutorInfoCard).exists()).toBe(false)
-      await clickSave(wrapper)
-      expect(UserService.setProfile).toHaveBeenCalledWith({
-        publicProfileKeys: ['onlineStatus'],
-      })
-    })
-
-    it('starts an undecided high school coach with everything off', () => {
-      const wrapper = getWrapper(
-        { occupations: [VolunteerOccupations.HIGH_SCHOOL_STUDENT] },
-        { defaultOnlineStatusOn: true }
-      )
-
-      expect(wrapper.text()).toContain(
-        'Nothing will be shared with your student.'
-      )
-    })
-
-    it("keeps a coach's saved choice", async () => {
-      const wrapper = getWrapper(
-        {
-          occupations: [VolunteerOccupations.WORKING_FULL_TIME],
-          publicProfileKeys: ['occupation'],
-        },
-        { defaultOnlineStatusOn: true }
-      )
-
-      await clickSave(wrapper)
-      expect(UserService.setProfile).toHaveBeenCalledWith({
-        publicProfileKeys: ['occupation'],
-      })
-    })
   })
 
   it("keeps a coach's saved choice over any default", async () => {
@@ -266,36 +219,5 @@ describe('ShareInfoFieldsForm', () => {
     await clickSave(wrapper)
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
     expect(wrapper.emitted('saved')).toHaveLength(1)
-  })
-
-  describe('online status', () => {
-    const STATUS_PREVIEW = '[data-testid="share-info-online-status-preview"]'
-
-    it('saves online status when the coach turns it on', async () => {
-      const wrapper = getWrapper({ publicProfileKeys: ['occupation'] })
-
-      await wrapper
-        .find('[data-testid="onlineStatus"] input[type="checkbox"]')
-        .setValue(true)
-      await clickSave(wrapper)
-
-      expect(UserService.setProfile).toHaveBeenCalledWith({
-        publicProfileKeys: ['occupation', 'onlineStatus'],
-      })
-    })
-
-    it('previews online status on its own when nothing else is shared', () => {
-      const wrapper = getWrapper({ publicProfileKeys: ['onlineStatus'] })
-
-      expect(wrapper.findComponent(TutorInfoCard).exists()).toBe(false)
-      expect(wrapper.find(STATUS_PREVIEW).exists()).toBe(true)
-      expect(wrapper.text()).not.toContain('Nothing will be shared')
-    })
-
-    it('leaves online status out of the preview when it is off', () => {
-      const wrapper = getWrapper({ publicProfileKeys: ['occupation'] })
-
-      expect(wrapper.find(STATUS_PREVIEW).exists()).toBe(false)
-    })
   })
 })

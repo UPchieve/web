@@ -210,6 +210,35 @@
           </div>
 
           <div
+            v-if="
+              showSection(ProfileSections.ONLINE_STATUS) &&
+              isVolunteersShareOnlineStatusEnabled
+            "
+            class="container-section"
+          >
+            <hr />
+            <div class="prompt">Show your online status</div>
+            <div class="answer">
+              <toggle-button
+                :value="isSharingOnlineStatus"
+                :labels="{ checked: 'On', unchecked: 'Off' }"
+                :width="95"
+                :color="{
+                  checked: '#16D2AA',
+                  unchecked: '#F44747',
+                  disabled: '#AAAAAA',
+                }"
+                @change="toggleOnlineStatus"
+                :sync="true"
+                data-testid="online-status-toggle"
+              />
+            </div>
+            <div class="description">
+              {{ SHARED_ONLINE_STATUS_DESCRIPTION }}
+            </div>
+          </div>
+
+          <div
             v-if="showSection(ProfileSections.GRADE_LEVEL)"
             class="container-section"
             data-testid="grade-level-select"
@@ -483,6 +512,7 @@ import getNotificationPermission from '@/utils/get-notification-permission'
 import {
   EVENTS,
   NATIONAL_PHONE_COUNTRY_CODES,
+  SHARED_ONLINE_STATUS_DESCRIPTION,
   VERIFICATION_METHOD,
 } from '@/consts'
 import { getAcademicYear } from '@/utils/academic-year'
@@ -520,6 +550,7 @@ const ProfileSections = {
   UNLOCKED_SUBJECTS: 'unlockedSubjects',
   TUTORING_EXPERIENCE: 'tutoringExperience',
   OCCUPATION: 'occupation',
+  ONLINE_STATUS: 'onlineStatus',
   GRADE_LEVEL: 'gradeLevel',
 } as const
 
@@ -540,6 +571,7 @@ const RoleSections: Record<
     ProfileSections.DELETE_ACCOUNT,
     ProfileSections.UNLOCKED_SUBJECTS,
     ProfileSections.OCCUPATION,
+    ProfileSections.ONLINE_STATUS,
   ],
   student: [
     ProfileSections.EMAIL,
@@ -573,9 +605,10 @@ const {
 } = storeToRefs(userStore)
 const { addToUser } = userStore
 const { subjects, isFetchingSubjects } = storeToRefs(useSubjectsStore())
-const { isSecondaryEmailOnProfilePageEnabled } = storeToRefs(
-  useFeatureFlagsStore()
-)
+const {
+  isSecondaryEmailOnProfilePageEnabled,
+  isVolunteersShareOnlineStatusEnabled,
+} = storeToRefs(useFeatureFlagsStore())
 
 const activeEdit = ref(false)
 const errors = ref<string[]>([])
@@ -583,6 +616,7 @@ const saveFailed = ref(false)
 const phone = ref('')
 const phoneInputInfo = ref<Partial<PhoneResults>>({})
 const isAccountActive = ref(true)
+const isSharingOnlineStatus = ref(user.value.isSharingOnlineStatus ?? true)
 const isAllowingNotifications = ref(true)
 const showDeactivateAccountModal = ref(false)
 const showDeletePhoneConfirmationModal = ref(false)
@@ -763,6 +797,16 @@ async function toggleAccountActive({ value }: { value: boolean }) {
     setIsAccountActive(false)
   })
   setIsAccountActive(true)
+}
+
+async function toggleOnlineStatus({ value }: { value: boolean }) {
+  isSharingOnlineStatus.value = value
+  AnalyticsService.captureEvent(EVENTS.VOLUNTEER_TOGGLED_ONLINE_STATUS, {
+    isSharingOnlineStatus: value,
+  })
+  await setProfile({ isSharingOnlineStatus: value }, 'online status', () => {
+    isSharingOnlineStatus.value = !value
+  })
 }
 
 function toggleDeactivatedAccountModal() {

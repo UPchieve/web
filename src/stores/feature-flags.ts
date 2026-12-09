@@ -82,6 +82,7 @@ export const useFeatureFlagsStore = defineStore('featureFlags', () => {
     [POSTHOG_FEATURE_FLAGS.DIRECT_MESSAGES]: false,
     [POSTHOG_FEATURE_FLAGS.SHOW_COACH_STATUS]: false,
     [POSTHOG_FEATURE_FLAGS.TURN_MESSAGES_ON_FOR_COACHES]: false,
+    [POSTHOG_FEATURE_FLAGS.VOLUNTEERS_SHARE_ONLINE_STATUS]: false,
     // The following flags are for gating risky features, NOT features being
     // experimented/slowly rolled out.
     // They are never to be removed as part of a "launch".
@@ -330,6 +331,10 @@ export const useFeatureFlagsStore = defineStore('featureFlags', () => {
   const isMessagesForCoachesEnabled = computed(
     () => toggleFlags.value[POSTHOG_FEATURE_FLAGS.TURN_MESSAGES_ON_FOR_COACHES]
   )
+  const isVolunteersShareOnlineStatusEnabled = computed(
+    () =>
+      toggleFlags.value[POSTHOG_FEATURE_FLAGS.VOLUNTEERS_SHARE_ONLINE_STATUS]
+  )
   // Risky features gates.
   const isForceSmsVerificationEnabled = computed(
     () => toggleFlags.value[POSTHOG_FEATURE_FLAGS.FORCE_SMS_VERIFICATION]
@@ -410,6 +415,7 @@ export const useFeatureFlagsStore = defineStore('featureFlags', () => {
     isDirectMessagesEnabled,
     isShowCoachStatusEnabled,
     isMessagesForCoachesEnabled,
+    isVolunteersShareOnlineStatusEnabled,
     isForceSmsVerificationEnabled,
     blockSessionImageUpload,
     blockScreenshare,
