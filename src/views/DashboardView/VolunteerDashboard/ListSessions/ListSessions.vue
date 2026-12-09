@@ -21,7 +21,12 @@
     </div>
     <table class="table">
       <tr v-if="paginatedSessions.length">
-        <th scope="rowgroup">Requests</th>
+        <th scope="rowgroup">
+          <span class="table-heading-title"> Requests </span>
+          <span class="table-heading-subtitle">
+            {{ paginatedSessions.length }} students waiting
+          </span>
+        </th>
       </tr>
       <TransitionGroup
         tag="tbody"
@@ -431,7 +436,6 @@ $row-cell-padding-y: 8px;
 
 .session-list {
   width: 100%;
-  padding: 10px 20px;
   overflow-x: auto;
   word-wrap: anywhere;
 
@@ -614,8 +618,19 @@ tfoot td {
 }
 
 th {
-  @include font-category('heading');
-  font-weight: $font-weight-medium;
+  display: flex;
+  flex-direction: column;
+  border-top: none;
+  padding: 8px 20px;
+}
+
+.table-heading-title {
+  @include font-category('display-small');
+}
+
+.table-heading-subtitle {
+  @include font-category('helper-text');
+  font-weight: $font-weight-bold;
 }
 
 // Range text on the left; page size + prev/next grouped on the right.

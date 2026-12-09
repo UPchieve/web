@@ -76,10 +76,10 @@ function toggleQueueDrawer() {
       title="Students"
       :subtitle="studentsCardSubtitle"
       headingAlign="left"
+      class="card"
     >
       <template v-slot:header>
         <div ref="heading" class="header">
-          <span class="title">Students</span>
           <div class="header-actions">
             <button
               v-if="userStore.isVolunteer && !isSessionAlive"
@@ -126,6 +126,7 @@ function toggleQueueDrawer() {
         <div class="waiting-students-content">
           <div class="available-sessions-container sessions-list-container">
             <ListSessions
+              class="list-sessions"
               v-if="!isSessionAlive"
               :showLockedSessions="showLockedSessions"
               :sessionClickOverride="props.sessionClickOverride"
@@ -148,6 +149,15 @@ function toggleQueueDrawer() {
 </template>
 
 <style lang="scss" scoped>
+.card {
+  gap: 0px;
+  :deep(.heading-container) {
+    padding-bottom: 0;
+  }
+  padding: 22px 0px 8px 0px;
+  border: 1px solid $c-border-grey;
+}
+
 .waiting-students-content {
   width: 100%;
 }
@@ -160,9 +170,10 @@ function toggleQueueDrawer() {
 
 .header {
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   width: 100%;
   justify-content: space-between;
+  align-items: flex-end;
 }
 
 .icon {

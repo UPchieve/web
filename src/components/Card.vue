@@ -47,7 +47,7 @@ const props = withDefaults(defineProps<CardProps>(), {
 .card-main {
   background: #fff;
   border-radius: 8px;
-  padding: 4.5% 1%;
+  padding: 22px 8px;
   display: flex;
   flex-direction: column;
   align-items: center;
