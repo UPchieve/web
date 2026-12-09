@@ -38,6 +38,7 @@ const CHECK_IN_NOTIFICATION_ID = 'queue-check-in'
 const CHECK_IN_DESCRIPTIONS: Record<CheckInReason, string> = {
   'missed offer':
     "A session offer ran out before you chose Join or Pass. If you can't take it, remember to click Pass so our students get matched as quickly as possible.",
+  idle: "You've been away for a while. Let us know you're still here so we can keep sending you students.",
 }
 
 const IN_QUEUE_STATES = new Set<QueueJoiningState>([

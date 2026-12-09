@@ -75,7 +75,7 @@ export type SessionMeetingResponse = {
 
 export type ChatLogMessage = SessionMessagePublic & { type?: string }
 
-export type CheckInReason = 'missed offer'
+export type CheckInReason = 'missed offer' | 'idle'
 
 export type CheckIn = {
   reason: CheckInReason

@@ -231,6 +231,23 @@ describe('check-in', () => {
       )
     })
 
+    it.each([
+      ['missed offer', 'A session offer ran out'],
+      ['idle', "You've been away for a while"],
+    ] as const)(
+      'explains why a coach who was asked to check in for %s needs to',
+      (reason, description) => {
+        useSessionOfferStore().showCheckIn(buildCheckIn({ reason }))
+
+        expect(checkInNotification().description).toContain(description)
+        expect(sendWebNotification).toHaveBeenCalledWith(
+          expect.any(String),
+          expect.anything(),
+          { type: 'queue-check-in', reason }
+        )
+      }
+    )
+
     it('does not show while the coach is in a live session', () => {
       useSessionStore().setSession({
         createdAt: new Date().toISOString(),
