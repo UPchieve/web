@@ -919,17 +919,41 @@ async function joinStudent() {
   .invite-content {
     display: flex;
     flex-direction: column;
-    gap: 44px;
-    padding: 45px 20px 60px;
+    gap: 20px;
+    padding: 24px 20px 60px;
+  }
+  .invite-brand {
+    display: contents;
+  }
+  .powered-by {
+    order: 1;
   }
   .invite-seal {
-    width: 160px;
+    width: 96px;
   }
   .invite-main {
+    display: flex;
+    flex-direction: column;
     max-width: 510px;
   }
   .invite-benefits {
+    order: -1;
     grid-template-columns: 1fr;
+    gap: 8px;
+    margin-top: 0;
+  }
+  .invite-benefit {
+    display: grid;
+    grid-template-columns: 24px 1fr;
+    column-gap: 12px;
+    padding: 10px 12px;
+  }
+  .invite-benefit img {
+    grid-row: span 2;
+    margin-bottom: 0;
+  }
+  .invite-benefit p {
+    margin-top: 2px;
   }
 }
 </style>
