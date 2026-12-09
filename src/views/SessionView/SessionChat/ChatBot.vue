@@ -14,6 +14,10 @@
         </div>
         <p class="waiting-cards__message" v-if="!botMsg.hasHtml">
           {{ botMsg.msg }}
+          <template v-if="botMsg.showSafetyNotice && showSafetyNotice">
+            For your safety, we review every message. Please keep all
+            communication on UPchieve.
+          </template>
         </p>
         <p
           v-else
@@ -59,6 +63,7 @@ import type { CurrentSessionPublic } from '@upchieve/api-contracts/sessions'
 type BotMessage = {
   msg: string
   hasHtml?: boolean
+  showSafetyNotice?: boolean
 }
 
 const props = withDefaults(
@@ -68,11 +73,13 @@ const props = withDefaults(
     isInRecap?: boolean
     isDisplayingLanguagesSpoken?: boolean
     isExclusiveSession?: boolean
+    showSafetyNotice?: boolean
   }>(),
   {
     isInRecap: false,
     isDisplayingLanguagesSpoken: false,
     isExclusiveSession: false,
+    showSafetyNotice: false,
   }
 )
 
@@ -226,6 +233,7 @@ if (endedAt && canSendDms.value) {
     ? [
         {
           msg: `Hey ${firstName.value}! I'm the UPchieve Bot.`,
+          showSafetyNotice: true,
         },
         {
           msg: "We've messaged your requested tutor to let them know you'd like to work together again! If they're available, they'll join you here soon.",
@@ -234,25 +242,24 @@ if (endedAt && canSendDms.value) {
           msg: "If you'd rather not wait, tap “Open to all tutors” at the top to let any available tutor pick up your session.",
         },
         {
-          msg: 'While you wait, you can save time by telling us what you need help with in the chat — or sketch the problem on the whiteboard.',
+          msg: 'While you wait, tell us what you need help with or write a problem on the whiteboard.',
         },
       ]
     : [
         {
           msg: `Hey ${firstName.value}! I'm the UPchieve Bot.`,
+          showSafetyNotice: true,
         },
         {
           msg: "Right now we're searching for a live coach to pair you with. This process should only take 5-10 minutes, so please hang tight!",
         },
         {
-          msg: "While you're waiting, you can save time by telling us what you need help with in the chat! You can also write out a problem you're working on on the whiteboard.",
+          msg: 'While you wait, tell us what you need help with or write a problem on the whiteboard.',
         },
       ]
 
-  setTimeout(() => {
-    showBotMessage()
-    botInterval = setInterval(showBotMessage, 4500)
-  }, 3000)
+  showBotMessage()
+  botInterval = setInterval(showBotMessage, 4500)
 }
 </script>
 

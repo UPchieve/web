@@ -6,7 +6,6 @@ import { socket } from '@/socket'
 import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
 import Loader from '@/components/Loader.vue'
-import SafetyNotice from '@/components/PresentationComponents/SafetyNotice.vue'
 import SendMessageIcon from '@/assets/voice_message_icons/send-message.svg'
 import { dayjs } from '@/utils/time-utils'
 import type {
@@ -243,7 +242,8 @@ onUnmounted(() => {
         class="dm-chat__info"
         data-testid="empty-state"
       >
-        Send {{ partnerName }} a message to keep the conversation going.
+        For your safety we review every message, please keep all communication
+        on UPchieve.
       </p>
       <div v-else class="messages__list">
         <template v-for="(message, index) in messages" :key="message.id">
@@ -297,11 +297,6 @@ onUnmounted(() => {
           <SendMessageIcon />
         </button>
       </div>
-      <SafetyNotice
-        class="dm-chat__safety-notice"
-        type="direct-message-chat"
-        data-testid="dm-chat-safety-notice"
-      />
     </footer>
   </section>
 </template>
@@ -334,10 +329,6 @@ onUnmounted(() => {
     margin: 0 0 8px;
     color: $c-error-red;
     font-size: 14px;
-  }
-
-  &__safety-notice {
-    text-wrap: balance;
   }
 }
 

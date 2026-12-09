@@ -155,7 +155,7 @@ describe('DirectMessageChat', () => {
     await flushPromises()
 
     expect(wrapper.find('[data-testid="empty-state"]').text()).toContain(
-      'Send Alex a message'
+      'For your safety we review every message, please keep all communication on UPchieve.'
     )
   })
 

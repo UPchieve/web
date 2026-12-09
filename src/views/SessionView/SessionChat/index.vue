@@ -49,6 +49,7 @@
           :currentSession="currentSession"
           :isInRecap="false"
           :isExclusiveSession="isExclusiveSession"
+          :showSafetyNotice="!withPendingMessages.length"
           @new-bot-message="handleNewMessageScrollPosition"
         />
         <chat-bot
@@ -211,7 +212,6 @@
       </button>
       <slot name="session-tool-toggle" />
     </div>
-    <SafetyNotice type="session-chat" data-testid="chat-safety-notice" />
     <div class="math-keyboard-container" ref="mathKeyboardContainer"></div>
   </div>
 </template>
@@ -239,7 +239,6 @@ import DocumentTitle from '@/components/DocumentTitle.vue'
 import LoadingMessage from '@/components/LoadingMessage.vue'
 import CallStatusIndicator from '@/components/ScreenShare/CallStatusIndicator.vue'
 import ScrollToLatestButton from '@/components/ScrollToLatestButton.vue'
-import SafetyNotice from '@/components/PresentationComponents/SafetyNotice.vue'
 import TranscribedMessage from './TranscribedMessage.vue'
 import CelebrationButton from './CelebrationButton.vue'
 
@@ -290,7 +289,6 @@ export default {
     ScrollToLatestButton,
     TranscribedMessage,
     CelebrationButton,
-    SafetyNotice,
     EditorContent,
   },
 
