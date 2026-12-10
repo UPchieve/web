@@ -1289,7 +1289,7 @@ export default {
   min-width: 0;
   width: 100%;
   column-gap: 0.5rem;
-  padding: 0.75rem 0.75rem 0;
+  padding: 0.75rem 0.75rem max(0.75rem, env(safe-area-inset-bottom));
 }
 .send-button {
   display: flex;
