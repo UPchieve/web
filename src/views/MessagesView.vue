@@ -619,11 +619,11 @@ onUnmounted(() => {
 
   &__unread-dot {
     position: absolute;
-    top: -3px;
     right: -4px;
-    width: 12px;
-    height: 12px;
+    width: 14px;
+    height: 14px;
     background-color: $c-warning-orange;
+    border: 1.5px solid $upchieve-white;
   }
 }
 </style>

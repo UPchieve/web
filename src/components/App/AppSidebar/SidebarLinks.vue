@@ -74,7 +74,7 @@
           text="My Coaches"
           id="my-coaches-sidebar-link"
         >
-          <star-icon class="icon star-icon" />
+          <star-icon class="icon star-icon keep-original-color" />
           <activity-dot
             v-if="hasUnreadDirectMessages"
             class="SidebarLinks__notification"
@@ -108,7 +108,7 @@
           text="Rewards"
           id="rewards-sidebar-link"
         >
-          <rewards-sidebar-icon class="icon" />
+          <rewards-sidebar-icon class="icon star-icon keep-original-color" />
         </sidebar-link>
 
         <sidebar-link
@@ -508,8 +508,11 @@ if (import.meta.env.NODE_ENV !== 'test') {
 :deep(.SidebarLink .icon:not(.keep-original-color) path) {
   fill: var(--text-color);
 }
-:deep(.SidebarLink--active .icon path) {
+:deep(.SidebarLink.SidebarLink--active .icon:where(:not(.star-icon)) path) {
   fill: $c-success-green;
+}
+:deep(.SidebarLink--active .star-icon path) {
+  stroke: $c-success-green;
 }
 :deep(.SidebarLink .icon.hand-wave-icon path) {
   fill: none;
@@ -525,13 +528,7 @@ if (import.meta.env.NODE_ENV !== 'test') {
   color: $c-success-green;
 }
 
-// Order here matters - we want to set fill to none for
-// the heart icon.
-:deep(.SidebarLink--active .star-icon path) {
-  fill: $c-success-green;
-}
-
-:deep(.SidebarLink--active .compass-icon path) {
-  fill: var(--text-color);
+:deep(.SidebarLink--active .icon.compass-icon) {
+  color: $c-success-green;
 }
 </style>

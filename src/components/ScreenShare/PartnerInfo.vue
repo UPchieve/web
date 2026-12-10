@@ -17,7 +17,10 @@ const sessionPartner = computed(() => sessionStore.sessionPartner)
     <div>
       <div class="name">
         {{ sessionPartner?.firstname ?? 'Partner' }}
-        <FavoriteStarIcon v-if="props.isFavoriteVolunteer" />
+        <FavoriteStarIcon
+          v-if="props.isFavoriteVolunteer"
+          class="favorite-star"
+        />
         <slot name="after-name" />
       </div>
       <div class="status">
@@ -62,6 +65,13 @@ const sessionPartner = computed(() => sessionStore.sessionPartner)
   gap: 8px;
   line-height: 18px;
 }
+
+.favorite-star {
+  transform: translateY(-2px);
+  width: 20px;
+  height: 20px;
+}
+
 .status {
   font-size: 12px;
   font-weight: 400;

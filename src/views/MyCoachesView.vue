@@ -388,7 +388,7 @@ onMounted(async () => {
               class="message-button-tooltip"
               data-testid="message-button-tooltip"
               v-tooltip="{
-                text: messageDisabledText(coach),
+                text: messageDisabledText(coach) ?? '',
                 color: 'black',
                 position: 'top',
               }"
@@ -436,7 +436,7 @@ onMounted(async () => {
               class="request-coach-button-tooltip"
               data-testid="request-coach-button-tooltip"
               v-tooltip="{
-                text: requestDisabledText(coach),
+                text: requestDisabledText(coach) ?? '',
                 color: 'black',
                 position: 'top',
               }"
@@ -564,7 +564,7 @@ onMounted(async () => {
           class="dm-request-button-tooltip"
           data-testid="dm-request-coach-button-tooltip"
           v-tooltip="{
-            text: requestDisabledText(activeConversation),
+            text: requestDisabledText(activeConversation) ?? '',
             color: 'black',
             position: 'bottom',
           }"
@@ -632,6 +632,7 @@ onMounted(async () => {
 
 .container {
   padding: 1em;
+  margin: 2em;
 
   @include breakpoint-above('large') {
     padding: 2.5em;
@@ -850,11 +851,11 @@ onMounted(async () => {
 
   &__unread-dot {
     position: absolute;
-    top: -3px;
     right: -4px;
-    width: 12px;
-    height: 12px;
+    width: 14px;
+    height: 14px;
     background-color: $c-warning-orange;
+    border: 1.5px solid $upchieve-white;
   }
 }
 </style>

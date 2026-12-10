@@ -10,13 +10,21 @@
       data-testid="favorite-badge"
       @click="toggleFavoritedStatus"
     >
-      <favorite-star-icon :active="isFavorite" :size="28" />
+      <favorite-star-icon
+        :active="isFavorite"
+        :size="26.95"
+        class="favorite-toggle-star"
+        :class="{ 'favorite-toggle-star--pop': isPopping }"
+        @animationend="onStarAnimationEnd"
+      />
     </button>
     <favorite-star-icon
       v-else
       :active="isFavorite"
-      :class="starClass"
+      class="favorite-toggle-star"
+      :class="[starClass, { 'favorite-toggle-star--pop': isPopping }]"
       v-on:click="toggleFavoritedStatus"
+      @animationend="onStarAnimationEnd"
     />
     <favorited-list-full-modal
       v-if="showFavoritedListFullModal"
@@ -54,6 +62,7 @@ const emit = defineEmits<{
 
 const showFavoritedListFullModal = ref(false)
 const isFavorite = ref(props.initialIsFavorite)
+const isPopping = ref(false)
 
 watch(
   () => props.initialIsFavorite,
@@ -78,7 +87,10 @@ async function setIsFavorite(value: boolean) {
       props.volunteerId,
       { isFavorite: value }
     )
+    const wasFavorite = isFavorite.value
     isFavorite.value = response.isFavorite
+    // Pop only when the star becomes newly filled
+    if (!wasFavorite && isFavorite.value) isPopping.value = true
     emit('change-favorited', props.volunteerId, isFavorite.value)
   } catch (error) {
     if (!isNetworkError(error) || error.status === undefined) throw error
@@ -100,6 +112,10 @@ async function toggleFavoritedStatus() {
   else toggleFavoritedListFullModal()
 }
 
+function onStarAnimationEnd(event: AnimationEvent) {
+  if (event.animationName === 'favorite-star-pop') isPopping.value = false
+}
+
 function toggleFavoritedListFullModal() {
   showFavoritedListFullModal.value = !showFavoritedListFullModal.value
 }
@@ -109,31 +125,88 @@ function toggleFavoritedListFullModal() {
 .star-icon-favorited,
 .star-icon-unfavorited {
   cursor: pointer;
-  transition: transform 0.3s ease-in-out;
-
-  &:active {
-    transform: scale(0.9);
-  }
 }
 
 .favorite-badge {
+  position: relative;
   display: flex;
-  width: 28px;
-  height: 28px;
+  width: 26.95px;
+  height: 26.95px;
   padding: 0;
   border: none;
   background: none;
   cursor: pointer;
-  transition: transform 0.15s ease-in-out;
 
-  &:active {
-    transform: scale(0.9);
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -9px;
   }
 
   &:focus-visible {
     outline: 2px solid $c-information-blue;
     outline-offset: 2px;
     border-radius: 50%;
+  }
+}
+
+.favorite-badge:hover .favorite-toggle-star path:last-of-type,
+.favorite-toggle-star:hover path:last-of-type {
+  fill: $c-success-green;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .favorite-badge,
+  .star-icon-favorited,
+  .star-icon-unfavorited {
+    transition: transform 0.2s ease;
+
+    &:active {
+      transform: scale(0.9);
+    }
+  }
+
+  .favorite-toggle-star path:last-of-type {
+    transition: fill 0.2s ease;
+  }
+
+  .favorite-badge:hover .favorite-toggle-star:not(.favorite-toggle-star--pop),
+  .favorite-toggle-star:hover:not(.favorite-toggle-star--pop) {
+    animation: favorite-star-wiggle 0.5s ease-in-out;
+  }
+
+  .favorite-toggle-star--pop {
+    animation: favorite-star-pop 0.35s ease-out;
+  }
+}
+
+@keyframes favorite-star-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.35) rotate(-8deg);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes favorite-star-wiggle {
+  0% {
+    transform: rotate(0);
+  }
+  20% {
+    transform: rotate(-14deg) scale(1.08);
+  }
+  45% {
+    transform: rotate(11deg) scale(1.08);
+  }
+  70% {
+    transform: rotate(-6deg);
+  }
+  100% {
+    transform: rotate(0);
   }
 }
 </style>

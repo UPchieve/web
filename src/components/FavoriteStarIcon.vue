@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
+import StarIcon from '@/assets/icons/star_icon.svg'
 import StarIconFilled from '@/assets/icons/star_icon_filled.svg'
 
 const props = withDefaults(
@@ -17,7 +18,8 @@ const sizeStyle = computed(() => ({
 </script>
 
 <template>
-  <StarIconFilled
+  <component
+    :is="active ? StarIconFilled : StarIcon"
     class="favorite-star"
     :class="{ 'favorite-star--active': active }"
     :style="sizeStyle"
@@ -30,14 +32,5 @@ const sizeStyle = computed(() => ({
   display: block;
   flex-shrink: 0;
   overflow: visible;
-  color: #fff;
-  stroke: $c-soft-black;
-  stroke-width: 0.5;
-  stroke-linejoin: round;
-
-  &--active {
-    color: $c-college;
-    filter: drop-shadow(1.5px 1.5px 0 $c-soft-black);
-  }
 }
 </style>

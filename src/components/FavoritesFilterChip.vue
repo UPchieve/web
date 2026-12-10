@@ -46,13 +46,5 @@ function toggle() {
   width: 18px;
   height: 18px;
   flex-shrink: 0;
-
-  :deep(path) {
-    fill: $c-soft-black;
-  }
-
-  &--active :deep(path) {
-    fill: $c-information-blue;
-  }
 }
 </style>

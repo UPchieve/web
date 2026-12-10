@@ -8,7 +8,7 @@
         :bgColor="avatarColor(userId ?? name)"
         :fgColor="AVATAR_TEXT_COLOR"
       />
-      <CoachAvatar v-else :status="status">
+      <CoachAvatar v-else :status="status" :size="60">
         <template v-if="$slots['avatar-badge']" #badge>
           <slot name="avatar-badge" />
         </template>
@@ -221,22 +221,26 @@ onBeforeUnmount(() => {
   column-gap: 16px;
   row-gap: 4px;
   align-items: center;
-  padding: 12px 24px;
+  padding: 12px 18px;
   border: solid 1px $c-border-grey;
   border-radius: 16px;
   background-color: #fff;
 
   @include breakpoint-above('medium') {
-    grid-template-columns: auto 200px minmax(0, 1fr) auto;
+    grid-template-columns: auto fit-content(200px) minmax(0, 1fr) auto;
     grid-template-areas: 'avatar name session actions';
     column-gap: 12px;
+  }
+
+  @include breakpoint-above('huge') {
+    grid-template-columns: auto 200px minmax(0, 1fr) auto;
   }
 
   &__avatar {
     grid-area: avatar;
     position: relative;
-    width: 70px;
-    height: 70px;
+    width: 60px;
+    height: 60px;
   }
 
   &__name-row {
@@ -307,7 +311,6 @@ onBeforeUnmount(() => {
     flex-wrap: wrap;
     align-items: baseline;
     column-gap: 12px;
-    row-gap: 2px;
     min-width: 0;
   }
 
@@ -327,7 +330,7 @@ onBeforeUnmount(() => {
     color: $c-secondary-grey;
 
     @include breakpoint-above('medium') {
-      font-size: 16px;
+      font-size: 14px;
     }
   }
 
