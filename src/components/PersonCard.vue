@@ -76,6 +76,9 @@
         data-testid="person-card-no-session"
         >—</span
       >
+      <div v-if="$slots.availability" class="person-card__availability">
+        <slot name="availability" />
+      </div>
     </div>
 
     <div
@@ -226,6 +229,18 @@ onBeforeUnmount(() => {
   border-radius: 16px;
   background-color: #fff;
 
+  &:has(.person-card__availability) {
+    position: relative;
+
+    .person-card__avatar {
+      align-self: start;
+
+      @include breakpoint-above('medium') {
+        align-self: center;
+      }
+    }
+  }
+
   @include breakpoint-above('medium') {
     grid-template-columns: auto fit-content(200px) minmax(0, 1fr) auto;
     grid-template-areas: 'avatar name session actions';
@@ -320,6 +335,12 @@ onBeforeUnmount(() => {
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: $c-soft-black;
+  }
+
+  &__availability {
+    flex-basis: 100%;
+    min-width: 0;
+    margin-top: 4px;
   }
 
   &__details {

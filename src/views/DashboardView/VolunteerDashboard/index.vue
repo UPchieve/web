@@ -151,6 +151,7 @@
       v-if="showOnlineStatusModal"
       :closeModal="closeOnlineStatusModal"
     />
+    <CoachAvailabilitySharingModal :blocked="hasOpenDashboardModal" />
   </div>
 </template>
 
@@ -185,6 +186,7 @@ import { useVolunteerDashboardPrompts } from '@/composables/useVolunteerDashboar
 import VolunteerDashboardBanner from '@/views/DashboardView/VolunteerDashboard/VolunteerDashboardBanner.vue'
 import { nthsDestination } from '@/views/NTHS/nths-route-helpers'
 import NameChapterCard from './NameChapterCard.vue'
+import CoachAvailabilitySharingModal from './CoachAvailabilitySharingModal.vue'
 
 const { user } = storeToRefs(useUserStore())
 const { group } = useChapterContext()
@@ -229,6 +231,16 @@ const {
 } = checklist
 const { showNextTaskModal, nextTask, toggleNextTaskModal, sessionClickDialog } =
   useLockedSessionClick(checklist)
+
+const hasOpenDashboardModal = computed(
+  () =>
+    showPhotoUploadModal.value ||
+    showWelcomeModal.value ||
+    showMilestoneModal.value ||
+    (showNextTaskModal.value && !!nextTask.value) ||
+    showShareInfoModal.value ||
+    showOnlineStatusModal.value
+)
 
 if (isFirstDashboardVisit.value) {
   toggleWelcomeModal()

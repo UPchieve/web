@@ -16,16 +16,30 @@
             student.
           </p>
         </div>
-        <div class="save-container">
-          <div v-if="hasWaitTimes" class="clock-explanation-container">
-            <ClockIcon class="clock-explanation-icon" />
-            <p class="clock-explanation">
-              Times when students are currently waiting the longest for a
-              tutor—try and include some of these if you can!
-            </p>
+      </div>
+      <CoachAvailabilitySharing
+        :key="user.availabilityLastModifiedAt"
+        :hasUnsavedHours="hasChangedSchedule || saveState === saveStates.SAVING"
+      />
+      <div v-if="hasUserSchedule">
+        <div class="schedule-toolbar">
+          <div class="tz-selector-container">
+            <label for="availability-timezone">Time zone</label>
+            <select
+              id="availability-timezone"
+              v-model="selectedTz"
+              class="tz-selector"
+              @change="tzChanged"
+              data-testid="tz-selector"
+              autocomplete="off"
+            >
+              <option v-for="tz in tzList" :key="tz" :value="tz">
+                {{ tz }}
+              </option>
+            </select>
           </div>
           <large-button
-            v-bind:class="saveButtonClass"
+            :class="saveButtonClass"
             type="button"
             data-testid="save-availability-button"
             @click="save()"
@@ -33,27 +47,18 @@
             <span v-html="saveLabel"></span>
           </large-button>
         </div>
-      </div>
-      <div v-if="hasUserSchedule">
-        <div class="tz-selector-container">
-          <span>Time Zone: </span>
-          <select
-            v-model="selectedTz"
-            class="tz-selector"
-            @change="tzChanged"
-            data-testid="tz-selector"
-            autocomplete="off"
-          >
-            <option v-for="tz in tzList" :key="tz" :value="tz">
-              {{ tz }}
-            </option>
-          </select>
-          <AvailabilityGrid
-            :availability="availability"
-            :waitTimes="waitTimes"
-            @select="updateLocalAvailability"
-          />
+        <div v-if="hasWaitTimes" class="clock-explanation-container">
+          <ClockIcon class="clock-explanation-icon" />
+          <p class="clock-explanation">
+            Times when students are currently waiting the longest for a
+            tutor—try and include some of these if you can!
+          </p>
         </div>
+        <AvailabilityGrid
+          :availability="availability"
+          :waitTimes="waitTimes"
+          @select="updateLocalAvailability"
+        />
       </div>
     </div>
   </div>
@@ -81,6 +86,7 @@ import type {
   HeatMap,
   HOURS as Hour,
 } from '@/types/availability'
+import CoachAvailabilitySharing from '@/components/CoachAvailabilitySharing.vue'
 
 type Schedule<T> = Partial<Record<DAYS, Record<Hour, T>>>
 
@@ -332,7 +338,7 @@ function save() {
 .save-button {
   font-size: 16px;
   font-weight: 600;
-  padding: 10px 45px;
+  padding: 10px 24px;
   border-radius: 30px;
   color: #fff;
   border: none;
@@ -378,9 +384,16 @@ input[type='checkbox']:checked + label {
 }
 
 .tz-selector-container {
-  padding-top: 30px;
-  text-align: center;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
   font-size: 12px;
+
+  label {
+    width: auto;
+    height: auto;
+  }
 }
 
 .tz-selector {
@@ -402,10 +415,11 @@ input[type='checkbox']:checked + label {
   }
 }
 
-.save-container {
+.schedule-toolbar {
   display: flex;
-  flex-direction: row;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .clock-explanation-container {

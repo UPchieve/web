@@ -16,7 +16,9 @@ import {
   type PersonSort,
 } from '@/utils/person-sort'
 import NetworkService from '@/services/NetworkService'
+import AnalyticsService from '@/services/AnalyticsService'
 import LoggerService from '@/services/LoggerService'
+import { EVENTS } from '@/consts'
 import CaretIcon from '@/assets/caret.svg'
 import CoachIcon from '@/assets/user_avatars/volunteer-icon.svg'
 import StarIcon from '@/assets/icons/star_icon.svg'
@@ -28,6 +30,7 @@ import DirectMessagePanel from '@/components/DirectMessagePanel.vue'
 import PersonCard, { type LastSession } from '@/components/PersonCard.vue'
 import CoachInfoPopover from '@/components/CoachInfoPopover.vue'
 import RequestCoachButton from '@/components/RequestCoachButton.vue'
+import SharedCoachAvailability from '@/components/SharedCoachAvailability.vue'
 import { useCoachStatuses } from '@/composables/useCoachStatuses'
 import { minutesInMs } from '@/utils/time-utils'
 import { hasSharedInfo } from '@/utils/volunteer-shared-stats'
@@ -123,6 +126,7 @@ const isFetchingCoaches = ref(false)
 const error = ref('')
 const pageBeforeFavoritesFilter = ref<number | null>(null)
 const coachLimitPerPage = 5
+const loggedAvailabilityCoachIds = new Set<string>()
 
 const isFirstPage = computed(() => page.value === 1)
 const total = computed(() => filteredCoaches.value.length)
@@ -199,6 +203,30 @@ function paginate() {
 
   isLastPage.value = end >= filteredCoaches.value.length
   coaches.value = filteredCoaches.value.slice(start, end)
+  trackSharedAvailability(coaches.value)
+}
+
+function trackSharedAvailability(displayedCoaches: Coach[]) {
+  const now = Date.now()
+  const volunteerIds: string[] = []
+
+  for (const { volunteerId, availability } of displayedCoaches) {
+    if (loggedAvailabilityCoachIds.has(volunteerId)) {
+      continue
+    }
+    // Only count coaches whose hours the student can still see
+    if (availability?.windows.some(({ end }) => Date.parse(end) > now)) {
+      loggedAvailabilityCoachIds.add(volunteerId)
+      volunteerIds.push(volunteerId)
+    }
+  }
+
+  if (volunteerIds.length) {
+    AnalyticsService.captureEvent(
+      EVENTS.STUDENT_MY_COACHES_LIST_HAD_SHARED_AVAILABILITY,
+      { volunteerIds }
+    )
+  }
 }
 
 //Create a new browser history entry and use as the source of truth for navigating
@@ -377,6 +405,12 @@ onMounted(async () => {
               :volunteerName="coach.firstName"
               :volunteerId="coach.volunteerId"
               @change-favorited="handleFavoriteChange"
+            />
+          </template>
+          <template v-if="coach.availability" #availability>
+            <SharedCoachAvailability
+              :volunteer-id="coach.volunteerId"
+              :availability="coach.availability"
             />
           </template>
           <template

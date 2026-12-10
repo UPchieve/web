@@ -11,6 +11,15 @@ export type Availability = {
   [day in DAYS]: AvailabilityDay
 }
 
+export type AvailabilitySharingDecision = 'share' | 'keep_private' | 'dismissed'
+
+export type AvailabilitySharingPreference = {
+  canOptIn: boolean
+  hasHours: boolean
+  sharing: boolean
+  hasHandledSharingPrompt: boolean
+}
+
 export type {
   HeatMap,
   WaitTimeHeatMapResponse,

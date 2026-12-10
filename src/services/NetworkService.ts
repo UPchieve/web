@@ -2,7 +2,11 @@ import config from '@/config'
 import axios from 'axios'
 import type { AxiosRequestConfig } from 'axios'
 import type { ImpactStudyCampaign } from '@/types'
-import type { WaitTimeHeatMapResponse } from '@/types/availability'
+import type {
+  AvailabilitySharingDecision,
+  AvailabilitySharingPreference,
+  WaitTimeHeatMapResponse,
+} from '@/types/availability'
 import type { UserBanType } from '@/types/users'
 import type { ModerateMessageResponse } from '@upchieve/api-contracts/moderate'
 import type {
@@ -588,6 +592,20 @@ export function getPastVolunteers() {
   return httpGet<PastVolunteersResponse>(`${API_ROOT}/students/past-volunteers`)
 }
 
+export function getCoachAvailabilitySharingPreference() {
+  return httpGet<AvailabilitySharingPreference>(
+    `${API_ROOT}/calendar/availability-sharing`
+  )
+}
+
+export function saveCoachAvailabilitySharingPreference(
+  decision: AvailabilitySharingDecision
+) {
+  return httpPost<void>(`${API_ROOT}/calendar/availability-sharing`, {
+    decision,
+  })
+}
+
 export function getPendingSsoLink() {
   return httpGet<PendingSsoLinkResponse>(`${AUTH_ROOT}/sso/pending-link`)
 }
@@ -840,6 +858,8 @@ export default {
   getUnreadDirectMessages,
   reportDirectMessage,
   getPastVolunteers,
+  getCoachAvailabilitySharingPreference,
+  saveCoachAvailabilitySharingPreference,
   getNTHSChecklist,
   updateNTHSChecklistItemProgress,
   acceptNTHSRenewalPresidency,
