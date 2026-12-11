@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { getQueryString, isAppPath } from '@/utils/router-utils'
 import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import { useSessionStore } from '@/stores/session'
@@ -19,6 +20,7 @@ const userStore = useUserStore()
 const appStore = useAppStore()
 const sessionStore = useSessionStore()
 const router = useRouter()
+const route = useRoute()
 
 const user = computed(() => userStore.user)
 
@@ -81,7 +83,13 @@ async function onVerified({
 
   userStore.addToUser(userUpdates)
 
-  await router.push(userStore.isAutoFlowUser ? '/welcome' : '/')
+  const redirect = getQueryString(route.query.redirect)
+  const destination = isAppPath(redirect)
+    ? redirect
+    : userStore.isAutoFlowUser
+      ? '/welcome'
+      : '/'
+  await router.push(destination)
 }
 
 function logout() {

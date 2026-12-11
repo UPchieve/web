@@ -58,6 +58,7 @@ export type VolunteerAccountFormData = {
   [InputName.INVITE_CODE]?: string
   [InputName.REFERRED_BY_CODE]?: string | null
   partnerKey?: string
+  redirect?: string
 }
 
 export async function getPageDetails(
@@ -77,7 +78,7 @@ async function continueToSignUp(
 ): Promise<SubmitActionResponse> {
   const partnerKey = getPartnerKey(data)
   if (!data.email || !data.password) {
-    return [firstStepLocation(partnerKey, data.inviteCode), null]
+    return [firstStepLocation(partnerKey, data.inviteCode, data.redirect), null]
   }
 
   try {
@@ -92,6 +93,7 @@ async function continueToSignUp(
         query: {
           partnerKey,
           inviteCode: data.inviteCode,
+          redirect: data.redirect,
         },
       },
       null,
@@ -125,10 +127,14 @@ function getPartnerKey(
   return key as string | undefined
 }
 
-function firstStepLocation(partnerKey?: string, inviteCode?: string) {
+function firstStepLocation(
+  partnerKey?: string,
+  inviteCode?: string,
+  redirect?: string
+) {
   return {
     path: partnerKey ? RoutePath.partnerSignup : RoutePath.account,
-    query: { partnerKey, inviteCode },
+    query: { partnerKey, inviteCode, redirect },
   }
 }
 
@@ -195,7 +201,7 @@ export async function createAccount( // exported for testing
   // beforeEnter doesn't run for back/forward within /sign-up, which can
   // land here after the form state is gone.
   if (!data.email || !data.password) {
-    return [firstStepLocation(partnerKey, data.inviteCode), null]
+    return [firstStepLocation(partnerKey, data.inviteCode, data.redirect), null]
   }
 
   try {
@@ -228,7 +234,7 @@ export async function createAccount( // exported for testing
       )
     }
     AnalyticsService.registerVolunteer(result.user)
-    return getSubmitResponse(SignUpPage.verify)
+    return [{ path: '/verify', query: { redirect: data.redirect } }, null]
   } catch (err) {
     if (
       !isNetworkError(err) ||
@@ -358,6 +364,7 @@ function createAccountWithProvider(
     // which reads it from the query.
     [InputName.EMAIL]: data.inviteCode ? data.email : undefined,
     [InputName.INVITE_CODE]: data.inviteCode,
+    redirect: data.redirect,
     [InputName.REFERRED_BY_CODE]:
       window.localStorage.getItem('upcReferredByCode') ?? undefined,
     volunteerPartnerOrgKey: getPartnerKey(data),

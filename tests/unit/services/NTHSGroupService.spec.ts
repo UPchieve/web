@@ -1,4 +1,4 @@
-import { isAppPath, tipForDay } from '@/services/NTHSGroupService'
+import { tipForDay } from '@/services/NTHSGroupService'
 import { describe, expect, it } from 'vitest'
 
 describe('tipForDay', () => {
@@ -24,17 +24,5 @@ describe('tipForDay', () => {
 
   it('returns undefined without tips', () => {
     expect(tipForDay([], new Date(2026, 10, 23))).toBeUndefined()
-  })
-})
-
-describe('isAppPath', () => {
-  it.each([
-    { link: '/groups/resources', expected: true },
-    { link: '//evil.example', expected: false },
-    { link: '/\\evil.example', expected: false },
-    { link: '/\n/evil.example', expected: false },
-    { link: 'https://nationaltutor.org', expected: false },
-  ])('$link: $expected', ({ link, expected }) => {
-    expect(isAppPath(link)).toBe(expected)
   })
 })

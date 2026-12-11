@@ -49,12 +49,6 @@ export function tipForDay(tips: string[], date: Date): string | undefined {
   return tips[localDay % tips.length]
 }
 
-export function isAppPath(link: string) {
-  return (
-    link.startsWith('/') && !link.startsWith('//') && !/[\\\t\n\r]/.test(link)
-  )
-}
-
 export const NTHS_RESOURCES_URL = 'https://nationaltutor.org/resources'
 export const NTHS_RECRUITMENT_TEMPLATES_URL =
   'https://nationaltutor.org/resources/recruitment-templates'

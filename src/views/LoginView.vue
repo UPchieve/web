@@ -414,7 +414,11 @@ async function confirmCode() {
       </form>
       <p class="uc-form-text">
         Need an account?
-        <router-link to="/sign-up" class="uc-link">Sign Up</router-link>
+        <router-link
+          :to="{ path: '/sign-up', query: { redirect: route.query.redirect } }"
+          class="uc-link"
+          >Sign Up</router-link
+        >
       </p>
     </div>
   </form-page-template>

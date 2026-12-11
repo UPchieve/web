@@ -94,6 +94,13 @@ describe('SignupView', () => {
     expect(wrapper.find('[data-testid="volunteerCard"]').exists()).toBe(true)
   })
 
+  test('carries the destination when choosing volunteer signup', async () => {
+    const { wrapper, router } = await mountAt('/sign-up?redirect=/groups/apply')
+    await wrapper.get('[data-testid="volunteerCard"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.redirect).toBe('/groups/apply')
+  })
+
   test.each([
     { card: 'studentCard', to: '/sign-up/student/eligibility' },
     { card: 'volunteerCard', to: '/sign-up/volunteer/account' },

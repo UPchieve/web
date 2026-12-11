@@ -1,5 +1,11 @@
 import type { Router } from 'vue-router'
 
+export function isAppPath(link: string): boolean {
+  return (
+    link.startsWith('/') && !link.startsWith('//') && !/[\\\t\n\r]/.test(link)
+  )
+}
+
 export function getQueryString(value: unknown): string {
   return typeof value === 'string' ? value : ''
 }

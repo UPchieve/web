@@ -170,7 +170,10 @@ function userSelectionFrom(routeParams: RouteParams) {
 }
 
 function selectVolunteer() {
-  router.push('/sign-up/volunteer/account')
+  router.push({
+    path: '/sign-up/volunteer/account',
+    query: { redirect: route.query.redirect },
+  })
   userSelection.value = UserType.volunteer
 }
 

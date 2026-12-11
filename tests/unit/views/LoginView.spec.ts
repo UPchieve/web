@@ -12,6 +12,7 @@ import type { LegacyUserPublic } from '@/types/users'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { networkErrorFromServer } from '../helpers/network-error'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 let query: Record<string, string> = {}
 
@@ -46,6 +47,22 @@ async function mountLinkingClever() {
 }
 
 describe('LoginView signIn', () => {
+  it('keeps the destination on the sign-up link', () => {
+    query = { redirect: '/groups/apply' }
+    const testRouter = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/sign-up', component: { template: '<div />' } }],
+    })
+    const wrapper = mount(LoginView, {
+      global: { plugins: [testRouter, vuetify] },
+    })
+    const link = wrapper.findAll('a').find((a) => a.text() === 'Sign Up')
+    const href = link?.attributes('href')
+    if (!href) throw new Error('Sign Up link has no href')
+    expect(
+      new URL(href, window.location.origin).searchParams.get('redirect')
+    ).toBe('/groups/apply')
+  })
   beforeEach(() => {
     vi.spyOn(AuthService, 'login').mockResolvedValue({
       user: { id: 'user-1' } as LegacyUserPublic,

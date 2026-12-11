@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
-import { isAppPath } from '@/services/NTHSGroupService'
+import { isAppPath } from '@/utils/router-utils'
 
 defineProps<{ href: string }>()
 </script>

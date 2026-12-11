@@ -5,9 +5,11 @@ import VerificationView from '@/views/VerificationView/index.vue'
 import { vi, describe, expect, afterEach, beforeEach, it } from 'vitest'
 
 const push = vi.fn()
+let query: Record<string, string> = {}
 vi.mock('vue-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-router')>()),
   useRouter: () => ({ push }),
+  useRoute: () => ({ query }),
 }))
 
 describe('VerificationView', () => {
@@ -15,6 +17,7 @@ describe('VerificationView', () => {
 
   beforeEach(() => {
     vi.resetAllMocks()
+    query = {}
     vi.spyOn(AuthService, 'initiateVerification').mockResolvedValue(undefined)
     vi.spyOn(AuthService, 'confirmVerification').mockResolvedValue({
       success: true,
@@ -46,6 +49,22 @@ describe('VerificationView', () => {
   })
 
   describe('Verified', () => {
+    it.each([
+      ['/groups/apply', '/groups/apply'],
+      ['//example.com', '/'],
+    ])(
+      'navigates safely after verification with redirect %s',
+      async (redirect, destination) => {
+        query = { redirect }
+        const wrapper = getWrapper()
+        await wrapper.find('[data-testid="send-code-btn"]').trigger('click')
+        await flushPromises()
+        await wrapper.find('#verification-code-field').setValue('123456')
+        await wrapper.find('[data-testid="verify-code-btn"]').trigger('click')
+        await flushPromises()
+        expect(push).toHaveBeenCalledWith(destination)
+      }
+    )
     test('should update the user and go to the dashboard once verified by email', async () => {
       const wrapper = getWrapper()
       await wrapper.find('[data-testid="send-code-btn"]').trigger('click')

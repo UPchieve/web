@@ -86,10 +86,13 @@ describe('Google sign-up referrals', () => {
     if (!googleButton || !('submitAction' in googleButton)) {
       throw new Error('Google SSO button not found')
     }
-    await googleButton.submitAction({})
+    await googleButton.submitAction({ redirect: '/groups/apply' })
 
     expect(signInWithSso).toHaveBeenCalledWith(
-      expect.objectContaining({ referredByCode: 'PERSON123' })
+      expect.objectContaining({
+        referredByCode: 'PERSON123',
+        redirect: '/groups/apply',
+      })
     )
   })
 })
@@ -251,6 +254,11 @@ describe('getPageDetails', () => {
     ['partner link', { partnerId: PARTNER_KEY }, { partnerKey: PARTNER_KEY }],
     ['team invite', { inviteCode: INVITE_CODE }, { inviteCode: INVITE_CODE }],
     ['open sign-up', {}, {}],
+    [
+      'application redirect',
+      { redirect: '/groups/apply' },
+      { redirect: '/groups/apply' },
+    ],
   ])(
     'carries the %s into the about step URL and keeps the email out',
     async (_, routeData, query) => {
@@ -270,6 +278,11 @@ describe('getPageDetails', () => {
 
 describe('createAccount without credentials', () => {
   it.each([
+    [
+      { redirect: '/groups/apply' },
+      '/sign-up/volunteer/account',
+      { redirect: '/groups/apply' },
+    ],
     [
       { partnerKey: PARTNER_KEY },
       '/sign-up/volunteer',
@@ -292,6 +305,20 @@ describe('createAccount without credentials', () => {
 })
 
 describe('createAccount registration endpoint', () => {
+  it('carries the application destination to verification', async () => {
+    mockedNetworkService.registerOpenVolunteer.mockResolvedValue({
+      user: {},
+    } as never)
+    const [destination] = await VolunteerSignUpService.createAccount({
+      email: 'volunteer@example.com',
+      password: 'Password123',
+      redirect: '/groups/apply',
+    })
+    expect(destination).toEqual({
+      path: '/verify',
+      query: { redirect: '/groups/apply' },
+    })
+  })
   it('registers under the partner', async () => {
     await VolunteerSignUpService.createAccount({
       email: 'volunteer@example.com',
