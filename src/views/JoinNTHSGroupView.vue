@@ -18,6 +18,7 @@ import FormInput from '@/components/FormInput.vue'
 import Loader from '@/components/Loader.vue'
 import useVuelidate from '@vuelidate/core'
 import { EVENTS } from '@/consts'
+import { isTargetEmailDomain } from '@/utils/secondary-email-modal-utils'
 import nthsLogo from '@/assets/nths/nths-logo.svg?url'
 import upchieveLogo from '@/assets/logos/header-logo-teal.svg?url'
 import updog from '@/assets/updog-smiling.svg?url'
@@ -281,7 +282,8 @@ async function addVolunteerToTeam() {
       }
     }
     needsGrade.value = !userStore.user.gradeLevel
-    needsSecondaryEmail.value = !userStore.user.proxyEmail
+    needsSecondaryEmail.value =
+      !userStore.user.proxyEmail && isTargetEmailDomain(userStore.user.email)
     if (needsGrade.value || needsSecondaryEmail.value) {
       showStudentDetails.value = true
       verifyUser.value = false

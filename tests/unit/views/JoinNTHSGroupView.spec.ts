@@ -209,11 +209,32 @@ describe('JoinNTHSGroupView', () => {
     expect(push).not.toHaveBeenCalled()
   })
 
+  it('does not require a secondary email for a Gmail account', async () => {
+    route.query = {}
+    const wrapper = mountView({
+      id: 'student-1',
+      email: 'student@gmail.com',
+      userType: 'student',
+      gradeLevel: '10th',
+    })
+    await flushPromises()
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Continue')!
+      .trigger('click')
+    await flushPromises()
+    expect(wrapper.find('form-email-stub').exists()).toBe(false)
+    expect(push).toHaveBeenCalledWith({
+      path: '/nths/coach-transition',
+      query: { inviteCode: 'TEAM123' },
+    })
+  })
+
   it('asks a student only for the information they are missing', async () => {
     route.query = {}
     const wrapper = mountView({
       id: 'student-1',
-      email: 'student@example.com',
+      email: 'student@school.edu',
       userType: 'student',
       gradeLevel: '10th',
     })
@@ -235,7 +256,7 @@ describe('JoinNTHSGroupView', () => {
     route.query = {}
     const wrapper = mountView({
       id: 'student-1',
-      email: 'student@example.com',
+      email: 'student@school.edu',
       userType: 'student',
       gradeLevel: '10th',
     })
@@ -246,7 +267,7 @@ describe('JoinNTHSGroupView', () => {
       .trigger('click')
     wrapper
       .findComponent({ name: 'FormEmail' })
-      .vm.$emit('update:modelValue', ' STUDENT@example.com ')
+      .vm.$emit('update:modelValue', ' STUDENT@school.edu ')
     await wrapper.find('input[type="checkbox"]').setValue(true)
     await wrapper
       .findAll('button')
@@ -271,7 +292,7 @@ describe('JoinNTHSGroupView', () => {
     } as any)
     const wrapper = mountView({
       id: 'student-1',
-      email: 'student@example.com',
+      email: 'student@school.edu',
       userType: 'student',
       gradeLevel: '10th',
     })
@@ -393,7 +414,7 @@ describe('JoinNTHSGroupView', () => {
     route.query = {}
     const wrapper = mountView({
       id: 'student-1',
-      email: 'student@example.com',
+      email: 'student@school.edu',
       userType: 'student',
       gradeLevel: '10th',
     })
