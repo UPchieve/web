@@ -6,6 +6,7 @@ import PageControl from '@/components/Admin/PageControl.vue'
 import Loader from '@/components/Loader.vue'
 import SessionFlags from '@/components/Admin/SessionFlags.vue'
 import { dayjs } from '@/utils/time-utils'
+import { plural } from '@/utils/plural'
 import { getAdminDirectMessageReviews } from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
 import type { DirectMessageReviewSummary } from '@/types/direct-messages'
@@ -79,7 +80,7 @@ watch(page, load, { immediate: true })
               <span class="dm-reviews__label">Needs review</span
               ><span
                 >{{ conversation.pendingFlags }} pending
-                {{ conversation.pendingFlags === 1 ? 'flag' : 'flags' }}</span
+                {{ plural(conversation.pendingFlags, 'flag') }}</span
               >
             </div>
             <div class="dm-reviews__column">

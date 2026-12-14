@@ -177,6 +177,7 @@ import PhotoUploadIcon from '@/assets/whiteboard_icons/photo-upload.svg'
 import ModalService from '@/services/ModalService'
 import { BYTES_PER_MEGABYTE, formatBytes } from '@/utils/bytes'
 import { processImage, isAllowedImageMime } from '@/utils/image-pipeline'
+import { plural } from '@/utils/plural'
 import type { TeacherAssignmentPublic } from '@/types/assignments'
 import type {
   StudentUserProfilePublic,
@@ -398,7 +399,7 @@ function handleFileTooLarge(oversizedFiles: File[]) {
   const maxLabel = formatBytes(MAX_UPLOAD_SIZE_BYTES)
   void ModalService.showAlert(
     'File Too Large',
-    `${fileNames} ${oversizedFiles.length > 1 ? 'are' : 'is'} too large! Max size allowed is ${maxLabel}. Please try again.`
+    `${fileNames} ${plural(oversizedFiles.length, 'is', 'are')} too large! Max size allowed is ${maxLabel}. Please try again.`
   )
 }
 

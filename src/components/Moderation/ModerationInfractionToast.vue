@@ -19,6 +19,7 @@ import { computed } from 'vue'
 import { useAppStore } from '@/stores/app'
 import { useLiveMediaStore } from '@/stores/live-media'
 import { alertCircleOutline } from 'ionicons/icons'
+import { plural } from '@/utils/plural'
 
 const props = defineProps<{
   show: false
@@ -39,7 +40,7 @@ const heading = computed(
 const message = computed(() => {
   if (!moderationInfraction.value) return
   const infractions = moderationInfraction.value?.infraction ?? []
-  return `Potential ${infractions.length > 1 ? 'violations' : 'violation'}: ${infractions.join(', ')}`
+  return `Potential ${plural(infractions.length, 'violation')}: ${infractions.join(', ')}`
 })
 
 const moderationInfractionSource = computed(

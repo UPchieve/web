@@ -26,6 +26,7 @@ import {
   isStudentUserType,
   isTeacherUserType,
 } from '@/utils/user-type'
+import { plural } from '@/utils/plural'
 
 type PreviewUser = Pick<
   AdminSessionUserPublic,
@@ -54,7 +55,7 @@ const userSince = computed(() => dayjs(props.user.createdAt).fromNow())
 
 const sessions = computed(() => {
   const count = props.user.pastSessions ? props.user.pastSessions.length : 0
-  return `${count} session${count === 1 ? '' : 's'}`
+  return `${count} ${plural(count, 'session')}`
 })
 </script>
 

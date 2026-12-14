@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { dayjs } from '@/utils/time-utils'
+import { plural } from '@/utils/plural'
 import NetworkService, { isNetworkError } from '@/services/NetworkService'
 import type {
   EssayReviewStatus,
@@ -86,9 +87,11 @@ async function sendReviews() {
       reviewsToSend.value
     )
     essayReview.value = response.essayReview
-    updateSuccess.value = `${reviewsToSend.value.length} ${
-      reviewsToSend.value.length === 1 ? 'review was' : 'reviews were'
-    } emailed to ${
+    updateSuccess.value = `${reviewsToSend.value.length} ${plural(
+      reviewsToSend.value.length,
+      'review was',
+      'reviews were'
+    )} emailed to ${
       essayReview.value.reviewEmail || essayReview.value.studentEmail
     }.`
   } catch (error) {

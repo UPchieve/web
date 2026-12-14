@@ -255,6 +255,7 @@ import { useSocketStore } from '@/stores/socket'
 import { useSessionStore } from '@/stores/session'
 import getChatAvatar from '@/utils/get-chat-avatar'
 import sendWebNotification from '@/utils/send-web-notification'
+import { plural } from '@/utils/plural'
 
 import 'mathlive'
 import { renderLatex } from '@/utils/chatbot-utils'
@@ -437,9 +438,10 @@ export default {
       return this.isSessionAlive && !this.isSocketSessionRoomConnected
     },
     unreadMessageNote: function () {
-      return `${this.numberOfUnreadChatMessages} unread message${
-        this.numberOfUnreadChatMessages === 1 ? '' : 's'
-      }`
+      return `${this.numberOfUnreadChatMessages} unread ${plural(
+        this.numberOfUnreadChatMessages,
+        'message'
+      )}`
     },
     tutorSentMessageAfterSessionEnded() {
       if (!this.currentSession || !this.currentSession.messages) return false

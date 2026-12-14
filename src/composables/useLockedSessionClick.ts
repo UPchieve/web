@@ -7,6 +7,7 @@ import AnalyticsService from '@/services/AnalyticsService'
 import { useSubjectsStore } from '@/stores/subjects'
 import { useUserStore } from '@/stores/user'
 import { quizRoute } from '@/utils/quiz-route'
+import { plural } from '@/utils/plural'
 import { ETA } from '@/composables/useVolunteerChecklist'
 import type { NextTask } from '@/views/DashboardView/VolunteerDashboard/NextTaskModal.vue'
 
@@ -65,7 +66,7 @@ export function useLockedSessionClick({
         action: () => goToBackgroundInfo(),
         actionText: 'Fill out form',
         actionTime: `Filling out your <b>Background Information</b> takes about <b>${ETA.BACKGROUND_INFO}
-          ${ETA.BACKGROUND_INFO === 1 ? 'minute' : 'minutes'}</b>.`,
+          ${plural(ETA.BACKGROUND_INFO, 'minute')}</b>.`,
       })
     }
 
@@ -81,7 +82,7 @@ export function useLockedSessionClick({
         title: 'Complete Intro to UPchieve',
         action: () => clickUpchieve101Action(),
         actionText: 'Go through our training',
-        actionTime: `Completeing <b>Intro to UPchieve</b> training takes about <b>${ETA.INTRO_TO_UPC} ${ETA.INTRO_TO_UPC === 1 ? 'minute' : 'minutes'}</b>.`,
+        actionTime: `Completeing <b>Intro to UPchieve</b> training takes about <b>${ETA.INTRO_TO_UPC} ${plural(ETA.INTRO_TO_UPC, 'minute')}</b>.`,
       })
     }
 
@@ -97,7 +98,7 @@ export function useLockedSessionClick({
         title: 'Unlock a Subject',
         action: () => goToSubjectCert(session),
         actionText: `Unlock ${session.subjectDisplayName}`,
-        actionTime: `Unlocking <b>${session.subjectDisplayName}</b> takes about <b>${ETA.UNLOCK_SUBJECT} ${ETA.UNLOCK_SUBJECT === 1 ? 'minute' : 'minutes'}</b>.`,
+        actionTime: `Unlocking <b>${session.subjectDisplayName}</b> takes about <b>${ETA.UNLOCK_SUBJECT} ${plural(ETA.UNLOCK_SUBJECT, 'minute')}</b>.`,
       })
     }
 

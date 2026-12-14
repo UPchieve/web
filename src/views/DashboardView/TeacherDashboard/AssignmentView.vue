@@ -32,8 +32,11 @@
         <div class="tutoring-sessions-container">
           <p>
             <strong class="bold-text">Tutoring Sessions:</strong>
-            {{ assignmentInfo.numberOfSessions }} Session(s) Required,
-            {{ assignmentInfo.minDurationInMinutes }} minutes per session
+            {{ assignmentInfo.numberOfSessions }}
+            {{ plural(assignmentInfo.numberOfSessions ?? 0, 'Session') }}
+            Required, {{ assignmentInfo.minDurationInMinutes }}
+            {{ plural(assignmentInfo.minDurationInMinutes ?? 0, 'minute') }} per
+            session
           </p>
         </div>
         <div v-if="assignmentDocs.length" class="assignment-uploads-container">
@@ -150,6 +153,7 @@ import NetworkService from '@/services/NetworkService'
 import AssignmentIcon from '@/assets/AssignmentIcon.svg'
 import Calendar from '@/assets/calendar.svg'
 import { dayjs } from '@/utils/time-utils'
+import { plural } from '@/utils/plural'
 import Loader from '@/components/Loader.vue'
 import { useClipboard } from '@vueuse/core'
 import { toastController } from '@ionic/vue'

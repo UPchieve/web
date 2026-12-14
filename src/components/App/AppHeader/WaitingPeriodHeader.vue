@@ -11,6 +11,7 @@ import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useAppStore } from '@/stores/app'
 import { useSessionStore } from '@/stores/session'
+import { plural } from '@/utils/plural'
 
 defineOptions({ name: 'waiting-period-header' })
 
@@ -18,7 +19,7 @@ const { mobileMode } = storeToRefs(useAppStore())
 const { cooldownMinutes } = storeToRefs(useSessionStore())
 
 const message = computed(() => {
-  const minuteTextFormat = cooldownMinutes.value === 1 ? 'minute' : 'minutes'
+  const minuteTextFormat = plural(cooldownMinutes.value, 'minute')
   return `You must wait at least ${cooldownMinutes.value} ${minuteTextFormat} before requesting a new session.`
 })
 </script>

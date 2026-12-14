@@ -7,6 +7,7 @@ import { useVolunteerStore } from '@/stores/volunteer'
 import { useAppStore } from '@/stores/app'
 import { useElementSize } from '@vueuse/core'
 import { clamp } from 'lodash-es'
+import { plural } from '@/utils/plural'
 
 const volunteerStore = useVolunteerStore()
 const stats = computed(() => volunteerStore.stats)
@@ -201,7 +202,7 @@ const prefersReducedMotion = computed(() => appStore.prefersReducedMotion)
               <div class="tooltip">
                 <strong>{{ star.subjectDisplayName }}</strong>
                 {{ star.durationMinutes }}
-                {{ star.durationMinutes === 1 ? 'min' : 'mins' }} in session
+                {{ plural(star.durationMinutes, 'min') }} in session
               </div>
               <template v-slot:activator="{ props: activatorProps }">
                 <StarIcon

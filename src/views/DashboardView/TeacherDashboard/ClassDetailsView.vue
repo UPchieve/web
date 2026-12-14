@@ -18,7 +18,7 @@
             <h1 data-testid="class-name">{{ classData.name }}</h1>
             <span class="students-text" data-testid="student-count"
               >{{ classData.totalStudents || '0' }}
-              {{ classData.totalStudents == 1 ? 'student' : 'students' }}</span
+              {{ plural(classData.totalStudents ?? 0, 'student') }}</span
             >
             <button
               type="button"
@@ -361,6 +361,7 @@ import CleverLogo from '@/components/CleverLogo.vue'
 import AssignmentIcon from '@/assets/AssignmentIcon.svg'
 import Pencil from '@/assets/pencil.svg'
 import { showToast } from '@/utils/toast'
+import { plural } from '@/utils/plural'
 import { useTeacherClass } from '@/composables/useTeacherClass'
 import { useTeacherClassStudents } from '@/composables/useTeacherClassStudents'
 import { useTeacherClassAssignments } from '@/composables/useTeacherClassAssignments'

@@ -33,9 +33,8 @@
       <div class="personal-info contain">
         <div v-if="errors.length" class="errors">
           <h4 class="errors-heading">
-            Please correct the following problem
-            <span v-if="errors.length > 1">s</span>
-            before saving:
+            Please correct the following
+            {{ plural(errors.length, 'problem') }} before saving:
           </h4>
           <ul class="errors-list">
             <li v-for="error in errors" v-bind:key="error">{{ error }}</li>
@@ -516,6 +515,7 @@ import {
   VERIFICATION_METHOD,
 } from '@/consts'
 import { getAcademicYear } from '@/utils/academic-year'
+import { plural } from '@/utils/plural'
 import Loader from '@/components/Loader.vue'
 import VerificationModal from '@/components/Verification/VerificationModal.vue'
 import FormCheckBox from '@/components/FormCheckBox.vue'

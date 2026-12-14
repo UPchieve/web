@@ -24,7 +24,8 @@
         <th scope="rowgroup">
           <span class="table-heading-title"> Requests </span>
           <span class="table-heading-subtitle">
-            {{ paginatedSessions.length }} students waiting
+            {{ paginatedSessions.length }}
+            {{ plural(paginatedSessions.length, 'student') }} waiting
           </span>
         </th>
       </tr>
@@ -165,6 +166,7 @@ import { IonIcon } from '@ionic/vue'
 import { chevronBackOutline, chevronForwardOutline } from 'ionicons/icons'
 import SessionListItem from '@/views/DashboardView/VolunteerDashboard/ListSessions/SessionListItem.vue'
 import { minutesInMs } from '@/utils/time-utils'
+import { plural } from '@/utils/plural'
 
 const id = useId()
 function getId(suffix: string): string {

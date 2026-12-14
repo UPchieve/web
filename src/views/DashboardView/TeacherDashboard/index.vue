@@ -131,9 +131,8 @@
                 </a>
               </div>
               <span class="class-num-students">
-                {{ teacherClass.totalStudents || 0 }} Student{{
-                  teacherClass.totalStudents !== 1 ? 's' : ''
-                }}
+                {{ teacherClass.totalStudents || 0 }}
+                {{ plural(teacherClass.totalStudents ?? 0, 'Student') }}
               </span>
             </div>
             <button
@@ -167,6 +166,7 @@ import { useSessionStore } from '@/stores/session'
 import Loader from '@/components/Loader.vue'
 import NetworkService from '@/services/NetworkService'
 import { getResponseError } from '@/utils/error-utils'
+import { plural } from '@/utils/plural'
 import AnalyticsService from '@/services/AnalyticsService'
 import * as AssignmentService from '@/services/AssignmentService'
 import ClassImgPreferred from '@/assets/class.avif?url'

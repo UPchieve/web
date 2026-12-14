@@ -1,4 +1,5 @@
 import type { VolunteerPublicProfileStatsPublic } from '@upchieve/api-contracts/sessions'
+import { plural } from '@/utils/plural'
 
 export type SharedStatKey = Exclude<
   keyof VolunteerPublicProfileStatsPublic,
@@ -42,8 +43,8 @@ export function getSharedStats(
     const raw = info[key]
     if (raw == null) return []
     const value = Math.round(raw)
-    const { singular, plural } = labels[key]
-    return [{ key, value, label: value === 1 ? singular : plural }]
+    const { singular, plural: pluralLabel } = labels[key]
+    return [{ key, value, label: plural(value, singular, pluralLabel) }]
   })
 }
 

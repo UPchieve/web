@@ -15,6 +15,7 @@ import {
 import LoggerService from '@/services/LoggerService'
 import type { DirectMessageReview } from '@/types/direct-messages'
 import type { Uuid } from '@/types/shared'
+import { plural } from '@/utils/plural'
 
 const route = useRoute()
 const review = ref<DirectMessageReview | null>(null)
@@ -96,7 +97,7 @@ async function markReviewed() {
     if (conversationId.value !== currentConversationId) {
       return
     }
-    status.value = `${reviewedCount} ${reviewedCount === 1 ? 'flag' : 'flags'} marked reviewed.`
+    status.value = `${reviewedCount} ${plural(reviewedCount, 'flag')} marked reviewed.`
     await load()
   } catch (err) {
     LoggerService.noticeError(err)
@@ -165,7 +166,7 @@ watch(
         <h2>Review conversation</h2>
         <p>
           {{ review.flags.length }} pending
-          {{ review.flags.length === 1 ? 'flag' : 'flags' }} to review.
+          {{ plural(review.flags.length, 'flag') }} to review.
         </p>
         <LargeButton
           button-type="button"
@@ -221,7 +222,7 @@ watch(
             {{ group.category }}
             <span class="dm-review__hint"
               >({{ group.flags.length }} pending
-              {{ group.flags.length === 1 ? 'flag' : 'flags' }})</span
+              {{ plural(group.flags.length, 'flag') }})</span
             >
           </summary>
 

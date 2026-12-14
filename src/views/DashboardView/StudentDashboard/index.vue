@@ -120,6 +120,7 @@ import {
   setPermanentlyDismissSecondaryEmailModal,
   isTargetEmailDomain,
 } from '@/utils/secondary-email-modal-utils'
+import { plural } from '@/utils/plural'
 import GradeLevelTask from '@/views/GradeLevelTask.vue'
 import VolunteerRelevantExperienceWidget from './VolunteerRelevantExperienceWidget.vue'
 
@@ -258,7 +259,7 @@ async function maybeTriggerVolunteerPresenceNotification() {
 
       const body =
         volunteerSubjectPresenceVariant.value === 'tutor-count-shown'
-          ? `There ${totalOnlineForSubject === 1 ? 'is' : 'are'} ${totalOnlineForSubject} tutor${totalOnlineForSubject === 1 ? '' : 's'} online for ${subject.displayName} right now!`
+          ? `There ${plural(totalOnlineForSubject, 'is', 'are')} ${totalOnlineForSubject} ${plural(totalOnlineForSubject, 'tutor')} online for ${subject.displayName} right now!`
           : `There are tutors online ready to help in ${subject.displayName}!`
 
       sendWebNotification(

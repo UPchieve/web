@@ -7,6 +7,7 @@ import { EVENTS } from '@/consts'
 import { useRouter } from 'vue-router'
 import UserService from '@/services/UserService'
 import LoggerService from '@/services/LoggerService'
+import { plural } from '@/utils/plural'
 
 const MS_PER_WEEK = 1000 * 60 * 60 * 24 * 7
 const AVG_WEEKS_PER_MONTH = 52 / 12
@@ -213,9 +214,8 @@ const switchRole = async () => {
           <div class="callout-highlight">
             Just
             <strong
-              >{{ sessionPlan?.sessions }} session{{
-                sessionPlan?.sessions === 1 ? '' : 's'
-              }}/week</strong
+              >{{ sessionPlan?.sessions }}
+              {{ plural(sessionPlan?.sessions ?? 0, 'session') }}/week</strong
             >
             <template v-if="sessionPlan?.label">
               until <strong>{{ sessionPlan.label }}</strong></template

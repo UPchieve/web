@@ -11,6 +11,7 @@ import Loader from '@/components/Loader.vue'
 import NetworkService from '@/services/NetworkService'
 import { useSubjectsStore } from '@/stores/subjects'
 import { getResponseError } from '@/utils/error-utils'
+import { plural } from '@/utils/plural'
 import type { ISODateString } from '@/types/shared'
 
 const subjectsStore = useSubjectsStore()
@@ -66,12 +67,14 @@ function getAssignmentTutoringDetails(assignment: Assignment) {
   const details = []
   if (assignment.numberOfSessions) {
     details.push(
-      `${assignment.numberOfSessions} session${assignment.numberOfSessions !== 1 ? 's' : ''}`
+      `${assignment.numberOfSessions} ${plural(assignment.numberOfSessions, 'session')}`
     )
   }
 
   if (assignment.minDurationInMinutes) {
-    details.push(`${assignment.minDurationInMinutes} minutes per session`)
+    details.push(
+      `${assignment.minDurationInMinutes} ${plural(assignment.minDurationInMinutes, 'minute')} per session`
+    )
   }
 
   if (assignment.subjectName) {

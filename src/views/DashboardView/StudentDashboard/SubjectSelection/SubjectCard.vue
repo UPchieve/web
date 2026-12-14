@@ -101,6 +101,7 @@ import HyperlinkButton from '@/components/HyperlinkButton.vue'
 import LargeButton from '@/components/LargeButton.vue'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
+import { plural } from '@/utils/plural'
 
 defineOptions({ compatConfig: { COMPONENT_V_MODEL: false } })
 
@@ -131,8 +132,7 @@ const selectedSubtopic = ref('')
 
 const metadata = computed(() => {
   const numSubtopics = props.subtopics?.length ?? 0
-  const pluralization = numSubtopics === 1 ? '' : 's'
-  return numSubtopics + ' Subject' + pluralization
+  return numSubtopics + ' ' + plural(numSubtopics, 'Subject')
 })
 const svgComponent = computed(() =>
   typeof props.svg === 'object' ? props.svg : null

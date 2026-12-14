@@ -35,6 +35,7 @@ import type {
   SessionsToReviewPublic,
 } from '@upchieve/api-contracts/sessions'
 import { dayjs } from '@/utils/time-utils'
+import { plural } from '@/utils/plural'
 import { useSubjectsStore } from '@/stores/subjects'
 import SessionFlags from './SessionFlags.vue'
 
@@ -64,8 +65,6 @@ const props = defineProps<{
 
 const { subjects } = storeToRefs(useSubjectsStore())
 
-const pluralize = (num: number) => (num === 1 ? '' : 's')
-
 const createdAt = computed(() =>
   dayjs(props.session.createdAt).format('l, h:mm a')
 )
@@ -80,7 +79,7 @@ const status = computed(() => {
 
 const messages = computed(() => {
   const numMsgs = props.session.totalMessages
-  return `${numMsgs} message${pluralize(numMsgs)}`
+  return `${numMsgs} ${plural(numMsgs, 'message')}`
 })
 
 const subTopicDisplayName = computed(

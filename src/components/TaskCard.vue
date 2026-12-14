@@ -4,6 +4,7 @@ import RightCaretIcon from '@/assets/right-caret.svg'
 import CheckIcon from '@/assets/check.svg'
 import Card from '@/components/Card.vue'
 import type { CardProps } from '@/components/Card.vue'
+import { plural } from '@/utils/plural'
 
 export type ActionListItem = {
   title: string
@@ -80,7 +81,7 @@ const props = defineProps<TaskCardProps>()
             "
           >
             {{ action.estimatedTimeToCompleteInMinutes }}
-            {{ action.estimatedTimeToCompleteInMinutes === 1 ? 'min' : 'mins' }}
+            {{ plural(action.estimatedTimeToCompleteInMinutes, 'min') }}
           </div>
           <RightCaretIcon class="caret-icon" />
         </div>
