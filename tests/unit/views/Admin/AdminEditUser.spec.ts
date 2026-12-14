@@ -5,6 +5,11 @@ import FormSelect from '@/components/FormInputs/FormSelect.vue'
 import AdminEditUser from '@/views/Admin/AdminEditUser.vue'
 import NetworkService from '@/services/NetworkService'
 
+function optionText(option: string | number | Record<string, unknown>) {
+  if (typeof option === 'object') return option.text
+  return option
+}
+
 describe('AdminEditUser.vue', () => {
   const DEFAULT_USER: UserForAdminDetailWithRoleContextPublic = {
     id: 'user-id',
@@ -60,9 +65,9 @@ describe('AdminEditUser.vue', () => {
       .findComponent<
         typeof FormSelect
       >('[data-testid="admin-edit-user-banned"]')
-      .props().options as { text: string }[]
+      .props().options
 
-    const optionTexts = options.map((o) => o.text)
+    const optionTexts = (options ?? []).map(optionText)
 
     expect(optionTexts).toContain('None')
     expect(optionTexts).toContain('Complete Ban')
@@ -85,9 +90,9 @@ describe('AdminEditUser.vue', () => {
       .findComponent<
         typeof FormSelect
       >('[data-testid="admin-edit-user-banned"]')
-      .props().options as { text: string }[]
+      .props().options
 
-    const optionTexts = options.map((o) => o.text)
+    const optionTexts = (options ?? []).map(optionText)
 
     expect(optionTexts).toContain('None')
     expect(optionTexts).toContain('Complete Ban')

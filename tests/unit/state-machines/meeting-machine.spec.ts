@@ -118,9 +118,7 @@ function passInitialLoading(machine: MeetingActor) {
 
 async function initalizeMeetingMachine(): Promise<MeetingActor> {
   const machine = MeetingMachine.create()
-  const mockMachine = createActor(machine.provide({ actors: defaultActors }), {
-    input: { sessionId: 'mock-session-id' },
-  })
+  const mockMachine = createActor(machine.provide({ actors: defaultActors }))
 
   expect(mockMachine).toBeDefined()
 

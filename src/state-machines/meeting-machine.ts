@@ -117,7 +117,6 @@ export function create() {
 
       context: {} as Context,
       events: {} as Events,
-      input: {} as { sessionId: string },
     },
     delays: {
       timeout: ({ context }) =>

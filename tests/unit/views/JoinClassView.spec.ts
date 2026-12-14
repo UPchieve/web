@@ -11,6 +11,8 @@ import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
 import router from '@/router'
 import NetworkService from '@/services/NetworkService'
 import JoinClassView from '@/views/JoinClassView.vue'
+import FormInput from '@/components/FormInput.vue'
+import GradeLevelSelect from '@/components/GradeLevelSelect.vue'
 import {
   networkErrorFromServer,
   networkFailure,
@@ -33,6 +35,10 @@ function getElements(wrapper: VueWrapper) {
     linkNotYourClass: wrapper.find('[data-testid="link-not-your-class"]'),
     formErrors: wrapper.find('[data-testid="form-errors"]'),
   }
+}
+
+async function selectGradeLevel(wrapper: VueWrapper, gradeLevel: string) {
+  await wrapper.findComponent(GradeLevelSelect).setValue(gradeLevel)
 }
 
 type AddStudentToClass = Awaited<
@@ -68,7 +74,7 @@ describe('JoinClassView', () => {
     const gradeLevel = '6th'
     await inputClassCode.setValue(classCode)
     await inputEmail.setValue(email)
-    ;(wrapper.vm as any).gradeLevel = gradeLevel
+    await selectGradeLevel(wrapper, gradeLevel)
 
     await wrapper.vm.$nextTick()
     expect(buttonSubmit.attributes('disabled')).toBeUndefined()
@@ -100,7 +106,7 @@ describe('JoinClassView', () => {
     const gradeLevel = '10th'
     inputClassCode.setValue(classCode)
     inputEmail.setValue(email)
-    ;(wrapper.vm as any).gradeLevel = gradeLevel
+    await selectGradeLevel(wrapper, gradeLevel)
 
     await wrapper.vm.$nextTick()
     await buttonSubmit.trigger('click')
@@ -142,7 +148,7 @@ describe('JoinClassView', () => {
     const gradeLevel = '10th'
     inputClassCode.setValue(classCode)
     inputEmail.setValue(email)
-    ;(wrapper.vm as any).gradeLevel = gradeLevel
+    await selectGradeLevel(wrapper, gradeLevel)
 
     await wrapper.vm.$nextTick()
     await buttonSubmit.trigger('click')
@@ -217,7 +223,7 @@ describe('JoinClassView', () => {
     const email = faker.internet.email()
     const gradeLevel = '9th'
     inputEmail.setValue(email)
-    ;(wrapper.vm as any).gradeLevel = gradeLevel
+    await selectGradeLevel(wrapper, gradeLevel)
 
     await wrapper.vm.$nextTick()
     expect(buttonSubmit.attributes('disabled')).toBeUndefined()
@@ -234,15 +240,18 @@ describe('JoinClassView', () => {
 
     expect(wrapper.vm.$route.params.classCode).toBe(classCode)
     expect(linkNotYourClass.text()).toBe('Not your class?')
-    expect((wrapper.vm as any).classCode).toBe(classCode)
-    expect((wrapper.vm as any).askForClassCode).toBe(false)
+    expect(getElements(wrapper).textClassCode.text()).toBe(
+      `Class code: ${classCode}`
+    )
+    expect(getElements(wrapper).inputClassCode.exists()).toBe(false)
 
     await linkNotYourClass.trigger('click')
     await router.isReady()
     await flushPromises()
 
     expect(wrapper.vm.$route.params.classCode).toBe('')
-    expect((wrapper.vm as any).classCode).toBe('')
-    expect((wrapper.vm as any).askForClassCode).toBe(true)
+    expect(getElements(wrapper).textClassCode.exists()).toBe(false)
+    expect(getElements(wrapper).inputClassCode.exists()).toBe(true)
+    expect(wrapper.findComponent(FormInput).props('modelValue')).toBe('')
   })
 })

@@ -76,7 +76,7 @@ const props = defineProps({
     type: Function,
   },
   options: {
-    type: Array,
+    type: Array as PropType<(string | number | Record<string, unknown>)[]>,
     default: () => [],
   },
   optionTextField: {
