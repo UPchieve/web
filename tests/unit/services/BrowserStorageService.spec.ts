@@ -2,7 +2,10 @@ import { describe, it, expect, afterEach, vi } from 'vitest'
 import type { NTHSApplicationDraft } from '@/services/NTHSApplicationService'
 import {
   clearNTHSApplicationDraft,
+  getForUser,
   getNTHSApplicationDraft,
+  hasDismissedNTHSRenewalHandoff,
+  setForUser,
   setNTHSApplicationDraft,
 } from '@/services/BrowserStorageService'
 
@@ -78,4 +81,39 @@ describe('NTHS application draft storage', () => {
       }).not.toThrow()
     }
   )
+})
+
+describe('per-user storage', () => {
+  afterEach(() => {
+    localStorage.clear()
+  })
+
+  it('stores JSON under the key suffixed with the user id', () => {
+    setForUser('prefs', 'user-1', { view: 'grid' })
+
+    expect(localStorage.getItem('prefs_user-1')).toBe('{"view":"grid"}')
+    expect(getForUser('prefs', 'user-1')).toEqual({ view: 'grid' })
+  })
+
+  it('stores and reads nothing without a user id', () => {
+    localStorage.setItem('prefs_anonymous', '"shared"')
+
+    setForUser('prefs', undefined, 'value')
+
+    expect(localStorage.length).toBe(1)
+    expect(getForUser('prefs', undefined)).toBeUndefined()
+  })
+
+  it('reads NTHS values saved under the keys already in users’ browsers', () => {
+    localStorage.setItem('nths-application-draft_user-1', JSON.stringify(DRAFT))
+    localStorage.setItem(
+      'nths-renewal-handoff-dismissed-group-1-2026-27_user-1',
+      'true'
+    )
+
+    expect(getNTHSApplicationDraft('user-1')).toEqual(DRAFT)
+    expect(hasDismissedNTHSRenewalHandoff('user-1', 'group-1', '2026-27')).toBe(
+      true
+    )
+  })
 })

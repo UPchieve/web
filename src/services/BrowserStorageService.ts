@@ -48,47 +48,57 @@ export function hasSeenShowOnlineStatusModal(userId: string): boolean {
   return (get(HAS_SEEN_SHOW_ONLINE_STATUS_MODAL) ?? []).includes(userId)
 }
 
+// School computers are shared, so nothing is stored or read without a user id.
 // Private browsing, a full quota, or storage blocked by the browser all make
-// localStorage throw, and none of that may stop the coach from applying.
-export function getNTHSApplicationDraft(userId: string | undefined): unknown {
+// localStorage throw, and none of that may stop the user's flow.
+export function getForUser(key: string, userId: string | undefined): unknown {
   if (!userId) return undefined
   try {
-    return get(getUserCacheKey(NTHS_APPLICATION_DRAFT, userId))
+    return get(getUserCacheKey(key, userId))
   } catch {
     return undefined
   }
+}
+
+export function setForUser(
+  key: string,
+  userId: string | undefined,
+  value: unknown
+): void {
+  if (!userId) return
+  try {
+    set(getUserCacheKey(key, userId), value)
+  } catch {
+    // best effort, as in getForUser
+  }
+}
+
+export function removeForUser(key: string, userId: string | undefined): void {
+  if (!userId) return
+  try {
+    localStorage.removeItem(getUserCacheKey(key, userId))
+  } catch {
+    // best effort, as in getForUser
+  }
+}
+
+export function getNTHSApplicationDraft(userId: string | undefined): unknown {
+  return getForUser(NTHS_APPLICATION_DRAFT, userId)
 }
 
 export function setNTHSApplicationDraft(
   userId: string | undefined,
   draft: NTHSApplicationDraft
 ): void {
-  if (!userId) return
-  try {
-    set(getUserCacheKey(NTHS_APPLICATION_DRAFT, userId), draft)
-  } catch {
-    // best effort, as in getNTHSApplicationDraft
-  }
+  setForUser(NTHS_APPLICATION_DRAFT, userId, draft)
 }
 
 export function clearNTHSApplicationDraft(userId: string | undefined): void {
-  if (!userId) return
-  try {
-    localStorage.removeItem(getUserCacheKey(NTHS_APPLICATION_DRAFT, userId))
-  } catch {
-    // best effort, as in getNTHSApplicationDraft
-  }
+  removeForUser(NTHS_APPLICATION_DRAFT, userId)
 }
 
-function nthsRenewalHandoffKey(
-  userId: string | undefined,
-  groupId: string,
-  schoolYear: string
-): string {
-  return getUserCacheKey(
-    `${NTHS_RENEWAL_HANDOFF_DISMISSED}-${groupId}-${schoolYear}`,
-    userId
-  )
+function nthsRenewalHandoffKey(groupId: string, schoolYear: string): string {
+  return `${NTHS_RENEWAL_HANDOFF_DISMISSED}-${groupId}-${schoolYear}`
 }
 
 export function hasDismissedNTHSRenewalHandoff(
@@ -96,12 +106,7 @@ export function hasDismissedNTHSRenewalHandoff(
   groupId: string,
   schoolYear: string
 ): boolean {
-  if (!userId) return false
-  try {
-    return get(nthsRenewalHandoffKey(userId, groupId, schoolYear)) === true
-  } catch {
-    return false
-  }
+  return getForUser(nthsRenewalHandoffKey(groupId, schoolYear), userId) === true
 }
 
 export function setDismissedNTHSRenewalHandoff(
@@ -109,12 +114,7 @@ export function setDismissedNTHSRenewalHandoff(
   groupId: string,
   schoolYear: string
 ): void {
-  if (!userId) return
-  try {
-    set(nthsRenewalHandoffKey(userId, groupId, schoolYear), true)
-  } catch {
-    // best effort, as in getNTHSApplicationDraft
-  }
+  setForUser(nthsRenewalHandoffKey(groupId, schoolYear), userId, true)
 }
 
 // Keeps the key the roster view was first saved under, so existing choices survive.
