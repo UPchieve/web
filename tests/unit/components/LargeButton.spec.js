@@ -1,3 +1,4 @@
+import { it } from 'vitest'
 it.skip('Fix tests')
 
 // import { shallowMount } from '@vue/test-utils'

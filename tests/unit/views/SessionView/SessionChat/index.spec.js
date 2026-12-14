@@ -1,4 +1,4 @@
-import { test, vi, describe, expect } from 'vitest'
+import { beforeEach, describe, expect, it, test, vi } from 'vitest'
 import { shallowMount, flushPromises } from '@vue/test-utils'
 import SessionChat from '@/views/SessionView/SessionChat/index.vue'
 import { useUserStore } from '@/stores/user'

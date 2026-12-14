@@ -3,7 +3,7 @@ import VerificationModal from '@/components/Verification/VerificationModal.vue'
 import AuthService from '@/services/AuthService'
 import { VERIFICATION_METHOD } from '@/consts'
 import { RESEND_CODE_COOLDOWN_SECONDS } from '@/components/Verification/VerificationForm.vue'
-import { vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { useUserStore } from '@/stores/user'
 

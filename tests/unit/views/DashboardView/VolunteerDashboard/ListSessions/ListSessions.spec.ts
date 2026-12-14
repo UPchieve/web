@@ -5,7 +5,7 @@ import { useVolunteerStore } from '@/stores/volunteer'
 import { mount, VueWrapper } from '@vue/test-utils'
 import ListSessions from '@/views/DashboardView/VolunteerDashboard/ListSessions/ListSessions.vue'
 import { dayjs } from '@/utils/time-utils'
-import { it, describe, vi, expect, beforeEach } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, type DefineComponent } from 'vue'
 
 vi.mock('@/services/PresenceService')

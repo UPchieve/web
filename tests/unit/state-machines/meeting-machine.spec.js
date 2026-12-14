@@ -1,6 +1,6 @@
 import { socket } from '@/socket'
 import * as MeetingMachine from '@/state-machines/meeting-machine'
-import { expect, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createActor, fromCallback, fromPromise } from 'xstate'
 
 const noop = () => {}

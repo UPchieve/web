@@ -1,3 +1,4 @@
+import { expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 
 import Cell from '@/components/AvailabilityGrid/Cell.vue'

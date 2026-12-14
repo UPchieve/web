@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it } from 'vitest'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { page } from 'vitest/browser'
 import SurveyQuestion from '@/components/Surveys/SurveyQuestion.vue'

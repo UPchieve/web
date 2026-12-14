@@ -1,7 +1,7 @@
 import { shallowMount } from '@vue/test-utils'
 import { useAppSidebarStore } from '@/stores/app/sidebar'
 import HamburgerButton from '@/components/App/AppHeader/HamburgerButton.vue'
-import { vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 const expand = vi.fn()
 const collapse = vi.fn()

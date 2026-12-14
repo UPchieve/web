@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, test } from 'vitest'
 import DashboardBanner from '@/views/DashboardView/DashboardBanner.vue'
 import StudentDashboard from '@/views/DashboardView/StudentDashboard/index.vue'
 import SubjectSelection from '@/views/DashboardView/StudentDashboard/SubjectSelection/index.vue'

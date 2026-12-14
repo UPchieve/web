@@ -1,3 +1,4 @@
+import { expect, test } from 'vitest'
 import { RouterLinkStub, shallowMount } from '@vue/test-utils'
 import DefaultHeader from '@/components/App/AppHeader/DefaultHeader.vue'
 

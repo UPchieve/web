@@ -1,3 +1,4 @@
+import { describe, expect, test } from 'vitest'
 import { useAppStore } from '@/stores/app'
 import { useSessionStore } from '@/stores/session'
 import SubjectSelection from '@/views/DashboardView/StudentDashboard/SubjectSelection/index.vue'

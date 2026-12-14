@@ -1,5 +1,5 @@
 import { mount, flushPromises } from '@vue/test-utils'
-import { vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import RemovePhoneConfirmationModal from '@/views/ProfileView/RemovePhoneConfirmationModal.vue'
 import NetworkService from '@/services/NetworkService'
 import { useUserStore } from '@/stores/user'

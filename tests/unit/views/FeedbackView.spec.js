@@ -5,7 +5,7 @@ import {
   RouterLinkStub,
 } from '@vue/test-utils'
 import { useUserStore } from '@/stores/user'
-import { vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import FeedbackView from '@/views/FeedbackView.vue'
 import Loader from '@/components/Loader.vue'

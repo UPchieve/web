@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import AboutThisSessionSurvey from '@/components/AboutThisSessionSurvey.vue'
 import AnalyticsService from '@/services/AnalyticsService'

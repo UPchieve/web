@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest'
 import { shallowMount } from '@vue/test-utils'
 import RecentSubjectCard from '@/views/DashboardView/StudentDashboard/SubjectSelection/RecentSubjectCard.vue'
 

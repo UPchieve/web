@@ -1,5 +1,5 @@
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
-import { vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import UnmatchedModal from '@/views/SessionView/UnmatchedModal.vue'
 import TroubleMatchingModal from '@/views/SessionView/TroubleMatchingModal.vue'
 import ButtonTemplate from '@/components/ButtonTemplate.vue'

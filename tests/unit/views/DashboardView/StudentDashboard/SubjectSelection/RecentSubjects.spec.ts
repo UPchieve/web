@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import RecentSubjects from '@/views/DashboardView/StudentDashboard/SubjectSelection/RecentSubjects.vue'
 import AnalyticsService from '@/services/AnalyticsService'

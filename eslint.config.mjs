@@ -7,7 +7,6 @@ import {
   vueTsConfigs,
 } from '@vue/eslint-config-typescript'
 import prettierConfig from '@vue/eslint-config-prettier'
-import vitest from '@vitest/eslint-plugin'
 import vueConfigTypescript from '@vue/eslint-config-typescript'
 import vueConfigPrettier from '@vue/eslint-config-prettier'
 
@@ -23,7 +22,6 @@ export default defineConfigWithVueTs([
       globals: {
         ...globals.node,
         ...globals.browser,
-        ...vitest.environments.env.globals,
       },
 
       ecmaVersion: 2022,
@@ -44,8 +42,7 @@ export default defineConfigWithVueTs([
     },
   },
   {
-    // @vue/eslint-config-typescript turns no-undef off for .vue files and leaves
-    // undefined names to vue-tsc, which CI doesn't run.
+    // @vue/eslint-config-typescript turns no-undef off for .vue files.
     files: ['**/*.vue'],
     rules: {
       'no-undef': 'error',
@@ -84,5 +81,5 @@ export default defineConfigWithVueTs([
       ],
     },
   },
-  globalIgnores(['**/node_modules/', 'tests/setup.js']),
+  globalIgnores(['**/node_modules/']),
 ])

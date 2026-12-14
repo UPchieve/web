@@ -2,7 +2,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { useUserStore } from '@/stores/user'
 import AuthService from '@/services/AuthService'
 import VerificationView from '@/views/VerificationView/index.vue'
-import { vi, describe, expect, afterEach, beforeEach, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, test, vi } from 'vitest'
 
 const push = vi.fn()
 let query: Record<string, string> = {}

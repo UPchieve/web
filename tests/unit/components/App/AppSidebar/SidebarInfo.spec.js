@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { shallowMount, mount, DOMWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import router from '@/router'

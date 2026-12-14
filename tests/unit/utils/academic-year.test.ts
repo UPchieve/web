@@ -1,4 +1,4 @@
-import { afterEach } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { dayjs } from '@/utils/time-utils'
 import { getAcademicYear } from '@/utils/academic-year'
 
@@ -63,13 +63,13 @@ describe('getAcademicYear', () => {
   ]
 
   afterEach(() => {
-    vitest.useRealTimers().setSystemTime(vitest.getRealSystemTime())
+    vi.useRealTimers().setSystemTime(vi.getRealSystemTime())
   })
 
   it.each(testCases)(
     'calculates the correct academic year with a June 30 cutoff',
     (testCase) => {
-      vitest.useFakeTimers().setSystemTime(testCase.currentDate)
+      vi.useFakeTimers().setSystemTime(testCase.currentDate)
       const actual = getAcademicYear()
       expect(actual).toEqual(testCase.expected)
     }

@@ -1,3 +1,4 @@
+import { expect, test } from 'vitest'
 import { shallowMount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'

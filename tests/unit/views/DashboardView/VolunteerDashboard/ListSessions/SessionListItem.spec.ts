@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import SessionListItem from '@/views/DashboardView/VolunteerDashboard/ListSessions/SessionListItem.vue'
 import type { SessionListItemProps } from '@/views/DashboardView/VolunteerDashboard/ListSessions/SessionListItem.vue'
-import { describe, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { merge } from 'lodash-es'
 
 type Overrides = {

@@ -1,3 +1,4 @@
+import { describe, expect, test } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { useAppStore } from '@/stores/app'
 import SubjectCard from '@/views/DashboardView/StudentDashboard/SubjectSelection/SubjectCard.vue'

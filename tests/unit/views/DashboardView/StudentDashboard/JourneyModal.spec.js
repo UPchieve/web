@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import JourneyModal from '@/views/DashboardView/StudentDashboard/JourneyModal.vue'
-import { vi } from 'vitest'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 describe('JourneyModal', () => {
   let router

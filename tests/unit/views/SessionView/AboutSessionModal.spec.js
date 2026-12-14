@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import AboutSessionModal from '@/views/SessionView/AboutSessionModal.vue'
 import { useSessionStore } from '@/stores/session'
-import { vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 describe('AboutSessionModal', () => {

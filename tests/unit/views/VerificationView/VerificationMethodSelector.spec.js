@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, test, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import VerificationMethodSelector from '@/views/VerificationView/VerificationMethodSelector.vue'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'

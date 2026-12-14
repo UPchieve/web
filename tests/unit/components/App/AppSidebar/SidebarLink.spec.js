@@ -2,7 +2,7 @@ import { shallowMount } from '@vue/test-utils'
 import router from '@/router'
 import { useAppSidebarStore } from '@/stores/app/sidebar'
 import SidebarLink from '@/components/App/AppSidebar/SidebarLink.vue'
-import { vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 const getWrapper = (props = {}) => {
   return shallowMount(SidebarLink, {

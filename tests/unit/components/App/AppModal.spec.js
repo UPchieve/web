@@ -3,7 +3,7 @@ import { useAppModalStore } from '@/stores/app/modal'
 import AppModal from '@/components/App/AppModal/index.vue'
 import ModalTemplate from '@/components/App/AppModal/ModalTemplate.vue'
 import SubjectSelectionModal from '@/views/DashboardView/StudentDashboard/SubjectSelection/SubjectSelectionModal.vue'
-import { afterEach } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 const getWrapper = async (state = {}) => {
   state = { component: null, modalTemplateProps: {}, ...state }
