@@ -15,6 +15,7 @@ interface Config {
   langfusePublicKey: string | undefined
   langfuseBaseUrl: string | undefined
   partnerKeysThatRequirePhotoId: string[]
+  coachCircleCommunity: string
   nths: {
     presidentCircleCommunity: string
     membersOnlyCircleCommunity: string
@@ -44,11 +45,13 @@ const config: Config = {
   partnerKeysThatRequirePhotoId: (
     import.meta.env.VUE_APP_PARTNER_KEYS_THAT_REQUIRE_PHOTO_ID || ''
   ).split(','),
+  coachCircleCommunity:
+    'https://upchieve-coach-community.circle.so/join?invitation_token=20929743c5bb3d92b5b78cf914b0c362dc0e2846-06a2b8a3-597a-448d-bfc8-8c45427c37b4', // betterleaks:allow
   nths: {
     presidentCircleCommunity:
       'https://upchieve-coach-community.circle.so/join?invitation_token=c0540e4ef459d5ba80d725363ed1ca422d66128c-519f02f3-e383-4689-b32a-4775442e5fe6', // betterleaks:allow
     membersOnlyCircleCommunity:
-      'https://upchieve-coach-community.circle.so/join?invitation_token=20929743c5bb3d92b5b78cf914b0c362dc0e2846-06a2b8a3-597a-448d-bfc8-8c45427c37b4', // betterleaks:allow
+      'https://upchieve-coach-community.circle.so/join?invitation_token=b87ccd893a90fdf6e51d41445c599f4c1e1494c0-832e2990-a047-4247-ac5a-063f3eacf5fb', // betterleaks:allow
   },
 }
 

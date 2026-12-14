@@ -194,13 +194,15 @@
           <hand-wave-icon class="icon hand-wave-icon" />
         </sidebar-link>
         <sidebar-link
-          v-if="isVolunteer && !getNthsCommunityLink && showSlackButton"
-          to="https://join.slack.com/t/upchieveaccommunity/shared_invite/zt-3nvx15why-tqrpngIfqRkNKl2Ih7twDA"
+          v-if="
+            isVolunteer && !getNthsCommunityLink && showGeneralCircleCommunity
+          "
+          :to="config.coachCircleCommunity"
           text="Community"
           :openNewTab="true"
           id="community-sidebar-link"
         >
-          <slack-logo-icon class="icon keep-original-color" />
+          <circle-community-icon class="icon keep-original-color" />
         </sidebar-link>
         <sidebar-link
           v-if="isVolunteer && getNthsCommunityLink"
@@ -245,7 +247,6 @@ import StarIcon from '@/assets/icons/star_icon.svg'
 import HomeIcon from '@/assets/icons/home_icon.svg'
 import ReferFriendIcon from '@/assets/icons/refer_friend_icon.svg'
 import GroupsIcon from '@/assets/icons/groups_icon.svg'
-import SlackLogoIcon from '@/assets/slack-logo-icon.svg'
 import CircleCommunityIcon from '@/assets/circle-community-icon.svg'
 import YourProgressIcon from '@/assets/icons/trending_up_icon.svg'
 import RewardsSidebarIcon from '@/assets/icons/star_icon.svg'
@@ -368,7 +369,7 @@ const isStandaloneAiEnabled = computed(
 const hasIncompleteAssignments = computed(
   () => !!getIncompleteAssignments(user.value.studentAssignments).length
 )
-const showSlackButton = computed(
+const showGeneralCircleCommunity = computed(
   () =>
     !isDisableStudentsJoinSlackCommunityEnabled.value &&
     !isDisabledSlackButtonForUnapprovedVolunteersEnabled.value

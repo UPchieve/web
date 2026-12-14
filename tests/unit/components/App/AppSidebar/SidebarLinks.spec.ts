@@ -22,6 +22,7 @@ import ActivityDot from '@/components/ActivityDot.vue'
 import AnalyticsService from '@/services/AnalyticsService'
 import NetworkService from '@/services/NetworkService'
 import { EVENTS, POSTHOG_FEATURE_FLAGS } from '@/consts'
+import appConfig from '@/config'
 
 // General links
 const CONTACT_LINK = { to: '/contact', text: 'Contact us' }
@@ -69,8 +70,7 @@ const LEVEL_UP_IMPACT_LINK = {
   text: 'Level Up Impact',
 }
 const COMMUNITY_LINK = {
-  // This link changes. Just match the consistent portion.
-  to: 'https://join.slack.com/t/upchieveaccommunity/shared_invite/',
+  to: appConfig.coachCircleCommunity,
   text: 'Community',
 }
 // Admin links
@@ -225,6 +225,31 @@ describe('SidebarLinks', () => {
       const wrapper = getWrapper({ path: '/onboarding' })
       testLinks(wrapper, links.onboarding.student)
     })
+
+    it.each([
+      { role: 'admin', url: appConfig.nths.presidentCircleCommunity },
+      { role: 'member', url: appConfig.nths.membersOnlyCircleCommunity },
+    ])(
+      'shows only the NTHS community link for an approved $role',
+      ({ role, url }) => {
+        const wrapper = getWrapper({
+          props: { authenticated: true },
+          user: { userType: 'volunteer', isOnboarded: true, isApproved: true },
+          nths: {
+            state: {
+              NTHSGroups: [{ groupId: 123, memberInfo: { roleName: role } }],
+            },
+          },
+        })
+        const communityLinks = wrapper
+          .findAllComponents(SidebarLink)
+          .filter((link) =>
+            ['Community', 'NTHS Community'].includes(link.props('text'))
+          )
+        expect(communityLinks).toHaveLength(1)
+        expect(communityLinks[0].props('to')).toBe(url)
+      }
+    )
 
     it('renders default links for volunteer', () => {
       const wrapper = getWrapper({
