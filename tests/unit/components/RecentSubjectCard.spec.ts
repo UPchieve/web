@@ -17,7 +17,9 @@ describe('RecentSubjectCard', () => {
       },
     })
 
-    expect(wrapper.findComponent(RecentSubjectCard))
+    expect(wrapper.findComponent({ name: 'RecentSubjectCard' }).exists()).toBe(
+      true
+    )
     expect(wrapper.find('.subject-card').exists()).toBe(true)
     expect(wrapper.find('.subject-card-title').text()).toBe('Algebra 1')
   })

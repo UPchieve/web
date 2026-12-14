@@ -1,5 +1,5 @@
 import ProfileView from '@/views/ProfileView/index.vue'
-import { mount, flushPromises } from '@vue/test-utils'
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { useUserStore } from '@/stores/user'
 import { useSubjectsStore } from '@/stores/subjects'
 import UserService from '@/services/UserService'
@@ -11,8 +11,8 @@ import {
   networkErrorFromServer,
   networkFailure,
 } from '../../helpers/network-error'
-import MazPhoneNumberInput from 'maz-ui/components/MazPhoneNumberInput'
 import { nextTick } from 'vue'
+import type { IonToast } from '@ionic/vue'
 import vuetify from '@/plugins/vuetify'
 import { VolunteerOccupations } from '@/services/VolunteerService'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
@@ -21,14 +21,14 @@ import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 const realSetProfile = UserService.setProfile
 
 describe('ProfileView', () => {
-  let DEFAULT_USER
+  let DEFAULT_USER: Record<string, unknown>
 
   beforeEach(() => {
     vi.resetAllMocks()
-    UserService.setProfile = vi.fn().mockResolvedValue()
-    AuthService.initiateVerification = vi.fn().mockResolvedValue()
-    AnalyticsService.captureEvent = vi.fn().mockReturnValue()
-    NetworkService.addBackgroundInfo = vi.fn().mockResolvedValue()
+    UserService.setProfile = vi.fn().mockResolvedValue(undefined)
+    AuthService.initiateVerification = vi.fn().mockResolvedValue(undefined)
+    AnalyticsService.captureEvent = vi.fn().mockReturnValue(undefined)
+    NetworkService.addBackgroundInfo = vi.fn().mockResolvedValue(undefined)
     vi.spyOn(useUserStore(), 'addToUser').mockImplementation(() => {})
 
     DEFAULT_USER = {
@@ -44,28 +44,33 @@ describe('ProfileView', () => {
     }
   })
 
-  const getWrapper = (overrides = {}) => {
+  const getWrapper = (
+    overrides: {
+      subjects?: ReturnType<typeof useSubjectsStore>['subjects']
+      user?: { state?: Record<string, unknown> }
+    } = {}
+  ) => {
     useSubjectsStore().subjects = { ...(overrides.subjects ?? {}) }
     const user = { ...DEFAULT_USER, ...(overrides.user?.state ?? {}) }
     useUserStore().setUser(user)
     return mount(ProfileView, {
       global: {
-        plugins: [vuetify, MazPhoneNumberInput],
+        plugins: [vuetify],
       },
     })
   }
 
-  const getPhoneInputs = (wrapper) => {
+  const getPhoneInputs = (wrapper: VueWrapper) => {
     const mazInputs = wrapper.findAll('.m-input-wrapper-input')
     const countryCodeInput = mazInputs
-      .find((input) => input.text() === 'Country code')
+      .find((input) => input.text() === 'Country code')!
       .find('.m-input-input')
     const phoneNumberInput = mazInputs
       .find(
         (input) =>
           input.text() === 'Phone number' ||
           input.text() === 'Example: (201) 555-0123'
-      )
+      )!
       .find('.m-input-input')
     return { countryCodeInput, phoneNumberInput }
   }
@@ -166,7 +171,7 @@ describe('ProfileView', () => {
     /**
      * Helper function to click the button for editing/saving the profile
      */
-    const clickEditSaveButton = async (wrapper) => {
+    const clickEditSaveButton = async (wrapper: VueWrapper) => {
       wrapper.find('[data-testid="edit-profile-btn"]').trigger('click')
       await nextTick()
       await flushPromises()
@@ -318,11 +323,11 @@ describe('ProfileView', () => {
   })
 
   describe('Online status', () => {
-    const toggleInput = (wrapper) =>
-      wrapper.find(
+    const toggleInput = (wrapper: VueWrapper) =>
+      wrapper.find<HTMLInputElement>(
         '[data-testid="online-status-toggle"] [data-testid="toggle-input"]'
       )
-    const getVolunteerWrapper = (state = {}) =>
+    const getVolunteerWrapper = (state: Record<string, unknown> = {}) =>
       getWrapper({
         user: { state: { userType: 'volunteer', ...state } },
       })
@@ -362,7 +367,9 @@ describe('ProfileView', () => {
     )
 
     test('switches back when the save fails', async () => {
-      UserService.setProfile.mockRejectedValueOnce(new Error('offline'))
+      vi.mocked(UserService.setProfile).mockRejectedValueOnce(
+        new Error('offline')
+      )
       const wrapper = getVolunteerWrapper()
 
       await toggleInput(wrapper).setValue(false)
@@ -428,7 +435,7 @@ describe('ProfileView', () => {
 
       expect(
         wrapper
-          .getComponent('[data-testid="profile-error-toast"]')
+          .getComponent<typeof IonToast>('[data-testid="profile-error-toast"]')
           .props('message')
       ).toBe(expected)
     })
@@ -463,7 +470,7 @@ describe('ProfileView', () => {
 
       expect(
         wrapper
-          .getComponent('[data-testid="profile-error-toast"]')
+          .getComponent<typeof IonToast>('[data-testid="profile-error-toast"]')
           .props('message')
       ).toBe(expected)
     })
@@ -482,6 +489,11 @@ describe('ProfileView', () => {
     const subjects = {
       algebraOne: {
         active: true,
+        id: 1,
+        displayOrder: 1,
+        topicId: 1,
+        topicDashboardOrder: 1,
+        isComputedUnlock: false,
         displayName: 'Algebra 1',
         name: 'algebraOne',
         topicColor: '#E398E4',
@@ -490,6 +502,11 @@ describe('ProfileView', () => {
       },
       algebraTwo: {
         active: true,
+        id: 2,
+        displayOrder: 2,
+        topicId: 1,
+        topicDashboardOrder: 1,
+        isComputedUnlock: false,
         displayName: 'Algebra 2',
         name: 'algebraTwo',
         topicColor: '#E398E4',
@@ -498,6 +515,11 @@ describe('ProfileView', () => {
       },
       biology: {
         active: true,
+        id: 3,
+        displayOrder: 3,
+        topicId: 2,
+        topicDashboardOrder: 2,
+        isComputedUnlock: false,
         displayName: 'Biology',
         name: 'biology',
         topicColor: '#9675CE',
@@ -527,7 +549,7 @@ describe('ProfileView', () => {
       }
     )
 
-    test.each([
+    test.each<[string[], string | undefined, string | undefined]>([
       [[], 'true', undefined],
       [['algebraTwo'], undefined, 'true'],
     ])(
@@ -538,12 +560,12 @@ describe('ProfileView', () => {
           subjects,
         })
 
-        const clickEditSaveButton = async (wrapper) => {
+        const clickEditSaveButton = async (wrapper: VueWrapper) => {
           wrapper.find('[data-testid="edit-profile-btn"]').trigger('click')
           await wrapper.vm.$nextTick()
         }
 
-        const toggleMutedSubject = async (wrapper) => {
+        const toggleMutedSubject = async (wrapper: VueWrapper) => {
           wrapper
             .find('[data-testid="toggle-button-algebraTwo"]')
             .trigger('change')

@@ -6,7 +6,7 @@ import SubjectCard from '@/views/DashboardView/StudentDashboard/SubjectSelection
 import { shallowMount } from '@vue/test-utils'
 
 const getWrapper = (mobileMode = false) => {
-  useSessionStore().latestSession = {}
+  useSessionStore().latestSession = { createdAt: new Date().toISOString() }
   useAppStore().mobileMode = mobileMode
 
   return shallowMount(SubjectSelection)
@@ -14,7 +14,10 @@ const getWrapper = (mobileMode = false) => {
 
 // TODO: create a mock file for subjects we move from using topics.js
 describe.skip('SubjectSelection', () => {
-  const cards = [
+  const cards: Pick<
+    InstanceType<typeof SubjectCard>['$props'],
+    'title' | 'topic' | 'subtitle' | 'buttonText' | 'routeTo'
+  >[] = [
     { title: 'Math Tutoring', topic: 'math' },
     { title: 'Reading and Writing Tutoring', topic: 'readingWriting' },
     { title: 'Science Tutoring', topic: 'science' },
@@ -48,8 +51,10 @@ describe.skip('SubjectSelection', () => {
       expect(subjectCards.length).toBe(cards.length)
 
       cards.forEach((card, i) => {
-        for (let key in card)
-          expect(subjectCards.at(i).props()[key]).toBe(card[key])
+        for (const key in card)
+          expect(subjectCards.at(i)?.props()[key as keyof typeof card]).toBe(
+            card[key as keyof typeof card]
+          )
       })
     })
 
@@ -64,8 +69,10 @@ describe.skip('SubjectSelection', () => {
       expect(subjectCards.length).toBe(cards.length)
 
       cards.forEach((card, i) => {
-        for (let key in card)
-          expect(subjectCards.at(i).props()[key]).toBe(card[key])
+        for (const key in card)
+          expect(subjectCards.at(i)?.props()[key as keyof typeof card]).toBe(
+            card[key as keyof typeof card]
+          )
       })
     })
   })

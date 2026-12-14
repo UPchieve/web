@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, test, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
-import VerificationMethodSelector from '@/views/VerificationView/VerificationMethodSelector.vue'
+import VerificationMethodSelector, {
+  type VerificationInputs,
+} from '@/views/VerificationView/VerificationMethodSelector.vue'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { POSTHOG_FEATURE_FLAGS, VERIFICATION_METHOD } from '@/consts'
 
@@ -26,15 +28,15 @@ describe('VerificationMethodSelector', () => {
     const phoneInputSelector = '[data-testid="phone-number-input-container"]'
 
     // Select Email
-    await emailRadioOption.setChecked()
+    await emailRadioOption.setValue()
     expect(wrapper.find(phoneInputSelector).exists()).toBeFalsy()
 
     // Then select SMS
-    await smsRadioOption.setChecked()
+    await smsRadioOption.setValue()
     expect(wrapper.find(phoneInputSelector).exists()).toBeTruthy()
 
     // Back to email
-    await emailRadioOption.setChecked()
+    await emailRadioOption.setValue()
     expect(wrapper.find(phoneInputSelector).exists()).toBeFalsy()
   })
 
@@ -43,7 +45,7 @@ describe('VerificationMethodSelector', () => {
       phone: '+18605551234',
     })
 
-    await wrapper.find('[data-testid="sms-radio-option"]').setChecked()
+    await wrapper.find('[data-testid="sms-radio-option"]').setValue()
     expect(
       wrapper.find('[data-testid="phone-number-input-container"]').exists()
     ).toBeFalsy()
@@ -62,8 +64,9 @@ describe('VerificationMethodSelector', () => {
     expect(
       wrapper.find('[data-testid="fieldset-verification-options"]').exists()
     ).toBeFalsy()
-    expect(wrapper.emitted('update:modelValue').at(-1)[0].method).toBe(
-      VERIFICATION_METHOD.SMS
-    )
+    expect(
+      wrapper.emitted<[VerificationInputs]>('update:modelValue')?.at(-1)?.[0]
+        .method
+    ).toBe(VERIFICATION_METHOD.SMS)
   })
 })

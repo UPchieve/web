@@ -6,7 +6,10 @@ import HyperlinkButton from '@/components/HyperlinkButton.vue'
 import LargeButton from '@/components/LargeButton.vue'
 // import TestIcon from "@/assets/sidebar_icons/house.svg";
 
-const getWrapper = (mobileMode = false, props) => {
+const getWrapper = (
+  mobileMode = false,
+  props: InstanceType<typeof SubjectCard>['$props'] & { buttonText: string }
+) => {
   useAppStore().mobileMode = mobileMode
 
   return mount(SubjectCard, {
@@ -45,7 +48,7 @@ describe('SubjectCard', () => {
       test('link button', async () => {
         const wrapper = getWrapper(true, props)
 
-        await wrapper.setProps({ routeTo: null })
+        await wrapper.setProps({ routeTo: undefined })
 
         const button = wrapper.findComponent(HyperlinkButton)
         expect(button.exists()).toBe(true)
@@ -78,7 +81,7 @@ describe('SubjectCard', () => {
         const wrapper = getWrapper(false, props)
 
         // No `routeTo`
-        wrapper.setProps({ routeTo: null })
+        wrapper.setProps({ routeTo: undefined })
 
         const button = wrapper.findComponent(LargeButton)
         expect(button.exists()).toBe(true)

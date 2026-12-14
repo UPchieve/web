@@ -1,27 +1,40 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { describe, it, expect, vi } from 'vitest'
+import type { UserForAdminDetailWithRoleContextPublic } from '@upchieve/api-contracts/users'
+import FormSelect from '@/components/FormInputs/FormSelect.vue'
 import AdminEditUser from '@/views/Admin/AdminEditUser.vue'
 import NetworkService from '@/services/NetworkService'
 
 describe('AdminEditUser.vue', () => {
-  const DEFAULT_USER = {
+  const DEFAULT_USER: UserForAdminDetailWithRoleContextPublic = {
+    id: 'user-id',
+    createdAt: '2024-01-01T00:00:00.000Z',
+    isDeleted: false,
+    isTestUser: false,
+    verified: false,
+    numPastSessions: 0,
+    references: [],
+    background: {},
+    roleContext: {
+      activeRole: 'student',
+      legacyRole: 'student',
+      roles: ['student'],
+    },
+    userType: 'student',
+    roles: ['student'],
     firstName: 'Student',
     lastName: 'Test',
     email: 'student@test.com',
-    partnerOrg: {},
-    partnerSchool: {},
     partnerSite: '',
-    isVerified: false,
-    isBanned: false,
     isDeactivated: false,
     isApproved: false,
-    inGatesStudy: false,
-    isAdmin: false,
     studentPartnerOrg: 'studentPartnerOrg',
     volunteerPartnerOrg: 'volunteerPartnerOrg',
   }
 
-  const getWrapper = (overrides = {}) => {
+  const getWrapper = (
+    overrides: { user?: Partial<UserForAdminDetailWithRoleContextPublic> } = {}
+  ) => {
     const localUser = { ...DEFAULT_USER, ...(overrides.user ?? {}) }
 
     return mount(AdminEditUser, {
@@ -44,14 +57,17 @@ describe('AdminEditUser.vue', () => {
     await flushPromises()
 
     const options = wrapper
-      .findComponent('[data-testid="admin-edit-user-banned"]')
-      .props().options
+      .findComponent<
+        typeof FormSelect
+      >('[data-testid="admin-edit-user-banned"]')
+      .props().options as { text: string }[]
 
     const optionTexts = options.map((o) => o.text)
 
     expect(optionTexts).toContain('None')
     expect(optionTexts).toContain('Complete Ban')
     expect(optionTexts).toContain('Live Media Ban')
+    expect(optionTexts).not.toContain('Shadow Ban')
   })
 
   it('should show NONE, COMPLETE OR SHADOW options for banned for students', async () => {
@@ -66,8 +82,10 @@ describe('AdminEditUser.vue', () => {
     await flushPromises()
 
     const options = wrapper
-      .findComponent('[data-testid="admin-edit-user-banned"]')
-      .props().options
+      .findComponent<
+        typeof FormSelect
+      >('[data-testid="admin-edit-user-banned"]')
+      .props().options as { text: string }[]
 
     const optionTexts = options.map((o) => o.text)
 

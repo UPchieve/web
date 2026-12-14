@@ -16,7 +16,17 @@ import SessionHeader from '@/components/App/AppHeader/SessionHeader.vue'
 import VerificationHeader from '@/components/App/AppHeader/VerificationHeader.vue'
 import WaitingPeriodHeader from '@/components/App/AppHeader/WaitingPeriodHeader.vue'
 
-const getWrapper = async (params) => {
+type HeaderOptions = {
+  banType: string
+  emailVerified: boolean
+  hasCooldown: boolean
+  isIncentiveBannerEnabled: boolean
+  isSessionAlive: boolean
+  mobileMode: boolean
+  routeName: string
+}
+
+const getWrapper = async (params: Partial<HeaderOptions> = {}) => {
   const options = {
     banType: 'none',
     emailVerified: true,
@@ -31,9 +41,9 @@ const getWrapper = async (params) => {
   useFeatureFlagsStore().toggleFlags[POSTHOG_FEATURE_FLAGS.INCENTIVE_BANNER] =
     options.isIncentiveBannerEnabled
   useSessionStore().cooldownMinutes = options.hasCooldown ? 1 : 0
-  useSessionStore().session = options.isSessionAlive
-    ? { createdAt: new Date() }
-    : {}
+  useSessionStore().setSession(
+    options.isSessionAlive ? { createdAt: new Date().toISOString() } : {}
+  )
 
   useAppStore().mobileMode = options.mobileMode
 

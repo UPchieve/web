@@ -1,8 +1,10 @@
+import { createMemoryHistory, createRouter } from 'vue-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import NetworkService from '@/services/NetworkService'
 import AuthService, { handleLogout } from '@/services/AuthService'
 import AnalyticsService from '@/services/AnalyticsService'
 import LoggerService from '@/services/LoggerService'
+import type { AuthPayload } from '@/contracts/auth'
 import { socket } from '@/socket'
 import { useUserStore } from '@/stores/user'
 import { useSessionStore } from '@/stores/session'
@@ -28,7 +30,7 @@ describe('AuthService', () => {
       'Should reject if email (%s) or password (%s) are missing',
       async (email, password) => {
         await expect(() =>
-          AuthService.login({ email, password })
+          AuthService.login({ email, password } as AuthPayload)
         ).rejects.toEqual('Invalid login form submission')
       }
     )
@@ -45,9 +47,12 @@ describe('AuthService', () => {
 
   describe('logout', () => {
     function logoutContext() {
-      return {
-        router: { push: vi.fn().mockResolvedValue(undefined) },
-      }
+      const router = createRouter({
+        history: createMemoryHistory(),
+        routes: [],
+      })
+      vi.spyOn(router, 'push').mockResolvedValue(undefined)
+      return { router }
     }
 
     beforeEach(() => {
@@ -55,11 +60,13 @@ describe('AuthService', () => {
       vi.spyOn(LoggerService, 'reset').mockImplementation(() => {})
       vi.spyOn(socket, 'disconnect').mockImplementation(() => socket)
       useUserStore().setUser({ id: 'user-1' })
-      useSessionStore().session = { id: 'session-1' }
+      useSessionStore().setSession({ id: 'session-1' })
     })
 
     it('clears local state and uses the default logout route', async () => {
-      vi.spyOn(NetworkService, 'logout').mockResolvedValue(undefined)
+      vi.spyOn(NetworkService, 'logout').mockResolvedValue({
+        msg: 'You have been logged out!',
+      })
       const context = logoutContext()
       await AuthService.logout(context)
       expect(NetworkService.logout).toHaveBeenCalledOnce()

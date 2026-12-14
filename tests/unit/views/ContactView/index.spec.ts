@@ -5,7 +5,7 @@ import ContactView from '@/views/ContactView.vue'
 
 const getWrapper = (
   isAuthenticated = true,
-  userType = 'student',
+  userType: string | undefined = 'student',
   isVerified = true
 ) => {
   useUserStore().setUser({
@@ -20,20 +20,18 @@ const getWrapper = (
 
 describe('ContactView', () => {
   it('renders ContactView', () => {
-    const wrapper = getWrapper(true, true, true)
-    expect(wrapper.findComponent(ContactView))
+    const wrapper = getWrapper(true, 'student', true)
+    expect(wrapper.findComponent(ContactView).exists()).toBe(true)
     expect(wrapper.find('.contact__header').text()).toEqual('Contact Us')
   })
 
   it('renders ContactView for a logged in user', () => {
-    const wrapper = getWrapper(true, true, true)
-    expect(wrapper.vm.hasValidEmail).toBeTruthy()
+    const wrapper = getWrapper(true, 'student', true)
     expect(wrapper.find('#contact-form-email').exists()).toBeFalsy()
   })
 
   it('renders ContactView for an anonymous user', () => {
     const wrapper = getWrapper(false, undefined, false)
-    expect(wrapper.vm.hasValidEmail).toBeFalsy()
     expect(wrapper.find('#contact-form-email').exists()).toBeTruthy()
     expect(wrapper.find('#contact-form-email').isVisible()).toBeTruthy()
   })

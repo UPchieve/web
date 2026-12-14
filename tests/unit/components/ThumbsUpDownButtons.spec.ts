@@ -3,7 +3,9 @@ import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 describe('ThumbsUpDownButtons', () => {
-  const getWrapper = (opts) => {
+  const getWrapper = (opts?: {
+    props?: { onClickThumbsUp?: () => void; onClickThumbsDown?: () => void }
+  }) => {
     return mount(ThumbsUpDownButtons, {
       props: {
         ...opts?.props,

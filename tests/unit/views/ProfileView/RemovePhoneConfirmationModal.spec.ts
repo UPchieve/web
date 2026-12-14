@@ -7,7 +7,7 @@ import { useAppStore } from '@/stores/app'
 import { networkErrorFromServer } from '../../helpers/network-error'
 
 describe('RemovePhoneConfirmationModal', () => {
-  let defaultUserState
+  let defaultUserState: Record<string, unknown>
   const mockCancel = vi.fn()
   const mockAccept = vi.fn()
 

@@ -77,7 +77,7 @@ describe('FeedbackView', () => {
   })
 
   const submitButton = () => page.getByRole('button', { name: 'Submit' })
-  const goalStar = (index) =>
+  const goalStar = (index: number) =>
     page.getByRole('img', { name: /image showing answer option/ }).nth(index)
 
   function mountFeedback(userType = 'student') {
@@ -132,7 +132,7 @@ describe('FeedbackView', () => {
   it.each(kindCases)(
     'renders the $kind question under its section header',
     async ({ question, header, control, userType }) => {
-      NetworkService.getPostsessionSurvey.mockResolvedValueOnce({
+      vi.mocked(NetworkService.getPostsessionSurvey).mockResolvedValueOnce({
         survey: { surveyId: 33, surveyTypeId: 2, survey: [question] },
       })
       mountFeedback(userType)
@@ -169,7 +169,7 @@ describe('FeedbackView', () => {
   it.each(revealCases)(
     '$description',
     async ({ questions, click, revealed }) => {
-      NetworkService.getPostsessionSurvey.mockResolvedValueOnce({
+      vi.mocked(NetworkService.getPostsessionSurvey).mockResolvedValueOnce({
         survey: { surveyId: 33, surveyTypeId: 2, survey: questions },
       })
       mountFeedback()
@@ -183,14 +183,16 @@ describe('FeedbackView', () => {
   )
 
   it('keeps the favorite-coach radios hidden after a high rating when no favorites remain', async () => {
-    NetworkService.getPostsessionSurvey.mockResolvedValueOnce({
+    vi.mocked(NetworkService.getPostsessionSurvey).mockResolvedValueOnce({
       survey: {
         surveyId: 33,
         surveyTypeId: 2,
         survey: [starGoalQuestion, favoriteQuestion],
       },
     })
-    NetworkService.getRemainingFavoriteVolunteers.mockResolvedValueOnce({
+    vi.mocked(
+      NetworkService.getRemainingFavoriteVolunteers
+    ).mockResolvedValueOnce({
       remaining: 0,
     })
     mountFeedback()
@@ -206,7 +208,7 @@ describe('FeedbackView', () => {
   })
 
   it('hides the guideline checkboxes again when the safety answer changes to no', async () => {
-    NetworkService.getPostsessionSurvey.mockResolvedValueOnce({
+    vi.mocked(NetworkService.getPostsessionSurvey).mockResolvedValueOnce({
       survey: {
         surveyId: 33,
         surveyTypeId: 2,
@@ -228,7 +230,7 @@ describe('FeedbackView', () => {
   })
 
   it('shows the what-went-wrong chips as neither radios nor checkboxes', async () => {
-    NetworkService.getPostsessionSurvey.mockResolvedValueOnce({
+    vi.mocked(NetworkService.getPostsessionSurvey).mockResolvedValueOnce({
       survey: {
         surveyId: 33,
         surveyTypeId: 2,
@@ -316,7 +318,7 @@ describe('FeedbackView', () => {
   it.each(submitCases)(
     '$description',
     async ({ questions, answer, submissions }) => {
-      NetworkService.getPostsessionSurvey.mockResolvedValueOnce({
+      vi.mocked(NetworkService.getPostsessionSurvey).mockResolvedValueOnce({
         survey: { surveyId: 33, surveyTypeId: 2, survey: questions },
       })
       mountFeedback()
@@ -337,7 +339,7 @@ describe('FeedbackView', () => {
   )
 
   it('favorites the coach when the student answers yes after a high rating', async () => {
-    NetworkService.getPostsessionSurvey.mockResolvedValueOnce({
+    vi.mocked(NetworkService.getPostsessionSurvey).mockResolvedValueOnce({
       survey: {
         surveyId: 33,
         surveyTypeId: 2,
@@ -374,7 +376,7 @@ describe('FeedbackView', () => {
   it.each([500, 422])(
     'shows a generic error and stays on the form when the save fails with %s',
     async (status) => {
-      NetworkService.submitSurvey.mockRejectedValueOnce(
+      vi.mocked(NetworkService.submitSurvey).mockRejectedValueOnce(
         networkErrorFromServer(status, { err: 'server detail' })
       )
       const wrapper = mountFeedback()
@@ -394,16 +396,16 @@ describe('FeedbackView', () => {
   )
 
   it('sends the student to the dashboard when only favoriting the coach fails', async () => {
-    NetworkService.getPostsessionSurvey.mockResolvedValueOnce({
+    vi.mocked(NetworkService.getPostsessionSurvey).mockResolvedValueOnce({
       survey: {
         surveyId: 33,
         surveyTypeId: 2,
         survey: [starGoalQuestion, favoriteQuestion],
       },
     })
-    NetworkService.updateFavoriteVolunteerStatus.mockRejectedValueOnce(
-      networkErrorFromServer(500, { err: 'boom' })
-    )
+    vi.mocked(
+      NetworkService.updateFavoriteVolunteerStatus
+    ).mockRejectedValueOnce(networkErrorFromServer(500, { err: 'boom' }))
     mountFeedback()
     await flushPromises()
     await userEvent.click(goalStar(2))
@@ -417,7 +419,7 @@ describe('FeedbackView', () => {
 
   describe.each(['student', 'volunteer'])('as a %s', (userType) => {
     const noSurveyCases = [
-      { description: 'no survey', response: {} },
+      { description: 'no survey', response: { survey: undefined } },
       {
         description: 'a survey with no questions',
         response: { survey: { surveyId: 33, surveyTypeId: 2, survey: [] } },
@@ -426,7 +428,9 @@ describe('FeedbackView', () => {
     it.each(noSurveyCases)(
       'redirects to the dashboard when there is $description',
       async ({ response }) => {
-        NetworkService.getPostsessionSurvey.mockResolvedValueOnce(response)
+        vi.mocked(NetworkService.getPostsessionSurvey).mockResolvedValueOnce(
+          response
+        )
         mountFeedback(userType)
         await flushPromises()
 
@@ -437,7 +441,17 @@ describe('FeedbackView', () => {
     )
 
     it('shows the thank-you message without fetching the survey when feedback was already submitted', async () => {
-      NetworkService.getPostsessionSurveyResponse.mockResolvedValueOnce([{}])
+      vi.mocked(
+        NetworkService.getPostsessionSurveyResponse
+      ).mockResolvedValueOnce([
+        {
+          userRole: userType,
+          questionText: 'How much do you care?',
+          displayLabel: 'Cares',
+          displayOrder: 1,
+          score: 3,
+        },
+      ])
       mountFeedback(userType)
       await flushPromises()
 

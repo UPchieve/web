@@ -15,8 +15,16 @@ import { useUserStore } from '@/stores/user'
 import { useSessionStore } from '@/stores/session'
 import { nextTick } from 'vue'
 
-const getWrapper = (options = {}) => {
-  options = {
+type WrapperOptions = {
+  showHeader?: boolean
+  showSidebar?: boolean
+  showModal?: boolean
+  mockRoute?: { name: string; path: string; params?: object; query?: object }
+  stubs?: Record<string, boolean>
+}
+
+const getWrapper = (overrides: WrapperOptions = {}) => {
+  const options = {
     showHeader: true,
     showSidebar: true,
     showModal: false,
@@ -26,7 +34,7 @@ const getWrapper = (options = {}) => {
       query: {},
       name: 'DashboardView',
     },
-    ...options,
+    ...overrides,
   }
 
   useAppHeaderStore().setIsShown(options.showHeader)
@@ -65,8 +73,10 @@ describe('App', () => {
     const wrapper = getWrapper()
     const breakpointChangeHandler = addEventListener.mock.calls.find(
       ([event]) => event === 'change'
-    )[1]
-    breakpointChangeHandler({ matches: true })
+    )?.[1] as EventListener
+    breakpointChangeHandler(
+      new MediaQueryListEvent('change', { matches: true })
+    )
 
     expect(useAppStore().mobileMode).toBe(true)
     wrapper.unmount()

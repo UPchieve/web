@@ -3,7 +3,7 @@ import { shallowMount } from '@vue/test-utils'
 import { useUserStore } from '@/stores/user'
 import DashboardBanner from '@/views/DashboardView/DashboardBanner.vue'
 
-const getWrapper = (firstName = 'Tester', subheader) => {
+const getWrapper = (firstName = 'Tester', subheader?: string) => {
   useUserStore().setUser({ firstname: firstName })
 
   return shallowMount(DashboardBanner, {

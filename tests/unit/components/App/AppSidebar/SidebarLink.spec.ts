@@ -4,7 +4,12 @@ import { useAppSidebarStore } from '@/stores/app/sidebar'
 import SidebarLink from '@/components/App/AppSidebar/SidebarLink.vue'
 import { describe, expect, it, vi } from 'vitest'
 
-const getWrapper = (props = {}) => {
+const getWrapper = (props: {
+  to?: string
+  text: string
+  openNewTab?: boolean
+  onClick?: () => void
+}) => {
   return shallowMount(SidebarLink, {
     global: {
       plugins: [router],

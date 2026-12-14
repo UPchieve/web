@@ -8,7 +8,7 @@ import { nextTick } from 'vue'
 import { useUserStore } from '@/stores/user'
 
 describe('VerificationModal', () => {
-  let DEFAULT_PROPS
+  let DEFAULT_PROPS: InstanceType<typeof VerificationModal>['$props']
 
   beforeEach(() => {
     vi.resetAllMocks()

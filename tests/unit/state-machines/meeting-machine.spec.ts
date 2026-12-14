@@ -1,37 +1,54 @@
 import { socket } from '@/socket'
 import * as MeetingMachine from '@/state-machines/meeting-machine'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createActor, fromCallback, fromPromise } from 'xstate'
+import type { DefaultMeetingSession } from 'amazon-chime-sdk-js'
+import {
+  createActor,
+  fromCallback,
+  fromPromise,
+  type Actor,
+  type EventObject,
+  type InputFrom,
+} from 'xstate'
+import type * as Actors from '@/state-machines/actors'
+import type { Context } from '@/state-machines/meeting-machine'
+import type { SessionMeetingResponse } from '@/types/sessions'
+
+type MeetingActor = Actor<ReturnType<typeof MeetingMachine.create>>
 
 const noop = () => {}
-const fetchChimeMeeting = fromPromise(async ({ input }) => {
+const fetchChimeMeeting = fromPromise<
+  SessionMeetingResponse,
+  { sessionId: string | null }
+>(async ({ input }) => {
   return Promise.resolve({
-    meeting: { MeetingId: input.sessionId },
+    meeting: { MeetingId: input.sessionId ?? '' },
     attendee: { AttendeeId: 'mock-attendee-id' },
     partnerAttendee: { AttendeeId: 'mock-partner-attendee-id' },
   })
 })
 
-const createMeetingSession = fromPromise(async ({ input }) => {
+const createMeetingSession = fromPromise<
+  { meetingSession: DefaultMeetingSession },
+  { context: Context }
+>(async ({ input }) => {
   const meetingSession = {
-    sessionId: input.sessionId,
-    userId: input.userId,
-    partnerUserId: input.partnerUserId,
+    sessionId: input.context.sessionId,
     audioVideo: {
       realtimeUnmuteLocalAudio: () => Promise.resolve(),
       realtimeMuteLocalAudio: () => Promise.resolve(),
     },
-  }
+  } as unknown as DefaultMeetingSession
   return { meetingSession }
 })
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-const requestMicAccess = fromPromise(async ({ input }) => {
-  return { micAudioStream: {} }
-})
+const requestMicAccess = fromPromise<
+  void,
+  InputFrom<typeof Actors.requestMicAccess>
+>(async () => {})
 
 let isBanned = false
-let mockMachine = null
+let mockMachine: MeetingActor
 const isBannedFromLiveMedia = fromCallback(({ sendBack }) => {
   if (isBanned) {
     sendBack({ type: 'banned' })
@@ -40,14 +57,32 @@ const isBannedFromLiveMedia = fromCallback(({ sendBack }) => {
   }
 })
 
-const joinMeeting = fromCallback(noop)
-const startingShareMyScreen = fromPromise(() => ({
+const joinMeeting = fromCallback<
+  EventObject,
+  InputFrom<typeof Actors.joinMeeting>
+>(noop)
+const startingShareMyScreen = fromPromise<
+  { endScreenShareModeration: () => void },
+  InputFrom<typeof Actors.startingShareMyScreen>
+>(async () => ({
   endScreenShareModeration: noop,
 }))
-export const stopShareMyScreen = fromPromise(noop)
-export const stopShareMyScreenAndMic = fromPromise(noop)
-export const maybeStartTranscription = fromPromise(noop)
-export const requestSpeakerAccess = fromPromise(noop)
+export const stopShareMyScreen = fromPromise<
+  void,
+  InputFrom<typeof Actors.stopShareMyScreen>
+>(async () => {})
+export const stopShareMyScreenAndMic = fromPromise<
+  void,
+  InputFrom<typeof Actors.stopShareMyScreenAndMic>
+>(async () => {})
+export const maybeStartTranscription = fromPromise<
+  void,
+  InputFrom<typeof Actors.maybeStartTranscription>
+>(async () => {})
+export const requestSpeakerAccess = fromPromise<
+  void,
+  InputFrom<typeof Actors.requestSpeakerAccess>
+>(async () => {})
 
 const defaultActors = {
   fetchChimeMeeting,
@@ -62,14 +97,14 @@ const defaultActors = {
   maybeStartTranscription,
 }
 
-function passInitialLoading(machine) {
+function passInitialLoading(machine: MeetingActor) {
   machine.send({
     type: 'audio_ui_loaded',
-    audioOutputElement: {},
+    audioOutputElement: document.createElement('audio'),
   })
   machine.send({
     type: 'video_ui_loaded',
-    videoOutputElement: {},
+    videoOutputElement: document.createElement('video'),
   })
   machine.send({
     type: 'set_session_id',
@@ -81,9 +116,11 @@ function passInitialLoading(machine) {
   })
 }
 
-async function initalizeMeetingMachine() {
+async function initalizeMeetingMachine(): Promise<MeetingActor> {
   const machine = MeetingMachine.create()
-  const mockMachine = createActor(machine.provide({ actors: defaultActors }))
+  const mockMachine = createActor(machine.provide({ actors: defaultActors }), {
+    input: { sessionId: 'mock-session-id' },
+  })
 
   expect(mockMachine).toBeDefined()
 
@@ -111,41 +148,53 @@ describe('MeetingMachine', () => {
 
   it('Initializing control elements', async () => {
     expect(
-      mockMachine.getSnapshot().matches('Active.ScreenShareControl.Idle')
+      mockMachine
+        .getSnapshot()
+        .matches({ Active: { ScreenShareControl: 'Idle' } })
     ).toBe(true)
 
-    expect(mockMachine.getSnapshot().matches('Active.MicControl.Waiting')).toBe(
-      true
-    )
+    expect(
+      mockMachine.getSnapshot().matches({ Active: { MicControl: 'Waiting' } })
+    ).toBe(true)
 
     expect(
-      mockMachine.getSnapshot().matches('Active.SpeakerControl.Waiting')
+      mockMachine
+        .getSnapshot()
+        .matches({ Active: { SpeakerControl: 'Waiting' } })
     ).toBe(true)
   })
 
   it('Happy Path Mic Control', async () => {
     mockMachine.send({ type: 'toggle_mute_self' })
     expect(
-      mockMachine.getSnapshot().matches('Active.MicControl.FetchMediaRoom')
+      mockMachine
+        .getSnapshot()
+        .matches({ Active: { MicControl: 'FetchMediaRoom' } })
     ).toBe(true)
 
     await new Promise((resolve) => setTimeout(resolve, 10))
     expect(
-      mockMachine.getSnapshot().matches('Active.MediaRouter.JoiningMeeting')
+      mockMachine
+        .getSnapshot()
+        .matches({ Active: { MediaRouter: 'JoiningMeeting' } })
     ).toBe(true)
     await new Promise((resolve) => setTimeout(resolve, 10))
     mockMachine.send({ type: 'meeting_started' })
     expect(
-      mockMachine.getSnapshot().matches('Active.MicControl.RequestingMicAccess')
+      mockMachine
+        .getSnapshot()
+        .matches({ Active: { MicControl: 'RequestingMicAccess' } })
     ).toBe(true)
     await new Promise((resolve) => setTimeout(resolve, 10))
 
     expect(
-      mockMachine.getSnapshot().matches('Active.MicControl.MicUnmuted')
+      mockMachine
+        .getSnapshot()
+        .matches({ Active: { MicControl: 'MicUnmuted' } })
     ).toBe(true)
     mockMachine.send({ type: 'toggle_mute_self' })
     expect(
-      mockMachine.getSnapshot().matches('Active.MicControl.MicMuted')
+      mockMachine.getSnapshot().matches({ Active: { MicControl: 'MicMuted' } })
     ).toBe(true)
   })
 
@@ -157,19 +206,21 @@ describe('MeetingMachine', () => {
     expect(
       mockMachine
         .getSnapshot()
-        .matches('Active.ScreenShareControl.FetchMediaRoom')
+        .matches({ Active: { ScreenShareControl: 'FetchMediaRoom' } })
     ).toBe(true)
 
     await new Promise((resolve) => setTimeout(resolve, 10))
     expect(
-      mockMachine.getSnapshot().matches('Active.MediaRouter.JoiningMeeting')
+      mockMachine
+        .getSnapshot()
+        .matches({ Active: { MediaRouter: 'JoiningMeeting' } })
     ).toBe(true)
     await new Promise((resolve) => setTimeout(resolve, 10))
     mockMachine.send({ type: 'meeting_started' })
     expect(
       mockMachine
         .getSnapshot()
-        .matches('Active.ScreenShareControl.StartingShareMyScreen')
+        .matches({ Active: { ScreenShareControl: 'StartingShareMyScreen' } })
     ).toBe(true)
     await new Promise((resolve) => setTimeout(resolve, 10))
     expect(socketEmitSpy).toBeCalledWith('joinedLiveMedia', {
@@ -179,48 +230,60 @@ describe('MeetingMachine', () => {
     expect(
       mockMachine
         .getSnapshot()
-        .matches('Active.ScreenShareControl.SharingMyScreen')
+        .matches({ Active: { ScreenShareControl: 'SharingMyScreen' } })
     ).toBe(true)
 
     mockMachine.send({ type: 'stop_share_screen' })
     expect(
       mockMachine
         .getSnapshot()
-        .matches('Active.ScreenShareControl.StoppingShareMyScreen')
+        .matches({ Active: { ScreenShareControl: 'StoppingShareMyScreen' } })
     ).toBe(true)
     await new Promise((resolve) => setTimeout(resolve, 10))
     expect(
-      mockMachine.getSnapshot().matches('Active.ScreenShareControl.Idle')
+      mockMachine
+        .getSnapshot()
+        .matches({ Active: { ScreenShareControl: 'Idle' } })
     ).toBe(true)
   })
 
   it('Happy Path Speaker Control', async () => {
     expect(
-      mockMachine.getSnapshot().matches('Active.SpeakerControl.Waiting')
+      mockMachine
+        .getSnapshot()
+        .matches({ Active: { SpeakerControl: 'Waiting' } })
     ).toBe(true)
     mockMachine.send({ type: 'toggle_mute_partner' })
     expect(
-      mockMachine.getSnapshot().matches('Active.SpeakerControl.FetchMediaRoom')
+      mockMachine
+        .getSnapshot()
+        .matches({ Active: { SpeakerControl: 'FetchMediaRoom' } })
     ).toBe(true)
     await new Promise((resolve) => setTimeout(resolve, 10))
     expect(
-      mockMachine.getSnapshot().matches('Active.MediaRouter.JoiningMeeting')
+      mockMachine
+        .getSnapshot()
+        .matches({ Active: { MediaRouter: 'JoiningMeeting' } })
     ).toBe(true)
     await new Promise((resolve) => setTimeout(resolve, 10))
     mockMachine.send({ type: 'meeting_started' })
     expect(
       mockMachine
         .getSnapshot()
-        .matches('Active.SpeakerControl.RequestSpeakerAccess')
+        .matches({ Active: { SpeakerControl: 'RequestSpeakerAccess' } })
     ).toBe(true)
     await new Promise((resolve) => setTimeout(resolve, 10))
     expect(
-      mockMachine.getSnapshot().matches('Active.SpeakerControl.SpeakerUnmuted')
+      mockMachine
+        .getSnapshot()
+        .matches({ Active: { SpeakerControl: 'SpeakerUnmuted' } })
     ).toBe(true)
     mockMachine.send({ type: 'toggle_mute_partner' })
     await new Promise((resolve) => setTimeout(resolve, 10))
     expect(
-      mockMachine.getSnapshot().matches('Active.SpeakerControl.SpeakerMuted')
+      mockMachine
+        .getSnapshot()
+        .matches({ Active: { SpeakerControl: 'SpeakerMuted' } })
     ).toBe(true)
   })
 
@@ -229,7 +292,13 @@ describe('MeetingMachine', () => {
     mockMachine.send({
       type: 'set_unsubscribe_all',
       unsubscribeAllFn: mockUnsubscribeAll,
-      observers: {},
+      observers: {
+        transcriptionObserver: noop,
+        partnerAddedObserver: noop,
+        meetingStartedObserver: { eventDidReceive: noop },
+        activeSpeakerCallback: noop,
+        unsubscribeScreenShareHandler: noop,
+      },
       partnerAttendeeId: '123',
     })
     expect(mockUnsubscribeAll).not.toHaveBeenCalled()
@@ -243,10 +312,14 @@ describe('MeetingMachine', () => {
       mockMachine = await initalizeMeetingMachine()
       await new Promise((resolve) => setTimeout(resolve, 10))
       expect(
-        mockMachine.getSnapshot().matches('Active.ScreenShareControl.ViewOnly')
+        mockMachine
+          .getSnapshot()
+          .matches({ Active: { ScreenShareControl: 'ViewOnly' } })
       ).toBe(true)
       expect(
-        mockMachine.getSnapshot().matches('Active.MicControl.ViewOnly')
+        mockMachine
+          .getSnapshot()
+          .matches({ Active: { MicControl: 'ViewOnly' } })
       ).toBe(true)
     })
 
@@ -258,14 +331,14 @@ describe('MeetingMachine', () => {
       mockMachine.send({ type: 'partner_shared_screen' })
 
       expect(
-        mockMachine
-          .getSnapshot()
-          .matches('Active.ScreenShareControl.ViewingPartnerScreenShare')
+        mockMachine.getSnapshot().matches({
+          Active: { ScreenShareControl: 'ViewingPartnerScreenShare' },
+        })
       ).toBe(true)
       expect(
         mockMachine
           .getSnapshot()
-          .matches('Active.MediaRouter.FetchingChimeMeeting')
+          .matches({ Active: { MediaRouter: 'FetchingChimeMeeting' } })
       ).toBe(true)
     })
 
@@ -282,7 +355,9 @@ describe('MeetingMachine', () => {
       await new Promise((resolve) => setTimeout(resolve, 10))
 
       expect(
-        mockMachine.getSnapshot().matches('Active.MicControl.MicUnmuted'),
+        mockMachine
+          .getSnapshot()
+          .matches({ Active: { MicControl: 'MicUnmuted' } }),
         'We should be in the mic control mic unmuted state'
       ).toBe(true)
 
@@ -291,10 +366,12 @@ describe('MeetingMachine', () => {
       await new Promise((resolve) => setTimeout(resolve, 10))
 
       expect(
-        mockMachine.getSnapshot().matches('Active.MicControl.Waiting')
+        mockMachine.getSnapshot().matches({ Active: { MicControl: 'Waiting' } })
       ).toBe(true)
       expect(
-        mockMachine.getSnapshot().matches('Active.ScreenShareControl.Idle')
+        mockMachine
+          .getSnapshot()
+          .matches({ Active: { ScreenShareControl: 'Idle' } })
       ).toBe(true)
     })
 
@@ -313,17 +390,19 @@ describe('MeetingMachine', () => {
       expect(
         mockMachine
           .getSnapshot()
-          .matches('Active.ScreenShareControl.SharingMyScreen')
+          .matches({ Active: { ScreenShareControl: 'SharingMyScreen' } })
       ).toBe(true)
 
       mockMachine.send({ type: 'stop_stream' })
 
       await new Promise((resolve) => setTimeout(resolve, 10))
       expect(
-        mockMachine.getSnapshot().matches('Active.ScreenShareControl.Idle')
+        mockMachine
+          .getSnapshot()
+          .matches({ Active: { ScreenShareControl: 'Idle' } })
       ).toBe(true)
       expect(
-        mockMachine.getSnapshot().matches('Active.MicControl.Waiting')
+        mockMachine.getSnapshot().matches({ Active: { MicControl: 'Waiting' } })
       ).toBe(true)
     })
 
@@ -340,7 +419,9 @@ describe('MeetingMachine', () => {
       await new Promise((resolve) => setTimeout(resolve, 10))
 
       expect(
-        mockMachine.getSnapshot().matches('Active.MicControl.MicUnmuted')
+        mockMachine
+          .getSnapshot()
+          .matches({ Active: { MicControl: 'MicUnmuted' } })
       ).toBe(true)
       isBanned = true
       mockMachine.send({ type: 'ban_user_from_live_media' })
@@ -348,10 +429,14 @@ describe('MeetingMachine', () => {
       await new Promise((resolve) => setTimeout(resolve, 10))
       //Microphone and Screenshare should be blocked
       expect(
-        mockMachine.getSnapshot().matches('Active.MicControl.ViewOnly')
+        mockMachine
+          .getSnapshot()
+          .matches({ Active: { MicControl: 'ViewOnly' } })
       ).toBe(true)
       expect(
-        mockMachine.getSnapshot().matches('Active.ScreenShareControl.ViewOnly'),
+        mockMachine
+          .getSnapshot()
+          .matches({ Active: { ScreenShareControl: 'ViewOnly' } }),
         'We should be in the mic control banned state after being banned'
       ).toBe(true)
     })
@@ -371,7 +456,7 @@ describe('MeetingMachine', () => {
       expect(
         mockMachine
           .getSnapshot()
-          .matches('Active.ScreenShareControl.SharingMyScreen')
+          .matches({ Active: { ScreenShareControl: 'SharingMyScreen' } })
       ).toBe(true)
       isBanned = true
       mockMachine.send({ type: 'ban_user_from_live_media' })
@@ -379,10 +464,14 @@ describe('MeetingMachine', () => {
       await new Promise((resolve) => setTimeout(resolve, 10))
       //Microphone and Screenshare should be blocked
       expect(
-        mockMachine.getSnapshot().matches('Active.ScreenShareControl.ViewOnly')
+        mockMachine
+          .getSnapshot()
+          .matches({ Active: { ScreenShareControl: 'ViewOnly' } })
       ).toBe(true)
       expect(
-        mockMachine.getSnapshot().matches('Active.MicControl.ViewOnly')
+        mockMachine
+          .getSnapshot()
+          .matches({ Active: { MicControl: 'ViewOnly' } })
       ).toBe(true)
     })
   })

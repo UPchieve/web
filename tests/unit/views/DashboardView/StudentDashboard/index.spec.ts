@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from 'vitest'
 import DashboardBanner from '@/views/DashboardView/DashboardBanner.vue'
 import StudentDashboard from '@/views/DashboardView/StudentDashboard/index.vue'
 import SubjectSelection from '@/views/DashboardView/StudentDashboard/SubjectSelection/index.vue'
+import SecondaryEmailModal from '@/views/SecondaryEmailModal.vue'
 import { shallowMount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { useAppModalStore } from '@/stores/app/modal'
@@ -10,7 +11,18 @@ import { useSessionStore } from '@/stores/session'
 import { useUserStore } from '@/stores/user'
 import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 
-const getWrapper = (overrides = {}) => {
+type Overrides = {
+  featureFlags?: {
+    state?: {
+      toggleFlags?: Record<string, boolean>
+      payloadFlags?: Record<string, string>
+    }
+  }
+  session?: Record<string, unknown>
+  user?: { state?: { user?: Record<string, unknown> } }
+}
+
+const getWrapper = (overrides: Overrides = {}) => {
   const flags = useFeatureFlagsStore()
   Object.assign(flags.toggleFlags, overrides.featureFlags?.state?.toggleFlags)
   Object.assign(flags.payloadFlags, overrides.featureFlags?.state?.payloadFlags)
@@ -130,7 +142,7 @@ describe('StudentDashboard', () => {
       },
     })
 
-    expect(wrapper.vm.showSecondaryEmailModal).toBe(false)
+    expect(wrapper.findComponent(SecondaryEmailModal).exists()).toBe(false)
   })
 
   test('shows the secondary email modal after the first session', () => {
@@ -154,6 +166,6 @@ describe('StudentDashboard', () => {
       },
     })
 
-    expect(wrapper.vm.showSecondaryEmailModal).toBe(true)
+    expect(wrapper.findComponent(SecondaryEmailModal).exists()).toBe(true)
   })
 })

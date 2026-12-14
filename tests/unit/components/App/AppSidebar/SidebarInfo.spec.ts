@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { shallowMount, mount, DOMWrapper } from '@vue/test-utils'
+import {
+  shallowMount,
+  mount,
+  DOMWrapper,
+  type VueWrapper,
+} from '@vue/test-utils'
 import { nextTick } from 'vue'
 import router from '@/router'
 import { useUserStore } from '@/stores/user'
@@ -8,7 +13,10 @@ import vuetify from '@/plugins/vuetify'
 import { useAppStore } from '@/stores/app'
 import SidebarInfo from '@/components/App/AppSidebar/SidebarInfo.vue'
 
-const getWrapper = (options) => {
+const getWrapper = (options: {
+  mobileMode: boolean
+  isAuthenticated: boolean
+}) => {
   useAppStore().mobileMode = options.mobileMode
   useUserStore().setUser({
     id: options.isAuthenticated ? '123' : undefined,
@@ -31,7 +39,7 @@ test('shows correct layout when logged out', () => {
 })
 
 describe('user menu', () => {
-  let wrapper
+  let wrapper: VueWrapper
 
   afterEach(() => {
     wrapper.unmount()

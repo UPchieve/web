@@ -1,6 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
-import { createRouter, createMemoryHistory, RouterView } from 'vue-router'
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
+import {
+  createRouter,
+  createMemoryHistory,
+  RouterView,
+  type Router,
+} from 'vue-router'
+import type {
+  NewUserResponse,
+  StudentPartnerOrgManuallyApprovedResponse,
+} from '@upchieve/api-contracts/auth'
 import vuetify from '@/plugins/vuetify'
 import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
@@ -11,8 +20,8 @@ import {
 import StudentPartnerSignupView from '@/views/SignupView/StudentPartnerSignupView.vue'
 
 describe('StudentPartnerSignupView', () => {
-  var DEFAULT_STUDENT_PARTNER = {}
-  let router
+  let DEFAULT_STUDENT_PARTNER: StudentPartnerOrgManuallyApprovedResponse['studentPartner']
+  let router: Router
 
   const getWrapper = async () => {
     vi.spyOn(NetworkService, 'getStudentPartner').mockResolvedValue({
@@ -49,6 +58,7 @@ describe('StudentPartnerSignupView', () => {
       sites: ['Site B', 'Site A', 'Site Z', 'Site G'],
       isSchool: false,
       deactivated: false,
+      isManuallyApproved: false,
     }
   })
 
@@ -60,13 +70,15 @@ describe('StudentPartnerSignupView', () => {
     ) // alphabetized
   })
 
-  const submitForm = async (wrapper) => {
+  const submitForm = async (wrapper: VueWrapper) => {
     await wrapper.get('[data-testid="partner-signup-form"]').trigger('submit')
     await flushPromises()
   }
 
   it('goes to /verify when registration succeeds', async () => {
-    vi.spyOn(NetworkService, 'registerStudent').mockResolvedValue({})
+    vi.spyOn(NetworkService, 'registerStudent').mockResolvedValue(
+      {} as NewUserResponse
+    )
     const wrapper = await getWrapper()
     await submitForm(wrapper)
 

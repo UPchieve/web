@@ -8,13 +8,20 @@ import AppSidebar from '@/components/App/AppSidebar/index.vue'
 import SidebarInfo from '@/components/App/AppSidebar/SidebarInfo.vue'
 import SidebarLinks from '@/components/App/AppSidebar/SidebarLinks.vue'
 
-const getWrapper = (options = {}) => {
-  options = {
+type SidebarOptions = {
+  mobileMode: boolean
+  showHeader: boolean
+  isSidebarCollapsed: boolean
+  isAuthenticated: boolean
+}
+
+const getWrapper = (overrides: Partial<SidebarOptions> = {}) => {
+  const options: SidebarOptions = {
     mobileMode: false,
     showHeader: true,
     isSidebarCollapsed: true,
     isAuthenticated: true,
-    ...options,
+    ...overrides,
   }
 
   useAppHeaderStore().setIsShown(options.showHeader)

@@ -3,6 +3,17 @@ import AboutSessionModal from '@/views/SessionView/AboutSessionModal.vue'
 import { useSessionStore } from '@/stores/session'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import type { SessionState } from '@/stores/session'
+import type { SimpleSurveyResponsePublic } from '@upchieve/api-contracts/surveys'
+
+function toSurveyResponses(
+  responses: Pick<
+    SimpleSurveyResponsePublic,
+    'displayLabel' | 'response' | 'score'
+  >[]
+): SimpleSurveyResponsePublic[] {
+  return responses.map((r, i) => ({ ...r, displayOrder: i, questionId: i }))
+}
 
 describe('AboutSessionModal', () => {
   const DEFAULT_PROPS = {
@@ -14,18 +25,18 @@ describe('AboutSessionModal', () => {
     student: {
       firstname: 'Malzie',
     },
-  }
+  } as SessionState
 
   beforeEach(() => {
     vi.resetAllMocks()
   })
 
-  /**
-   * @returns {Wrapper<Vue>}
-   * @param overrides - May have property 'props'
-   */
-  const getWrapper = (overrides = {}) => {
-    useSessionStore().session = { ...DEFAULT_SESSION }
+  const getWrapper = (
+    overrides: {
+      props?: Partial<InstanceType<typeof AboutSessionModal>['$props']>
+    } = {}
+  ) => {
+    useSessionStore().setSession({ ...DEFAULT_SESSION })
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
@@ -44,7 +55,7 @@ describe('AboutSessionModal', () => {
 
   describe('"UPchieve\'s tip" callout', () => {
     it('Should not render if the student scored above 2 in all the "How do they feel" questions', () => {
-      const responses = [
+      const responses = toSurveyResponses([
         {
           displayLabel: 'How they feel about <subject>',
           response: 'Neutral',
@@ -55,7 +66,7 @@ describe('AboutSessionModal', () => {
           response: 'Neutral',
           score: 3,
         },
-      ]
+      ])
       const wrapper = getWrapper({
         props: {
           responses,
@@ -65,13 +76,13 @@ describe('AboutSessionModal', () => {
     })
 
     it('Should not render if the student has no responses for "How do they feel"-format questions', () => {
-      const responses = [
+      const responses = toSurveyResponses([
         {
           displayLabel: 'Some question',
           response: 'Nervous',
           score: 2,
         },
-      ]
+      ])
       const wrapper = getWrapper({
         props: {
           responses,
@@ -83,7 +94,7 @@ describe('AboutSessionModal', () => {
     it.each([1, 2])(
       'Should render if the student scored %s in any of the "How do they feel" questions',
       (score) => {
-        const responses = [
+        const responses = toSurveyResponses([
           {
             displayLabel: 'How they feel about <subject>',
             response: 'Neutral',
@@ -94,7 +105,7 @@ describe('AboutSessionModal', () => {
             response: 'Neutral',
             score: 3,
           },
-        ]
+        ])
         const wrapper = getWrapper({
           props: {
             responses,
@@ -107,13 +118,13 @@ describe('AboutSessionModal', () => {
     )
 
     it('Should not render if the student has had fewer than 3 sessions', () => {
-      const responses = [
+      const responses = toSurveyResponses([
         {
           displayLabel: 'How they feel about <subject>',
           response: 'Neutral',
           score: 1,
         },
-      ]
+      ])
       const wrapper = getWrapper({
         props: {
           responses,

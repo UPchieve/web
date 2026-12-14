@@ -9,17 +9,27 @@ import ModerationService from '@/services/ModerationService'
 import NetworkService from '@/services/NetworkService'
 
 vi.mock('mathlive', () => ({}))
-window.mathVirtualKeyboard = { container: null, hide: vi.fn() }
+Object.defineProperty(window, 'mathVirtualKeyboard', {
+  value: { container: null, hide: vi.fn() },
+  writable: true,
+})
 
 describe('SessionChat', () => {
   const currentSession = {
     messages: [],
     id: '123',
   }
-  function getWrapper(overrides = {}) {
+  function getWrapper(
+    overrides: {
+      isPendingMessagesEnabled?: boolean
+      isSocketSessionRoomConnected?: boolean
+      currentSession?: Record<string, unknown>
+      user?: { state?: Record<string, unknown>; userType?: string }
+    } = {}
+  ) {
     useFeatureFlagsStore().toggleFlags[POSTHOG_FEATURE_FLAGS.PENDING_MESSAGES] =
       overrides.isPendingMessagesEnabled ?? false
-    useSessionStore().session = { createdAt: new Date() }
+    useSessionStore().setSession({ createdAt: new Date().toISOString() })
     useUserStore().setUser({
       ...(overrides?.user?.state ?? {}),
       userType: overrides?.user?.userType,
@@ -37,7 +47,7 @@ describe('SessionChat', () => {
     })
   }
 
-  async function sendMessage(wrapper) {
+  async function sendMessage(wrapper: ReturnType<typeof getWrapper>) {
     const message = 'a message'
     const { editor } = wrapper.vm
 
@@ -384,7 +394,9 @@ describe('SessionChat', () => {
 
   describe('updateSessionLastSeen', () => {
     test('updates last seen for the current session and user on mount', async () => {
-      NetworkService.updateSessionLastSeen = vi.fn().mockResolvedValue()
+      NetworkService.updateSessionLastSeen = vi
+        .fn()
+        .mockResolvedValue(undefined)
       getWrapper({
         user: { state: { id: 'user-1' } },
         currentSession: { id: 'abc', messages: [] },
@@ -398,7 +410,9 @@ describe('SessionChat', () => {
     })
 
     test('does not update last seen before the session has loaded', async () => {
-      NetworkService.updateSessionLastSeen = vi.fn().mockResolvedValue()
+      NetworkService.updateSessionLastSeen = vi
+        .fn()
+        .mockResolvedValue(undefined)
       getWrapper({
         user: { state: { id: 'user-1' } },
         currentSession: { messages: [] },
