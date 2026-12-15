@@ -624,8 +624,8 @@ async function joinStudent() {
                     v-model="secondaryEmail"
                     class="mt-3"
                     name="secondaryEmail"
-                    label="Secondary email"
-                    placeholder="Enter your secondary email"
+                    label="Personal email"
+                    placeholder="Enter your personal email"
                   />
                   <p v-if="needsSecondaryEmail" class="secondary-email-help">
                     Add an email you can access outside of school so you don't
