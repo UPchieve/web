@@ -353,6 +353,9 @@ const shouldShowNthsChapterCreationDot = computed(
   () => nthsSidebarDestination.value === 'create'
 )
 const nthsDotLabel = computed(() => {
+  if (nthsSidebarDestination.value === 'apply') {
+    return 'Apply to NTHS'
+  }
   if (shouldShowNthsChapterCreationDot.value) {
     return 'Create your NTHS chapter'
   }
