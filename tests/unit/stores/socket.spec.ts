@@ -11,6 +11,7 @@ import { useProgressReportsStore } from '@/stores/progress-reports'
 import { useLiveMediaStore, type ScreenShareActor } from '@/stores/live-media'
 import { useSessionStore, type SessionState } from '@/stores/session'
 import { useSessionOfferStore } from '@/stores/session-offer'
+import { useSessionTranslationsStore } from '@/stores/session-translations'
 import { useSocketStore } from '@/stores/socket'
 import { useVolunteerStore } from '@/stores/volunteer'
 import { useUserStore } from '@/stores/user'
@@ -432,6 +433,24 @@ describe('Socket store', () => {
       getHandler('messageSend')(data)
       expect(adapter.state.messageData()).toEqual(data)
       expect(adapter.calls.addMessage).toEqual([[data]])
+    })
+
+    // TODO: Review test.
+    it('sessionTranslation adds the translation to its store', () => {
+      adapter.build()
+      const data = {
+        user: 'user-id',
+        contents: 'hola',
+        translation: 'hello',
+        outcome: 'translated',
+      }
+      getHandler('sessionTranslation')(data)
+      expect(
+        useSessionTranslationsStore().findTranslation({
+          user: 'user-id',
+          contents: 'hola',
+        })
+      ).toEqual(data)
     })
 
     it('partner online status updates the session and clears typing when offline', () => {

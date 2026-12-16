@@ -7,6 +7,7 @@ import type {
   CheckIn,
   SessionOffer,
   SessionOfferClosed,
+  SessionTranslation,
   UserMessage,
 } from '@/types/sessions'
 import type {
@@ -23,6 +24,7 @@ import {
 import AnalyticsService from '@/services/AnalyticsService'
 import { useCelebrationsStore } from '@/stores/celebrations'
 import { useSessionStore } from '@/stores/session'
+import { useSessionTranslationsStore } from '@/stores/session-translations'
 import { useLiveMediaStore } from '@/stores/live-media'
 import type { ModerationInfraction } from '@/stores/live-media'
 import type { Session } from '@/services/SessionService'
@@ -223,6 +225,10 @@ export const useSocketStore = defineStore('socket', () => {
     socket.on('messageSend', (data: UserMessage) => {
       messageData.value = data
       useSessionStore().addMessage(data)
+    })
+
+    socket.on('sessionTranslation', (data: SessionTranslation) => {
+      useSessionTranslationsStore().addTranslation(data)
     })
 
     socket.on('tutorBotConversationMessage', (data: TutorBotMessagePublic) => {

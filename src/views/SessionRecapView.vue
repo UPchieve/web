@@ -284,6 +284,7 @@ import { useDirectMessagesStore } from '@/stores/direct-messages'
 import { useAppModalStore } from '@/stores/app/modal'
 import { useAppStore } from '@/stores/app'
 import { useVolunteerStore } from '@/stores/volunteer'
+import { useSessionTranslationsStore } from '@/stores/session-translations'
 import { useSocketStore } from '@/stores/socket'
 import ChatLog from '@/components/ChatLog.vue'
 import FavoritingToggle from '@/components/FavoritingToggle.vue'
@@ -595,6 +596,7 @@ async function loadRecap() {
       String(route.params.sessionId)
     )
     session.value = response.session
+    useSessionTranslationsStore().loadTranslations(session.value.id)
     isRecapDmsAvailable.value =
       response.isRecapDmsAvailable && !(await canUseDirectMessagesInstead())
     if (isStudent.value && isDirectMessagesEnabled.value) {

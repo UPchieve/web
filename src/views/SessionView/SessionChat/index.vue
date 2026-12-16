@@ -111,11 +111,11 @@
                     :isSender="message.user === user.id"
                   />
                 </span>
-                <span
+                <message-translation
                   v-else
                   :data-testid="`message-from-user-id-${message.user}`"
-                  >{{ message.contents }}</span
-                >
+                  :message="message"
+                />
               </div>
               <div v-if="shouldShowTimestamp(message, index)" class="metadata">
                 {{ formatTime(message.createdAt) }}
@@ -246,6 +246,7 @@ import LoadingMessage from '@/components/LoadingMessage.vue'
 import CallStatusIndicator from '@/components/ScreenShare/CallStatusIndicator.vue'
 import ScrollToLatestButton from '@/components/ScrollToLatestButton.vue'
 import TranscribedMessage from './TranscribedMessage.vue'
+import MessageTranslation from './MessageTranslation.vue'
 import CelebrationButton from './CelebrationButton.vue'
 
 import AnalyticsService from '@/services/AnalyticsService'
@@ -259,6 +260,7 @@ import {
 import { useSessionAudioStore } from '@/stores/live-media/session-audio'
 import { useSocketStore } from '@/stores/socket'
 import { useSessionStore } from '@/stores/session'
+import { useSessionTranslationsStore } from '@/stores/session-translations'
 import getChatAvatar from '@/utils/get-chat-avatar'
 import sendWebNotification from '@/utils/send-web-notification'
 import { plural } from '@/utils/plural'
@@ -295,6 +297,7 @@ export default {
     CallStatusIndicator,
     ScrollToLatestButton,
     TranscribedMessage,
+    MessageTranslation,
     CelebrationButton,
     EditorContent,
   },
@@ -490,6 +493,7 @@ export default {
   methods: {
     ...mapActions(useCelebrationsStore, { showConfetti: 'celebrate' }),
     ...mapActions(useDirectMessagesStore, ['fetchUnreadDMs']),
+    ...mapActions(useSessionTranslationsStore, ['loadTranslations']),
     ...mapActions(useSessionStore, [
       'addMessage',
       'markChatMessageAsUnread',
@@ -1034,12 +1038,17 @@ export default {
       handler(newId) {
         if (!newId) return
         this.setChatSessionId(newId)
+        this.loadTranslations(newId)
         this.$nextTick(() => {
           this.scrollToBottom()
           this.updateAutoscrolling()
         })
       },
       immediate: true,
+    },
+    isSocketSessionRoomConnected(isConnected) {
+      if (isConnected && this.currentSession.id)
+        this.loadTranslations(this.currentSession.id)
     },
     'currentSession.messages': {
       handler(messages) {

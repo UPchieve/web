@@ -86,6 +86,9 @@ async function mountView({
   vi.spyOn(NetworkService, 'getProgressReportForSession').mockResolvedValue(
     'OK'
   )
+  vi.spyOn(NetworkService, 'getSessionTranslations').mockResolvedValue({
+    translations: [],
+  })
   vi.spyOn(NetworkService, 'updateSessionLastSeen').mockResolvedValue(
     undefined as never
   )

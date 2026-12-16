@@ -75,6 +75,17 @@ export type SessionMeetingResponse = {
 
 export type ChatLogMessage = SessionMessagePublic & { type?: string }
 
+export type SessionTranslation = {
+  user: string
+  contents: string
+  translation?: string
+  outcome: 'translated' | 'failed'
+}
+
+export type SessionTranslationsResponse = {
+  translations: SessionTranslation[]
+}
+
 export type CheckInReason = 'missed offer' | 'idle'
 
 export type CheckIn = {

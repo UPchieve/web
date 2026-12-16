@@ -77,6 +77,7 @@ import type {
   CheckIn,
   CheckInToQueueResponse,
   SessionMeetingResponse,
+  SessionTranslationsResponse,
 } from '@/types/sessions'
 import type {
   AdminSessionViewResponse,
@@ -549,6 +550,12 @@ export function getPastStudents() {
   return httpGet<PastStudentsResponse>(`${API_ROOT}/volunteers/past-students`)
 }
 
+export function getSessionTranslations(sessionId: Uuid) {
+  return httpGet<SessionTranslationsResponse>(
+    `${API_ROOT}/sessions/${sessionId}/translations`
+  )
+}
+
 export function getOrCreateConversation(partnerId: Uuid) {
   return httpPost<
     GetOrCreateConversationResponse,
@@ -849,6 +856,7 @@ export default {
   logout,
   checkRegister,
   getPastStudents,
+  getSessionTranslations,
   getOrCreateConversation,
   getDirectMessages,
   markConversationSeen,

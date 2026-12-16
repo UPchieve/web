@@ -27,7 +27,7 @@
             v-else-if="message.contents?.startsWith('LATEX:')"
             v-html="renderLatex(message.contents)"
           ></span>
-          <span v-else>{{ message.contents }}</span>
+          <message-translation v-else :message="message" />
         </div>
         <div class="time">
           {{ formatTime(message.createdAt) }}
@@ -45,6 +45,7 @@ import VolunteerIcon from '@/assets/user_avatars/volunteer-icon.svg?skipsvgo'
 import { useUserStore } from '@/stores/user'
 import { dayjs } from '@/utils/time-utils'
 import VoiceMessage from '@/components/VoiceMessaging/VoiceMessage.vue'
+import MessageTranslation from '@/views/SessionView/SessionChat/MessageTranslation.vue'
 import { renderLatex } from '@/utils/chatbot-utils'
 import type { ChatLogMessage } from '@/types/sessions'
 import type { Uuid } from '@/types/shared'
