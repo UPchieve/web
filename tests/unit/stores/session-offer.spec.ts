@@ -10,7 +10,9 @@ import AttentionBoxes from '@/components/AttentionBoxes.vue'
 import { socket } from '@/socket'
 import router from '@/router'
 import sendWebNotification from '@/utils/send-web-notification'
-import NetworkService from '@/services/NetworkService'
+import { showToast } from '@/utils/toast'
+import NetworkService, { axiosInstance } from '@/services/NetworkService'
+import { getClientUUID } from '@/services/PresenceService'
 import LoggerService from '@/services/LoggerService'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS, POSTHOG_FEATURE_FLAGS } from '@/consts'
@@ -23,6 +25,7 @@ vi.mock('@/router', () => ({ default: { push: vi.fn() } }))
 vi.mock('@/services/AnalyticsService')
 vi.mock('@/services/PresenceService')
 vi.mock('@/utils/send-web-notification')
+vi.mock('@/utils/toast')
 
 enableAutoUnmount(afterEach)
 
@@ -496,6 +499,8 @@ describe('queue', () => {
 
   describe('joinQueue', () => {
     it('is joining while the request is in flight, then joined since the time subway sends', async () => {
+      const clientUUID = crypto.randomUUID()
+      vi.mocked(getClientUUID).mockReturnValue(clientUUID)
       let resolveJoin: () => void = () => {}
       vi.spyOn(NetworkService, 'joinVolunteerQueue').mockReturnValue(
         new Promise<JoinQueueResultPublic>(
@@ -506,6 +511,7 @@ describe('queue', () => {
       const store = getStore()
 
       const joining = store.joinQueue()
+      expect(NetworkService.joinVolunteerQueue).toHaveBeenCalledWith(clientUUID)
       expect(queueState(store)).toEqual('joining')
       resolveJoin()
       await joining
@@ -514,25 +520,29 @@ describe('queue', () => {
       expect(inQueueSince(store)).toEqual(JOINED_AT)
     })
 
-    it('counts from when the join succeeded if subway sends no join time', async () => {
-      vi.useFakeTimers({ toFake: ['Date'] })
-      vi.setSystemTime(new Date('2026-11-13T16:30:00.000Z'))
-      try {
-        vi.spyOn(NetworkService, 'joinVolunteerQueue').mockResolvedValue({
-          joinedAt: null,
+    it.each([undefined, null])(
+      'shows an error for a join time of %s',
+      async (joinedAt) => {
+        vi.spyOn(axiosInstance, 'post').mockResolvedValueOnce({
+          data: { joinedAt },
         })
+        vi.spyOn(NetworkService, 'getVolunteerQueueStatus')
         const store = getStore()
 
         await store.joinQueue()
 
-        expect(queueState(store)).toEqual('joined')
-        expect(inQueueSince(store)).toEqual(
-          new Date('2026-11-13T16:30:00.000Z')
+        expect(queueState(store)).toEqual('join failed')
+        expect(store.isInQueue).toBe(false)
+        expect(inQueueSince(store)).toBeNull()
+        expect(showToast).toHaveBeenCalledWith(
+          "We couldn't add you to the queue. Please refresh and try again.",
+          true
         )
-      } finally {
-        vi.useRealTimers()
+        expect(AnalyticsService.captureEvent).toHaveBeenCalledWith(
+          EVENTS.OFFERS_JOIN_QUEUE_FAILED
+        )
       }
-    })
+    )
 
     it('is join failed with no inQueueSince when the request fails', async () => {
       vi.spyOn(NetworkService, 'joinVolunteerQueue').mockRejectedValue(

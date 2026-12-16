@@ -1422,8 +1422,13 @@ export default {
       }[]
     }>(`${API_ROOT}/stats/volunteer`)
   },
-  joinVolunteerQueue() {
-    return httpPost<JoinQueueResultPublic>(`${API_ROOT}/volunteers/queue/join`)
+  joinVolunteerQueue(clientUUID: string) {
+    return httpPost<JoinQueueResultPublic>(
+      `${API_ROOT}/volunteers/queue/join`,
+      {
+        clientUUID,
+      }
+    )
   },
   leaveVolunteerQueue() {
     return httpPost<void>(`${API_ROOT}/volunteers/queue/leave`)

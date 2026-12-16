@@ -7,8 +7,11 @@ import {
   type QueueJoiningState,
 } from '@/stores/session-offer'
 import AnalyticsService from '@/services/AnalyticsService'
-import NetworkService from '@/services/NetworkService'
+import NetworkService, { NetworkError } from '@/services/NetworkService'
 import { EVENTS } from '@/consts'
+import { showToast } from '@/utils/toast'
+
+vi.mock('@/utils/toast')
 
 function getWrapper(
   queueJoiningState: QueueJoiningState,
@@ -67,6 +70,29 @@ describe('when the coach joins and leaves the queue', () => {
 })
 
 describe('when a queue request failed', () => {
+  it('shows retry option after a failed join', async () => {
+    const { wrapper, joinQueue } = getWrapper('not in queue')
+    joinQueue.mockRestore()
+    const clientMessage = 'You must be online as a volunteer to join the queue.'
+    vi.spyOn(NetworkService, 'joinVolunteerQueue')
+      .mockRejectedValueOnce(
+        new NetworkError('Coach is offline', { status: 403, clientMessage })
+      )
+      .mockResolvedValueOnce({ joinedAt: new Date().toISOString() })
+    const button = wrapper.get('button')
+
+    await button.trigger('click')
+    await flushPromises()
+    expect(button.text()).toContain('Try again')
+    expect(showToast).toHaveBeenCalledWith(clientMessage, true)
+    expect(wrapper.find('.joined-label--queued').exists()).toBe(false)
+
+    await button.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.joined-label--queued').exists()).toBe(true)
+    expect(showToast).toHaveBeenCalledTimes(1)
+  })
+
   it.each([
     { state: 'join failed', retries: 'joinQueue' },
     { state: 'leave failed', retries: 'leaveQueue' },

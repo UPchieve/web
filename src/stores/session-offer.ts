@@ -7,6 +7,7 @@ import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
 import type { CheckIn, CheckInReason, SessionOffer } from '@/types/sessions'
 import sendWebNotification from '@/utils/send-web-notification'
+import { showToast } from '@/utils/toast'
 import {
   useNotificationsStore,
   type Notification as AttentionNotification,
@@ -16,7 +17,8 @@ import { useSessionStore } from '@/stores/session'
 import { useUserStore } from '@/stores/user'
 import StudentIcon from '@/assets/user_avatars/student-icon.svg?component'
 import PencilIcon from '@/assets/pencil.svg?component'
-import NetworkService from '@/services/NetworkService'
+import NetworkService, { isNetworkError } from '@/services/NetworkService'
+import { getClientUUID } from '@/services/PresenceService'
 import LoggerService from '@/services/LoggerService'
 
 export type QueueJoiningState =
@@ -121,12 +123,23 @@ export const useSessionOfferStore = defineStore('sessionOffer', () => {
   async function joinQueue() {
     setQueueStatus('joining', null)
     try {
-      const { joinedAt } = await NetworkService.joinVolunteerQueue()
-      setQueueStatus('joined', joinedAt ? new Date(joinedAt) : new Date())
+      const { joinedAt } =
+        await NetworkService.joinVolunteerQueue(getClientUUID())
+      const since = joinedAt ? new Date(joinedAt) : null
+      if (!since) {
+        throw new Error('Invalid queue join time')
+      }
+      setQueueStatus('joined', since)
     } catch (error) {
       LoggerService.noticeError(error)
       AnalyticsService.captureEvent(EVENTS.OFFERS_JOIN_QUEUE_FAILED)
       setQueueStatus('join failed', null)
+      const clientMessage = isNetworkError(error) && error.clientMessage
+      await showToast(
+        clientMessage ||
+          "We couldn't add you to the queue. Please refresh and try again.",
+        true
+      )
     }
   }
 
