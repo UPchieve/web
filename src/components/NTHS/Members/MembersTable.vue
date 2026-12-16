@@ -652,7 +652,11 @@ onKeyStroke('Tab', (event) => {
                   </template>
                 </td>
               </template>
-              <td v-if="range" class="menu">
+              <td
+                v-if="range"
+                class="menu"
+                :class="{ open: openMenuUserId === row.userId }"
+              >
                 <RosterRowMenu
                   :member="row.member"
                   :actions="rosterMemberActions(row.member, currentUserId)"
@@ -875,6 +879,21 @@ onKeyStroke('Tab', (event) => {
 }
 .c-menu {
   width: 48px;
+}
+@include breakpoint-above('medium') {
+  .table.range thead th:last-child,
+  .table.range td.menu {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background: $upchieve-white;
+    box-shadow: -8px 0 8px -8px rgba(9, 44, 76, 0.12);
+  }
+  // Each sticky cell stacks on its own, so the open row's cell must sit above
+  // the rows below it or their cells cover its popover.
+  .table.range td.menu.open {
+    z-index: 2;
+  }
 }
 th,
 td {
