@@ -8,7 +8,12 @@ import NetworkService, {
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
 import { dayjs } from '@/utils/time-utils'
-import { clearNTHSApplicationDraft } from '@/services/BrowserStorageService'
+import {
+  clearNTHSApplicationDraft,
+  hasDismissedNTHSRenewalHandoff,
+  setDismissedNTHSRenewalHandoff,
+} from '@/services/BrowserStorageService'
+import { renewalStartYear } from '@/services/NTHSRenewalService'
 import { nthsDestination } from '@/views/NTHS/nths-route-helpers'
 import type {
   AffiliationStatus,
@@ -313,7 +318,43 @@ export const useNthsStore = defineStore('nths', () => {
   const isGroupMemberOnly = computed(
     () => !hasAdminRole.value && NTHSGroups.value.length > 0
   )
-  const renewalPrompt = computed(() => NTHSGroups.value[0]?.renewal?.prompt)
+  // localStorage is not reactive, and may refuse writes, so dismissals made this
+  // session are also kept here.
+  const handoffDismissedThisSession = ref(new Set<string>())
+  function handoffKey(groupId: string) {
+    const group = NTHSGroups.value.find((g) => g.groupInfo.id === groupId)
+    if (!group?.renewal) return undefined
+    const userId = useUserStore().user?.id
+    const year = renewalStartYear(group.renewal.closesOn)
+    return { userId, year, sessionKey: `${userId}:${groupId}:${year}` }
+  }
+
+  function isRenewalHandoffDismissed(groupId: string): boolean {
+    const key = handoffKey(groupId)
+    if (!key) return false
+    return (
+      handoffDismissedThisSession.value.has(key.sessionKey) ||
+      hasDismissedNTHSRenewalHandoff(key.userId, groupId, key.year)
+    )
+  }
+
+  function dismissRenewalHandoff(groupId: string) {
+    const key = handoffKey(groupId)
+    if (!key) return
+    handoffDismissedThisSession.value.add(key.sessionKey)
+    setDismissedNTHSRenewalHandoff(key.userId, groupId, key.year)
+  }
+
+  const renewalDotPrompt = computed(() => {
+    const group = NTHSGroups.value[0]
+    const prompt = group?.renewal?.prompt
+    if (
+      prompt === 'handoff-banner' &&
+      isRenewalHandoffDismissed(group.groupInfo.id)
+    )
+      return undefined
+    return prompt
+  })
 
   return {
     NTHSGroups,
@@ -333,6 +374,8 @@ export const useNthsStore = defineStore('nths', () => {
     setNTHSGroupName,
     setNTHSGroupSchoolAffiliationStatus,
     setNTHSGroupRenewal,
+    isRenewalHandoffDismissed,
+    dismissRenewalHandoff,
     setNTHSCandidateApplicationStatus,
     refreshNTHSGroups,
     fetchNthsData,
@@ -341,6 +384,6 @@ export const useNthsStore = defineStore('nths', () => {
     updateNTHSChecklistItemProgress,
     hasAdminRole,
     isGroupMemberOnly,
-    renewalPrompt,
+    renewalDotPrompt,
   }
 })

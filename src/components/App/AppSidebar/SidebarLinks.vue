@@ -307,7 +307,7 @@ const { hasUnreadDMs, hasUnreadDirectMessages } = storeToRefs(
 const {
   isGroupMemberOnly: isNthsGroupMemberOnly,
   hasAdminRole: hasNthsAdminRole,
-  renewalPrompt: nthsRenewalPrompt,
+  renewalDotPrompt: nthsRenewalDotPrompt,
 } = storeToRefs(useNthsStore())
 const { fetchNthsData } = useNthsStore()
 const { fetchUnreadDirectMessages } = useDirectMessagesStore()
@@ -359,7 +359,7 @@ const nthsDotLabel = computed(() => {
   if (shouldShowNthsChapterCreationDot.value) {
     return 'Create your NTHS chapter'
   }
-  return renewalDotLabel(nthsRenewalPrompt.value)
+  return renewalDotLabel(nthsRenewalDotPrompt.value)
 })
 const isNthsChapterCreationDotShown = computed(() => {
   if (mobileMode.value && isSidebarCollapsed.value) return false

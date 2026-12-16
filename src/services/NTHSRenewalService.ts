@@ -66,6 +66,7 @@ export function renewalErrorMessage(err: unknown): string {
 const CHAPTER_NEEDS_PRESIDENT_DOT_TITLE = 'Your chapter needs a president'
 
 const RENEWAL_DOT_LABELS: Partial<Record<NTHSRenewalPrompt, string>> = {
+  'handoff-banner': 'Get your chapter ready for next year',
   'confirm-return': 'Confirm your chapter is continuing',
   'president-not-cleared': 'Your chapter needs a returning president',
   'member-not-cleared': CHAPTER_NEEDS_PRESIDENT_DOT_TITLE,

@@ -250,6 +250,7 @@ describe('RenewalBanner', () => {
       const { wrapper } = await mountBanner('handoff-banner')
       await click(wrapper, 'renewal-banner-secondary')
       expect(has(wrapper, 'renewal-banner')).toBe(false)
+      expect(useNthsStore().isRenewalHandoffDismissed('group-1')).toBe(true)
 
       const again = await mountBanner('handoff-banner')
       const otherChapter = await mountBanner('handoff-banner', 'group-2')

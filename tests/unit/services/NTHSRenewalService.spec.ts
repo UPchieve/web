@@ -8,7 +8,7 @@ import type { NTHSRenewalPrompt } from '@/services/NTHSGroupService'
 describe('renewalDotLabel', () => {
   it.each<{ prompt: NTHSRenewalPrompt; hasDot: boolean }>([
     { prompt: 'none', hasDot: false },
-    { prompt: 'handoff-banner', hasDot: false },
+    { prompt: 'handoff-banner', hasDot: true },
     { prompt: 'confirm-return', hasDot: true },
     { prompt: 'confirm-reminder', hasDot: false },
     { prompt: 'president-not-cleared', hasDot: true },

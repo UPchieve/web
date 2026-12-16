@@ -1,16 +1,12 @@
 <script lang="ts" setup>
-import { computed, ref, watch } from 'vue'
-import { useUserStore } from '@/stores/user'
+import { computed } from 'vue'
+import { useNthsStore } from '@/stores/nths'
 import { useRoute, useRouter } from 'vue-router'
 import Callout from '@/components/Callout.vue'
 import LargeButton from '@/components/LargeButton.vue'
 import ModalService from '@/services/ModalService'
 import { useRenewalAccept } from '@/composables/useRenewalAccept'
 import { NTHS_ROUTES } from '@/views/NTHS/nths-route-helpers'
-import {
-  hasDismissedNTHSRenewalHandoff,
-  setDismissedNTHSRenewalHandoff,
-} from '@/services/BrowserStorageService'
 import {
   renewalCountdownTitle,
   renewalDate,
@@ -26,7 +22,7 @@ import type {
 const props = defineProps<{ groupId: string }>()
 const router = useRouter()
 const route = useRoute()
-const userStore = useUserStore()
+const nthsStore = useNthsStore()
 const { renewal, chapterName, isSubmitting, errorMessage, accept } =
   useRenewalAccept(
     () => props.groupId,
@@ -49,26 +45,12 @@ const handoffYear = computed(() =>
   renewalStartYear(renewal.value?.closesOn ?? null)
 )
 
-const handoffDismissed = ref(false)
-watch(
-  [() => props.groupId, handoffYear],
-  ([groupId, year]) => {
-    handoffDismissed.value = hasDismissedNTHSRenewalHandoff(
-      userStore.user.id,
-      groupId,
-      year
-    )
-  },
-  { immediate: true }
+const handoffDismissed = computed(() =>
+  nthsStore.isRenewalHandoffDismissed(props.groupId)
 )
 
 function dismissHandoff() {
-  handoffDismissed.value = true
-  setDismissedNTHSRenewalHandoff(
-    userStore.user.id,
-    props.groupId,
-    handoffYear.value
-  )
+  nthsStore.dismissRenewalHandoff(props.groupId)
 }
 
 function goToManage() {

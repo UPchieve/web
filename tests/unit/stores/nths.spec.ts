@@ -276,3 +276,36 @@ describe('nths dynamic checklist state', () => {
     )
   })
 })
+
+describe('renewalDotPrompt', () => {
+  function storeWithRenewal(prompt: 'handoff-banner' | 'confirm-return') {
+    useUserStore().setUser({ id: 'user-1' })
+    const store = useNthsStore()
+    store.NTHSGroups = [
+      {
+        groupInfo: { id: 'group-1' },
+        memberInfo: { roleName: 'admin' },
+        renewal: { prompt, closesOn: '2027-09-30' },
+      },
+    ] as never
+    return store
+  }
+
+  beforeEach(() => localStorage.clear())
+
+  it('drops the handoff banner prompt right after it is dismissed', () => {
+    const store = storeWithRenewal('handoff-banner')
+    expect(store.renewalDotPrompt).toBe('handoff-banner')
+
+    store.dismissRenewalHandoff('group-1')
+
+    expect(store.renewalDotPrompt).toBeUndefined()
+  })
+
+  it('keeps other prompts after a handoff dismissal', () => {
+    const store = storeWithRenewal('confirm-return')
+    store.dismissRenewalHandoff('group-1')
+
+    expect(store.renewalDotPrompt).toBe('confirm-return')
+  })
+})

@@ -23,6 +23,7 @@ import AnalyticsService from '@/services/AnalyticsService'
 import NetworkService from '@/services/NetworkService'
 import { EVENTS, POSTHOG_FEATURE_FLAGS } from '@/consts'
 import appConfig from '@/config'
+import { setDismissedNTHSRenewalHandoff } from '@/services/BrowserStorageService'
 
 // General links
 const CONTACT_LINK = { to: '/contact', text: 'Contact us' }
@@ -682,6 +683,54 @@ describe('SidebarLinks', () => {
           expect(wrapper.find('[data-testid="nths-dot"]').exists()).toBe(shown)
         }
       )
+
+      describe('handoff banner dot', () => {
+        const mountWithHandoff = () =>
+          getWrapper({
+            props: { authenticated: true },
+            stubs: {
+              SidebarLink: {
+                render() {
+                  return h('div', (this as any).$slots.default?.())
+                },
+              },
+            },
+            featureFlags: {
+              [POSTHOG_FEATURE_FLAGS.NTHS_APPLICATION_PAGE]: true,
+            },
+            user: { id: 'user-1', userType: 'volunteer', isOnboarded: true },
+            nths: {
+              state: {
+                NTHSGroups: [
+                  {
+                    groupInfo: { id: 'group-1' },
+                    memberInfo: { roleName: 'admin' },
+                    renewal: {
+                      prompt: 'handoff-banner',
+                      closesOn: '2027-06-30',
+                    },
+                  },
+                ],
+              },
+            },
+          })
+
+        beforeEach(() => localStorage.clear())
+
+        it('shows the chapter dot for the handoff banner prompt', () => {
+          const wrapper = mountWithHandoff()
+          const dot = wrapper.findComponent(ActivityDot)
+          expect(dot.props('label')).toBe(
+            'Get your chapter ready for next year'
+          )
+        })
+
+        it('hides the chapter dot once the handoff banner was dismissed', () => {
+          setDismissedNTHSRenewalHandoff('user-1', 'group-1', '2027')
+          const wrapper = mountWithHandoff()
+          expect(wrapper.find('[data-testid="nths-dot"]').exists()).toBe(false)
+        })
+      })
 
       it('does not show the chapter creation dot when the approval has expired', () => {
         const wrapper = getWrapper({
