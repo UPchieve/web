@@ -125,7 +125,7 @@ const title = computed(() =>
 const ranks = computed(
   () =>
     new Map(
-      rankMembers(props.members).map((member, index) => [
+      rankMembers(props.members, 'thisSchoolYear').map((member, index) => [
         member.userId,
         index + 1,
       ])

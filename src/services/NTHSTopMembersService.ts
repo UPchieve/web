@@ -1,5 +1,8 @@
 import type { NTHSChapterRosterMemberPublic } from '@upchieve/api-contracts/nths-groups'
-import { memberDisplayName } from '@/services/NTHSRosterService'
+import {
+  memberDisplayName,
+  type RosterPeriod,
+} from '@/services/NTHSRosterService'
 import { formatHoursMinutes, formatMinutes } from '@/utils/time-utils'
 
 const TOP_BOARD_SIZE = 3
@@ -41,16 +44,15 @@ export function contributionBar(
 }
 
 export function rankMembers(
-  members: NTHSChapterRosterMemberPublic[]
+  members: NTHSChapterRosterMemberPublic[],
+  period: RosterPeriod
 ): NTHSChapterRosterMemberPublic[] {
   return members
-    .filter(
-      (member) => !member.accountClosed && member.periodHours.thisSchoolYear > 0
-    )
+    .filter((member) => !member.accountClosed && member.periodHours[period] > 0)
     .sort(
       (a, b) =>
-        b.periodHours.thisSchoolYear - a.periodHours.thisSchoolYear ||
-        b.periodSessions.thisSchoolYear - a.periodSessions.thisSchoolYear ||
+        b.periodHours[period] - a.periodHours[period] ||
+        b.periodSessions[period] - a.periodSessions[period] ||
         (a.userId < b.userId ? -1 : a.userId > b.userId ? 1 : 0)
     )
 }
@@ -70,7 +72,7 @@ export function topMembersBoard(
   members: NTHSChapterRosterMemberPublic[],
   currentUserId: string
 ): TopMembersBoard {
-  const ranked = rankMembers(members)
+  const ranked = rankMembers(members, 'thisMonth')
   const listed = ranked.slice(0, TOP_BOARD_SIZE)
 
   const rows = listed.map((member, index): TopMemberRow => {
@@ -79,11 +81,11 @@ export function topMembersBoard(
     return {
       userId: member.userId,
       name: isViewer ? `${name} (you)` : name,
-      hours: formatHoursMinutes(member.periodHours.thisSchoolYear),
+      hours: formatHoursMinutes(member.periodHours.thisMonth),
       place: index + 1,
       line:
         isViewer && index > 0
-          ? `Log ${minutesToOvertake(listed[index - 1].periodHours.thisSchoolYear, member.periodHours.thisSchoolYear)} more to reach #${index}.`
+          ? `Log ${minutesToOvertake(listed[index - 1].periodHours.thisMonth, member.periodHours.thisMonth)} more to reach #${index}.`
           : undefined,
     }
   })
@@ -97,7 +99,7 @@ export function topMembersBoard(
     return { rows }
   }
 
-  const viewerHours = viewer.periodHours.thisSchoolYear
+  const viewerHours = viewer.periodHours.thisMonth
   const place = ranked.findIndex((member) => member.userId === viewer.userId)
   return {
     rows,
@@ -108,7 +110,7 @@ export function topMembersBoard(
       place: place === -1 ? undefined : place + 1,
       line:
         listed.length === TOP_BOARD_SIZE
-          ? `Log ${minutesToOvertake(listed[TOP_BOARD_SIZE - 1].periodHours.thisSchoolYear, viewerHours)} more to reach the top 3.`
+          ? `Log ${minutesToOvertake(listed[TOP_BOARD_SIZE - 1].periodHours.thisMonth, viewerHours)} more to reach the top 3.`
           : 'Log a session to join the top 3.',
     },
   }

@@ -27,12 +27,13 @@ const isEmpty = computed(() => !props.isLoading && !board.value.rows.length)
     :aria-busy="isLoading"
     data-testid="top-members"
   >
-    <h2 id="top-members-title" class="eyebrow">Top members</h2>
+    <h2 id="top-members-title" class="eyebrow">Top members this month</h2>
     <div v-if="isLoading" class="skeleton" aria-hidden="true">
       <span v-for="n in 3" :key="n" class="skeleton-row"></span>
     </div>
     <p v-else-if="isEmpty" class="note" data-testid="top-members-empty">
-      No hours logged yet. The first tutoring hour puts a member on the board.
+      No hours logged yet this month. The first tutoring hour puts a member on
+      the board.
     </p>
     <div v-else class="board">
       <ol>

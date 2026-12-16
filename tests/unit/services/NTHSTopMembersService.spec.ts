@@ -17,8 +17,8 @@ function tutor(
     userId,
     firstName: userId,
     lastInitial: '',
-    periodHours: { ...NO_PERIOD_ACTIVITY, thisSchoolYear: hours },
-    periodSessions: { ...NO_PERIOD_ACTIVITY, thisSchoolYear: sessions },
+    periodHours: { ...NO_PERIOD_ACTIVITY, thisMonth: hours },
+    periodSessions: { ...NO_PERIOD_ACTIVITY, thisMonth: sessions },
     ...overrides,
   })
 }
@@ -46,7 +46,9 @@ describe('rankMembers', () => {
       expected: ['c'],
     },
   ])('orders by $label', ({ members, expected }) => {
-    expect(rankMembers(members).map((m) => m.userId)).toEqual(expected)
+    expect(rankMembers(members, 'thisMonth').map((m) => m.userId)).toEqual(
+      expected
+    )
   })
 })
 
@@ -133,6 +135,23 @@ describe('topMembersBoard', () => {
 
     expect(viewerRow).toMatchObject({ place: undefined, hours: '0h 0m' })
     expect(viewerRow?.line).toBe('Log 1h 46m more to reach the top 3.')
+  })
+
+  it('ignores school-year hours when listing and nudging', () => {
+    const veteran = member({
+      userId: 'v',
+      firstName: 'v',
+      lastInitial: '',
+      periodHours: { ...NO_PERIOD_ACTIVITY, thisSchoolYear: 50, thisMonth: 0 },
+    })
+    const { rows, viewerRow } = topMembersBoard([...FOUR, veteran], 'v')
+
+    expect(rows.map((r) => r.userId)).toEqual(['a', 'b', 'c'])
+    expect(viewerRow).toMatchObject({
+      hours: '0h 0m',
+      place: undefined,
+      line: 'Log 1h 46m more to reach the top 3.',
+    })
   })
 
   it('tells the viewer to join when the board has fewer than three rows', () => {

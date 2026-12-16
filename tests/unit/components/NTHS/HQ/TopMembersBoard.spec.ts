@@ -8,7 +8,7 @@ function tutor(userId: string, hours: number) {
     userId,
     firstName: userId,
     lastInitial: 'K',
-    periodHours: { ...NO_PERIOD_ACTIVITY, thisSchoolYear: hours },
+    periodHours: { ...NO_PERIOD_ACTIVITY, thisMonth: hours },
   })
 }
 
