@@ -4,7 +4,6 @@ import { reactive, ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useDirectMessagesStore } from '@/stores/direct-messages'
-import { useAppStore } from '@/stores/app'
 import { debounce } from 'lodash-es'
 import UnreadFilterChip from '@/components/UnreadFilterChip.vue'
 import SearchInput from '@/components/SearchInput.vue'
@@ -18,7 +17,7 @@ import {
 } from '@/utils/person-sort'
 import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
-import CaretIcon from '@/assets/caret.svg'
+import PaginationControls from '@/components/PaginationControls.vue'
 import StudentIcon from '@/assets/user_avatars/student-icon.svg'
 import Loader from '@/components/Loader.vue'
 import LargeButton from '@/components/LargeButton.vue'
@@ -45,10 +44,8 @@ function toLastSession(student: PastStudentPublic): LastSession {
 const $route = useRoute()
 const $router = useRouter()
 const userStore = useUserStore()
-const appStore = useAppStore()
 const directMessages = useDirectMessagesStore()
 
-const mobileMode = computed(() => appStore.mobileMode)
 const isDirectMessagesEnabled = computed(
   () => useFeatureFlagsStore().isDirectMessagesEnabled
 )
@@ -90,10 +87,8 @@ const filters = reactive({
 const isFetchingStudents = ref(true)
 const error = ref('')
 const page = ref(1)
-const isLastPage = ref(false)
 const studentLimitPerPage = 5
 
-const isFirstPage = computed(() => page.value === 1)
 const total = computed(() => filteredStudents.value.length)
 
 const isUnreadFilterActive = computed(
@@ -166,7 +161,6 @@ function paginate() {
   const start = (page.value - 1) * studentLimitPerPage
   const end = page.value * studentLimitPerPage
 
-  isLastPage.value = end >= filteredStudents.value.length
   students.value = filteredStudents.value.slice(start, end)
 }
 
@@ -191,16 +185,6 @@ function buildQuery(query: {
 //using the back button. Steps back through pages and filter changes.
 function navigateTo(query: Parameters<typeof buildQuery>[0]) {
   $router.push({ query: buildQuery(query) }).catch(() => {})
-}
-
-function goToNextPage() {
-  if (isLastPage.value) return
-  navigateTo({ page: page.value + 1 })
-}
-
-function goToPreviousPage() {
-  if (isFirstPage.value) return
-  navigateTo({ page: page.value - 1 })
 }
 
 const syncSearchToUrl = debounce(() => {
@@ -387,34 +371,12 @@ onUnmounted(() => {
         </p>
       </div>
     </section>
-    <div class="page-actions" v-if="total > 0">
-      <button
-        type="button"
-        @click="goToPreviousPage"
-        :class="{ 'page-actions__stepper--disabled': isFirstPage }"
-        class="page-actions__stepper"
-        :disabled="isFirstPage"
-      >
-        <caret-icon class="caret caret--previous" /><span v-if="!mobileMode"
-          >Previous</span
-        >
-      </button>
-      <div class="page-numbers">
-        <span class="page-num page-num--active">
-          {{ page }}
-        </span>
-      </div>
-      <button
-        type="button"
-        @click="goToNextPage"
-        :class="{ 'page-actions__stepper--disabled': isLastPage }"
-        class="page-actions__stepper"
-        :disabled="isLastPage"
-      >
-        <span v-if="!mobileMode">Next</span
-        ><caret-icon class="caret caret--next" />
-      </button>
-    </div>
+    <PaginationControls
+      v-if="total > 0"
+      :current-page="page"
+      :total-pages="Math.ceil(total / studentLimitPerPage)"
+      @change="(p) => navigateTo({ page: p })"
+    />
     <DirectMessagePanel
       v-if="activeConversation"
       :partner-id="activeConversation.studentId"
@@ -428,6 +390,7 @@ onUnmounted(() => {
 <style scoped lang="scss">
 .container {
   padding: 1em;
+  margin: 2em;
 
   @include breakpoint-above('large') {
     padding: 2.5em;
@@ -521,81 +484,6 @@ onUnmounted(() => {
 .student-card {
   margin: 4px 0;
 }
-.page-actions {
-  @include flex-container(row, space-around);
-  padding: 1em 0;
-
-  @include breakpoint-above('large') {
-    justify-content: flex-end;
-  }
-
-  &__stepper {
-    display: flex;
-    align-items: center;
-
-    margin-right: 1em;
-    color: $c-information-blue;
-    background: transparent;
-    border: none;
-    padding: 0;
-    font: inherit;
-
-    & .caret path {
-      fill: $c-information-blue;
-    }
-
-    &:hover {
-      cursor: pointer;
-    }
-
-    @include breakpoint-above('medium') {
-      margin-right: 2em;
-    }
-
-    &--disabled {
-      color: $c-disabled-grey;
-
-      &:hover {
-        cursor: default;
-      }
-
-      & .caret path {
-        fill: $c-disabled-grey;
-      }
-    }
-  }
-}
-
-.page-numbers {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-}
-
-.page-num {
-  margin-right: 1em;
-
-  @include breakpoint-above('medium') {
-    margin-right: 2em;
-  }
-
-  &--active {
-    color: $c-information-blue;
-  }
-}
-
-.caret {
-  &--previous {
-    transform: rotate(90deg);
-    margin-right: 0.4em;
-  }
-
-  &--next {
-    transform: rotate(-90deg);
-    margin-left: 0.4em;
-  }
-}
-
 .message-button-tooltip {
   display: inline-flex;
   font-size: 12px;

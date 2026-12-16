@@ -531,16 +531,13 @@ describe('MyCoachesView sort', () => {
   it('keeps the sort in the URL when paging', async () => {
     mockedRoute.query = { sort: 'oldest' }
     mockedNetworkService.getPastVolunteers.mockResolvedValue({
-      pastVolunteers: Array.from({ length: 6 }, (_, i) =>
+      pastVolunteers: Array.from({ length: 11 }, (_, i) =>
         pastVolunteer({ volunteerId: `coach-${i}`, firstName: `Coach ${i}` })
       ),
     })
     const wrapper = await mountView()
 
-    await wrapper
-      .findAll('.page-actions__stepper')
-      .find((button) => button.text() === 'Next')!
-      .trigger('click')
+    await wrapper.get('[aria-label="Next page"]').trigger('click')
 
     expect(mockedRouter.push).toHaveBeenCalledWith({
       query: { page: 2, favoritesOnly: 'false', sort: 'oldest' },

@@ -148,31 +148,13 @@
           </li>
         </ul>
         <footer class="page-actions-container">
-          <div class="page-actions">
-            <button
-              type="button"
-              @click="goToPreviousPage"
-              :class="{ 'page-actions__stepper--disabled': isFirstPage }"
-              class="page-actions__stepper"
-              :disabled="isFirstPage"
-            >
-              <caret-icon class="caret caret--previous" /><span>Previous</span>
-            </button>
-            <div class="page-numbers">
-              <span class="page-num page-num--active">
-                {{ page }}
-              </span>
-            </div>
-            <button
-              type="button"
-              @click="goToNextPage"
-              :class="{ 'page-actions__stepper--disabled': isLastPage }"
-              class="page-actions__stepper"
-              :disabled="isLastPage"
-            >
-              <span>Next</span><caret-icon class="caret caret--next" />
-            </button>
-          </div>
+          <PaginationControls
+            :current-page="page"
+            :total-pages="
+              Math.ceil(filteredSessions.length / sessionLimitPerPage)
+            "
+            @change="goToPage"
+          />
         </footer>
       </section>
     </div>
@@ -262,31 +244,13 @@
             </li>
           </ul>
           <footer class="page-actions-container">
-            <div class="page-actions">
-              <button
-                type="button"
-                @click="goToPreviousPage"
-                :class="isFirstPage && 'page-actions__stepper--disabled'"
-                class="page-actions__stepper"
-                :disabled="isFirstPage"
-              >
-                <caret-icon class="caret caret--previous" />
-              </button>
-              <div class="page-numbers">
-                <span class="page-num page-num--active">
-                  {{ page }}
-                </span>
-              </div>
-              <button
-                type="button"
-                @click="goToNextPage"
-                :class="isLastPage && 'page-actions__stepper--disabled'"
-                class="page-actions__stepper"
-                :disabled="isLastPage"
-              >
-                <caret-icon class="caret caret--next" />
-              </button>
-            </div>
+            <PaginationControls
+              :current-page="page"
+              :total-pages="
+                Math.ceil(filteredSessions.length / sessionLimitPerPage)
+              "
+              @change="goToPage"
+            />
           </footer>
         </section>
       </div>
@@ -307,6 +271,7 @@ import { useAppStore } from '@/stores/app'
 import { useSessionStore } from '@/stores/session'
 import { EVENTS } from '@/consts'
 import CaretIcon from '@/assets/caret.svg'
+import PaginationControls from '@/components/PaginationControls.vue'
 import AnalyticsService from '@/services/AnalyticsService'
 import LoggerService from '@/services/LoggerService'
 import NetworkService, { isNetworkError } from '@/services/NetworkService'
@@ -340,7 +305,6 @@ const filters = ref({
 })
 const page = ref(1)
 const isFetchingSessions = ref(false)
-const isLastPage = ref(false)
 const error = ref('')
 
 const userId = computed(() => user.value.id)
@@ -361,7 +325,6 @@ const filterBySubjectOptions = computed(() => {
     }
   })
 })
-const isFirstPage = computed(() => page.value === 1)
 const isFilteredFromSession = computed(
   () => !!(route.query.studentId && route.query.volunteerId)
 )
@@ -428,20 +391,14 @@ function applyFilter() {
   })
 }
 
-function goToNextPage() {
-  if (isLastPage.value) return
-
-  AnalyticsService.captureEvent(EVENTS.USER_CLICKED_NEXT_SESSION_HISTORY_PAGE)
-  navigateTo({ page: page.value + 1 })
-}
-
-function goToPreviousPage() {
-  if (isFirstPage.value) return
-
-  AnalyticsService.captureEvent(
-    EVENTS.USER_CLICKED_PREVIOUS_SESSION_HISTORY_PAGE
-  )
-  navigateTo({ page: page.value - 1 })
+function goToPage(newPage: number) {
+  if (newPage === page.value + 1)
+    AnalyticsService.captureEvent(EVENTS.USER_CLICKED_NEXT_SESSION_HISTORY_PAGE)
+  else if (newPage === page.value - 1)
+    AnalyticsService.captureEvent(
+      EVENTS.USER_CLICKED_PREVIOUS_SESSION_HISTORY_PAGE
+    )
+  navigateTo({ page: newPage })
 }
 
 function filter() {
@@ -466,7 +423,6 @@ function clearFilters() {
 function paginate() {
   const start = (page.value - 1) * sessionLimitPerPage
   const end = page.value * sessionLimitPerPage
-  isLastPage.value = end >= filteredSessions.value.length
   sessions.value = filteredSessions.value.slice(start, end)
 }
 
@@ -750,81 +706,8 @@ ul {
   margin: 0 auto;
 }
 
-.page-actions {
-  @include flex-container(row, space-around);
-  padding: 1em 0;
-
-  @include breakpoint-above('large') {
-    justify-content: flex-end;
-  }
-}
-
 .page-actions-container {
   padding: 0 2em;
-}
-
-.page-numbers {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-}
-
-.page-actions {
-  &__stepper {
-    display: flex;
-    align-items: center;
-
-    margin-right: 1em;
-    color: $c-information-blue;
-
-    & .caret path {
-      fill: $c-information-blue;
-    }
-
-    &:hover {
-      cursor: pointer;
-    }
-
-    @include breakpoint-above('medium') {
-      margin-right: 2em;
-    }
-
-    &--disabled {
-      margin-right: 1em;
-      color: $c-disabled-grey;
-
-      &:hover {
-        cursor: default;
-      }
-
-      & .caret path {
-        fill: $c-disabled-grey;
-      }
-
-      @include breakpoint-above('medium') {
-        margin-right: 2em;
-      }
-    }
-  }
-}
-
-.page-num {
-  margin-right: 1em;
-  @include breakpoint-above('medium') {
-    margin-right: 2em;
-  }
-  &:hover {
-    color: $c-information-blue;
-    cursor: pointer;
-  }
-
-  &--active {
-    color: $c-information-blue;
-
-    &:hover {
-      cursor: default;
-    }
-  }
 }
 
 .caret {

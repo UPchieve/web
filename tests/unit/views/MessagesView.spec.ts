@@ -87,11 +87,7 @@ function students(count: number): PastStudentPublic[] {
 }
 
 function stepper(wrapper: ReturnType<typeof mountView>, label: string) {
-  const button = wrapper
-    .findAll('.page-actions__stepper')
-    .find((b) => b.text() === label)
-  if (!button) throw new Error(`No ${label} button`)
-  return button
+  return wrapper.get(`[aria-label="${label} page"]`)
 }
 
 function cardNames(wrapper: ReturnType<typeof mountView>) {
@@ -224,7 +220,7 @@ describe('MessagesView', () => {
 
     expect(router.push).toHaveBeenCalledWith({ query: { page: 2 } })
     expect(cardNames(wrapper)).toEqual(['Student 6', 'Student 7'])
-    expect(wrapper.find('.page-num--active').text()).toBe('2')
+    expect(wrapper.find('.pagination__btn--active').text()).toBe('2')
     expect(stepper(wrapper, 'Next').attributes('disabled')).toBeDefined()
   })
 
@@ -245,7 +241,7 @@ describe('MessagesView', () => {
     const wrapper = mountView()
     await flushPromises()
 
-    expect(wrapper.find('.page-actions').exists()).toBe(false)
+    expect(wrapper.find('.pagination').exists()).toBe(false)
   })
 
   it('shows the unread dot only for students who sent unread messages', async () => {
