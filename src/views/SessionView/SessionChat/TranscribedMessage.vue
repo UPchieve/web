@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import SpeakerFilledIcon from '@/assets/voice_message_icons/speaker-filled.svg'
+import MessageTranslation from './MessageTranslation.vue'
 
 const props = defineProps<{
   message: { [key: string]: any; contents: string }
@@ -21,7 +22,7 @@ const emit = defineEmits<{ (e: 'listen'): void }>()
         <speaker-filled-icon class="icon" />
       </button>
       <speaker-filled-icon v-else class="icon" />
-      <span class="message">{{ props.message.contents }}</span>
+      <message-translation class="message" :message="props.message" />
     </div>
   </div>
 </template>

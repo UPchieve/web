@@ -20,18 +20,49 @@ export type DisplayCallStatus = {
   fadeOutAfterMs?: number
 }
 
+type TranscriptItem = {
+  attendee: { externalUserId: string }
+  type: 'pronunciation' | 'punctuation'
+  content: string
+  startTimeMs: number
+  endTimeMs: number
+}
+
 type TranscriptResult = {
   resultId: string
   alternatives: {
     transcript: string
-    items: {
-      attendee: { externalUserId: string }
-      type: 'pronunciation' | 'punctuation'
-    }[]
+    items: TranscriptItem[]
   }[]
 }
 
-type FinalTranscriptResult = TranscriptResult & { endTimeMs: number }
+type FinalTranscriptResult = TranscriptResult & {
+  endTimeMs: number
+  // Set when Chime identifies the language, as it does in a translated session.
+  languageCode?: string
+}
+
+// TODO: Try to reproduce.
+// When Chime identifies the language, it sometimes repeats a segment's words,
+// e.g. "What? What". The repeat's timings overlap the first copy's, which a
+// person saying a word twice doesn't do.
+export function removeRepeatedWords(
+  transcript: string,
+  items: TranscriptItem[]
+): string {
+  let previousWordEndTimeMs = -Infinity
+  let keptLength = 0
+  for (const item of items) {
+    if (item.type === 'pronunciation') {
+      if (item.startTimeMs < previousWordEndTimeMs)
+        return transcript.slice(0, keptLength)
+      previousWordEndTimeMs = item.endTimeMs
+    }
+    keptLength =
+      transcript.indexOf(item.content, keptLength) + item.content.length
+  }
+  return transcript
+}
 
 export const useSessionAudioStore = defineStore('session-audio', () => {
   const displayCallStatus = ref<DisplayCallStatus | null>(null)
@@ -75,7 +106,10 @@ export const useSessionAudioStore = defineStore('session-audio', () => {
   }
 
   async function setCaptionMessage(payload: FinalTranscriptResult) {
-    const { transcript, items } = payload.alternatives[0]
+    const { transcript: heard, items } = payload.alternatives[0]
+    const transcript = payload.languageCode
+      ? removeRepeatedWords(heard, items)
+      : heard
     const userId = items[0].attendee.externalUserId
     const { user } = useUserStore()
     const isPartnerMessage = userId !== user.id
