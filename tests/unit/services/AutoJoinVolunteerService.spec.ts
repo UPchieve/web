@@ -2,9 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import router from '@/router'
 import AnalyticsService from '@/services/AnalyticsService'
-import { maybeAutoJoinOldestSession } from '@/services/AmericaCountsVolunteerService'
+import {
+  getAutoJoinGroupKey,
+  isEligibleSession,
+  maybeAutoJoinOldestSession,
+} from '@/services/AutoJoinVolunteerService'
 import { EVENTS } from '@/consts'
-import { useAmericaCountsVolunteerStore } from '@/stores/america-counts-volunteer'
+import { useAutoJoinVolunteerStore } from '@/stores/auto-join-volunteer'
 import { useVolunteerStore } from '@/stores/volunteer'
 import { useUserStore } from '@/stores/user'
 
@@ -41,13 +45,23 @@ vi.mock('@/services/NetworkService', async (importOriginal) => {
 const NOW = new Date('2026-01-01T12:00:00.000Z')
 const ONE_MINUTE = 1000 * 60
 
-function makeSession({ id, minutesAgo }: { id: string; minutesAgo: number }) {
+function makeSession({
+  id,
+  minutesAgo,
+  subTopic = 'algebraOne',
+  currentGradeName = '8th',
+}: {
+  id: string
+  minutesAgo: number
+  subTopic?: string
+  currentGradeName?: string
+}) {
   return {
     id,
     type: 'math',
-    subTopic: 'algebraOne',
+    subTopic,
     createdAt: new Date(NOW.getTime() - minutesAgo * ONE_MINUTE).toISOString(),
-    student: { currentGradeName: '8th' },
+    student: { currentGradeName },
   }
 }
 
@@ -204,7 +218,7 @@ describe('maybeAutoJoinOldestSession', () => {
     useVolunteerStore().allOpenSessions = [
       makeSession({ id: 's1', minutesAgo: 5 }),
     ]
-    useAmericaCountsVolunteerStore().startCooldown(ONE_MINUTE)
+    useAutoJoinVolunteerStore().startCooldown(ONE_MINUTE)
 
     await checkForAutoJoin()
     await vi.advanceTimersByTimeAsync(ONE_MINUTE - 1)
@@ -236,5 +250,125 @@ describe('maybeAutoJoinOldestSession', () => {
     expect(router.currentRoute.value.path).toBe('/dashboard')
     expect(router.push).not.toHaveBeenCalled()
     expect(vi.getTimerCount()).toBe(0)
+  })
+})
+
+describe('fws volunteers', () => {
+  beforeEach(() => {
+    useUserStore().setUser({
+      ...useUserStore().user,
+      subjects: ['physics', 'algebraOne'],
+      mutedSubjectAlerts: [],
+      sponsorships: [{ key: 'fws' }],
+    })
+  })
+
+  it('joins a certified session outside the America Counts subjects and grades', async () => {
+    useVolunteerStore().allOpenSessions = [
+      makeSession({
+        id: 's1',
+        minutesAgo: 5,
+        subTopic: 'physics',
+        currentGradeName: '11th',
+      }),
+    ]
+
+    await checkForAutoJoin()
+
+    expect(router.push).toHaveBeenCalledTimes(1)
+    expect(router.currentRoute.value.path).toBe('/session/math/physics/s1')
+  })
+
+  it('does not join a session in a subject the volunteer is not certified in', async () => {
+    useVolunteerStore().allOpenSessions = [
+      makeSession({ id: 's1', minutesAgo: 5, subTopic: 'chemistry' }),
+    ]
+
+    await checkForAutoJoin()
+
+    expect(router.push).not.toHaveBeenCalled()
+  })
+})
+
+describe('getAutoJoinGroupKey', () => {
+  it('returns null when the user has no auto-join sponsorship', () => {
+    expect(getAutoJoinGroupKey({ sponsorships: [{ key: 'other' }] })).toBeNull()
+    expect(getAutoJoinGroupKey(undefined)).toBeNull()
+  })
+
+  it('returns america-counts when the user has both sponsorships', () => {
+    expect(
+      getAutoJoinGroupKey({
+        sponsorships: [{ key: 'fws' }, { key: 'america-counts' }],
+      })
+    ).toBe('america-counts')
+  })
+})
+
+describe('isEligibleSession', () => {
+  const volunteer = { subjects: ['physics', 'algebraOne'] }
+
+  it('gates america-counts by subtopic and grade level', () => {
+    const groupKey = 'america-counts'
+    expect(
+      isEligibleSession({
+        volunteer,
+        groupKey,
+        session: {
+          subTopic: 'algebraOne',
+          student: { currentGradeName: '8th' },
+        },
+      })
+    ).toBe(true)
+    expect(
+      isEligibleSession({
+        volunteer,
+        groupKey,
+        session: { subTopic: 'physics', student: { currentGradeName: '8th' } },
+      })
+    ).toBe(false)
+    expect(
+      isEligibleSession({
+        volunteer,
+        groupKey,
+        session: {
+          subTopic: 'algebraOne',
+          student: { currentGradeName: '11th' },
+        },
+      })
+    ).toBe(false)
+  })
+
+  it('keeps uncertified (locked) sessions visible for fws', () => {
+    expect(
+      isEligibleSession({
+        volunteer,
+        groupKey: 'fws',
+        session: {
+          subTopic: 'chemistry',
+          student: { currentGradeName: '11th' },
+        },
+      })
+    ).toBe(true)
+  })
+
+  it('hides muted subjects for fws', () => {
+    expect(
+      isEligibleSession({
+        volunteer: { ...volunteer, mutedSubjectAlerts: ['physics'] },
+        groupKey: 'fws',
+        session: { subTopic: 'physics', student: { currentGradeName: '11th' } },
+      })
+    ).toBe(false)
+  })
+
+  it('does not gate fws by subtopic or grade level', () => {
+    expect(
+      isEligibleSession({
+        volunteer,
+        groupKey: 'fws',
+        session: { subTopic: 'physics', student: { currentGradeName: '11th' } },
+      })
+    ).toBe(true)
   })
 })

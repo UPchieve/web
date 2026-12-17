@@ -1,5 +1,5 @@
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
-import { useAmericaCountsVolunteerStore } from '@/stores/america-counts-volunteer'
+import { useAutoJoinVolunteerStore } from '@/stores/auto-join-volunteer'
 import { useVolunteerStore } from '@/stores/volunteer'
 import router from '@/router'
 import SessionService, { type Session } from '@/services/SessionService'
@@ -22,21 +22,71 @@ export const AMERICA_COUNTS_SUBTOPICS = [
 
 export const AMERICA_COUNTS_GRADE_LEVELS = ['6th', '7th', '8th', '9th']
 
+type EligibilityVolunteer = {
+  subjects: string[]
+  mutedSubjectAlerts?: string[]
+}
+
+type EligibilitySession = {
+  student: { currentGradeName: string }
+  subTopic: string
+}
+
+type AutoJoinGroup = {
+  isEligibleSession: (args: {
+    volunteer: EligibilityVolunteer
+    session: EligibilitySession
+  }) => boolean
+}
+
+/*
+  Groups of volunteers that are auto-joined into sessions, keyed by the
+  sponsorship key. `isEligibleSession` decides which sessions the group sees
+  on the dashboard. Auto-join additionally requires the volunteer to be
+  certified in the subject (see `autoJoinableSessions` in the volunteer store).
+
+  Key order is priority order: if a volunteer belongs to more than one group,
+  the first group listed here wins.
+*/
+export const AUTO_JOIN_GROUPS = {
+  'america-counts': {
+    isEligibleSession: ({ volunteer, session }) =>
+      volunteer.subjects.includes(session.subTopic) &&
+      AMERICA_COUNTS_SUBTOPICS.includes(session.subTopic) &&
+      AMERICA_COUNTS_GRADE_LEVELS.includes(session.student.currentGradeName),
+  },
+  // Federal work study: any subject, unless muted. Like any other volunteer,
+  // they still see "locked" (uncertified) sessions on the dashboard.
+  fws: {
+    isEligibleSession: ({ volunteer, session }) =>
+      !(volunteer.mutedSubjectAlerts ?? []).includes(session.subTopic),
+  },
+} satisfies Record<string, AutoJoinGroup>
+
+export type AutoJoinGroupKey = keyof typeof AUTO_JOIN_GROUPS
+
+const AUTO_JOIN_GROUP_KEYS = Object.keys(AUTO_JOIN_GROUPS) as AutoJoinGroupKey[]
+
+export function getAutoJoinGroupKey(user?: {
+  sponsorships?: { key: string }[]
+}): AutoJoinGroupKey | null {
+  const sponsorshipKeys = user?.sponsorships?.map(({ key }) => key) ?? []
+  return (
+    AUTO_JOIN_GROUP_KEYS.find((key) => sponsorshipKeys.includes(key)) ?? null
+  )
+}
+
 export function isEligibleSession({
   volunteer,
   session,
+  groupKey,
 }: {
-  volunteer: { subjects: string[] }
-  session: {
-    student: { currentGradeName: string }
-    subTopic: string
-  }
+  volunteer: EligibilityVolunteer
+  session: EligibilitySession
+  groupKey: AutoJoinGroupKey | null
 }) {
-  return (
-    volunteer.subjects.includes(session.subTopic) &&
-    AMERICA_COUNTS_SUBTOPICS.includes(session.subTopic) &&
-    AMERICA_COUNTS_GRADE_LEVELS.includes(session.student.currentGradeName)
-  )
+  if (!groupKey) return false
+  return AUTO_JOIN_GROUPS[groupKey].isEligibleSession({ volunteer, session })
 }
 
 function getOldestSession(sessions: Session[]) {
@@ -90,7 +140,7 @@ function scheduleRecheck(delayInMs: number) {
     : MINIMUM_RECHECK_DELAY
   recheckTimeoutId = setTimeout(() => {
     recheckTimeoutId = null
-    useAmericaCountsVolunteerStore().maybeJoin()
+    useAutoJoinVolunteerStore().maybeJoin()
   }, delay)
 }
 
@@ -108,23 +158,26 @@ function getAutoJoinDelayInMs() {
 }
 
 function getCooldownId() {
-  return useAmericaCountsVolunteerStore().cooldownId
+  return useAutoJoinVolunteerStore().cooldownId
 }
 
 /*
-  America Counts sessions are sessions that are automatically
+  Auto-join sessions are sessions that are automatically
   joined by the volunteer when they are accepted into the session.
+  This applies to the groups in AUTO_JOIN_GROUPS (America Counts, FWS).
 
   We need to check if the volunteer is...
-    1. an America Counts volunteer
+    1. an auto-join volunteer (see AUTO_JOIN_GROUPS)
     2. not currently in a session
     3. they are outside of their cooldown period
     4. student is NOT a test user or shadow banned
-    5. student is in one of the approved AMERICA_COUNTS_GRADE_LEVELS above
-        AND is one of the whitelisted subjects - AMERICA_COUNTS_SUBTOPICS above
-        NOTE: this check is `isEligibleSession` fn above which is called
-        in the volunteer store's handleIncomingSessions since we also don't want
-        to display them on the dashboard
+    5. the volunteer is certified in the session's subject AND the session
+        passes the volunteer's group `isEligibleSession` check
+        (America Counts: approved AMERICA_COUNTS_GRADE_LEVELS and
+        AMERICA_COUNTS_SUBTOPICS; FWS: subject is not muted).
+        NOTE: both are applied before this runs: `isEligibleSession` in the
+        volunteer store's handleIncomingSessions, certification in its
+        autoJoinableSessions
     6. the student has been waiting for at least the auto-join delay
         (the americaCountsAutoJoinDelayPayload flag, which falls back to
         DEFAULT_AUTO_JOIN_DELAY)
@@ -178,7 +231,7 @@ async function shouldAutoJoin() {
       now.getTime() - latestSessionCreatedAt.getTime()
 
     if (timeSinceLatestSession < MINIMUM_TIME_BETWEEN_SESSIONS) {
-      useAmericaCountsVolunteerStore().startCooldown(
+      useAutoJoinVolunteerStore().startCooldown(
         MINIMUM_TIME_BETWEEN_SESSIONS - timeSinceLatestSession
       )
       return false
@@ -188,7 +241,7 @@ async function shouldAutoJoin() {
   return (
     !isOnAutoJoinDisabledPage() &&
     useVolunteerStore().isReadyToTutor &&
-    useAmericaCountsVolunteerStore().isAmericaCountsVolunteer &&
+    useAutoJoinVolunteerStore().isAutoJoinVolunteer &&
     getCooldownId() === null
   )
 }

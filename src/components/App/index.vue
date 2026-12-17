@@ -52,7 +52,7 @@ import { useAppSidebarStore } from '@/stores/app/sidebar'
 import { useAppModalStore } from '@/stores/app/modal'
 import { useProductFlagsStore } from '@/stores/product-flags'
 import { useSessionStore } from '@/stores/session'
-import { useAmericaCountsVolunteerStore } from '@/stores/america-counts-volunteer'
+import { useAutoJoinVolunteerStore } from '@/stores/auto-join-volunteer'
 import { useSessionOfferStore } from '@/stores/session-offer'
 import { useVolunteerStore } from '@/stores/volunteer'
 import { useSocketStore } from '@/stores/socket'
@@ -106,7 +106,7 @@ const socketStore = useSocketStore()
 const { isConnected, messageData } = storeToRefs(socketStore)
 const directMessagesStore = useDirectMessagesStore()
 const progressReportsStore = useProgressReportsStore()
-const americaCountsVolunteerStore = useAmericaCountsVolunteerStore()
+const autoJoinVolunteerStore = useAutoJoinVolunteerStore()
 const volunteerStore = useVolunteerStore()
 const bannerStore = useAppBannerStore()
 const { isShown: bannerIsShown, component: bannerComponent } =
@@ -195,7 +195,7 @@ async function handleVisibilityChange() {
 
   // recheck to work around throttled or frozen timers while tab was hidden
   if (!isDocumentHidden()) {
-    americaCountsVolunteerStore.maybeJoin()
+    autoJoinVolunteerStore.maybeJoin()
   }
 }
 

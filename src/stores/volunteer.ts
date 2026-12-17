@@ -5,7 +5,7 @@ import Case from 'case'
 import { useUserStore } from '@/stores/user'
 import sendWebNotification from '@/utils/send-web-notification'
 import StudentIcon from '@/assets/user_avatars/student-icon.svg?component'
-import * as AmericaCountsVolunteerService from '@/services/AmericaCountsVolunteerService'
+import * as AutoJoinVolunteerService from '@/services/AutoJoinVolunteerService'
 import NetworkService from '@/services/NetworkService'
 import * as BrowserStorageService from '@/services/BrowserStorageService'
 import LoggerService from '@/services/LoggerService'
@@ -14,7 +14,7 @@ import type { Session } from '@/services/SessionService'
 import { useNotificationsStore } from '@/stores/notifications'
 import { useAppStore } from '@/stores/app'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
-import { useAmericaCountsVolunteerStore } from '@/stores/america-counts-volunteer'
+import { useAutoJoinVolunteerStore } from '@/stores/auto-join-volunteer'
 import { useSessionStore } from '@/stores/session'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
@@ -350,19 +350,22 @@ export const useVolunteerStore = defineStore('volunteer', () => {
         continue
       }
 
-      if (useAmericaCountsVolunteerStore().isAmericaCountsVolunteer) {
+      const { autoJoinGroupKey, isAutoJoinVolunteer } =
+        useAutoJoinVolunteerStore()
+      if (isAutoJoinVolunteer) {
         if (
-          AmericaCountsVolunteerService.isEligibleSession({
+          AutoJoinVolunteerService.isEligibleSession({
             volunteer: user,
             session,
+            groupKey: autoJoinGroupKey,
           })
         ) {
           eligibleSessions.push(session)
         }
         /*
          * when we're in this if block, we always want to continue
-         * as America Counts volunteers should only ever get middle
-         * school math sessions
+         * as auto-join volunteers (America Counts, FWS) should only ever get
+         * the sessions their group allows
          */
         continue
       }
@@ -414,10 +417,10 @@ export const useVolunteerStore = defineStore('volunteer', () => {
     }
 
     if (
-      useAmericaCountsVolunteerStore().isAmericaCountsVolunteer &&
+      useAutoJoinVolunteerStore().isAutoJoinVolunteer &&
       !useSessionStore().session?.id
     ) {
-      AmericaCountsVolunteerService.maybeAutoJoinOldestSession(
+      AutoJoinVolunteerService.maybeAutoJoinOldestSession(
         autoJoinableSessions.value
       )
     }

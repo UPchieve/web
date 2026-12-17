@@ -7,7 +7,7 @@ import ModalService from './ModalService'
 import { useAppModalStore } from '@/stores/app/modal'
 import { useSessionStore } from '@/stores/session'
 import { useUserStore } from '@/stores/user'
-import { useAmericaCountsVolunteerStore } from '@/stores/america-counts-volunteer'
+import { useAutoJoinVolunteerStore } from '@/stores/auto-join-volunteer'
 import LoggerService from './LoggerService'
 import Case from 'case'
 import type { CurrentSessionPublic } from '@upchieve/api-contracts/sessions'
@@ -138,7 +138,7 @@ export default {
       if (isSessionStudent) {
         sessionStore.startCooldownInterval()
       }
-      useAmericaCountsVolunteerStore().startCooldown()
+      useAutoJoinVolunteerStore().startCooldown()
       AnalyticsService.captureEvent(EVENTS.SESSION_ENDED, {
         event: EVENTS.SESSION_ENDED,
         sessionId: sessionId,

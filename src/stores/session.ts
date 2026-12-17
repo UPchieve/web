@@ -8,7 +8,7 @@ import SessionService from '@/services/SessionService'
 import type { PresessionSurveySubmission } from '@/services/NetworkService'
 import { useNotificationsStore } from '@/stores/notifications'
 import { useDirectMessagesStore } from '@/stores/direct-messages'
-import { useAmericaCountsVolunteerStore } from '@/stores/america-counts-volunteer'
+import { useAutoJoinVolunteerStore } from '@/stores/auto-join-volunteer'
 import type {
   ChatBotMessage,
   SessionMessage,
@@ -293,7 +293,7 @@ export const useSessionStore = defineStore('session', () => {
       useNotificationsStore().clear()
     }
     if (sessionData.endedAt && useUserStore().isVolunteer) {
-      useAmericaCountsVolunteerStore().startCooldown()
+      useAutoJoinVolunteerStore().startCooldown()
     }
   }
 

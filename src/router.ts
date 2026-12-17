@@ -12,7 +12,7 @@ import { useAppStore } from '@/stores/app'
 import { useAppModalStore } from '@/stores/app/modal'
 import { useNthsStore } from '@/stores/nths'
 import { useProgressReportsStore } from '@/stores/progress-reports'
-import { useAmericaCountsVolunteerStore } from '@/stores/america-counts-volunteer'
+import { useAutoJoinVolunteerStore } from '@/stores/auto-join-volunteer'
 import { useSessionStore } from '@/stores/session'
 import { useUserStore } from '@/stores/user'
 const AdminView = () => import('./views/Admin/index.vue')
@@ -1313,7 +1313,7 @@ router.afterEach((to, from) => {
   useAppModalStore().hide()
 
   // check after a route change if there are any waiting, eligible sessions to auto-join
-  useAmericaCountsVolunteerStore().maybeJoin()
+  useAutoJoinVolunteerStore().maybeJoin()
 
   // Google Analytics.
   // Use typeof to avoid ReferenceError in Vitest

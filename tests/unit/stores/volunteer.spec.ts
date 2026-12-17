@@ -1,7 +1,7 @@
 import { it, vi, describe, expect, beforeEach } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useUserStore } from '@/stores/user'
-import * as AmericaCountsVolunteerService from '@/services/AmericaCountsVolunteerService'
+import * as AutoJoinVolunteerService from '@/services/AutoJoinVolunteerService'
 import { useNotificationsStore } from '@/stores/notifications'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useVolunteerStore } from '@/stores/volunteer'
@@ -10,7 +10,7 @@ import { EVENTS, POSTHOG_FEATURE_FLAGS } from '@/consts'
 import sendWebNotification from '@/utils/send-web-notification'
 import AnalyticsService from '@/services/AnalyticsService'
 
-vi.mock('@/services/AmericaCountsVolunteerService', { spy: true })
+vi.mock('@/services/AutoJoinVolunteerService', { spy: true })
 vi.mock('@/utils/send-web-notification')
 
 beforeEach(() => {
@@ -128,7 +128,7 @@ describe('handleIncomingSessions', () => {
 
   it('passes available and personally requested sessions to America Counts auto-join', async () => {
     const autoJoin = vi.mocked(
-      AmericaCountsVolunteerService.maybeAutoJoinOldestSession
+      AutoJoinVolunteerService.maybeAutoJoinOldestSession
     )
     autoJoin.mockResolvedValue(undefined)
     const coach = {
@@ -166,6 +166,37 @@ describe('handleIncomingSessions', () => {
       sessions: [reserved, session, requested],
     })
     expect(autoJoin).toHaveBeenCalledWith([session, requested])
+  })
+
+  it('leaves muted subjects out of FWS auto-join', async () => {
+    const autoJoin = vi.mocked(
+      AutoJoinVolunteerService.maybeAutoJoinOldestSession
+    )
+    autoJoin.mockResolvedValue(undefined)
+    setUser({
+      id: 'coach',
+      userType: 'volunteer',
+      isApproved: true,
+      isOnboarded: true,
+      subjects: ['physics', 'algebraOne'],
+      mutedSubjectAlerts: ['physics'],
+      sponsorships: [{ key: 'fws' }],
+    })
+    stubRunningTicker()
+    const unmuted = {
+      id: 'unmuted',
+      subTopic: 'algebraOne',
+      student: { currentGradeName: '11th' },
+      isExclusive: false,
+    }
+    const muted = { ...unmuted, id: 'muted', subTopic: 'physics' }
+
+    await useVolunteerStore().handleIncomingSessions({
+      context: mockVueContext as never,
+      sessions: [muted, unmuted],
+    })
+
+    expect(autoJoin).toHaveBeenCalledWith([unmuted])
   })
 
   describe('alerting the coach to a new session', () => {
