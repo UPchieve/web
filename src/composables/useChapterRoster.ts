@@ -88,6 +88,8 @@ export function useChapterRoster() {
       const response = await fetchRoster(groupId, now, range)
       if (refreshId === latestRefreshId) {
         applyRoster(response.roster)
+        hasLoaded = true
+        loadFailed.value = false
       }
     } catch (err) {
       LoggerService.noticeError(

@@ -5,7 +5,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ModalService from '@/services/ModalService'
 import LoggerService from '@/services/LoggerService'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, onMounted } from 'vue'
 import { useAppModalStore } from '@/stores/app/modal'
 import { useNthsStore } from '@/stores/nths'
 import { useUserStore } from '@/stores/user'
@@ -22,6 +22,7 @@ type UserOverrides = {
 }
 
 const getImpact = vi.fn()
+const homeMounted = vi.fn()
 vi.mock('@/services/NetworkService', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/services/NetworkService')>()),
   getNTHSGroupActions: vi.fn().mockResolvedValue({
@@ -93,8 +94,10 @@ async function getWrapper(
       { path: '/dashboard', component: { template: '<div />' } },
       {
         path: '/groups/home',
+        name: 'NTHSHomeView',
         component: {
           setup() {
+            onMounted(homeMounted)
             const { impact } = injectChapterImpact()
             return () =>
               h(
@@ -417,6 +420,20 @@ describe('NTHSGroupsView', () => {
   })
 
   describe('renewal', () => {
+    it('keeps the headquarters view mounted when changing chapter tabs', async () => {
+      homeMounted.mockClear()
+      const wrapper = await getWrapper('/groups/home')
+      expect(homeMounted).toHaveBeenCalledTimes(1)
+      await wrapper.vm.$router.push('/groups/manage')
+      await flushPromises()
+      await wrapper.vm.$router.push('/groups/home')
+      await flushPromises()
+      expect(homeMounted).toHaveBeenCalledTimes(1)
+      expect(wrapper.find('[data-testid="routed-home-hours"]').exists()).toBe(
+        true
+      )
+    })
+
     it('refreshes the chapter list on mount and on each tab change', async () => {
       const wrapper = await getWrapper('/groups/home')
       expect(refreshNTHSGroups).toHaveBeenCalledTimes(1)

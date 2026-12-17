@@ -77,16 +77,20 @@ test.describe('A president can run their chapter from Chapter HQ', () => {
       await expect(hq.copiedButton).toBeVisible()
     })
 
-    await test.step('Tick a checklist item, from To Do', async () => {
-      await hq.goto()
+    await test.step('Open the next task from Home and tick it', async () => {
+      await expect(page.getByTestId('right-now-line')).toHaveText(
+        'Complete President Orientation'
+      )
+      await page.getByRole('link', { name: 'See what to do' }).click()
+      await expect(page).toHaveURL(
+        /\/groups\/to-do\?task=president-orientation$/
+      )
       const orientation = hq.checklistCheckbox('Complete President Orientation')
+      await expect(orientation).toBeVisible()
       await expect(orientation).not.toBeChecked()
       await orientation.check()
       await expect(orientation).toBeChecked()
       await page.reload()
-      await page
-        .getByRole('button', { name: 'Expand Set Up Your Chapter' })
-        .click()
       await expect(
         hq.checklistCheckbox('Complete President Orientation')
       ).toBeChecked()

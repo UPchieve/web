@@ -105,6 +105,22 @@ describe('useChapterRoster', () => {
   })
 
   describe('refresh', () => {
+    it('clears an initial error when a background refresh succeeds', async () => {
+      getNTHSChapterRoster
+        .mockRejectedValueOnce(new Error('network down'))
+        .mockResolvedValueOnce(rosterResponse(MEMBERS))
+      const { members, loadFailed, isLoading, load, refresh } =
+        useChapterRoster()
+
+      await load('group-1', NOW)
+      expect(loadFailed.value).toBe(true)
+      await refresh('group-1', NOW)
+
+      expect(loadFailed.value).toBe(false)
+      expect(isLoading.value).toBe(false)
+      expect(members.value).toEqual(MEMBERS)
+    })
+
     it('updates members without flipping isLoading, so a caller can refetch in the background', async () => {
       getNTHSChapterRoster.mockResolvedValue(rosterResponse(MEMBERS))
       const { members, isLoading, load, refresh } = useChapterRoster()

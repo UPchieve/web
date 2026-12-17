@@ -25,6 +25,21 @@ export function doThisNowPick(
   }
 }
 
+export function nextAllYearItem(
+  checklist: NTHSChecklistPublic,
+  previousKey?: string | null
+): NTHSChecklistItemPublic | undefined {
+  const sections = checklist.sections
+  if (!sections.some((section) => checkableCount(section.items) > 0)) return
+  if (doThisNowPick(checklist)) return
+  const items = sections
+    .filter((section) => checkableCount(section.items) === 0)
+    .flatMap((section) => section.items)
+  if (!items.length) return
+  const previousIndex = items.findIndex((item) => item.key === previousKey)
+  return items[(previousIndex + 1) % items.length]
+}
+
 export function phaseLabel(sections: Section[], sectionId: number): string {
   let phase = 0
   for (const section of sections) {

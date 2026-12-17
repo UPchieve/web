@@ -4,6 +4,7 @@ import { useNthsStore } from '@/stores/nths'
 import { useUserStore } from '@/stores/user'
 import { provideChapterImpact } from '@/composables/useChapterImpact'
 import NTHSHomeView from '@/views/NTHS/Tabs/NTHSHomeView.vue'
+import NetworkService from '@/services/NetworkService'
 import {
   enableAutoUnmount,
   flushPromises,
@@ -11,7 +12,7 @@ import {
   RouterLinkStub,
 } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, KeepAlive, ref } from 'vue'
 import { impact, member, nthsGroup, rosterResponse } from '../../fixtures/nths'
 
 vi.mock('vue-router', async (importOriginal) => ({
@@ -108,6 +109,28 @@ const LINKS = '[data-testid="resource-links"]'
 
 beforeEach(() => {
   vi.setSystemTime(NOW)
+  vi.spyOn(NetworkService, 'getNTHSChecklist').mockResolvedValue({
+    checklist: {
+      sections: [
+        {
+          id: 1,
+          title: 'Setup',
+          order: 1,
+          items: [
+            {
+              key: 'name',
+              title: 'Name chapter',
+              order: 1,
+              resources: [],
+              checkable: true,
+              skippable: false,
+              status: 'incomplete',
+            },
+          ],
+        },
+      ],
+    },
+  })
   getNTHSHomeContent.mockReset()
   getNTHSHomeContent.mockResolvedValue(HOME_CONTENT)
   getNTHSChapterImpact.mockReset()
@@ -123,6 +146,128 @@ afterEach(() => {
 })
 
 describe('NTHSHomeView', () => {
+  it('keeps the same all-year suggestion after a chapter tab change', async () => {
+    localStorage.removeItem('nths-all-year-suggestion:group-123')
+    vi.mocked(NetworkService.getNTHSChecklist).mockResolvedValue({
+      checklist: {
+        sections: [
+          {
+            id: 1,
+            title: 'Setup',
+            order: 1,
+            items: [
+              {
+                key: 'done',
+                title: 'Done',
+                order: 1,
+                resources: [],
+                checkable: true,
+                skippable: false,
+                status: 'complete',
+              },
+            ],
+          },
+          {
+            id: 2,
+            title: 'All year',
+            order: 2,
+            items: [
+              {
+                key: 'first',
+                title: 'First tip',
+                order: 1,
+                resources: [],
+                checkable: false,
+                skippable: false,
+                status: 'incomplete',
+              },
+              {
+                key: 'second',
+                title: 'Second tip',
+                order: 2,
+                resources: [],
+                checkable: false,
+                skippable: false,
+                status: 'incomplete',
+              },
+            ],
+          },
+        ],
+      },
+    })
+    storeFor('admin', 'user-1', null)
+    useNthsStore().NTHSGroups[0].groupInfo.createdAt = '2026-07-01T00:00:00Z'
+    const showHome = ref(true)
+    const host = defineComponent({
+      setup() {
+        void provideChapterImpact().load('group-123')
+        return () =>
+          h(KeepAlive, null, {
+            default: () => (showHome.value ? h(NTHSHomeView) : null),
+          })
+      },
+    })
+    const wrapper = mount(host, {
+      global: {
+        plugins: [vuetify],
+        stubs: { RouterLink: RouterLinkStub, transition: false },
+      },
+      attachTo: 'body',
+    })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="right-now-line"]').text()).toBe(
+      'First tip'
+    )
+    showHome.value = false
+    await flushPromises()
+    showHome.value = true
+    await flushPromises()
+    expect(wrapper.get('[data-testid="right-now-line"]').text()).toBe(
+      'First tip'
+    )
+    expect(NetworkService.getNTHSChecklist).toHaveBeenCalledTimes(2)
+    localStorage.removeItem('nths-all-year-suggestion:group-123')
+  })
+
+  it('keeps the task visible while refreshing after returning to HQ', async () => {
+    storeFor('admin', 'user-1', null)
+    const showHome = ref(true)
+    const host = defineComponent({
+      setup() {
+        void provideChapterImpact().load('group-123')
+        return () =>
+          h(KeepAlive, null, {
+            default: () => (showHome.value ? h(NTHSHomeView) : null),
+          })
+      },
+    })
+    const wrapper = mount(host, {
+      global: {
+        plugins: [vuetify],
+        stubs: { RouterLink: RouterLinkStub, transition: false },
+      },
+      attachTo: 'body',
+    })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="right-now-line"]').text()).toBe(
+      'Name chapter'
+    )
+    showHome.value = false
+    await flushPromises()
+    vi.mocked(NetworkService.getNTHSChecklist).mockReturnValue(
+      new Promise(() => {})
+    )
+    getNTHSChapterRoster.mockReturnValue(new Promise(() => {}))
+    showHome.value = true
+    await flushPromises()
+    expect(wrapper.get('[data-testid="right-now-line"]').text()).toBe(
+      'Name chapter'
+    )
+    expect(wrapper.find('[data-testid="right-now-loading"]').exists()).toBe(
+      false
+    )
+  })
+
   it.each<Role>(['admin', 'member'])(
     'shows a chapter %s the impact numbers the endpoint returned',
     async (roleName) => {
@@ -185,55 +330,139 @@ describe('NTHSHomeView', () => {
     }
   )
 
-  it('shows an admin a Right now placeholder while the roster loads', async () => {
-    getNTHSChapterRoster.mockReturnValue(new Promise(() => {}))
+  it('shows a placeholder while the checklist loads', async () => {
+    vi.mocked(NetworkService.getNTHSChecklist).mockReturnValue(
+      new Promise(() => {})
+    )
     const wrapper = await getWrapper()
-
-    expect(wrapper.find(RIGHT_NOW).exists()).toBe(false)
     expect(wrapper.find('[data-testid="right-now-loading"]').exists()).toBe(
       true
     )
   })
 
-  it('shows an admin neither a card nor a placeholder once the chapter has met its goals', async () => {
-    getNTHSChapterImpact.mockResolvedValue({
-      impact: impact({
-        schoolYearToDate: {
-          studentsHelped: 6,
-          sessionsCompleted: 9,
-          hoursTutored: 40,
-          membersTutoring: 3,
-        },
-      }),
+  it('hides the card when all tasks are complete', async () => {
+    vi.mocked(NetworkService.getNTHSChecklist).mockResolvedValue({
+      checklist: { sections: [] },
     })
-    getNTHSChapterRoster.mockResolvedValue(
-      rosterResponse(
-        ['user-1', 'user-2', 'user-3'].map((userId) => member({ userId }))
-      )
-    )
     const wrapper = await getWrapper()
-
     expect(wrapper.find(RIGHT_NOW).exists()).toBe(false)
-    expect(wrapper.find('[data-testid="right-now-loading"]').exists()).toBe(
-      false
-    )
   })
 
-  it.each([
-    { failing: getNTHSChapterImpact },
-    { failing: getNTHSChapterRoster },
-  ])(
-    'shows an admin no Right now card when a request fails',
-    async ({ failing }) => {
-      failing.mockRejectedValue(new Error('boom'))
-      const wrapper = await getWrapper()
+  it('rotates all-year tasks for new chapters each time HQ opens', async () => {
+    localStorage.removeItem('nths-all-year-suggestion:group-123')
+    vi.mocked(NetworkService.getNTHSChecklist).mockResolvedValue({
+      checklist: {
+        sections: [
+          {
+            id: 1,
+            title: 'Setup',
+            order: 1,
+            items: [
+              {
+                key: 'done',
+                title: 'Done',
+                order: 1,
+                resources: [],
+                checkable: true,
+                skippable: false,
+                status: 'complete',
+              },
+            ],
+          },
+          {
+            id: 2,
+            title: 'All year',
+            order: 2,
+            items: [
+              {
+                key: 'first',
+                title: 'First tip',
+                order: 1,
+                resources: [],
+                checkable: false,
+                skippable: false,
+                status: 'incomplete',
+              },
+              {
+                key: 'second',
+                title: 'Second tip',
+                order: 2,
+                resources: [],
+                checkable: false,
+                skippable: false,
+                status: 'incomplete',
+              },
+            ],
+          },
+        ],
+      },
+    })
+    const first = await getWrapper()
+    useNthsStore().NTHSGroups[0].groupInfo.createdAt = '2026-07-01T00:00:00Z'
+    await flushPromises()
+    expect(first.get('[data-testid="right-now-line"]').text()).toBe('First tip')
+    first.unmount()
+    const second = await getWrapper()
+    useNthsStore().NTHSGroups[0].groupInfo.createdAt = '2026-07-01T00:00:00Z'
+    await flushPromises()
+    expect(second.get('[data-testid="right-now-line"]').text()).toBe(
+      'Second tip'
+    )
+    localStorage.removeItem('nths-all-year-suggestion:group-123')
+  })
 
-      expect(wrapper.find(RIGHT_NOW).exists()).toBe(false)
-      expect(wrapper.find('[data-testid="right-now-loading"]').exists()).toBe(
-        false
-      )
-    }
-  )
+  it('does not show all-year suggestions to returning chapters', async () => {
+    vi.mocked(NetworkService.getNTHSChecklist).mockResolvedValue({
+      checklist: {
+        sections: [
+          {
+            id: 1,
+            title: 'Setup',
+            order: 1,
+            items: [
+              {
+                key: 'done',
+                title: 'Done',
+                order: 1,
+                resources: [],
+                checkable: true,
+                skippable: false,
+                status: 'complete',
+              },
+            ],
+          },
+          {
+            id: 2,
+            title: 'All year',
+            order: 2,
+            items: [
+              {
+                key: 'year',
+                title: 'All year',
+                order: 1,
+                resources: [],
+                checkable: false,
+                skippable: false,
+                status: 'incomplete',
+              },
+            ],
+          },
+        ],
+      },
+    })
+    const wrapper = await getWrapper()
+    useNthsStore().NTHSGroups[0].groupInfo.createdAt = '2026-06-30T23:59:59Z'
+    await flushPromises()
+    expect(wrapper.find(RIGHT_NOW).exists()).toBe(false)
+  })
+
+  it('shows an error when the checklist fails', async () => {
+    vi.mocked(NetworkService.getNTHSChecklist).mockRejectedValue(
+      new Error('boom')
+    )
+    const wrapper = await getWrapper()
+    expect(wrapper.find('[data-testid="right-now-error"]').exists()).toBe(true)
+  })
 
   it.each<Role>(['admin', 'member'])(
     'shows a %s one roster message when the roster fails to load',

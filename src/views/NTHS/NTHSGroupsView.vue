@@ -373,7 +373,18 @@ watch(useDocumentVisibility(), (visibility) => {
           :groupId="group.groupInfo.id"
         />
         <RouterView v-slot="{ Component }">
-          <component :is="Component" @replay-orientation="startOrientation" />
+          <KeepAlive>
+            <component
+              :is="Component"
+              v-if="route.name === 'NTHSHomeView'"
+              @replay-orientation="startOrientation"
+            />
+          </KeepAlive>
+          <component
+            :is="Component"
+            v-if="route.name !== 'NTHSHomeView'"
+            @replay-orientation="startOrientation"
+          />
         </RouterView>
       </template>
     </div>

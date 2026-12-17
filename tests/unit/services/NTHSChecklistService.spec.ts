@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   doneCount,
   doThisNowPick,
+  nextAllYearItem,
   phaseLabel,
   showsDueDate,
   startOpenSectionId,
@@ -23,6 +24,32 @@ const item = (
   skippable: false,
   status: 'incomplete',
   ...overrides,
+})
+
+describe('nextAllYearItem', () => {
+  it('rotates through uncheckable sections after the checkable phases', () => {
+    const list = checklist(
+      [
+        item('done', { status: 'complete' }),
+        item('skipped', { status: 'skipped' }),
+      ],
+      [item('one', { checkable: false }), item('two', { checkable: false })]
+    )
+    expect(nextAllYearItem(list)?.key).toBe('one')
+    expect(nextAllYearItem(list, 'one')?.key).toBe('two')
+    expect(nextAllYearItem(list, 'two')?.key).toBe('one')
+  })
+
+  it('does not suggest all-year items while a task is incomplete or no phases exist', () => {
+    expect(
+      nextAllYearItem(
+        checklist([item('open')], [item('year', { checkable: false })])
+      )
+    ).toBeUndefined()
+    expect(
+      nextAllYearItem(checklist([item('year', { checkable: false })]))
+    ).toBeUndefined()
+  })
 })
 
 const checklist = (...sections: NTHSChecklistItemPublic[][]) =>

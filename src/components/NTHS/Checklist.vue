@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import { useNthsStore } from '@/stores/nths'
 import Spinner from '@/components/Spinner.vue'
 import NTHSLink from './HQ/NTHSLink.vue'
@@ -12,6 +12,7 @@ import {
   startOpenSectionId,
 } from '@/services/NTHSChecklistService'
 import LoggerService from '@/services/LoggerService'
+import { isNetworkError } from '@/services/NetworkService'
 import type {
   NTHSChecklistItemPublic,
   NTHSChecklistItemStatus,
@@ -21,18 +22,45 @@ import type {
 const props = defineProps<{
   groupId: string
   checklist: NTHSChecklistPublic
+  targetItemKey?: string
 }>()
 const nths = useNthsStore()
 const savingItems = ref(new Set<string>())
 const itemErrors = ref<Record<string, string>>({})
 
-const openAtStart = startOpenSectionId(props.checklist)
+const targetSection = props.checklist.sections.find((section) =>
+  section.items.some((item) => item.key === props.targetItemKey)
+)
+const openAtStart = targetSection?.id ?? startOpenSectionId(props.checklist)
+const sectionsRoot = ref<HTMLElement | null>(null)
 const collapsedSections = ref(
   new Set(
     props.checklist.sections
       .filter((section) => section.id !== openAtStart)
       .map((section) => section.id)
   )
+)
+
+watch(
+  () => props.targetItemKey,
+  async (key) => {
+    if (!key) return
+    const section = props.checklist.sections.find(({ items }) =>
+      items.some((item) => item.key === key)
+    )
+    if (!section) return
+    const collapsed = new Set(collapsedSections.value)
+    collapsed.delete(section.id)
+    collapsedSections.value = collapsed
+    await nextTick()
+    const target = Array.from(
+      sectionsRoot.value?.querySelectorAll<HTMLElement>(
+        '[data-checklist-key]'
+      ) ?? []
+    ).find((element) => element.dataset.checklistKey === key)
+    target?.scrollIntoView?.({ block: 'center' })
+  },
+  { immediate: true }
 )
 
 function toggleSection(sectionId: number) {
@@ -62,7 +90,13 @@ async function updateStatus(
     LoggerService.noticeError(err, 'Could not update the NTHS checklist item')
     itemErrors.value = {
       ...itemErrors.value,
-      [item.key]: 'Something went wrong while saving. Please try again.',
+      [item.key]:
+        ['name-your-chapter', 'three-members-tutoring'].includes(item.key) &&
+        isNetworkError(err) &&
+        err.status === 422 &&
+        err.clientMessage
+          ? err.clientMessage
+          : 'Something went wrong while saving. Please try again.',
     }
   } finally {
     const saving = new Set(savingItems.value)
@@ -78,7 +112,7 @@ const toggleSkipped = (item: NTHSChecklistItemPublic) =>
 </script>
 
 <template>
-  <div class="sections">
+  <div ref="sectionsRoot" class="sections">
     <section
       v-for="section in checklist.sections"
       :key="section.id"
@@ -143,6 +177,7 @@ const toggleSkipped = (item: NTHSChecklistItemPublic) =>
           :key="item.key"
           class="row"
           :data-testid="`checklist-item-${item.key}`"
+          :data-checklist-key="item.key"
         >
           <label class="item">
             <Spinner

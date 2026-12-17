@@ -1,100 +1,50 @@
 import RightNowCard from '@/components/NTHS/HQ/RightNowCard.vue'
-import { NTHS_RECRUITMENT_TEMPLATES_URL } from '@/services/NTHSGroupService'
-import { enableAutoUnmount, mount, RouterLinkStub } from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { impact } from '../../../fixtures/nths'
+import { mount, RouterLinkStub } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
 
-enableAutoUnmount(afterEach)
-
-function card(props: Record<string, unknown> = {}) {
-  return mount(RightNowCard, {
-    props: {
-      impact: impact({
-        schoolYearToDate: {
-          studentsHelped: 0,
-          sessionsCompleted: 0,
-          hoursTutored: 0,
-          membersTutoring: 2,
-        },
-      }),
-      memberCount: 3,
-      inviteCode: 'ABC123',
-      referralCode: 'PERSON123',
-      ...props,
-    },
-    global: { stubs: { RouterLink: RouterLinkStub, transition: false } },
-  })
+const item = {
+  key: 'name-your-chapter',
+  order: 1,
+  title: 'Name your chapter',
+  description: 'Choose a name',
+  resources: [],
+  checkable: true,
+  skippable: false,
+  status: 'incomplete' as const,
 }
 
 describe('RightNowCard', () => {
-  it('shows the step and its three actions, copying the invite link', async () => {
-    const wrapper = card()
-
-    expect(wrapper.get('[data-testid="right-now-line"]').text()).toBe(
-      'Get 1 more member to their first session'
-    )
-    let copied = ''
-    vi.spyOn(document, 'execCommand').mockImplementation(() => {
-      copied = (document.activeElement as HTMLTextAreaElement).value
-      return true
+  it('links to the task without a checkbox', () => {
+    const wrapper = mount(RightNowCard, {
+      props: { item },
+      global: { stubs: { RouterLink: RouterLinkStub } },
     })
-    await wrapper.get('[data-testid="right-now-copy"]').trigger('click')
-    expect(copied).toContain('/join-team/ABC123?referral=PERSON123')
-    expect(
-      wrapper.get('[data-testid="right-now-scripts"]').attributes('href')
-    ).toBe(NTHS_RECRUITMENT_TEMPLATES_URL)
-    expect(wrapper.findComponent(RouterLinkStub).props('to')).toBe(
-      '/groups/resources'
-    )
-  })
-
-  it('hides the copy button without an invite code', () => {
-    const wrapper = card({ inviteCode: undefined })
-
-    expect(wrapper.find('[data-testid="right-now-copy"]').exists()).toBe(false)
-  })
-
-  it.each([
-    { memberCount: 1, tutoring: 0, text: 'Invite your first member' },
-    { memberCount: 2, tutoring: 0, text: 'Invite 1 more member' },
-    {
-      memberCount: 3,
-      tutoring: 1,
-      text: 'Get 2 more members to their first session',
-    },
-  ])(
-    'reads "$text" at $memberCount members',
-    ({ memberCount, tutoring, text }) => {
-      const wrapper = card({
-        memberCount,
-        impact: impact({
-          schoolYearToDate: {
-            studentsHelped: 0,
-            sessionsCompleted: 0,
-            hoursTutored: 0,
-            membersTutoring: tutoring,
-          },
-        }),
-      })
-
-      expect(wrapper.get('[data-testid="right-now-line"]').text()).toBe(text)
-    }
-  )
-
-  it('reads the hours left in hours and minutes', () => {
-    const wrapper = card({
-      impact: impact({
-        schoolYearToDate: {
-          studentsHelped: 0,
-          sessionsCompleted: 0,
-          hoursTutored: 22.75,
-          membersTutoring: 3,
-        },
-      }),
-    })
-
     expect(wrapper.get('[data-testid="right-now-line"]').text()).toBe(
-      'Log 17h 15m more to reach 40 hours'
+      item.title
     )
+    expect(wrapper.findComponent(RouterLinkStub).props('to')).toEqual({
+      path: '/groups/to-do',
+      query: { task: item.key },
+    })
+    expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false)
+    expect(wrapper.get('h2').text()).toBe('Right now')
+  })
+  it('uses the ongoing heading for an all-year suggestion', () => {
+    const wrapper = mount(RightNowCard, {
+      props: { item, isSuggestion: true },
+      global: { stubs: { RouterLink: RouterLinkStub } },
+    })
+    expect(wrapper.get('h2').text()).toBe('Keep it going')
+  })
+  it('shows a loading placeholder and hides the card when there is no task', async () => {
+    const wrapper = mount(RightNowCard, { props: { isLoading: true } })
+    expect(wrapper.find('[data-testid="right-now-loading"]').exists()).toBe(
+      true
+    )
+    expect(wrapper.get('[role="status"]').attributes('aria-label')).toBe(
+      'Loading your next step'
+    )
+    await wrapper.setProps({ isLoading: false })
+    expect(wrapper.find('[data-testid="right-now"]').exists()).toBe(false)
   })
 })

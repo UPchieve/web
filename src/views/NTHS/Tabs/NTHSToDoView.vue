@@ -2,21 +2,21 @@
 import { computed, onBeforeMount, ref } from 'vue'
 import { useChapterContext } from '@/composables/useChapterContext'
 import Checklist from '@/components/NTHS/Checklist.vue'
-import DoThisNowCard from '@/components/NTHS/DoThisNowCard.vue'
-import { doThisNowPick } from '@/services/NTHSChecklistService'
+import { useRoute } from 'vue-router'
 import Spinner from '@/components/Spinner.vue'
 import LoggerService from '@/services/LoggerService'
 import { useNthsStore } from '@/stores/nths'
 
 const nths = useNthsStore()
+const route = useRoute()
 const { group } = useChapterContext()
 const checklist = computed(() => nths.NTHSChecklistData)
 const hasItems = computed(() =>
   checklist.value?.sections.some(({ items }) => items.length > 0)
 )
 
-const pick = computed(() =>
-  checklist.value ? doThisNowPick(checklist.value) : undefined
+const taskKey = computed(() =>
+  typeof route.query.task === 'string' ? route.query.task : undefined
 )
 
 const isLoading = ref(true)
@@ -45,8 +45,11 @@ onBeforeMount(async () => {
       We couldn't load your checklist. Refresh the page to try again.
     </p>
     <template v-else-if="checklist && hasItems">
-      <DoThisNowCard v-if="pick" :item="pick" />
-      <Checklist :groupId="group.groupInfo.id" :checklist="checklist" />
+      <Checklist
+        :groupId="group.groupInfo.id"
+        :checklist="checklist"
+        :targetItemKey="taskKey"
+      />
     </template>
     <p v-else class="notice" data-testid="checklist-empty">
       There is nothing on your checklist right now.

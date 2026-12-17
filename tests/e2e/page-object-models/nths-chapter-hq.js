@@ -4,7 +4,7 @@ import { NTHSChapterPage } from './nths-chapter.js'
 export class NTHSChapterHQPage extends NTHSChapterPage {
   constructor(page) {
     super(page)
-    this.copyButton = page.getByTestId('right-now-copy')
+    this.copyButton = page.getByTestId('header-invite')
     this.copiedButton = page.getByRole('button', { name: 'Copied' })
     this.nameInput = page.getByTestId('name-input')
     this.leaveTeamButton = page.getByTestId('leave-team-button')

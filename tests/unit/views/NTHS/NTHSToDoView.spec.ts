@@ -6,6 +6,11 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nthsGroup } from '../../fixtures/nths'
 
+vi.mock('vue-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('vue-router')>()),
+  useRoute: () => ({ query: {} }),
+}))
+
 const GROUP_ID = 'group-123'
 
 function getWrapper() {
@@ -61,7 +66,7 @@ describe('NTHSToDoView', () => {
     }
   )
 
-  it('shows the Do this now card for the first open task and drops it when none is left', async () => {
+  it('shows the checklist without the Do this now card', async () => {
     const item = {
       key: 'name-chapter',
       order: 1,
@@ -78,15 +83,9 @@ describe('NTHSToDoView', () => {
     const wrapper = getWrapper()
     await flushPromises()
 
-    expect(wrapper.get('[data-testid="do-this-now-title"]').text()).toBe(
-      'Name your chapter'
-    )
-
-    useNthsStore().NTHSChecklistData = {
-      sections: [{ ...section, items: [{ ...item, status: 'complete' }] }],
-    }
-    await flushPromises()
-
     expect(wrapper.find('[data-testid="do-this-now"]').exists()).toBe(false)
+    expect(
+      wrapper.get('[data-testid="checklist-item-name-chapter"]').text()
+    ).toContain('Name your chapter')
   })
 })

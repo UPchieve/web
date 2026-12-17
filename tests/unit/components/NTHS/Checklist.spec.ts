@@ -2,6 +2,7 @@ import Checklist from '@/components/NTHS/Checklist.vue'
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { useNthsStore } from '@/stores/nths'
+import { NetworkError } from '@/services/NetworkService'
 import type {
   NTHSChecklistItemPublic,
   NTHSChecklistPublic,
@@ -46,6 +47,62 @@ function getWrapper(item = ITEM) {
 }
 
 describe('Checklist', () => {
+  it('opens and scrolls to a linked task in a different phase', async () => {
+    const scroll = vi.fn()
+    const original = HTMLElement.prototype.scrollIntoView
+    HTMLElement.prototype.scrollIntoView = scroll
+    try {
+      const wrapper = mount(Checklist, {
+        props: {
+          groupId: GROUP_ID,
+          checklist: {
+            sections: [
+              { id: 1, title: 'First', order: 1, items: [ITEM] },
+              { id: 2, title: 'Second', order: 2, items: [secondItem] },
+            ],
+          },
+          targetItemKey: secondItem.key,
+        },
+        global: { stubs: { RouterLink: RouterLinkStub } },
+      })
+      await flushPromises()
+      expect(
+        wrapper.find('[data-testid="checklist-item-plan-kickoff"]').exists()
+      ).toBe(true)
+      expect(scroll).toHaveBeenCalled()
+    } finally {
+      HTMLElement.prototype.scrollIntoView = original
+    }
+  })
+
+  it.each([
+    {
+      key: 'three-members-tutoring',
+      message:
+        'At least three chapter members, including you, must join before completing this item',
+    },
+    {
+      key: 'name-your-chapter',
+      message: 'Choose a chapter name before completing this item',
+    },
+  ])('shows the validation message for $key', async ({ key, message }) => {
+    const { wrapper, update } = getWrapper({
+      ...ITEM,
+      key,
+    })
+    update.mockRejectedValue(
+      new NetworkError('Invalid', {
+        status: 422,
+        clientMessage: message,
+      })
+    )
+    await wrapper
+      .get(`[data-testid="checklist-checkbox-${key}"]`)
+      .trigger('change')
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toBe(message)
+  })
+
   it('renders sections, descriptions and resource links without a row due date', () => {
     const { wrapper } = getWrapper()
 
