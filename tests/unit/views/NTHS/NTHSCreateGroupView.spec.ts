@@ -1,6 +1,8 @@
 import NTHSCreateGroupView from '@/views/NTHS/NTHSCreateGroupView.vue'
+import LargeButton from '@/components/LargeButton.vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useNthsStore } from '@/stores/nths'
 import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
@@ -16,10 +18,12 @@ vi.mock('vue-router', async (importOriginal) => ({
 }))
 vi.mock('@/services/NetworkService', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/services/NetworkService')>()),
-  default: { createNTHSGroup: vi.fn(), editNTHSGroup: vi.fn() },
+  default: { createNTHSGroup: vi.fn() },
 }))
 
-function mountView(approvalExpiresAt: string | null) {
+const createNTHSGroup = vi.mocked(NetworkService.createNTHSGroup)
+
+function mountView(approvalExpiresAt: string | null = null) {
   const nths = useNthsStore()
   nths.NTHSGroups = []
   nths.NTHSCandidateApplicationStatus = 'approved'
@@ -27,103 +31,182 @@ function mountView(approvalExpiresAt: string | null) {
   return mount(NTHSCreateGroupView)
 }
 
-async function submitCreate(
-  approvalExpiresAt: string | null,
-  { flush = true } = {}
-) {
-  const wrapper = mountView(approvalExpiresAt)
-  await wrapper.find('#chapter-name').setValue('My chapter')
-  await wrapper.find('form').trigger('submit')
-  if (flush) await flushPromises()
-  return wrapper
-}
-
 enableAutoUnmount(afterEach)
+beforeEach(() => {
+  createNTHSGroup.mockReset()
+  replace.mockClear()
+})
 afterEach(() => vi.useRealTimers())
 
 describe('NTHSCreateGroupView', () => {
-  it('shows the date the approval runs out', () => {
-    const wrapper = mountView('2999-03-05T12:00:00.000Z')
-    expect(wrapper.text()).toContain('March 5')
-  })
-
-  it('stores the created chapter once the celebration hold ends', async () => {
+  it('creates the chapter once on mount with no name, then stores it after the hold', async () => {
     vi.useFakeTimers()
-    const group = { groupInfo: { id: 'g1', name: 'My chapter' } }
-    vi.mocked(NetworkService.createNTHSGroup).mockResolvedValue({
-      group,
-    } as never)
+    const group = { groupInfo: { id: 'g1', name: 'NTHS Chapter 3' } }
+    createNTHSGroup.mockResolvedValue({ group } as never)
 
-    const wrapper = await submitCreate(null, { flush: false })
+    const wrapper = mountView()
     await vi.advanceTimersByTimeAsync(2499)
-    expect(useNthsStore().NTHSGroups).toEqual([])
-    await vi.advanceTimersByTimeAsync(501)
 
-    expect(useNthsStore().NTHSGroups).toEqual([group])
-    expect(wrapper.text()).not.toContain('Unknown error')
-  })
-
-  describe('create fails with a 422', () => {
-    const past = '2020-01-01T00:00:00.000Z'
-    const future = '2999-01-01T00:00:00.000Z'
-
-    it.each([
-      ['the approval has expired', past, true],
-      ['the approval is still open', future, false],
-      ['no deadline is on file', null, false],
-    ])('when %s', async (_, approvalExpiresAt, redirects) => {
-      replace.mockClear()
-      vi.mocked(NetworkService.createNTHSGroup).mockRejectedValue(
-        networkErrorFromServer(422, { err: 'School already claimed' })
-      )
-      const wrapper = await submitCreate(approvalExpiresAt)
-
-      if (redirects) {
-        expect(replace).toHaveBeenCalledWith('/groups/application-expired')
-        expect(wrapper.text()).not.toContain('School already claimed')
-      } else {
-        expect(replace).not.toHaveBeenCalled()
-        expect(wrapper.text()).toContain('School already claimed')
-      }
-    })
-  })
-
-  it('sends a coach who is already in a group to their groups', async () => {
-    replace.mockClear()
-    vi.mocked(NetworkService.createNTHSGroup).mockRejectedValue(
-      networkErrorFromServer(400, { err: 'User already in a group' })
+    expect(createNTHSGroup).toHaveBeenCalledTimes(1)
+    expect(createNTHSGroup).toHaveBeenCalledWith()
+    expect(wrapper.find('[data-testid="founding-progress"]').exists()).toBe(
+      true
     )
+    expect(useNthsStore().NTHSGroups).toEqual([])
 
-    await submitCreate(null)
+    expect(replace).not.toHaveBeenCalled()
 
+    await vi.advanceTimersByTimeAsync(501)
+    expect(useNthsStore().NTHSGroups).toEqual([group])
     expect(replace).toHaveBeenCalledWith('/groups')
   })
 
-  it('shows the server text and logs it when the create fails with a 500', async () => {
+  it('shows the founding screen while the request is pending', async () => {
+    createNTHSGroup.mockReturnValue(new Promise(() => {}))
+    const wrapper = mountView()
+    await nextTick()
+    expect(wrapper.find('[data-testid="founding-progress"]').exists()).toBe(
+      true
+    )
+    expect(wrapper.find('[data-testid="founding-error"]').exists()).toBe(false)
+  })
+
+  it('stores the new chapter when the coach left before the request resolved', async () => {
+    const group = { groupInfo: { id: 'g1', name: 'NTHS Chapter 3' } }
+    let resolve: (value: never) => void = () => {}
+    createNTHSGroup.mockReturnValue(new Promise((r) => (resolve = r)))
+
+    const wrapper = mountView()
+    wrapper.unmount()
+    resolve({ group } as never)
+    await flushPromises()
+
+    expect(useNthsStore().NTHSGroups).toEqual([group])
+  })
+
+  it('leaves the coach where they are when the request fails after they left', async () => {
+    let reject: (reason: unknown) => void = () => {}
+    createNTHSGroup.mockReturnValue(new Promise((_, r) => (reject = r)))
+
+    const wrapper = mountView()
+    wrapper.unmount()
+    reject(networkErrorFromServer(422, { err: 'User already in a group' }))
+    await flushPromises()
+
+    expect(replace).not.toHaveBeenCalled()
+  })
+
+  it('sends a coach who is already in a group to their groups', async () => {
+    createNTHSGroup.mockRejectedValue(
+      networkErrorFromServer(422, { err: 'User already in a group' })
+    )
+    mountView()
+    await flushPromises()
+    expect(replace).toHaveBeenCalledWith('/groups')
+  })
+
+  it('sends a coach whose approval has expired to the expired page', async () => {
+    createNTHSGroup.mockRejectedValue(
+      networkErrorFromServer(422, { err: 'School already claimed' })
+    )
+    const wrapper = mountView('2020-01-01T00:00:00.000Z')
+    await flushPromises()
+
+    expect(replace).toHaveBeenCalledWith('/groups/application-expired')
+    expect(wrapper.find('[data-testid="founding-error"]').exists()).toBe(false)
+  })
+
+  it.each([
+    [
+      'the approval is still open',
+      '2999-01-01T00:00:00.000Z',
+      'School already claimed',
+      'School already claimed',
+      'founding-dashboard',
+      '/dashboard',
+    ],
+    [
+      'no deadline is on file',
+      null,
+      'School already claimed',
+      'School already claimed',
+      'founding-dashboard',
+      '/dashboard',
+    ],
+    [
+      'the server sends no message',
+      null,
+      '',
+      'Unknown error, please try again',
+      'founding-retry',
+      undefined,
+    ],
+  ])(
+    'shows the 422 message when %s',
+    async (_, approvalExpiresAt, err, shown, button, routeTo) => {
+      const other =
+        button === 'founding-dashboard'
+          ? 'founding-retry'
+          : 'founding-dashboard'
+      createNTHSGroup.mockRejectedValue(networkErrorFromServer(422, { err }))
+      const wrapper = mountView(approvalExpiresAt)
+      await flushPromises()
+
+      expect(replace).not.toHaveBeenCalled()
+      expect(wrapper.find('[data-testid="founding-error"]').text()).toBe(shown)
+      expect(wrapper.find(`[data-testid="${button}"]`).exists()).toBe(true)
+      expect(wrapper.find(`[data-testid="${other}"]`).exists()).toBe(false)
+      expect(wrapper.findComponent(LargeButton).props('routeTo')).toBe(routeTo)
+    }
+  )
+
+  it('shows and logs a 500', async () => {
     const noticeError = vi
       .spyOn(LoggerService, 'noticeError')
       .mockImplementation(() => {})
-    vi.mocked(NetworkService.createNTHSGroup).mockRejectedValue(
+    createNTHSGroup.mockRejectedValue(
       networkErrorFromServer(500, { err: 'boom' })
     )
 
-    const wrapper = await submitCreate(null)
+    const wrapper = mountView()
+    await flushPromises()
 
-    expect(wrapper.text()).toContain('Unknown error, please try again: boom')
+    expect(wrapper.find('[data-testid="founding-error"]').text()).toBe(
+      'Unknown error, please try again'
+    )
     expect(noticeError).toHaveBeenCalledWith('boom')
   })
 
-  it('shows the plain error and logs the failure when there is no response', async () => {
+  it('shows and logs a failure with no response', async () => {
     const noticeError = vi
       .spyOn(LoggerService, 'noticeError')
       .mockImplementation(() => {})
-    const failure = networkFailure()
-    vi.mocked(NetworkService.createNTHSGroup).mockRejectedValue(failure)
+    const error = networkFailure()
+    createNTHSGroup.mockRejectedValue(error)
 
-    const wrapper = await submitCreate(null)
+    const wrapper = mountView()
+    await flushPromises()
 
-    expect(wrapper.text()).toContain('Unknown error, please try again')
-    expect(wrapper.text()).not.toContain('undefined')
-    expect(noticeError).toHaveBeenCalledWith(failure)
+    expect(wrapper.find('[data-testid="founding-error"]').text()).toBe(
+      'Unknown error, please try again'
+    )
+    expect(noticeError).toHaveBeenCalledWith(error)
+  })
+
+  it('posts again when Try again is clicked', async () => {
+    vi.spyOn(LoggerService, 'noticeError').mockImplementation(() => {})
+    createNTHSGroup.mockRejectedValue(
+      networkErrorFromServer(500, { err: 'boom' })
+    )
+    const wrapper = mountView()
+    await flushPromises()
+
+    createNTHSGroup.mockReturnValue(new Promise(() => {}))
+    await wrapper.find('[data-testid="founding-retry"]').trigger('click')
+
+    expect(createNTHSGroup).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[data-testid="founding-progress"]').exists()).toBe(
+      true
+    )
   })
 })

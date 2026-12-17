@@ -1924,11 +1924,8 @@ export default {
       { inviteCode: string; secondaryEmail?: string }
     >(`${API_ROOT}/nths-groups/invite/student`, { inviteCode, secondaryEmail })
   },
-  createNTHSGroup(name: string) {
-    return httpPost<NTHSNewGroupResponse, { name: string }>(
-      `${API_ROOT}/nths-groups/new`,
-      { name }
-    )
+  createNTHSGroup() {
+    return httpPost<NTHSNewGroupResponse>(`${API_ROOT}/nths-groups/new`)
   },
   editNTHSGroup({ groupId, name }: { groupId: string; name: string }) {
     return httpPut<NTHSGroupPublicResponse, { name: string }>(

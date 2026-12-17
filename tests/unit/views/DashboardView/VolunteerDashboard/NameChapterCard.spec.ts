@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { useNthsStore } from '@/stores/nths'
 import { useUserStore } from '@/stores/user'
 import VolunteerDashboard from '@/views/DashboardView/VolunteerDashboard/index.vue'
+import LargeButton from '@/components/LargeButton.vue'
 import NameChapterCard from '@/views/DashboardView/VolunteerDashboard/NameChapterCard.vue'
 
 const FUTURE = '2999-01-01T00:00:00.000Z'
@@ -46,8 +47,11 @@ describe('Name your chapter card', () => {
     expect(mountCard('2026-12-31T12:00:00.000Z').text()).toContain(
       'Your approval runs out December 31.'
     )
-    const noDeadline = mountCard(null).text()
-    expect(noDeadline).toContain("You're approved to start an NTHS chapter.")
-    expect(noDeadline).not.toContain('runs out')
+    expect(mountCard(null).text()).not.toContain('runs out')
+  })
+
+  it('links to Headquarters', () => {
+    const button = mountCard(null).findComponent(LargeButton)
+    expect(button.props('routeTo')).toBe('/groups/create')
   })
 })

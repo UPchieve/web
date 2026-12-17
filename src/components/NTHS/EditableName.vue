@@ -9,6 +9,10 @@ import { useNthsStore } from '@/stores/nths'
 const UPDATED_MESSAGE_MS = 2500
 const MAX_LENGTH = 64
 const COUNTER_FROM_LENGTH = MAX_LENGTH - 10
+const SHOWN_SERVER_MESSAGES = [
+  'Team name must be unique',
+  'Sorry, that name is reserved.',
+]
 
 const nths = useNthsStore()
 const props = defineProps<{
@@ -65,11 +69,12 @@ async function save() {
     })
     updated.value = true
   } catch (e) {
+    const serverMessage = isNetworkError(e) ? e.serverMessage : undefined
     if (
-      isNetworkError(e) &&
-      e.serverMessage?.includes('Team name must be unique')
+      serverMessage &&
+      SHOWN_SERVER_MESSAGES.some((m) => serverMessage.includes(m))
     ) {
-      errorMessage.value = e.serverMessage
+      errorMessage.value = serverMessage
     } else {
       // Raw server text isn't fit for presidents to read. A proxy 502/504 sends an
       // HTML body, so the server message can be missing.

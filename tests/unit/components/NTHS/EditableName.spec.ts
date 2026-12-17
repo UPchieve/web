@@ -159,6 +159,15 @@ describe('EditableName', () => {
       shown: 'Team name must be unique',
       loggedWith: undefined,
     },
+    {
+      name: 'the reserved-name error',
+      rejection: networkErrorFromServer(422, {
+        err: 'Sorry, that name is reserved. Try something like "NTHS Chapter - 500".',
+      }),
+      shown:
+        'Sorry, that name is reserved. Try something like "NTHS Chapter - 500".',
+      loggedWith: undefined,
+    },
   ])(
     'keeps the typed name and shows the right message for $name',
     async ({ rejection, shown, loggedWith }) => {

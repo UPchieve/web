@@ -10,7 +10,7 @@ import { NTHS_ROUTES } from '@/views/NTHS/nths-route-helpers'
 const { approvalDeadline } = storeToRefs(useNthsStore())
 
 const subtitle = computed(() => {
-  const approved = "You're approved to start an NTHS chapter."
+  const approved = "Congratulations! You're approved to start your chapter."
   return approvalDeadline.value
     ? `${approved} Your approval runs out ${approvalDeadline.value}.`
     : approved
@@ -18,12 +18,14 @@ const subtitle = computed(() => {
 </script>
 
 <template>
-  <TaskCard title="Name your chapter" :subtitle="subtitle">
+  <TaskCard title="Welcome NTHS President!" :subtitle="subtitle">
     <template #icon>
       <img :src="createTeamImage" alt="" width="48" />
     </template>
     <template #content>
-      <LargeButton :routeTo="NTHS_ROUTES.create">Name your chapter</LargeButton>
+      <LargeButton variant="primary-blue" :routeTo="NTHS_ROUTES.create"
+        >Go to Headquarters</LargeButton
+      >
     </template>
   </TaskCard>
 </template>
