@@ -5,7 +5,7 @@ import router from '@/router'
 import AnalyticsService from '@/services/AnalyticsService'
 import LoggerService from '@/services/LoggerService'
 import { isRecord } from '@/utils/is-record'
-import NetworkService from '@/services/NetworkService'
+import NetworkService, { isNetworkError } from '@/services/NetworkService'
 import { SsoProvider, signInWithSso } from '@/services/SsoService'
 import type {
   StudentEligibilityFormData,
@@ -15,6 +15,15 @@ import type {
   TeacherEligibilityFormData,
   TeacherSignUpFormData,
 } from './TeacherSignUpService'
+
+export function isExpectedSignUpError(err: unknown): boolean {
+  return (
+    isNetworkError(err) &&
+    (err.status === 409 ||
+      err.status === 422 ||
+      err.code === 'BLOCKED_EMAIL_DOMAIN')
+  )
+}
 
 // TODO: Move more common types into types.ts
 export type SignUpFormData = StudentSignUpFormData | TeacherSignUpFormData

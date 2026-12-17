@@ -12,6 +12,7 @@ import {
   getButtonElement,
   getAlreadyHaveAccountElements,
   getSubmitResponse,
+  isExpectedSignUpError,
   getSignUpSourceElement,
   getSsoButton,
 } from '@/services/SignUpService'
@@ -104,7 +105,7 @@ async function continueToSignUp(
       return getSubmitResponse(null, null, 'Failed: Please try again.')
     }
 
-    if (error.status !== 409 && error.status !== 422) {
+    if (!isExpectedSignUpError(error)) {
       LoggerService.noticeError(error)
     }
     return getSubmitResponse(null, null, error)
@@ -236,10 +237,7 @@ export async function createAccount( // exported for testing
     AnalyticsService.registerVolunteer(result.user)
     return [{ path: '/verify', query: { redirect: data.redirect } }, null]
   } catch (err) {
-    if (
-      !isNetworkError(err) ||
-      (err.status !== 403 && err.status !== 409 && err.status !== 422)
-    ) {
+    if (!isExpectedSignUpError(err)) {
       LoggerService.noticeError(err)
     }
     return getSubmitResponse(null, null, err)

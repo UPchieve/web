@@ -7,7 +7,7 @@ import { EVENTS } from '@/consts'
 import { useAppStore } from '@/stores/app'
 import AnalyticsService from '@/services/AnalyticsService'
 import LoggerService from '@/services/LoggerService'
-import NetworkService, { isNetworkError } from '@/services/NetworkService'
+import NetworkService from '@/services/NetworkService'
 import * as SignUpService from '@/services/SignUpService'
 import { SignUpPage, UserType } from '@/services/SignUpService/types'
 import {
@@ -17,6 +17,7 @@ import {
   getButtonElement,
   getAlreadyHaveAccountElements,
   getSubmitResponse,
+  isExpectedSignUpError,
   getSsoButton,
   getLinkElement,
   getRouterLinkElement,
@@ -319,10 +320,7 @@ async function createAccount(data: TeacherAccountFormData) {
 
     return getSubmitResponse(SignUpPage.verify)
   } catch (err) {
-    if (
-      !isNetworkError(err) ||
-      (err.status !== 403 && err.status !== 409 && err.status !== 422)
-    ) {
+    if (!isExpectedSignUpError(err)) {
       LoggerService.noticeError(err)
     }
     return getSubmitResponse(null, null, err)
