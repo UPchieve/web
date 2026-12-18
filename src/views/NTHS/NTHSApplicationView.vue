@@ -95,7 +95,7 @@ const faqs = [
   {
     question: "What happens if I can't recruit enough members?",
     answer:
-      'Your chapter becomes official once 3 members are tutoring, including you. Aim to get there within 21 days of approval, and the NTHS team can help.',
+      'No worries! You can ask to close your chapter and continue earning volunteer hours by tutoring on UPchieve.',
   },
 ]
 
