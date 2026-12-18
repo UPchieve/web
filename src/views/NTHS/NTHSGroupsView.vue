@@ -114,7 +114,7 @@ const renewalLine = computed(() =>
 const hidePageContentMessage = computed(() => {
   switch (hidePageContentReason.value) {
     case 'not ready to tutor':
-      return `Finish the volunteer Onboarding and Safety Screening tasks on the dashboard to view your NTHS Chapter details`
+      return `Finish your screening and Volunteer Checklist tasks on the dashboard to see your NTHS chapter details.`
     case 'no occupation':
       return `We don't have your occupation on file yet. National Tutoring Honor Society is for high school students, so add your background info to see ${chapterName.value}. Not in high school? You can leave the chapter and keep coaching with UPchieve.`
     default:
