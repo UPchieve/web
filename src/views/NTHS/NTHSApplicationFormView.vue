@@ -24,6 +24,7 @@ import {
 import AnalyticsService from '@/services/AnalyticsService'
 import LoggerService from '@/services/LoggerService'
 import NetworkService, { isNetworkError } from '@/services/NetworkService'
+import stickerStar from '@/assets/nths/sticker-star.svg?url'
 import {
   buildEmptyResponses,
   collectResponses,
@@ -343,6 +344,12 @@ function submitErrorClass(httpStatus?: number) {
 <template>
   <div class="page">
     <div class="container">
+      <img
+        v-if="!isLoading && step !== 'schoolHasChapter'"
+        class="sticker"
+        :src="stickerStar"
+        alt=""
+      />
       <loader v-if="isLoading" />
       <template v-else>
         <header v-if="step !== 'schoolHasChapter'" class="heading">
@@ -573,6 +580,7 @@ function submitErrorClass(httpStatus?: number) {
 }
 
 .container {
+  position: relative;
   width: 100%;
   max-width: 640px;
   background-color: #fff;
@@ -581,6 +589,26 @@ function submitErrorClass(httpStatus?: number) {
   box-shadow:
     3px 3px 3px $c-shadow-header,
     -3px 3px 3px $c-shadow-header;
+}
+
+.sticker {
+  position: absolute;
+  top: 12px;
+  right: -80px;
+  width: 130px;
+  height: 136px;
+  pointer-events: none;
+
+  @include breakpoint-below('huge') {
+    top: -28px;
+    right: -8px;
+    width: 72px;
+    height: 76px;
+  }
+
+  @include breakpoint-below('small') {
+    display: none;
+  }
 }
 
 .heading {
