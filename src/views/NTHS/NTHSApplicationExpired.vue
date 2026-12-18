@@ -39,9 +39,12 @@ function closeAmbassadorReferralModal() {
     </p>
 
     <p>
-      Still want to lead? Email us at
-      <a href="mailto:nths@upchieve.org" v-ph:nths="'application_expired.email'"
-        >nths@upchieve.org</a
+      Still want to lead?
+      <RouterLink
+        class="uc-link"
+        to="/contact"
+        v-ph:nths="'application_expired.message'"
+        >Message us</RouterLink
       >
       to get help.
     </p>
