@@ -1036,6 +1036,7 @@ export enum POSTHOG_FEATURE_FLAGS {
   TURN_MESSAGES_ON_FOR_COACHES = 'turn-messages-on-for-coaches',
   VOLUNTEERS_SHARE_ONLINE_STATUS = 'volunteers-share-online-status',
   SESSION_OFFERS_COACH = 'session-offers-coach',
+  MY_COACHES_PRODUCT_TOUR = 'my-coaches-product-tour',
 }
 
 export const ANALYTICS_REPORT_ROW = {
