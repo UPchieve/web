@@ -35,8 +35,7 @@ const benefits = [
   {
     icon: hoursIcon,
     title: 'Volunteer hours',
-    description:
-      'Tutoring and running your chapter both count as service hours',
+    description: 'Earn verified volunteer hours from tutoring online',
   },
   {
     icon: recognitionIcon,
