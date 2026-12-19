@@ -15,6 +15,7 @@ import type {
   TeacherClassPublic,
 } from '@/types/teachers'
 import type { Uuid } from '@/types/shared'
+import type { PendingStudentPublic } from '@/contracts/teachers'
 
 type Filters = {
   topic: { name: string }
@@ -44,6 +45,7 @@ export function useTeacherClassStudents(
   const { topics, subjects } = storeToRefs(subjectsStore)
 
   const unfilteredStudents = ref<ClassStudent[]>([])
+  const pendingStudents = ref<PendingStudentPublic[]>([])
   const filters = ref<Filters>({
     topic: {
       name: '',
@@ -131,8 +133,9 @@ export function useTeacherClassStudents(
 
   async function getClassStudents() {
     try {
-      const { students: classStudents } =
+      const { students: classStudents, pendingStudents: pending } =
         await NetworkService.getStudentsInTeacherClass(classId.value)
+      pendingStudents.value = pending ?? []
       unfilteredStudents.value = await Promise.all(
         classStudents.map(async (student) => {
           const { sessionDetails } =
@@ -197,6 +200,7 @@ export function useTeacherClassStudents(
 
   return {
     unfilteredStudents,
+    pendingStudents,
     filters,
     subjectPlaceholder,
     toggledStudentMenuId,

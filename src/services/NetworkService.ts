@@ -149,11 +149,11 @@ import type { TutorBotAddMessagePayload } from '@/types/bot-conversations'
 import type {
   ActiveStudentClassesResponse,
   RemovedStudentFromClassResponse,
-  StudentsInTeacherClassResponse,
   TeacherClassResponse,
   TeacherClassWithStudentsResponse,
   UpdateTeacherClassResponse,
 } from '@/types/teachers'
+import type { StudentsInTeacherClassResponse } from '@/contracts/teachers'
 import type {
   AssignmentDocumentsResponse,
   AssignmentResponse,

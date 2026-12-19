@@ -18,7 +18,10 @@
             <h1 data-testid="class-name">{{ classData.name }}</h1>
             <span class="students-text" data-testid="student-count"
               >{{ classData.totalStudents || '0' }}
-              {{ plural(classData.totalStudents ?? 0, 'student') }}</span
+              {{ plural(classData.totalStudents ?? 0, 'student')
+              }}<template v-if="pendingStudents.length"
+                >, {{ pendingStudents.length }} pending</template
+              ></span
             >
             <button
               type="button"
@@ -72,7 +75,7 @@
       </div>
       <div v-if="isSelected === 'students-tab'" class="classes-container">
         <loader v-if="isLoading" />
-        <div v-else-if="!students.length">
+        <div v-else-if="!students.length && !pendingStudents.length">
           <div
             v-if="classData.cleverId"
             class="empty-sessions-container"
@@ -141,7 +144,6 @@
               <th>Time Tutored</th>
               <th>Last Session</th>
               <th>Details</th>
-              <th></th>
               <th v-if="!classData.cleverId"></th>
             </tr>
             <tr
@@ -194,6 +196,25 @@
                     <p><RemoveIcon /> Remove from class</p>
                   </button>
                 </div>
+              </td>
+            </tr>
+            <tr
+              v-for="student in pendingStudents"
+              :key="student.id"
+              class="pending-student-row"
+              data-testid="pending-student-row"
+              tabindex="0"
+              :aria-label="`${student.firstName} ${student.lastName}: ${PENDING_STUDENT_TOOLTIP}`"
+            >
+              <td
+                v-for="(cell, index) in pendingStudentCells(student)"
+                :key="index"
+                v-tooltip="{
+                  ...pendingStudentTooltipOptions,
+                  position: index === 0 ? 'right' : 'top',
+                }"
+              >
+                {{ cell }}
               </td>
             </tr>
           </table>
@@ -371,6 +392,16 @@ import TrashIcon from '@/assets/trash.svg'
 import RemoveIcon from '@/assets/Remove.svg'
 import FormDateInput from '@/components/FormInputs/FormDateInput.vue'
 import FormSelect from '@/components/FormInputs/FormSelect.vue'
+import { vTooltip } from 'maz-ui'
+import type { PendingStudentPublic } from '@/contracts/teachers'
+
+const PENDING_STUDENT_TOOLTIP =
+  "This student already has an UPchieve account. They'll join this class the next time they sign in with Clever."
+const pendingStudentTooltipOptions = {
+  text: PENDING_STUDENT_TOOLTIP,
+  color: 'black',
+  position: 'top',
+}
 
 const route = useRoute()
 const router = useRouter()
@@ -388,6 +419,7 @@ const {
 } = useTeacherClass()
 const {
   unfilteredStudents,
+  pendingStudents,
   filters,
   subjectPlaceholder,
   toggledStudentMenuId,
@@ -435,6 +467,12 @@ const isSelected = computed(() =>
 const isChildRoute = computed(
   () => route.name === 'StudentDetailsView' || route.name === 'AssignmentView'
 )
+
+function pendingStudentCells(student: PendingStudentPublic) {
+  const cells = [`${student.firstName} ${student.lastName}`, '-', '-', '-', '']
+  if (!classData.value.cleverId) cells.push('')
+  return cells
+}
 
 function closeMenu(event: MouseEvent) {
   if (!(event.target instanceof Element)) return
@@ -622,9 +660,11 @@ load()
 
 .classes-table {
   width: 100%;
-  border-collapse: collapse;
+  // Round the corner cells instead of clipping with overflow: hidden, so the
+  // pending student tooltip isn't cut off.
+  border-collapse: separate;
+  border-spacing: 0;
   border-radius: 10px;
-  overflow: hidden;
   background-color: #ffffff;
 
   th {
@@ -632,6 +672,22 @@ load()
     padding: 8px 12px;
     font-size: 16px;
     font-weight: 500;
+  }
+
+  th:first-child {
+    border-top-left-radius: 10px;
+  }
+
+  th:last-child {
+    border-top-right-radius: 10px;
+  }
+
+  tr:last-child td:first-child {
+    border-bottom-left-radius: 10px;
+  }
+
+  tr:last-child td:last-child {
+    border-bottom-right-radius: 10px;
   }
 
   tr {
@@ -649,6 +705,16 @@ load()
   font-size: 14px;
   color: $c-information-blue;
   font-weight: 500;
+}
+
+.pending-student-row {
+  color: $c-default-grey;
+  background-color: $c-background-grey;
+  cursor: help;
+}
+
+.pending-student-row td:before {
+  transition-duration: 0ms;
 }
 
 .assignments-container {

@@ -20,6 +20,7 @@ import {
   networkErrorFromServer,
   networkFailure,
 } from '../../../helpers/network-error'
+import type { PendingStudentPublic } from '@/contracts/teachers'
 import ClassDetailsView from '@/views/DashboardView/TeacherDashboard/ClassDetailsView.vue'
 
 const { toastCreate } = vi.hoisted(() => ({
@@ -104,6 +105,7 @@ const createTestRouter = () =>
 type Overrides = {
   classData?: Partial<TeacherClassPublic>
   students?: StudentUserProfilePublic[]
+  pendingStudents?: PendingStudentPublic[]
   sessionsByStudentId?: Record<string, SessionDetailPublic[]>
   assignments?: TeacherAssignmentPublic[]
   studentAssignments?: StudentAssignmentSubmissionPublic[]
@@ -196,6 +198,7 @@ const mockNetwork = (overrides: Overrides = {}) => {
   } as NetworkResponse<'getTeacherClasses'>)
   vi.spyOn(NetworkService, 'getStudentsInTeacherClass').mockResolvedValue({
     students,
+    pendingStudents: overrides.pendingStudents,
   } as NetworkResponse<'getStudentsInTeacherClass'>)
   vi.spyOn(NetworkService, 'getStudentSessionDetails').mockImplementation(
     async (studentId: string) =>
@@ -314,6 +317,27 @@ describe('ClassDetailsView', () => {
         expect.stringContaining('Older Student'),
         expect.stringContaining('No Sessions'),
       ])
+    })
+
+    test('shows pending students as rows that explain why and have no details button', async () => {
+      const wrapper = await mountView({
+        pendingStudents: [
+          { id: 'pending-1', firstName: 'Ada', lastName: 'Lovelace' },
+        ],
+      })
+
+      expect(byId(wrapper, 'no-students-msg').exists()).toBe(false)
+      const pendingRows = wrapper.findAll('[data-testid="pending-student-row"]')
+      expect(pendingRows.length).toBe(1)
+      const cells = pendingRows[0].findAll('td')
+      // Same columns as a linked student row, including the remove-menu column
+      // that non-Clever classes have.
+      expect(cells.length).toBe(6)
+      expect(cells[0].text()).toBe('Ada Lovelace')
+      expect(pendingRows[0].attributes('aria-label')).toContain(
+        'sign in with Clever'
+      )
+      expect(pendingRows[0].find('.view-details-btn').exists()).toBe(false)
     })
 
     test('opens the student details route', async () => {
@@ -557,6 +581,19 @@ describe('ClassDetailsView', () => {
       const wrapper = await mountView({ classData: { totalStudents } })
 
       expect(byId(wrapper, 'student-count').text()).toBe(expected)
+    })
+
+    test('adds the pending count when the class has pending students', async () => {
+      const wrapper = await mountView({
+        classData: { totalStudents: 1 },
+        pendingStudents: [
+          { id: 'pending-1', firstName: 'Ada', lastName: 'Lovelace' },
+          { id: 'pending-2', firstName: 'Grace', lastName: 'Hopper' },
+          { id: 'pending-3', firstName: 'Alan', lastName: 'Turing' },
+        ],
+      })
+
+      expect(byId(wrapper, 'student-count').text()).toBe('1 student, 3 pending')
     })
 
     test.each([
