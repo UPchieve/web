@@ -8,6 +8,7 @@ const HAS_SEEN_SHOW_ONLINE_STATUS_MODAL = 'has-seen-show-online-status-modal'
 const NTHS_APPLICATION_DRAFT = 'nths-application-draft'
 const NTHS_RENEWAL_HANDOFF_DISMISSED = 'nths-renewal-handoff-dismissed'
 const NTHS_ROSTER_VIEW = 'nths-roster-view'
+const NTHS_APPLICATION_PAGE_SEEN = 'nths-application-page-seen'
 
 function get(key: string, storage: Storage = localStorage) {
   const r = storage.getItem(key)
@@ -115,6 +116,16 @@ export function setDismissedNTHSRenewalHandoff(
   schoolYear: string
 ): void {
   setForUser(nthsRenewalHandoffKey(groupId, schoolYear), userId, true)
+}
+
+export function hasSeenNTHSApplicationPage(
+  userId: string | undefined
+): boolean {
+  return getForUser(NTHS_APPLICATION_PAGE_SEEN, userId) === true
+}
+
+export function setSeenNTHSApplicationPage(userId: string | undefined): void {
+  setForUser(NTHS_APPLICATION_PAGE_SEEN, userId, true)
 }
 
 // Keeps the key the roster view was first saved under, so existing choices survive.

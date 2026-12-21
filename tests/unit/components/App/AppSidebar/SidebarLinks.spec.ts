@@ -23,7 +23,10 @@ import AnalyticsService from '@/services/AnalyticsService'
 import NetworkService from '@/services/NetworkService'
 import { EVENTS, POSTHOG_FEATURE_FLAGS } from '@/consts'
 import appConfig from '@/config'
-import { setDismissedNTHSRenewalHandoff } from '@/services/BrowserStorageService'
+import {
+  setDismissedNTHSRenewalHandoff,
+  setSeenNTHSApplicationPage,
+} from '@/services/BrowserStorageService'
 
 // General links
 const CONTACT_LINK = { to: '/contact', text: 'Contact us' }
@@ -726,6 +729,50 @@ describe('SidebarLinks', () => {
         it('hides the chapter dot once the handoff banner was dismissed', () => {
           setDismissedNTHSRenewalHandoff('user-1', 'group-1', '2027')
           const wrapper = mountWithHandoff()
+          expect(wrapper.find('[data-testid="nths-dot"]').exists()).toBe(false)
+        })
+      })
+
+      describe('apply dot', () => {
+        const mountEligible = () =>
+          getWrapper({
+            props: { authenticated: true },
+            stubs: {
+              SidebarLink: {
+                render() {
+                  return h('div', (this as any).$slots.default?.())
+                },
+              },
+            },
+            featureFlags: {
+              [POSTHOG_FEATURE_FLAGS.NTHS_APPLICATION_PAGE]: true,
+            },
+            user: { id: 'user-1', userType: 'volunteer', isOnboarded: true },
+            nths: {
+              state: { NTHSGroups: [], canApplyForNTHSPresident: true },
+            },
+          })
+
+        beforeEach(() => localStorage.clear())
+
+        it('shows the apply dot until the application page is opened, per user', async () => {
+          const wrapper = mountEligible()
+          expect(wrapper.findComponent(ActivityDot).props('label')).toBe(
+            'Apply to NTHS'
+          )
+
+          useNthsStore().markApplicationPageSeen()
+          await nextTick()
+          expect(wrapper.find('[data-testid="nths-dot"]').exists()).toBe(false)
+
+          useUserStore().user = { ...useUserStore().user, id: 'user-2' }
+          await nextTick()
+          expect(wrapper.find('[data-testid="nths-dot"]').exists()).toBe(true)
+        })
+
+        it('hides the apply dot when this browser already opened the application page', () => {
+          setSeenNTHSApplicationPage('user-1')
+          const wrapper = mountEligible()
           expect(wrapper.find('[data-testid="nths-dot"]').exists()).toBe(false)
         })
       })

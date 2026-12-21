@@ -11,7 +11,9 @@ import { dayjs } from '@/utils/time-utils'
 import {
   clearNTHSApplicationDraft,
   hasDismissedNTHSRenewalHandoff,
+  hasSeenNTHSApplicationPage,
   setDismissedNTHSRenewalHandoff,
+  setSeenNTHSApplicationPage,
 } from '@/services/BrowserStorageService'
 import { renewalStartYear } from '@/services/NTHSRenewalService'
 import { nthsDestination } from '@/views/NTHS/nths-route-helpers'
@@ -345,6 +347,23 @@ export const useNthsStore = defineStore('nths', () => {
     setDismissedNTHSRenewalHandoff(key.userId, groupId, key.year)
   }
 
+  // Keyed by user, like the handoff set above, because sign-out keeps this store.
+  const applicationPageSeenThisSession = ref(new Set<string>())
+  const hasSeenApplicationPage = computed(() => {
+    const userId = useUserStore().user?.id
+    if (!userId) return false
+    return (
+      applicationPageSeenThisSession.value.has(userId) ||
+      hasSeenNTHSApplicationPage(userId)
+    )
+  })
+  function markApplicationPageSeen() {
+    const userId = useUserStore().user?.id
+    if (!userId) return
+    applicationPageSeenThisSession.value.add(userId)
+    setSeenNTHSApplicationPage(userId)
+  }
+
   const renewalDotPrompt = computed(() => {
     const group = NTHSGroups.value[0]
     const prompt = group?.renewal?.prompt
@@ -385,5 +404,7 @@ export const useNthsStore = defineStore('nths', () => {
     hasAdminRole,
     isGroupMemberOnly,
     renewalDotPrompt,
+    hasSeenApplicationPage,
+    markApplicationPageSeen,
   }
 })

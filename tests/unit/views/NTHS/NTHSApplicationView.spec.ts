@@ -2,6 +2,8 @@ import { describe, it, expect, afterEach, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import router from '@/router'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import { useUserStore } from '@/stores/user'
+import { hasSeenNTHSApplicationPage } from '@/services/BrowserStorageService'
 import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 import NTHSApplicationView from '@/views/NTHS/NTHSApplicationView.vue'
 
@@ -26,6 +28,14 @@ describe('NTHSApplicationView', () => {
     expect(
       wrapper.find('[data-testid="nths-application-deadline"]').text()
     ).toBe('Deadline to apply to start a chapter is Oct 31, 2026')
+  })
+
+  it('records that this coach opened the page on this browser', () => {
+    localStorage.clear()
+    useUserStore().user = { ...useUserStore().user, id: 'user-1' }
+    mount(NTHSApplicationView, { global: { plugins: [router] } })
+
+    expect(hasSeenNTHSApplicationPage('user-1')).toBe(true)
   })
 
   it('tells every coach NTHS is only for high school students', () => {

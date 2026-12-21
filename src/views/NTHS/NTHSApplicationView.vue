@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
+import { useNthsStore } from '@/stores/nths'
 import LargeButton from '@/components/LargeButton.vue'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
@@ -114,6 +115,7 @@ function onClickedApplyNow() {
 
 onMounted(() => {
   AnalyticsService.captureEvent(EVENTS.NTHS_APPLICATION_VIEWED_APPLY_NOW_PAGE)
+  useNthsStore().markApplicationPageSeen()
 })
 </script>
 

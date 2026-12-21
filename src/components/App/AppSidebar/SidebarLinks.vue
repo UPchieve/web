@@ -308,6 +308,7 @@ const {
   isGroupMemberOnly: isNthsGroupMemberOnly,
   hasAdminRole: hasNthsAdminRole,
   renewalDotPrompt: nthsRenewalDotPrompt,
+  hasSeenApplicationPage: hasSeenNthsApplicationPage,
 } = storeToRefs(useNthsStore())
 const { fetchNthsData } = useNthsStore()
 const { fetchUnreadDirectMessages } = useDirectMessagesStore()
@@ -354,7 +355,7 @@ const shouldShowNthsChapterCreationDot = computed(
 )
 const nthsDotLabel = computed(() => {
   if (nthsSidebarDestination.value === 'apply') {
-    return 'Apply to NTHS'
+    return hasSeenNthsApplicationPage.value ? undefined : 'Apply to NTHS'
   }
   if (shouldShowNthsChapterCreationDot.value) {
     return 'Create your NTHS chapter'
