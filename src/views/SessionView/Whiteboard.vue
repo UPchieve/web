@@ -807,6 +807,9 @@ export default {
       }
       try {
         const nodeText = node?.props?.text
+        if (!nodeText) {
+          return
+        }
         if (nodeText === CENSORED_CONTENT_PLACEHOLDER)
           // otherwise, we'll re-moderate everything on load.
           return
