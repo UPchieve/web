@@ -258,7 +258,9 @@ export const useSocketStore = defineStore('socket', () => {
     // older response bringing the unread dot back after the chat marks it seen.
     socket.on('direct-message:new', (data: NewDirectMessageEvent) => {
       const directMessages = useDirectMessagesStore()
-      if (data.senderId === useUserStore().user?.id) return
+      const userStore = useUserStore()
+      if (data.senderId === userStore.user?.id) return
+      if (data.senderRole === userStore.userType) return
       if (data.senderId === directMessages.activeDirectMessagePartnerId) return
       directMessages.addUnreadDirectMessageSender(data.senderId)
     })

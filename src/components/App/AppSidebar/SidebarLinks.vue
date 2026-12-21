@@ -446,9 +446,11 @@ watch(
   },
   { immediate: true }
 )
+// Unread messages are counted for the active role only, so refetch when a
+// student-volunteer switches between student and coach mode
 watch(
-  shouldFetchUnreadDirectMessages,
-  (shouldFetch) => {
+  [shouldFetchUnreadDirectMessages, userType],
+  ([shouldFetch]) => {
     if (shouldFetch) fetchUnreadDirectMessages()
   },
   { immediate: true }

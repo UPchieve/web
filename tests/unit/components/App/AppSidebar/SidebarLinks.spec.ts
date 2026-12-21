@@ -903,6 +903,16 @@ describe('SidebarLinks', () => {
       expect(getUnreadDirectMessages).toHaveBeenCalledTimes(1)
     })
 
+    it('fetches them again when a student-volunteer switches mode', async () => {
+      getDirectMessagesWrapper(true)
+      expect(getUnreadDirectMessages).toHaveBeenCalledTimes(1)
+
+      useUserStore().addToUser({ userType: 'volunteer' })
+      await nextTick()
+
+      expect(getUnreadDirectMessages).toHaveBeenCalledTimes(2)
+    })
+
     it('does not fetch them when the user is logged out', () => {
       getDirectMessagesWrapper(true, false)
 

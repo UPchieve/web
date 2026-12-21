@@ -552,9 +552,25 @@ describe('Socket store', () => {
 
     it('direct-message:new marks another sender unread once', () => {
       adapter.build()
-      getHandler('direct-message:new')({ senderId: 'sender-1' })
-      getHandler('direct-message:new')({ senderId: 'sender-1' })
+      getHandler('direct-message:new')({
+        senderId: 'sender-1',
+        senderRole: 'student',
+      })
+      getHandler('direct-message:new')({
+        senderId: 'sender-1',
+        senderRole: 'student',
+      })
       expect(adapter.state.unreadDirectMessageSenderIds()).toEqual(['sender-1'])
+    })
+
+    it('direct-message:new from the same side the user is acting as is not marked unread', () => {
+      // A student-volunteer in student mode, messaged by a student they coached
+      adapter.build({ user: { userType: 'student' } })
+      getHandler('direct-message:new')({
+        senderId: 'sender-1',
+        senderRole: 'student',
+      })
+      expect(adapter.state.unreadDirectMessageSenderIds()).toEqual([])
     })
 
     it.each([
