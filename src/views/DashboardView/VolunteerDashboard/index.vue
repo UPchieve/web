@@ -32,7 +32,7 @@
             <SquareTextIcon />
           </template>
         </TaskCard>
-        <ImpactSummaryCard />
+        <ImpactSummaryCard class="volunteer-dashboard__impact-summary" />
       </template>
       <template v-else-if="isCombinedOnboardingChecklistEnabled">
         <ListSessionsCard
@@ -347,6 +347,13 @@ if (storedJoinedTeamCode) {
       &--essay-review > *:nth-child(n) {
         grid-column: auto;
         grid-row-end: auto;
+      }
+
+      // The Impact Summary card is see-through, so it shouldn't sit on the
+      // dark banner. When it lands top-right, cancel the body's pull-up for
+      // that card only; the left column keeps its overlap.
+      > .volunteer-dashboard__impact-summary:nth-child(2) {
+        margin-top: var(--banner-overlap);
       }
     }
   }

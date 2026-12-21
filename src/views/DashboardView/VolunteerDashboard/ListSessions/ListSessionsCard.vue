@@ -68,6 +68,11 @@ function scrollToTop() {
 function toggleQueueDrawer() {
   appStore.setHasQueueDrawer(!appStore.hasQueueDrawer)
 }
+
+const numSessions = ref<number>(0)
+function onNewNumSessions(val: number) {
+  numSessions.value = val
+}
 </script>
 
 <template>
@@ -76,7 +81,7 @@ function toggleQueueDrawer() {
       title="Students"
       :subtitle="studentsCardSubtitle"
       headingAlign="left"
-      class="card"
+      :class="['card', { 'card--no-sessions': numSessions === 0 }]"
     >
       <template v-slot:header>
         <div ref="heading" class="header">
@@ -131,6 +136,7 @@ function toggleQueueDrawer() {
               :showLockedSessions="showLockedSessions"
               :sessionClickOverride="props.sessionClickOverride"
               @changedPage="scrollToTop"
+              @newLength="onNewNumSessions"
             />
             <div v-else class="rejoin-session-container">
               <LargeButton
@@ -154,8 +160,14 @@ function toggleQueueDrawer() {
   :deep(.heading-container) {
     padding-bottom: 0;
   }
-  padding: 22px 0px 8px 0px;
   border: 1px solid $c-border-grey;
+
+  // Add some padding on the sides when there is are no rows in the session list table.
+  // But when we DO have rows, let them extend all the way to the edge of the card per the design.
+  padding: 22px 0px 8px 0px;
+  &--no-sessions {
+    padding: 22px 16px;
+  }
 }
 
 .waiting-students-content {
@@ -174,6 +186,7 @@ function toggleQueueDrawer() {
   width: 100%;
   justify-content: space-between;
   align-items: flex-end;
+  padding-bottom: 16px;
 }
 
 .icon {

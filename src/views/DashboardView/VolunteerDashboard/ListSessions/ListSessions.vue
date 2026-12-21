@@ -20,20 +20,19 @@
       </span>
     </div>
     <table class="table">
-      <tr v-if="paginatedSessions.length">
-        <th scope="rowgroup">
-          <span class="table-heading-title"> Requests </span>
-          <span class="table-heading-subtitle">
-            {{ paginatedSessions.length }}
-            {{ plural(paginatedSessions.length, 'student') }} waiting
-          </span>
-        </th>
-      </tr>
       <TransitionGroup
         tag="tbody"
         name="session-row"
         @before-leave="addClosingClass"
       >
+        <tr v-if="paginatedSessions.length">
+          <th scope="rowgroup">
+            <span class="table-heading-title"> Requests </span>
+            <span class="table-heading-subtitle">
+              {{ paginatedSessions.length }} students waiting
+            </span>
+          </th>
+        </tr>
         <tr
           v-for="session in paginatedSessions"
           :key="session.id"
@@ -166,7 +165,6 @@ import { IonIcon } from '@ionic/vue'
 import { chevronBackOutline, chevronForwardOutline } from 'ionicons/icons'
 import SessionListItem from '@/views/DashboardView/VolunteerDashboard/ListSessions/SessionListItem.vue'
 import { minutesInMs } from '@/utils/time-utils'
-import { plural } from '@/utils/plural'
 
 const id = useId()
 function getId(suffix: string): string {
@@ -189,7 +187,11 @@ const props = defineProps<{
   showLockedSessions: boolean
   sessionClickOverride?: (session: any) => void
 }>()
-const emit = defineEmits(['changedPage'])
+// const emit = defineEmits(['changedPage'])
+const emit = defineEmits<{
+  (e: 'changedPage'): void
+  (e: 'newLength', numSessions: number): void
+}>()
 
 const isVolunteer = computed(() => userStore.isVolunteer)
 const isAmbassador = computed(() => userStore.isAmbassador)
@@ -327,6 +329,12 @@ const displaySessions = computed(() => {
     sessions.splice(Math.min(index, sessions.length), 0, session)
   }
   return sessions
+})
+
+watch(displaySessions, (newSessions, oldSessions) => {
+  if (newSessions.length !== oldSessions.length) {
+    emit('newLength', newSessions.length)
+  }
 })
 
 function addClosingClass(el: Element) {

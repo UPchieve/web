@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import CheckmarkIcon from '@/assets/check-circled.svg'
+import InformationIcon from '@/assets/information.svg'
+import PencilIcon from '@/assets/pencil.svg'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useSubjectsStore } from '@/stores/subjects'
 import { EVENTS } from '@/consts'
@@ -8,14 +11,10 @@ import { computed, ref, watch } from 'vue'
 import NetworkService from '@/services/NetworkService.js'
 import config from '@/config'
 import { useUserStore } from '@/stores/user'
+import { useAppStore } from '@/stores/app'
 import { hoursToHoursAndMinutes } from '@/utils/time-utils'
 import { flow, reduce, get, isBoolean } from 'lodash-es'
 import Loader from '@/components/Loader.vue'
-import InformationIcon from '@/assets/information.svg'
-import ClockIcon from '@/assets/icons/clock_icon.svg'
-import ChatIcon from '@/assets/icons/chat-outline-rounded.svg'
-import NotesIcon from '@/assets/icons/notes-checkmark.svg'
-import LargeButton from '@/components/LargeButton.vue'
 import HyperlinkButton from '@/components/HyperlinkButton.vue'
 
 interface ImpactStats {
@@ -27,6 +26,7 @@ interface ImpactStats {
   numElapsedAvailabilityHours: string
   totalStudentsHelped: string
   numReferralHours: string | { hours: number; minutes: number }
+  numReferredVolunteers: number
 }
 
 // (1) Hours selected
@@ -155,6 +155,7 @@ function getImpactStats({
     numElapsedAvailabilityHours,
     totalStudentsHelped,
     numReferralHours,
+    numReferredVolunteers,
   }
 }
 function getCustomImpactStats({
@@ -222,6 +223,8 @@ async function getLastUpdated() {
   return `Last updated on ${lastUpdated}`
 }
 
+const mobileMode = computed(() => useAppStore().mobileMode)
+
 function trackVerifyHoursClick() {
   AnalyticsService.captureEvent(EVENTS.VERIFY_HOURS_BUTTON_CLICKED)
 }
@@ -252,235 +255,241 @@ watch(
 )
 </script>
 <template>
-  <TaskCard title="Your Impact Summary" subtitle="">
-    <template v-slot:top-controls>
-      <div v-if="isVerifyHoursButtonEnabled" class="verify-hours">
-        <LargeButton
-          target="_blank"
-          routeTo="https://forms.gle/ocSvom8GcdudzuBJA"
-          @click="trackVerifyHoursClick"
-        >
-          Verify hours
-        </LargeButton>
-      </div>
-    </template>
+  <TaskCard title="Your Impact Summary" class="parent-card-container">
     <template v-slot:content>
       <loader v-if="isLoadingImpactSummary" class="loader--center" />
-      <div v-else class="impact-summary-content">
-        <div class="impact-summary">
-          <div class="coaching-activity">
-            <div class="impact-summary__heading">
-              <chat-icon />
-              <h2 class="impact-summary__title">Coaching Activity</h2>
-            </div>
-
-            <div class="coaching-activity__hours-this-week-title">
-              <h3>Hours this week</h3>
-              <span
-                class="stat-tooltip"
-                v-tooltip="{
-                  text: 'Monday to Sunday UTC time',
-                  color: 'black',
-                  position: 'top',
-                }"
+      <div class="sections">
+        <div
+          title="Coaching Activity"
+          class="section section--coaching-activity"
+        >
+          <div class="section--heading">
+            <div class="section--title">Coaching Activity</div>
+            <div>
+              <HyperlinkButton
+                bold
+                :showArrow="false"
+                class="hyperlink-button"
+                routeTo="https://forms.gle/ocSvom8GcdudzuBJA"
+                @click="trackVerifyHoursClick"
               >
-                <InformationIcon />
-              </span>
-            </div>
-            <h4 class="coaching-activity__hours-this-week">
-              {{ impactStats.timeTutoredThisWeek }}
-            </h4>
-            <div class="coaching-activity__divider"></div>
-            <div class="impact-summary__stats">
-              <span class="stat-name">Hours all time</span
-              ><span class="stat">{{ impactStats.numHoursTutored }}</span>
-            </div>
-            <div class="impact-summary__stats">
-              <span class="stat-name">Requests filled</span
-              ><span class="stat">{{ impactStats.numRequestsFilled }}</span>
-            </div>
-            <div class="impact-summary__stats">
-              <span class="stat-name">Certifications</span
-              ><span class="stat">{{ impactStats.totalQuizzesPassed }}</span>
+                <CheckmarkIcon class="control-icon" />
+                Verify hours
+              </HyperlinkButton>
             </div>
           </div>
-          <div class="impact-summary-right">
-            <div class="community-impact">
-              <div class="impact-summary__heading">
-                <notes-icon />
-                <h2 class="impact-summary__title">Community Impact</h2>
+          <!--          @TODO: Hours this week stat actually has different styling and an <hr> underneath it, change later.-->
+          <div class="stat">
+            <div class="hours-this-week">
+              <div class="hours-this-week-stat-label">
+                <span>Hours this week</span>
+                <InformationIcon
+                  v-if="!mobileMode"
+                  v-tooltip="{
+                    text: 'Monday to Sunday UTC time',
+                    color: 'black',
+                    position: 'bottom',
+                  }"
+                />
               </div>
-              <div class="impact-summary__stats">
-                <span class="stat-name">Students helped</span
-                ><span class="stat">{{ impactStats.totalStudentsHelped }}</span>
-              </div>
-              <div class="impact-summary__stats">
-                <span class="stat-name">Referral Hours</span
-                ><span class="stat">{{ impactStats.numReferralHours }}</span>
-              </div>
-            </div>
-            <div class="availability">
-              <div class="impact-summary__heading">
-                <clock-icon />
-                <h2 class="impact-summary__title">Availability</h2>
-              </div>
-              <div class="impact-summary__stats">
-                <span class="stat-name">Hours selected</span
-                ><span class="stat">{{ impactStats.numHoursSelected }}</span>
-              </div>
-              <div class="impact-summary__stats">
-                <span class="stat-name">Hours elapsed</span
-                ><span class="stat">{{
-                  impactStats.numElapsedAvailabilityHours
-                }}</span>
+              <div class="hours-this-week-stat-value">
+                {{ impactStats.timeTutoredThisWeek }}
               </div>
             </div>
           </div>
+          <div class="stat">
+            <div>Hours all time</div>
+            <div class="stat--value">{{ impactStats.numHoursTutored }}</div>
+          </div>
+          <div class="stat">
+            <div>Requests filled</div>
+            <div class="stat--value">{{ impactStats.numRequestsFilled }}</div>
+          </div>
         </div>
-        <div class="dashboard-card-link">
-          <HyperlinkButton
-            bold
-            :routeTo="hourTrackingGuide"
-            rel="noopener noreferrer"
-            >How to track your volunteer hours</HyperlinkButton
-          >
+        <div title="Community Impact" class="section section--community-impact">
+          <div class="section--heading">
+            <span class="section--title">Community Impact</span>
+          </div>
+          <div class="stat">
+            <div>Students helped</div>
+            <div class="stat--value">
+              {{ impactStats.totalStudentsHelped }}
+            </div>
+          </div>
+          <div class="stat">
+            <div>Referred</div>
+            <div class="stat--value">
+              {{ impactStats.numReferredVolunteers }}
+            </div>
+          </div>
+          <div class="stat">
+            <div>Referral hours</div>
+            <div class="stat--value">{{ impactStats.numReferralHours }}</div>
+          </div>
         </div>
+        <div title="Availability" class="section section--availability">
+          <div class="section--heading">
+            <div class="section--title">Availability</div>
+            <div>
+              <HyperlinkButton
+                bold
+                :showArrow="false"
+                class="hyperlink-button"
+                routeTo="/calendar"
+              >
+                <PencilIcon class="control-icon" />
+                Edit
+              </HyperlinkButton>
+            </div>
+          </div>
+          <div class="stat">
+            <div>Subjects unlocked</div>
+            <div class="stat--value">
+              {{ impactStats.totalQuizzesPassed }}
+            </div>
+          </div>
+          <div class="stat">
+            <div>Hours selected</div>
+            <div class="stat--value">{{ impactStats.numHoursSelected }}</div>
+          </div>
+          <div class="stat">
+            <div>Hours elapsed</div>
+            <div class="stat--value">
+              {{ impactStats.numElapsedAvailabilityHours }}
+            </div>
+          </div>
+        </div>
+        <HyperlinkButton
+          class="hyperlink-button"
+          bold
+          :showArrow="false"
+          :routeTo="hourTrackingGuide"
+          rel="noopener noreferrer"
+          >How to track your volunteer hours</HyperlinkButton
+        >
       </div>
     </template>
   </TaskCard>
 </template>
 
 <style lang="scss" scoped>
-.impact-summary-content {
-  width: 100%;
-}
-
-.impact-summary {
-  @include flex-container(row, center, stretch);
-  gap: 12px;
-  padding: 16px 30px;
-
-  @include breakpoint-below('small') {
-    @include flex-container(column, center, center);
-  }
-
-  &__title {
-    font-size: 20px;
-    font-weight: 500;
-    text-wrap: nowrap;
-    margin: 0;
-  }
-
-  &__stats {
-    @include flex-container(row, space-between, center);
-    margin: 6px 0;
-
-    .stat-name {
-      font-size: 15px;
-      font-weight: 500;
-      line-height: 150%;
-      margin-right: 16px;
-    }
-
-    .stat {
-      font-size: 16px;
-      font-weight: 700;
-      line-height: 150%;
-    }
-  }
-
-  &__heading {
-    @include flex-container(row, flex-start, center);
-    gap: 5px;
-    margin: 8px 0;
-  }
-}
-
-.coaching-activity {
-  @include flex-container(column, center, space-evenly);
-  flex: 1;
-  border: lightgray 1px solid;
-  border-radius: 12px;
-  padding: 6px 12px;
-  border-top: 10px solid rgba(22, 210, 170, 0.2);
-  width: 100%;
-  height: auto;
-  margin-right: 14px;
-
-  &__hours-this-week-title {
-    @include flex-container(row, flex-start, flex-end);
-    gap: 6px;
-
-    h3 {
-      font-size: 15px;
-      margin: 0;
-    }
-
-    svg {
-      width: 12px;
-      height: 12px;
-      margin-top: 2px;
-    }
-  }
-
-  &__hours-this-week {
-    font-size: 28px;
-    font-weight: 600;
-  }
-
-  &__divider {
-    background-color: #d8dee5;
-    height: 1px;
-    margin: 20px 0;
-    justify-self: center;
-  }
-}
-
-.community-impact,
-.availability {
-  @include flex-container(column, center, space-between);
-  border: lightgray 1px solid;
-  border-radius: 12px;
-  padding: 8px;
-  width: 100%;
-}
-
-.community-impact {
-  border-top: 10px solid #e3f2fd;
-  margin-bottom: 14px;
-}
-
-.availability {
-  border-top: 10px solid #feefc2;
-}
-
-.impact-summary-right {
-  gap: 8px;
-  flex: 1;
-  @include flex-container(column, stretch, flex-start);
-
-  @include breakpoint-below('small') {
-    flex: 0;
-    width: 100%;
-    gap: 12px;
-  }
-}
-.verify-hours {
-  width: 100%;
-  display: flex;
-  flex-direction: column-reverse;
-  align-items: end;
-}
-
-.dashboard-card-link {
-  text-align: center;
-}
-
 .loader--center {
   text-align: center;
 }
 
-.stat-tooltip:before {
-  transition-duration: 0ms;
+.parent-card-container {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 22px 32px;
+  background-color: transparent;
+
+  @include breakpoint-below('medium') {
+    padding: 22px 8px;
+  }
+
+  :deep(.heading-container) {
+    width: 100%;
+    padding: 0;
+  }
+
+  :deep(.header) {
+    text-align: left;
+    align-items: start;
+    justify-content: flex-start;
+  }
+
+  @include breakpoint-below('small') {
+    :deep(.header) {
+      text-align: center;
+      justify-content: center;
+    }
+  }
+}
+
+.control-icon {
+  width: 14px;
+  height: 14px;
+  :deep(circle) {
+    stroke: $c-information-blue;
+  }
+  :deep(path) {
+    stroke: $c-information-blue;
+  }
+}
+
+.sections {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.section {
+  background-color: white;
+  border-top: 10px solid $c-border-grey;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  gap: 6px;
+  padding: 10px 12px 12px;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px #16173a1a;
+  min-width: 0;
+
+  &--heading {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  &--community-impact {
+    border-top-color: $c-sat;
+  }
+  &--coaching-activity {
+    border-top-color: $c-accent;
+  }
+  &--availability {
+    border-top-color: $c-college;
+  }
+
+  &--title {
+    @include font-category('subheading');
+  }
+}
+
+.stat {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  @include font-category('helper-text');
+
+  &--value {
+    font-weight: $font-weight-medium;
+  }
+}
+
+.hyperlink-button {
+  color: $c-information-blue;
+  align-self: start;
+  padding: 0;
+}
+
+.hours-this-week {
+  display: flex;
+  flex-direction: column;
+
+  .hours-this-week-stat-label {
+    display: flex;
+    flex-direction: row;
+    gap: 8px;
+    align-items: center;
+    font-weight: $font-weight-medium;
+  }
+
+  .hours-this-week-stat-value {
+    @include font-category('display-small');
+  }
 }
 </style>
