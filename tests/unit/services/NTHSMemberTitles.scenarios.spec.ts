@@ -10,13 +10,13 @@ import { member } from '../fixtures/nths'
 
 let nextId = 0
 function titled(
-  title: NTHSTitle,
+  title: NTHSTitle | null,
   overrides: Partial<NTHSChapterRosterMemberPublic> = {}
 ): NTHSChapterRosterMemberPublic {
   nextId += 1
   return member({
     userId: `member-${nextId}`,
-    roleName: title === 'Member' ? 'member' : 'admin',
+    roleName: title === null ? 'member' : 'admin',
     title,
     ...overrides,
   })
@@ -24,11 +24,7 @@ function titled(
 
 describe('displayTitle', () => {
   it.each([
-    [
-      'one current president',
-      ['President', 'Member'],
-      ['President', undefined],
-    ],
+    ['one current president', ['President', null], ['President', undefined]],
     [
       'two current presidents',
       ['President', 'President'],
@@ -53,32 +49,32 @@ describe('displayTitle', () => {
 
 describe('presidencyChoiceLabel', () => {
   it.each([
-    ['nobody holds it', [titled('Member'), titled('Vice President')]],
+    ['nobody holds it', [titled(null), titled('Vice President')]],
     [
       'only a closed account holds it',
-      [titled('Member'), titled('President', { accountClosed: true })],
+      [titled(null), titled('President', { accountClosed: true })],
     ],
   ])('offers President when %s', (_label, roster) => {
     expect(presidencyChoiceLabel(roster, roster[0].userId)).toBe('President')
   })
 
   it('offers Co-President when someone else is the current president', () => {
-    const editing = titled('Member', { roleName: 'admin' })
+    const editing = titled(null, { roleName: 'admin' })
     const roster = [titled('President'), editing]
     expect(presidencyChoiceLabel(roster, editing.userId)).toBe('Co-President')
   })
 
   it('offers President to the sole president editing their own title', () => {
     const president = titled('President')
-    const roster = [president, titled('Member')]
+    const roster = [president, titled(null)]
     expect(presidencyChoiceLabel(roster, president.userId)).toBe('President')
   })
 })
 
 describe('roleTagLabel', () => {
   it.each([
-    ['an untitled admin', 'Admin', titled('Member', { roleName: 'admin' })],
-    ['an untitled plain member', undefined, titled('Member')],
+    ['an untitled admin', 'Admin', titled(null, { roleName: 'admin' })],
+    ['an untitled plain member', undefined, titled(null)],
     [
       'a plain member on the executive board',
       'Executive Board Member',
@@ -86,7 +82,7 @@ describe('roleTagLabel', () => {
     ],
     ['a lone president', 'President', titled('President')],
   ])('badges %s: %s', (_label, expected, subject) => {
-    const roster = [subject, titled('Member')]
+    const roster = [subject, titled(null)]
     expect(roleTagLabel(subject, roster)).toBe(expected)
   })
 })

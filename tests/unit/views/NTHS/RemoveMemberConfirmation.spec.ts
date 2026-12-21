@@ -24,7 +24,7 @@ vi.mock('@/services/NetworkService', async (importOriginal) => ({
 const MEMBER = {
   userId: 'sam',
   nthsGroupId: 'group-123',
-  title: 'Member' as const,
+  title: null,
   roleName: 'member' as const,
   firstName: 'Sam',
   lastInitial: 'Q',

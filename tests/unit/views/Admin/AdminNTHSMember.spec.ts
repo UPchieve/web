@@ -33,7 +33,7 @@ function payload(
       firstName: 'Ada',
       lastName: 'Lovelace',
       email: 'ada@example.com',
-      title: 'Member',
+      title: null,
       roleName: 'member',
       joinedAt: '2026-01-01T00:00:00.000Z',
       deactivatedAt: null,
@@ -141,6 +141,22 @@ describe('AdminNTHSMember', () => {
     })
   })
 
+  it('saves null when staff pick No title for a member with a title', async () => {
+    const wrapper = await mountPage({
+      roleName: 'admin',
+      title: 'Executive Board Member',
+    })
+    const select = wrapper.find('[data-testid="staff-title-select"]')
+    const options = Array.from((select.element as HTMLSelectElement).options)
+    options.find((o) => o.text.trim() === 'No title')!.selected = true
+    await select.trigger('change')
+    await wrapper.find('[data-testid="staff-member-form"]').trigger('submit')
+    await flushPromises()
+    expect(adminNTHSUpdateMember).toHaveBeenCalledWith(CHAPTER, USER, {
+      title: null,
+    })
+  })
+
   it('keeps a President title when Admin is unticked and ticked again', async () => {
     const wrapper = await mountPage({ roleName: 'admin', title: 'President' })
     const admin = wrapper.find('input[type="checkbox"]')
@@ -158,16 +174,15 @@ describe('AdminNTHSMember', () => {
     await admin.setValue(true)
     await wrapper.find('select').setValue('President')
     await admin.setValue(false)
-    expect((wrapper.find('select').element as HTMLSelectElement).value).toBe(
-      'Member'
-    )
+    const select = wrapper.find('select').element as HTMLSelectElement
+    expect(select.selectedOptions[0].textContent?.trim()).toBe('No title')
     expect(
       (wrapper.find('button[type="submit"]').element as HTMLButtonElement)
         .disabled
     ).toBe(true)
   })
 
-  it('lists another admin with a name initial and "No title" for a stored Member title', async () => {
+  it('lists another admin with a name initial and "No title" for an admin with no title', async () => {
     adminNTHSGetMember.mockResolvedValue({
       ...payload({ roleName: 'admin', title: 'President' }),
       otherAdmins: [
@@ -175,7 +190,7 @@ describe('AdminNTHSMember', () => {
           userId: 'other',
           firstName: 'Ada',
           lastInitial: 'L',
-          title: 'Member',
+          title: null,
           deleted: false,
         },
       ],

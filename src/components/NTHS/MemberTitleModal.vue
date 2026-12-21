@@ -8,19 +8,19 @@ import type { TitleChoice } from '@/services/NTHSRosterService'
 export type MemberTitleModalProps = {
   heading: string
   choices: TitleChoice[]
-  current: NTHSTitle
+  current: NTHSTitle | null
   acceptText: string
-  // Called with undefined on cancel.
-  resolveTitle: (title: NTHSTitle | undefined) => void
+  // Called with undefined on cancel and null for no title.
+  resolveTitle: (title: NTHSTitle | null | undefined) => void
 }
 
 const props = defineProps<MemberTitleModalProps>()
 const modalStore = useAppModalStore()
 
-const selected = ref<NTHSTitle>(
+const selected = ref<NTHSTitle | null>(
   props.choices.some((choice) => choice.title === props.current)
     ? props.current
-    : 'Member'
+    : null
 )
 
 function choose() {
@@ -42,9 +42,9 @@ defineExpose({ onCancel })
       <legend class="title">{{ heading }}</legend>
       <label
         v-for="choice in choices"
-        :key="choice.title"
+        :key="choice.label"
         class="choice"
-        :data-testid="`title-choice-${choice.title}`"
+        :data-testid="`title-choice-${choice.title ?? 'none'}`"
       >
         <input
           v-model="selected"

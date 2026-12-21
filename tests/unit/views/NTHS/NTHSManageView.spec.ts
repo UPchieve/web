@@ -90,7 +90,7 @@ beforeEach(() => {
   refreshNTHSGroups.mockResolvedValue(undefined)
   showNthsUserManagementModal.mockReset()
   showNthsMemberTitleModal.mockReset()
-  showNthsMemberTitleModal.mockResolvedValue('Member')
+  showNthsMemberTitleModal.mockResolvedValue(null)
   showConfirm.mockReset()
   showLeaveTeamModal.mockReset()
   getNTHSChapterRoster.mockResolvedValue(rosterResponse(MEMBERS))
@@ -405,6 +405,28 @@ describe('NTHSManageView', () => {
       )
       expect(updateNTHSGroupMember).toHaveBeenCalledWith('group-123', 'sam', {
         title: 'Executive Board Member',
+      })
+    })
+
+    it('clears a title when No title is picked', async () => {
+      updateNTHSGroupMember.mockResolvedValue(undefined)
+      getNTHSChapterRoster.mockResolvedValue(
+        rosterResponse(
+          MEMBERS.map((m) =>
+            m.userId === 'sam' ? { ...m, title: 'Executive Board Member' } : m
+          )
+        )
+      )
+      const wrapper = await getWrapper()
+
+      await wrapper.find('[data-testid="member-actions-sam"]').trigger('click')
+      await wrapper
+        .find('[data-testid="member-change-title-sam"]')
+        .trigger('click')
+      await flushPromises()
+
+      expect(updateNTHSGroupMember).toHaveBeenCalledWith('group-123', 'sam', {
+        title: null,
       })
     })
 

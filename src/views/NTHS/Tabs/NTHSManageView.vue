@@ -12,7 +12,6 @@ import NetworkService from '@/services/NetworkService'
 import {
   LEADERSHIP_TITLES,
   type NTHSMemberUpdate,
-  type NTHSTitle,
 } from '@/services/NTHSGroupService'
 import type { NTHSChapterRosterMemberPublic } from '@upchieve/api-contracts/nths-groups'
 import {
@@ -152,7 +151,7 @@ async function makeAdmin(member: NTHSChapterRosterMemberPublic) {
     current: member.title,
     acceptText: 'Make admin',
   })
-  if (!title) return
+  if (title === undefined) return
   await updateMember(
     member,
     { role: 'admin', title },
@@ -168,7 +167,7 @@ async function changeTitle(member: NTHSChapterRosterMemberPublic) {
     current: member.title,
     acceptText: 'Save',
   })
-  if (!title || title === member.title) return
+  if (title === undefined || title === member.title) return
   await updateMember(
     member,
     { title },
@@ -178,7 +177,8 @@ async function changeTitle(member: NTHSChapterRosterMemberPublic) {
 }
 
 async function removeAdmin(member: NTHSChapterRosterMemberPublic) {
-  const losesTitle = LEADERSHIP_TITLES.includes(member.title)
+  const losesTitle =
+    member.title !== null && LEADERSHIP_TITLES.includes(member.title)
   if (losesTitle) {
     const confirmed = await ModalService.showConfirm(
       `Remove ${memberDisplayName(member)} as admin?`,
@@ -187,7 +187,7 @@ async function removeAdmin(member: NTHSChapterRosterMemberPublic) {
     )
     if (!confirmed) return
   }
-  const title: NTHSTitle = losesTitle ? 'Member' : member.title
+  const title = losesTitle ? null : member.title
   await updateMember(
     member,
     { role: 'member' },

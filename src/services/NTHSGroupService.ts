@@ -17,7 +17,6 @@ export type { NTHSGroupWithMemberInfoPublic, NTHSTitle }
 export type Role = NTHSGroupRoleName
 export type AffiliationStatus = NTHSSchoolAffiliationStatusName
 
-// NTHSTitle 'Member' means no title.
 export const LEADERSHIP_TITLES: readonly NTHSTitle[] = [
   'President',
   'Vice President',
@@ -25,14 +24,14 @@ export const LEADERSHIP_TITLES: readonly NTHSTitle[] = [
 
 export type NTHSMemberUpdate = {
   role?: Role
-  title?: NTHSTitle
+  title?: NTHSTitle | null
   isActive?: false
 }
 
 export type GroupMember = {
   userId: string
   nthsGroupId: string
-  title: NTHSTitle
+  title: NTHSTitle | null
   roleName: Role
   firstName: string
   lastInitial: string

@@ -324,7 +324,7 @@ export type NTHSMemberForStaff = {
     firstName: string
     lastName: string
     email: string
-    title: NTHSTitle
+    title: NTHSTitle | null
     roleName: Role
     joinedAt: DateString
     deactivatedAt: DateString | null
@@ -336,7 +336,7 @@ export type NTHSMemberForStaff = {
     userId: Uuid
     firstName: string
     lastInitial: string
-    title: NTHSTitle
+    title: NTHSTitle | null
     deleted: boolean
   }[]
 }

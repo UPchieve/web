@@ -85,7 +85,7 @@ describe('fetchNthsData', () => {
   it.each([
     {
       who: 'a plain member',
-      memberInfo: { roleName: 'member', title: 'Member' },
+      memberInfo: { roleName: 'member', title: null },
       isNthsAdmin: false,
       isNthsPresident: false,
     },

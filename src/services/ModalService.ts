@@ -103,7 +103,7 @@ export default {
 
   showNthsMemberTitleModal(
     props: Omit<MemberTitleModalProps, 'resolveTitle'>
-  ): Promise<NTHSTitle | undefined> {
+  ): Promise<NTHSTitle | null | undefined> {
     return new Promise((resolve) => {
       show(
         MemberTitleModal,

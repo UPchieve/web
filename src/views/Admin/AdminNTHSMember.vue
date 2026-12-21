@@ -30,7 +30,7 @@ const query = computed(() => {
 
 const data = ref<NTHSMemberForStaff>()
 const isAdminDraft = ref(false)
-const titleDraft = ref<NTHSTitle>('Member')
+const titleDraft = ref<NTHSTitle | null>(null)
 const isLoading = ref(false)
 const isSaving = ref(false)
 const error = ref('')
@@ -80,12 +80,14 @@ const memberTitleLabel = computed(() =>
 )
 // Unticking Admin keeps a President or VP draft, so ticking it again restores
 // the choice without a save.
-const effectiveTitle = computed<NTHSTitle>(() =>
-  !isAdminDraft.value && LEADERSHIP_TITLES.includes(titleDraft.value)
-    ? 'Member'
+const effectiveTitle = computed<NTHSTitle | null>(() =>
+  !isAdminDraft.value &&
+  titleDraft.value !== null &&
+  LEADERSHIP_TITLES.includes(titleDraft.value)
+    ? null
     : titleDraft.value
 )
-const titleSelect = computed<NTHSTitle>({
+const titleSelect = computed<NTHSTitle | null>({
   get: () => effectiveTitle.value,
   set: (title) => (titleDraft.value = title),
 })
@@ -241,6 +243,7 @@ watch(
         <form
           v-if="canEditDetails"
           class="edit"
+          data-testid="staff-member-form"
           autocomplete="off"
           @submit.prevent="onSave"
         >
@@ -256,12 +259,13 @@ watch(
             Title
             <select
               v-model="titleSelect"
+              data-testid="staff-title-select"
               :disabled="isSaving"
               autocomplete="off"
             >
               <option
                 v-for="choice in titleOptions"
-                :key="choice.title"
+                :key="choice.label"
                 :value="choice.title"
               >
                 {{ choice.label }}

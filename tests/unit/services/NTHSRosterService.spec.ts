@@ -168,7 +168,7 @@ describe('downloadRosterCsv', () => {
   })
 
   it('writes the roles the table shows for an untitled admin and a closed account', () => {
-    const admin = member({ userId: 'a', roleName: 'admin', title: 'Member' })
+    const admin = member({ userId: 'a', roleName: 'admin', title: null })
     const closed = member({
       userId: 'b',
       title: 'Vice President',
@@ -363,8 +363,8 @@ describe('titleChoices', () => {
       'President',
       'Vice President',
       'Executive Board Member',
-      'Member',
+      null,
     ])
-    expect(titles(false)).toEqual(['Executive Board Member', 'Member'])
+    expect(titles(false)).toEqual(['Executive Board Member', null])
   })
 })

@@ -199,7 +199,7 @@ export function displayTitle(
   if (member.accountClosed) return undefined
   if (member.title === 'President')
     return presidencyLabel(roster.filter(isCurrentPresident).length)
-  return member.title === 'Member' ? undefined : member.title
+  return member.title ?? undefined
 }
 
 // Leaves out the member being edited, so a sole president editing their own
@@ -217,22 +217,18 @@ export function presidencyChoiceLabel(
   return presidencyLabel(others.length + 1)
 }
 
-function storedTitle(member: NTHSChapterRosterMemberPublic) {
-  return member.title === 'Member' ? undefined : member.title
-}
-
 export function roleTagLabel(
   member: NTHSChapterRosterMemberPublic,
   roster: NTHSChapterRosterMemberPublic[]
 ): string | undefined {
   const title = member.accountClosed
-    ? storedTitle(member)
+    ? (member.title ?? undefined)
     : displayTitle(member, roster)
   if (title) return title
   return member.roleName === 'admin' ? 'Admin' : undefined
 }
 
-export type TitleChoice = { title: NTHSTitle; label: string }
+export type TitleChoice = { title: NTHSTitle | null; label: string }
 
 export function titleChoices(
   member: Pick<NTHSChapterRosterMemberPublic, 'userId'>,
@@ -254,7 +250,7 @@ export function titleChoices(
   return [
     ...leadership,
     { title: 'Executive Board Member', label: 'Executive Board Member' },
-    { title: 'Member', label: 'No title' },
+    { title: null, label: 'No title' },
   ]
 }
 
