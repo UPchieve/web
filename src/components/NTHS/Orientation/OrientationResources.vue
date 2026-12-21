@@ -4,12 +4,15 @@
       <p class="eyebrow">Where to find things</p>
       <h2>Resources and help</h2>
       <div class="resource">
-        <strong>NTHS Resources</strong>
+        <strong>NTHS resources tab</strong>
         <p>Recruiting materials, logos, meeting guides and hour trackers.</p>
       </div>
-      <div class="resource email">
-        <strong>Stuck? Email us</strong>
-        <p><a href="mailto:nths@upchieve.org">nths@upchieve.org</a></p>
+      <div class="resource contact">
+        <strong>
+          <RouterLink class="uc-link" to="/contact"
+            >Stuck? Reach out to our team</RouterLink
+          >
+        </strong>
       </div>
     </section>
     <section class="card">
@@ -76,7 +79,7 @@ h2 {
   @include nths-page-subtitle;
   margin-top: 8px;
 }
-.email {
+.contact {
   background: $c-background-grey;
 }
 </style>
