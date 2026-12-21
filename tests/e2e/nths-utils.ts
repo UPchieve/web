@@ -129,7 +129,7 @@ export const addNthsMember = async (
   const joinedAt = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
   await dbClient.query(
     `INSERT INTO nths_group_members (nths_group_id, user_id, title, joined_at)
-       VALUES ($1, $2, 'Member', $3)`,
+       VALUES ($1, $2, NULL, $3)`,
     [options.groupId, member.id, joinedAt.toISOString()]
   )
   await dbClient.query(
