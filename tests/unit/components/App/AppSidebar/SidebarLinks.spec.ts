@@ -244,9 +244,7 @@ describe('SidebarLinks', () => {
         })
         const communityLinks = wrapper
           .findAllComponents(SidebarLink)
-          .filter((link) =>
-            ['Community', 'NTHS Community'].includes(link.props('text'))
-          )
+          .filter((link) => link.props('text') === 'Community')
         expect(communityLinks).toHaveLength(1)
         expect(communityLinks[0].props('to')).toBe(url)
       }

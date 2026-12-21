@@ -207,7 +207,7 @@
         <sidebar-link
           v-if="isVolunteer && getNthsCommunityLink"
           :to="getNthsCommunityLink"
-          text="NTHS Community"
+          text="Community"
           :openNewTab="true"
           :onClick="circleCommunityClickedEvent"
           id="circle-community-sidebar-link"
