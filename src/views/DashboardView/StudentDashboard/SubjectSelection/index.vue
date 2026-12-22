@@ -9,7 +9,11 @@
       page.
     </p>
     <div v-else>
-      <recent-subjects :disabled="isCardDisabled" />
+      <!-- Re-mount when flags change after login, for the coach experiment -->
+      <recent-subjects
+        :key="String(isDashboardCoachesEligible)"
+        :disabled="isCardDisabled"
+      />
       <div :class="showDashboardRedesign ? 'cards' : 'cards-old'">
         <subject-card
           v-for="(card, index) in cards"
@@ -40,6 +44,7 @@ import ReferralSVG from '@/assets/dashboard_icons/student/referral.svg'
 import LightBulbSVG from '@/assets/dashboard_icons/student/light-bulb.svg'
 import Loader from '@/components/Loader.vue'
 import RecentSubjects from './RecentSubjects.vue'
+import { useIsDashboardCoachesEligible } from '@/composables/useDashboardCoaches'
 
 const { hasCooldown, isSessionAlive } = storeToRefs(useSessionStore())
 const {
@@ -48,6 +53,7 @@ const {
   sessionRequestTopicCards: topicCards,
 } = storeToRefs(useSubjectsStore())
 const { user, showDashboardRedesign } = storeToRefs(useUserStore())
+const isDashboardCoachesEligible = useIsDashboardCoachesEligible()
 
 type TopicCard = (typeof topicCards.value)[number]
 type Card = Partial<Omit<TopicCard, 'svg'>> & {

@@ -84,6 +84,7 @@ export const useFeatureFlagsStore = defineStore('featureFlags', () => {
     [POSTHOG_FEATURE_FLAGS.TURN_MESSAGES_ON_FOR_COACHES]: false,
     [POSTHOG_FEATURE_FLAGS.VOLUNTEERS_SHARE_ONLINE_STATUS]: false,
     [POSTHOG_FEATURE_FLAGS.MY_COACHES_PRODUCT_TOUR]: false,
+    [POSTHOG_FEATURE_FLAGS.STUDENT_DASHBOARD_REREQUEST_COACH]: false,
     // The following flags are for gating risky features, NOT features being
     // experimented/slowly rolled out.
     // They are never to be removed as part of a "launch".
@@ -364,6 +365,10 @@ export const useFeatureFlagsStore = defineStore('featureFlags', () => {
       multivariantFlags.value[POSTHOG_FEATURE_FLAGS.SESSION_OFFERS_COACH] ===
       'test'
   )
+  const isStudentDashboardRerequestCoachEnabled = computed(
+    () =>
+      toggleFlags.value[POSTHOG_FEATURE_FLAGS.STUDENT_DASHBOARD_REREQUEST_COACH]
+  )
 
   return {
     toggleFlags,
@@ -428,5 +433,6 @@ export const useFeatureFlagsStore = defineStore('featureFlags', () => {
     isStudentCoachModeBlocked,
     americaCountsAutoJoinDelayPayload,
     isSessionOffersEnabledForCoach,
+    isStudentDashboardRerequestCoachEnabled,
   }
 })

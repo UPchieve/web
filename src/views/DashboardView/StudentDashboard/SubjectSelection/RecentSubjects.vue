@@ -1,8 +1,11 @@
 <template>
-  <div>
-    <h2 class="recent-subjects-title">Your recent subjects</h2>
+  <div v-if="isReady">
+    <h2 class="recent-subjects-title">
+      {{ coaches.length ? 'Jump back in' : 'Your recent subjects' }}
+    </h2>
     <div class="recent-subjects-cards">
       <recent-subject-card
+        v-if="!coaches.length"
         @subject-clicked="goToCollegeJourney"
         :subject="journeySubject"
         :disabled="disabled"
@@ -10,10 +13,19 @@
       />
 
       <recent-subject-card
-        v-for="subject in user.latestRequestedSubjects"
+        v-for="subject in recentSubjects"
         @subject-clicked="togglePresessionSurvey"
         :key="subject"
         :subject="subjects[subject]"
+        :disabled="disabled"
+        class="recent-subjects-cards__card"
+      />
+
+      <recent-coach-button
+        v-for="(coach, index) in coaches"
+        :key="coach.volunteerId"
+        :coach="coach"
+        :position="index + 1"
         :disabled="disabled"
         class="recent-subjects-cards__card"
       />
@@ -22,12 +34,15 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useSubjectsStore } from '@/stores/subjects'
 import { useAppModalStore } from '@/stores/app/modal'
 import RecentSubjectCard from './RecentSubjectCard.vue'
+import RecentCoachButton from './RecentCoachButton.vue'
+import { useDashboardCoaches } from '@/composables/useDashboardCoaches'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
 import type { SubjectWithTopicPublic } from '@/types/subjects'
@@ -38,6 +53,17 @@ const router = useRouter()
 const { subjects } = storeToRefs(useSubjectsStore())
 const { user } = storeToRefs(useUserStore())
 const { show: showAppModal } = useAppModalStore()
+const { coaches, isReady } = useDashboardCoaches()
+
+// Coaches take the place of the oldest recent subjects, so we show 3 in total.
+// There are never more than 2 coaches (MAX_COACHES in useDashboardCoaches).
+const MAX_SUBJECTS_AND_COACHES = 3
+const recentSubjects = computed(() =>
+  user.value.latestRequestedSubjects.slice(
+    0,
+    Math.max(0, MAX_SUBJECTS_AND_COACHES - coaches.value.length)
+  )
+)
 
 const journeySubject = {
   displayName: 'Your Path to College',
