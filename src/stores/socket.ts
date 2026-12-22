@@ -50,6 +50,11 @@ export const useSocketStore = defineStore('socket', () => {
   // The partner going offline resets this to false rather than a TypingStatus.
   const isTyping = ref<TypingStatus | false>(false)
   const messageData = ref<UserMessage | Record<string, never>>({})
+  const partnerSpeakingActivity = ref<{
+    sessionId: string
+    userId: string
+    isSpeaking: boolean
+  } | null>(null)
   const socketJoinedRoom = ref(false)
   const partnerImageUploadStatus = ref<string | null>(null)
   const partnerImageUploadError = ref<object | string | null>(null)
@@ -200,6 +205,13 @@ export const useSocketStore = defineStore('socket', () => {
     socket.on('not-typing', (data: { sessionId: string }) => {
       isTyping.value = { sessionId: data.sessionId, isTyping: false }
     })
+
+    socket.on(
+      'session:partner-speaking',
+      (data: { sessionId: string; userId: string; isSpeaking: boolean }) => {
+        partnerSpeakingActivity.value = data
+      }
+    )
 
     socket.on('celebrate', (data: { duration: number }) => {
       useCelebrationsStore().celebrate(data.duration)
@@ -368,6 +380,7 @@ export const useSocketStore = defineStore('socket', () => {
     isConnected,
     isTyping,
     messageData,
+    partnerSpeakingActivity,
     socketJoinedRoom,
     partnerImageUploadStatus,
     partnerImageUploadError,

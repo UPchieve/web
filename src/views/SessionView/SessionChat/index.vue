@@ -100,6 +100,10 @@
                 <transcribed-message
                   v-else-if="message.type === 'audio-transcription'"
                   :message="message"
+                  :canListen="
+                    canListenToPartner && message.user === sessionPartner?.id
+                  "
+                  @listen="$emit('listen-to-partner')"
                 />
                 <span v-else-if="message.type === 'voice'">
                   <voice-message
@@ -140,6 +144,8 @@
             :message="{
               contents: partnerInProgressCaptionMessage.text,
             }"
+            :canListen="canListenToPartner"
+            @listen="$emit('listen-to-partner')"
           />
         </div>
 
@@ -311,6 +317,7 @@ export default {
     aiWidgetPresent: { type: Boolean, default: false },
     isExclusiveSession: { type: Boolean, default: false },
     isListeningToPartnerAudio: { type: Boolean, default: false },
+    canListenToPartner: { type: Boolean, default: false },
   },
 
   data() {

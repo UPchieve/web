@@ -3,13 +3,24 @@ import SpeakerFilledIcon from '@/assets/voice_message_icons/speaker-filled.svg'
 
 const props = defineProps<{
   message: { [key: string]: any; contents: string }
+  canListen?: boolean
 }>()
+const emit = defineEmits<{ (e: 'listen'): void }>()
 </script>
 
 <template>
   <div class="live-caption">
     <div class="live-caption-contents">
-      <speaker-filled-icon class="icon" />
+      <button
+        v-if="props.canListen"
+        type="button"
+        class="listen-button"
+        aria-label="Listen to live audio"
+        @click="emit('listen')"
+      >
+        <speaker-filled-icon class="icon" />
+      </button>
+      <speaker-filled-icon v-else class="icon" />
       <span class="message">{{ props.message.contents }}</span>
     </div>
   </div>
@@ -38,6 +49,14 @@ const props = defineProps<{
 
   .icon {
     filter: invert(0.7);
+  }
+
+  .listen-button {
+    display: inline-flex;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
   }
 
   .live-caption-name {

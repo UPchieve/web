@@ -250,6 +250,14 @@
             !!isWaitingForRequestedVolunteer && !session?.volunteerId
           "
           :isListeningToPartnerAudio="!isSpeakerMuted"
+          :canListenToPartner="
+            isSessionInProgress &&
+            isSpeakerMuted &&
+            !isLoadingSpeakerControl &&
+            !unableToJoinMediaRoom &&
+            partnerCanUseMic
+          "
+          @listen-to-partner="toggleMutePartner"
         >
           <template #session-tool-toggle>
             <div
@@ -557,6 +565,7 @@ export default {
     this.isJoiningSocket = false
     clearTimeout(this.connectingMessageSlowTimeout)
     clearTimeout(this.openToAllPromptTimeout)
+    clearTimeout(this.recentPartnerSpeechTimeout)
     socket.off('sessions/recap:joined', this.onEndedSessionRoomJoined)
     socket.emit('sessions:leave', {
       sessionId: this.sessionId,
@@ -602,6 +611,9 @@ export default {
       maxAttempts: 4,
       attemptNumber: 0,
       isJoiningSocket: false,
+      recentPartnerSpeech: false,
+      recentPartnerSpeechTimeout: null,
+      hasPartnerSpeakingSignal: false,
     }
   },
   computed: {
@@ -633,7 +645,11 @@ export default {
       isLiveMediaBanned: 'isBannedFromLiveMedia',
       isPartnerLiveMediaBanned: 'isPartnerBannedFromLiveMedia',
     }),
-    ...mapPiniaState(useSocketStore, { isSocketConnected: 'isConnected' }),
+    ...mapPiniaState(useSocketStore, {
+      isSocketConnected: 'isConnected',
+      messageData: 'messageData',
+      partnerSpeakingActivity: 'partnerSpeakingActivity',
+    }),
     ...mapPiniaState(useSessionAudioStore, ['everShownDisplayCallStatus']),
     ...mapPiniaState(useBotConversationsStore, {
       isFetchingConversation: 'isFetchingConversation',
@@ -735,7 +751,9 @@ export default {
       return !this.snapshot.matches('Active.SpeakerControl.SpeakerUnmuted')
     },
     isPartnerSpeaking() {
-      return this.snapshot.context.isPartnerSpeaking
+      return this.snapshot.context.isMeetingJoined
+        ? this.snapshot.context.isPartnerSpeaking
+        : this.recentPartnerSpeech
     },
     isSpeaking() {
       const activeSpeakerIds = this.snapshot.context.activeSpeakerIds
@@ -751,6 +769,10 @@ export default {
     partnerPresence() {
       if (!this.isPartnerOnline) return 'is away'
 
+      if (!this.snapshot.context.isMeetingJoined) {
+        return this.isPartnerSpeaking ? 'is speaking' : 'is in session'
+      }
+
       return this.snapshot.context.isPartnerMicMuted
         ? 'has their mic off'
         : this.isPartnerSpeaking
@@ -764,6 +786,7 @@ export default {
       const name = this.sessionPartner?.firstname
       const isMuted = this.snapshot.context.isPartnerMicMuted
       if (this.isPartnerLiveMediaBanned) return `${name}'s mic is censored`
+      else if (!this.snapshot.context.isMeetingJoined) return ''
       else if (isMuted) return `${name} has muted their mic`
       else return ''
     },
@@ -821,6 +844,40 @@ export default {
     },
   },
   watch: {
+    partnerSpeakingActivity(activity) {
+      if (
+        this.isSessionInProgress &&
+        !this.snapshot.context.isMeetingJoined &&
+        activity?.sessionId === this.sessionId &&
+        activity.userId === this.sessionPartner?.id &&
+        typeof activity.isSpeaking === 'boolean'
+      ) {
+        this.hasPartnerSpeakingSignal = true
+        clearTimeout(this.recentPartnerSpeechTimeout)
+        this.recentPartnerSpeech = activity.isSpeaking
+        if (activity.isSpeaking) {
+          this.recentPartnerSpeechTimeout = setTimeout(() => {
+            this.recentPartnerSpeech = false
+          }, 6000)
+        }
+      }
+    },
+    messageData(message) {
+      if (
+        this.isSessionInProgress &&
+        !this.snapshot.context.isMeetingJoined &&
+        !this.hasPartnerSpeakingSignal &&
+        message.type === 'audio-transcription' &&
+        message.sessionId === this.sessionId &&
+        message.user === this.sessionPartner?.id
+      ) {
+        this.recentPartnerSpeech = true
+        clearTimeout(this.recentPartnerSpeechTimeout)
+        this.recentPartnerSpeechTimeout = setTimeout(() => {
+          this.recentPartnerSpeech = false
+        }, 6000)
+      }
+    },
     isWaitingForRequestedVolunteer(waiting) {
       if (!waiting) {
         clearTimeout(this.openToAllPromptTimeout)
@@ -952,12 +1009,19 @@ export default {
     // Once session has ended, show chatbot to tutor
     async 'session.endedAt'(newValue, oldValue) {
       if (newValue && !oldValue) {
+        clearTimeout(this.recentPartnerSpeechTimeout)
+        this.recentPartnerSpeech = false
         this.sessionHasEnded = true
         this.meetingActor.actorRef.send({ type: 'meeting_ended' })
       }
     },
 
     async sessionPartner(current, previous) {
+      if (current?.id !== previous?.id) {
+        clearTimeout(this.recentPartnerSpeechTimeout)
+        this.recentPartnerSpeech = false
+        this.hasPartnerSpeakingSignal = false
+      }
       if (current?.id !== previous?.id && current?.id) {
         this.meetingActor.actorRef.send({
           type: 'session_started',

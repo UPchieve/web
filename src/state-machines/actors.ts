@@ -19,6 +19,8 @@ import { useLiveMediaStore } from '@/stores/live-media'
 import { useSessionAudioStore } from '@/stores/live-media/session-audio'
 import { useSessionStore } from '@/stores/session'
 import { CustomActiveSpeakerPolicy } from '@/utils/CustomActiveSpeakerPolicy'
+import { createSpeakingActivityReporter } from './speaking-activity'
+import { socket } from '@/socket'
 
 export const fetchChimeMeeting = fromPromise(
   async ({ input }: { input: { sessionId: string | null } }) => {
@@ -184,16 +186,26 @@ export const joinMeeting = fromCallback(
     }
 
     let timeoutId: ReturnType<typeof setTimeout> | null = null
+    const speakingReporter = createSpeakingActivityReporter(
+      input.context.sessionId!,
+      (signal) => {
+        if (socket.connected) socket.emit('session:speaking', signal)
+      }
+    )
+    const updateActiveSpeakers = (speakerIds: string[]) => {
+      speakingReporter.update(speakerIds.includes(attendee?.AttendeeId ?? ''))
+      sendBackToParent({ type: 'active_speakers_changed', speakerIds })
+    }
     const activeSpeakerCallback = (speakerIds: string[]) => {
       if (timeoutId) {
         clearTimeout(timeoutId)
       }
       if (speakerIds.length === 0) {
         timeoutId = setTimeout(() => {
-          sendBackToParent({ type: 'active_speakers_changed', speakerIds })
+          updateActiveSpeakers(speakerIds)
         }, 1000)
       } else {
-        sendBackToParent({ type: 'active_speakers_changed', speakerIds })
+        updateActiveSpeakers(speakerIds)
       }
     }
 
@@ -235,7 +247,11 @@ export const joinMeeting = fromCallback(
       partnerAddedObserver,
       meetingStartedObserver,
       activeSpeakerCallback,
-      unsubscribeScreenShareHandler,
+      unsubscribeScreenShareHandler: () => {
+        if (timeoutId) clearTimeout(timeoutId)
+        speakingReporter.stop()
+        unsubscribeScreenShareHandler()
+      },
     }
     sendBack({
       type: 'set_unsubscribe_all',
