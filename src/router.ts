@@ -877,6 +877,18 @@ const routes: RouteRecordRaw[] = [
     name: 'WelcomePage',
     component: WelcomePage,
     meta: { protected: true, hideNavigation: true },
+    beforeEnter: async (
+      _to: RouteLocationNormalized,
+      _from: RouteLocationNormalized,
+      next: NavigationGuardNext
+    ) => {
+      const { hasASubjectCertification, isVolunteer } = useUserStore()
+      if (!isVolunteer || hasASubjectCertification) {
+        next('/dashboard')
+      } else {
+        next()
+      }
+    },
   },
 
   {

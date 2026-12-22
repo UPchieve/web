@@ -44,9 +44,14 @@ const nthsGroupWithRole = (roleName: 'admin' | 'member') => [
   nthsGroup({ groupInfo: { id: 'nths-group-1' }, memberInfo: { roleName } }),
 ]
 
-beforeEach(() => {
+const RESET_PATH = '/reset-for-testing'
+router.addRoute({ path: RESET_PATH, component: { render: () => null } })
+beforeEach(async () => {
   NetworkService.authStatus = vi.fn().mockResolvedValue({ authenticated: true })
   NetworkService.user = vi.fn().mockResolvedValue({ user: volunteer })
+  // To prevent dependencies in order of test, start each test with the router
+  // hitting a "reset path"
+  await router.replace(RESET_PATH)
 })
 
 describe('NTHS signup handoff', () => {
@@ -192,6 +197,13 @@ describe('blocked student-volunteer route guard', () => {
 })
 
 describe('volunteer hours flag guard', () => {
+  beforeEach(() => {
+    // An onboarded volunteer, so /dashboard doesn't send them on to /welcome
+    NetworkService.user = vi
+      .fn()
+      .mockResolvedValue({ user: { ...volunteer, isOnboarded: true } })
+  })
+
   const showPage = (enabled: boolean | undefined) => {
     vi.spyOn(
       FeatureFlagService as { isFeatureEnabled: (flag: string) => unknown },
@@ -283,5 +295,46 @@ describe('NTHS load failure page', () => {
     const notFoundPath = await visit('/no-such-page')
     await visit('/dashboard')
     expect(await visit('/groups/foo')).toBe(notFoundPath)
+  })
+})
+
+describe('Welcome page', () => {
+  it('Redirects a non-volunteer to the dashboard', async () => {
+    NetworkService.user = vi.fn().mockResolvedValue({
+      user: {
+        userType: 'student',
+        id: '123',
+        verified: true,
+      },
+    })
+    expect(await visit('/welcome')).toEqual('/dashboard')
+  })
+
+  it('Redirects a volunteer with a subject certification to the dashboard', async () => {
+    NetworkService.user = vi.fn().mockResolvedValue({
+      user: {
+        userType: 'volunteer',
+        id: '123',
+        verified: true,
+        certifications: {
+          prealgebra: {
+            passed: true,
+          },
+        },
+      },
+    })
+    expect(await visit('/welcome')).toEqual('/dashboard')
+  })
+
+  it('Goes to the welcome page if the volunteer has no subject certifications', async () => {
+    NetworkService.user = vi.fn().mockResolvedValue({
+      user: {
+        userType: 'volunteer',
+        id: '123',
+        verified: true,
+        certifications: {},
+      },
+    })
+    expect(await visit('/welcome')).toEqual('/welcome')
   })
 })
