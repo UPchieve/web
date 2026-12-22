@@ -39,7 +39,7 @@ import LoggerService from '@/services/LoggerService'
 import { SsoProvider } from '@/services/SsoService'
 import { getAcademicYear } from '@/utils/academic-year'
 import { getFormAddressee, getLabelPrefix } from '@/utils/signup-utils'
-import type { SsoLinkRequiredResponse } from '@/contracts/auth'
+import type { SsoLinkRequiredResponse } from '@upchieve/api-contracts/auth'
 
 const RoutePath = {
   account: `/sign-up/student/${SignUpPage.account}`,

@@ -23,7 +23,7 @@ import {
   sendPendingSsoLinkCode,
   confirmPendingSsoLinkCode,
 } from '@/services/NetworkService'
-import type { PendingSsoLinkResponse } from '@/contracts/auth'
+import type { PendingSsoLinkResponse } from '@upchieve/api-contracts/auth'
 import type { LegacyUserPublic } from '@/types/users'
 import FormInput from '@/components/FormInput.vue'
 

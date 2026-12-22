@@ -15,7 +15,7 @@ import type {
   TeacherClassPublic,
 } from '@/types/teachers'
 import type { Uuid } from '@/types/shared'
-import type { PendingStudentPublic } from '@/contracts/teachers'
+import type { PendingStudentPublic } from '@upchieve/api-contracts/teachers'
 
 type Filters = {
   topic: { name: string }

@@ -149,11 +149,11 @@ import type { TutorBotAddMessagePayload } from '@/types/bot-conversations'
 import type {
   ActiveStudentClassesResponse,
   RemovedStudentFromClassResponse,
+  StudentsInTeacherClassResponse,
   TeacherClassResponse,
   TeacherClassWithStudentsResponse,
   UpdateTeacherClassResponse,
 } from '@/types/teachers'
-import type { StudentsInTeacherClassResponse } from '@/contracts/teachers'
 import type {
   AssignmentDocumentsResponse,
   AssignmentResponse,
@@ -222,6 +222,7 @@ import type {
   CheckCredentialResponse,
   NewUserResponse,
   NewVolunteerResponse,
+  PendingSsoLinkResponse,
   ResetPasswordResponse,
   SponsorOrgsResponse,
   StudentPartnerOrgManuallyApprovedResponse,
@@ -230,11 +231,7 @@ import type {
   VolunteerPartnerOrgsResponse,
 } from '@upchieve/api-contracts/auth'
 import type { UserByReferralCodeResponse } from '@upchieve/api-contracts/users'
-import type {
-  AuthPayload,
-  PendingSsoLinkResponse,
-  SsoLoginResponse,
-} from '@/contracts/auth'
+import type { AuthPayload } from '@/contracts/auth'
 import type {
   NTHSChecklistResponse,
   UpdateNTHSChecklistItemProgressRequest,
@@ -496,7 +493,7 @@ export function authStatus() {
 }
 
 export function login(data: AuthPayload) {
-  return httpPost<SsoLoginResponse>(`${AUTH_ROOT}/login`, data)
+  return httpPost<LoginResponse>(`${AUTH_ROOT}/login`, data)
 }
 
 export function logout() {

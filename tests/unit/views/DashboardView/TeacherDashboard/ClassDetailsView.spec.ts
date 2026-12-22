@@ -20,7 +20,7 @@ import {
   networkErrorFromServer,
   networkFailure,
 } from '../../../helpers/network-error'
-import type { PendingStudentPublic } from '@/contracts/teachers'
+import type { PendingStudentPublic } from '@upchieve/api-contracts/teachers'
 import ClassDetailsView from '@/views/DashboardView/TeacherDashboard/ClassDetailsView.vue'
 
 const { toastCreate } = vi.hoisted(() => ({

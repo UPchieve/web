@@ -393,7 +393,7 @@ import RemoveIcon from '@/assets/Remove.svg'
 import FormDateInput from '@/components/FormInputs/FormDateInput.vue'
 import FormSelect from '@/components/FormInputs/FormSelect.vue'
 import { vTooltip } from 'maz-ui'
-import type { PendingStudentPublic } from '@/contracts/teachers'
+import type { PendingStudentPublic } from '@upchieve/api-contracts/teachers'
 
 const PENDING_STUDENT_TOOLTIP =
   "This student already has an UPchieve account. They'll join this class the next time they sign in with Clever."

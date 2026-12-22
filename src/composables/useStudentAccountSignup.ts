@@ -18,7 +18,7 @@ import {
 import { EVENTS } from '@/consts'
 import type { useStudentSignupForm } from '@/composables/useStudentSignupForm'
 import type { StudentSignupStep } from '@/composables/useStudentSignupSteps'
-import type { SsoLinkRequiredResponse } from '@/contracts/auth'
+import type { SsoLinkRequiredResponse } from '@upchieve/api-contracts/auth'
 
 type Form = ReturnType<typeof useStudentSignupForm>
 
