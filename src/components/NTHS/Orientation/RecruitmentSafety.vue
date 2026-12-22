@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import LargeButton from '@/components/LargeButton.vue'
+import { NTHS_CODE_OF_CONDUCT_URL } from '@/services/NTHSGroupService'
 
 const answers = defineModel<string[]>('answers', { required: true })
 const checked = defineModel<boolean>('checked', { required: true })
@@ -166,7 +167,7 @@ function updateAnswer(id: string, selected: boolean) {
       </p>
       <p>
         <a
-          href="https://docs.google.com/document/d/1tHyi5iLUM3omx716gOUg5k-ukUQqlLJOhp-ok6CLl3M/edit?tab=t.0"
+          :href="NTHS_CODE_OF_CONDUCT_URL"
           target="_blank"
           rel="noopener noreferrer"
           >Review the NTHS Code of Conduct<span class="visually-hidden">

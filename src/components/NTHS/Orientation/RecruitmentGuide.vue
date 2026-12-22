@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { NTHS_RECRUITMENT_TEMPLATES_URL } from '@/services/NTHSGroupService'
 
 const name = defineModel<string>('name', { required: true })
 const reason = defineModel<string>('reason', { required: true })
@@ -140,7 +141,7 @@ const showTranscript = ref(false)
         </p>
       </div>
       <a
-        href="https://nationaltutor.org/resources/recruitment-templates"
+        :href="NTHS_RECRUITMENT_TEMPLATES_URL"
         target="_blank"
         rel="noopener noreferrer"
         >Get message templates on nationaltutor.org

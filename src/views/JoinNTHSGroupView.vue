@@ -11,6 +11,7 @@ import NetworkService, {
   NetworkError,
   isNetworkError,
 } from '@/services/NetworkService'
+import { NTHS_CODE_OF_CONDUCT_URL } from '@/services/NTHSGroupService'
 import FormEmail from '@/components/FormEmail.vue'
 import GradeLevelSelect from '@/components/GradeLevelSelect.vue'
 import FormErrors from '@/components/FormErrors.vue'
@@ -476,7 +477,7 @@ async function joinStudent() {
                   <span>
                     I agree to follow the NTHS
                     <a
-                      href="https://docs.google.com/document/d/1tHyi5iLUM3omx716gOUg5k-ukUQqlLJOhp-ok6CLl3M/edit?tab=t.0"
+                      :href="NTHS_CODE_OF_CONDUCT_URL"
                       target="_blank"
                       rel="noopener noreferrer"
                       >Code of Conduct</a
@@ -635,7 +636,7 @@ async function joinStudent() {
                     <span>
                       I agree to follow the NTHS
                       <a
-                        href="https://docs.google.com/document/d/1tHyi5iLUM3omx716gOUg5k-ukUQqlLJOhp-ok6CLl3M/edit?tab=t.0"
+                        :href="NTHS_CODE_OF_CONDUCT_URL"
                         target="_blank"
                         rel="noopener noreferrer"
                         >Code of Conduct</a

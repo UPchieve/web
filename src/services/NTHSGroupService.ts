@@ -49,6 +49,8 @@ export function tipForDay(tips: string[], date: Date): string | undefined {
 }
 
 export const NTHS_RESOURCES_URL = 'https://nationaltutor.org/resources'
+export const NTHS_CODE_OF_CONDUCT_URL =
+  'https://nationaltutor.org/code-of-conduct'
 export const NTHS_RECRUITMENT_TEMPLATES_URL =
   'https://nationaltutor.org/resources/recruitment-templates'
 export const SCHOOL_AFFILIATION_ACTION =
