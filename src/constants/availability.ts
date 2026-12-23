@@ -1,4 +1,6 @@
-export const DAYS = <const>[
+import type { Day, Hour } from '@upchieve/api-contracts/shared'
+
+export const DAYS = [
   'Sunday',
   'Monday',
   'Tuesday',
@@ -6,9 +8,9 @@ export const DAYS = <const>[
   'Thursday',
   'Friday',
   'Saturday',
-]
+] as const satisfies readonly Day[]
 
-export const HOURS = <const>[
+export const HOURS = [
   '12a',
   '1a',
   '2a',
@@ -33,4 +35,4 @@ export const HOURS = <const>[
   '9p',
   '10p',
   '11p',
-]
+] as const satisfies readonly Hour[]

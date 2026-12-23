@@ -1,3 +1,8 @@
+import type {
+  CoachReportReason,
+  StudentReportReason,
+} from '@upchieve/api-contracts/vocabulary/reports'
+import type { GradeLevel } from '@upchieve/api-contracts/shared'
 import type { Language } from '@/types/languages'
 import type { CountryCode } from 'maz-ui/components/MazPhoneNumberInput'
 
@@ -23,6 +28,9 @@ export const CDN_URL = 'https://upchievecdn.blob.core.windows.net'
 
 export const DOCS_URL = `${CDN_URL}/docs`
 
+// Forms send only the first word of the label, which has to be a grade the API knows.
+export type GradeLabel = GradeLevel | `${GradeLevel} grade`
+
 export const GRADES = [
   '6th grade',
   '7th grade',
@@ -33,7 +41,7 @@ export const GRADES = [
   '12th grade',
   'College',
   'Other',
-]
+] satisfies GradeLabel[]
 
 export const STATES = [
   'Alabama',
@@ -1159,11 +1167,11 @@ export const BIG_FUTURE_INTRO_COPY =
 export const volunteerReportReasonOptions = [
   '[Immediate ban] Student extremely rude/inappropriate',
   'I am worried for the immediate safety of this student',
-] as const
+] as const satisfies readonly CoachReportReason[]
 
 export const studentReportReasonOptions = [
   'Coach asked me to connect off of UPchieve',
   'Coach made me feel uncomfortable or unsafe',
   'Coach used inappropriate language',
   'Coach talked about inappropriate and offensive topics',
-] as const
+] as const satisfies readonly StudentReportReason[]

@@ -1,9 +1,14 @@
 <script lang="ts" setup>
 import { computed, ref } from 'vue'
+import type { ReportReason } from '@upchieve/api-contracts/vocabulary/reports'
 import FormSelect from '@/components/FormInputs/FormSelect.vue'
 import LargeButton from '@/components/LargeButton.vue'
 import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
+import {
+  studentReportReasonOptions,
+  volunteerReportReasonOptions,
+} from '@/consts'
 
 const props = defineProps<{
   conversationId: string
@@ -16,23 +21,15 @@ const emit = defineEmits<{
   submitting: [value: boolean]
 }>()
 
-const reportReason = ref('')
+const reportReason = ref<ReportReason | ''>('')
 const reportMessage = ref('')
 const error = ref('')
 const isSubmitting = ref(false)
 
 const reportReasons = computed(() =>
   props.partnerType === 'student'
-    ? [
-        '[Immediate ban] Student extremely rude/inappropriate',
-        'I am worried for the immediate safety of this student',
-      ]
-    : [
-        'Coach asked me to connect off of UPchieve',
-        'Coach made me feel uncomfortable or unsafe',
-        'Coach used inappropriate language',
-        'Coach talked about inappropriate and offensive topics',
-      ]
+    ? [...volunteerReportReasonOptions]
+    : [...studentReportReasonOptions]
 )
 
 async function submitReport() {

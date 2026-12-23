@@ -1,15 +1,15 @@
-import { COUNTRIES, US_COUNTRY } from '@/consts'
+import { COUNTRIES, US_COUNTRY, type GradeLabel } from '@/consts'
 import { isRecord } from '@/utils/is-record'
 import { dayjs } from '@/utils/time-utils'
 import { getAcademicYear } from '@/utils/academic-year'
 import type { NTHSRenewalCommitmentKey } from '@/services/NTHSGroupService'
 
-export const HIGH_SCHOOL_GRADES = [
+export const HIGH_SCHOOL_GRADES: string[] = [
   '9th grade',
   '10th grade',
   '11th grade',
   '12th grade',
-]
+] satisfies GradeLabel[]
 
 // Name, city, and state are the filters the admin school search takes, so
 // together they narrow NCES down to the handful of rows staff pick from.
