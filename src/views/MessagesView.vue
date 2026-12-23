@@ -4,6 +4,7 @@ import { reactive, ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useDirectMessagesStore } from '@/stores/direct-messages'
+import { useAppStore } from '@/stores/app'
 import { debounce } from 'lodash-es'
 import UnreadFilterChip from '@/components/UnreadFilterChip.vue'
 import SearchInput from '@/components/SearchInput.vue'
@@ -17,7 +18,7 @@ import {
 } from '@/utils/person-sort'
 import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
-import PaginationControls from '@/components/PaginationControls.vue'
+import PaginationControls from '@/components/PresentationComponents/PaginationControls.vue'
 import StudentIcon from '@/assets/user_avatars/student-icon.svg'
 import Loader from '@/components/Loader.vue'
 import LargeButton from '@/components/LargeButton.vue'
@@ -87,7 +88,8 @@ const filters = reactive({
 const isFetchingStudents = ref(true)
 const error = ref('')
 const page = ref(1)
-const studentLimitPerPage = 5
+const appStore = useAppStore()
+const studentLimitPerPage = computed(() => (appStore.mobileMode ? 5 : 10))
 
 const total = computed(() => filteredStudents.value.length)
 
@@ -145,9 +147,11 @@ async function fetchStudents() {
 }
 
 function paginate() {
+  if (!allStudents.value.length) return
+
   const maxPage = Math.max(
     1,
-    Math.ceil(filteredStudents.value.length / studentLimitPerPage)
+    Math.ceil(filteredStudents.value.length / studentLimitPerPage.value)
   )
   if (page.value > maxPage) {
     page.value = maxPage
@@ -158,8 +162,8 @@ function paginate() {
     }
   }
 
-  const start = (page.value - 1) * studentLimitPerPage
-  const end = page.value * studentLimitPerPage
+  const start = (page.value - 1) * studentLimitPerPage.value
+  const end = page.value * studentLimitPerPage.value
 
   students.value = filteredStudents.value.slice(start, end)
 }
@@ -238,6 +242,8 @@ watch(unreadDirectMessageSenderIds, () => {
   applyFilter()
   paginate()
 })
+
+watch(studentLimitPerPage, paginate)
 
 onMounted(async () => {
   setCurrentPageFromQuery($route.query)
@@ -375,7 +381,6 @@ onUnmounted(() => {
       v-if="total > 0"
       :current-page="page"
       :total-pages="Math.ceil(total / studentLimitPerPage)"
-      @change="(p) => navigateTo({ page: p })"
     />
     <DirectMessagePanel
       v-if="activeConversation"
@@ -390,7 +395,10 @@ onUnmounted(() => {
 <style scoped lang="scss">
 .container {
   padding: 1em;
-  margin: 2em;
+
+  @include breakpoint-above('medium') {
+    margin: 2em;
+  }
 
   @include breakpoint-above('large') {
     padding: 2.5em;

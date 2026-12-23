@@ -2,12 +2,13 @@ import MessagesView from '@/views/MessagesView.vue'
 import NetworkService from '@/services/NetworkService'
 import LoggerService from '@/services/LoggerService'
 import type { PastStudentPublic } from '@upchieve/api-contracts/volunteers'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
 import { useUserStore } from '@/stores/user'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useDirectMessagesStore } from '@/stores/direct-messages'
+import { useAppStore } from '@/stores/app'
 import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 
 const router = vi.hoisted(() => ({
@@ -72,6 +73,7 @@ function mountView({
         DirectMessagePanel: true,
         UnreadFilterChip: true,
         SortDropdown: true,
+        RouterLink: RouterLinkStub,
       },
     },
   })
@@ -84,10 +86,6 @@ function students(count: number): PastStudentPublic[] {
       firstName: `Student ${i + 1}`,
     })
   )
-}
-
-function stepper(wrapper: ReturnType<typeof mountView>, label: string) {
-  return wrapper.get(`[aria-label="${label} page"]`)
 }
 
 function cardNames(wrapper: ReturnType<typeof mountView>) {
@@ -198,42 +196,55 @@ describe('MessagesView', () => {
     expect(mockedLoggerService.noticeError).toHaveBeenCalledWith(error)
   })
 
-  it('shows 5 students per page and steps through pages', async () => {
+  it('shows 10 students per page and steps through pages', async () => {
     mockedNetworkService.getPastStudents.mockResolvedValue({
-      pastStudents: students(7),
+      pastStudents: students(12),
     })
     const wrapper = mountView()
     await flushPromises()
 
-    expect(cardNames(wrapper)).toEqual([
-      'Student 1',
-      'Student 2',
-      'Student 3',
-      'Student 4',
-      'Student 5',
-    ])
-    expect(stepper(wrapper, 'Previous').attributes('disabled')).toBeDefined()
-    expect(stepper(wrapper, 'Next').attributes('disabled')).toBeUndefined()
+    expect(cardNames(wrapper)).toEqual(
+      Array.from({ length: 10 }, (_, i) => `Student ${i + 1}`)
+    )
 
-    await stepper(wrapper, 'Next').trigger('click')
+    router.route.query = { page: '2' }
     await flushPromises()
 
-    expect(router.push).toHaveBeenCalledWith({ query: { page: 2 } })
-    expect(cardNames(wrapper)).toEqual(['Student 6', 'Student 7'])
-    expect(wrapper.find('.pagination__btn--active').text()).toBe('2')
-    expect(stepper(wrapper, 'Next').attributes('disabled')).toBeDefined()
+    expect(cardNames(wrapper)).toEqual(['Student 11', 'Student 12'])
+  })
+
+  it('shows 5 students per page on mobile screen', async () => {
+    useAppStore().mobileModeChange(false)
+    mockedNetworkService.getPastStudents.mockResolvedValue({
+      pastStudents: students(12),
+    })
+    const wrapper = mountView()
+    useAppStore().mobileModeChange(true)
+    await flushPromises()
+
+    expect(cardNames(wrapper)).toHaveLength(5)
   })
 
   it('moves to the last page when the page in the URL is too high', async () => {
     router.route.query = { page: '4' }
     mockedNetworkService.getPastStudents.mockResolvedValue({
-      pastStudents: students(7),
+      pastStudents: students(12),
     })
     const wrapper = mountView()
     await flushPromises()
 
     expect(router.replace).toHaveBeenCalledWith({ query: { page: 2 } })
-    expect(cardNames(wrapper)).toEqual(['Student 6', 'Student 7'])
+    expect(cardNames(wrapper)).toEqual(['Student 11', 'Student 12'])
+  })
+
+  it('keeps the page in the URL when unread messages load before students', async () => {
+    router.route.query = { page: '2' }
+    mockedNetworkService.getPastStudents.mockReturnValue(new Promise(() => {}))
+    mountView()
+    useDirectMessagesStore().setUnreadDirectMessageSenderIds(['student-1'])
+    await flushPromises()
+
+    expect(router.replace).not.toHaveBeenCalled()
   })
 
   it('hides the pagination when there are no students', async () => {

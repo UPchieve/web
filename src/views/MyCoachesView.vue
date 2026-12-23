@@ -18,7 +18,7 @@ import NetworkService from '@/services/NetworkService'
 import AnalyticsService from '@/services/AnalyticsService'
 import LoggerService from '@/services/LoggerService'
 import { EVENTS } from '@/consts'
-import PaginationControls from '@/components/PaginationControls.vue'
+import PaginationControls from '@/components/PresentationComponents/PaginationControls.vue'
 import CoachIcon from '@/assets/user_avatars/volunteer-icon.svg'
 import StarIcon from '@/assets/icons/star_icon.svg'
 import Loader from '@/components/Loader.vue'
@@ -123,7 +123,7 @@ const page = ref(1)
 const isFetchingCoaches = ref(false)
 const error = ref('')
 const pageBeforeFavoritesFilter = ref<number | null>(null)
-const coachLimitPerPage = appStore.mobileMode ? 5 : 10
+const coachLimitPerPage = computed(() => (appStore.mobileMode ? 5 : 10))
 const loggedAvailabilityCoachIds = new Set<string>()
 
 const total = computed(() => filteredCoaches.value.length)
@@ -182,9 +182,11 @@ function applyFilter() {
 }
 
 function paginate() {
+  if (!allCoaches.value.length) return
+
   const maxPage = Math.max(
     1,
-    Math.ceil(filteredCoaches.value.length / coachLimitPerPage)
+    Math.ceil(filteredCoaches.value.length / coachLimitPerPage.value)
   )
   if (page.value > maxPage) {
     page.value = maxPage
@@ -195,8 +197,8 @@ function paginate() {
     }
   }
 
-  const start = (page.value - 1) * coachLimitPerPage
-  const end = page.value * coachLimitPerPage
+  const start = (page.value - 1) * coachLimitPerPage.value
+  const end = page.value * coachLimitPerPage.value
 
   coaches.value = filteredCoaches.value.slice(start, end)
   trackSharedAvailability(coaches.value)
@@ -317,6 +319,8 @@ watch(unreadDirectMessageSenderIds, () => {
   applyFilter()
   paginate()
 })
+
+watch(coachLimitPerPage, paginate)
 
 onMounted(async () => {
   setCurrentPageFromQuery($route.query)
@@ -537,7 +541,6 @@ onMounted(async () => {
       v-if="total > 0"
       :current-page="page"
       :total-pages="Math.ceil(total / coachLimitPerPage)"
-      @change="(p) => navigateTo({ page: p })"
     />
     <DirectMessagePanel
       v-if="activeConversation"
@@ -630,7 +633,10 @@ onMounted(async () => {
 
 .container {
   padding: 1em;
-  margin: 2em;
+
+  @include breakpoint-above('medium') {
+    margin: 2em;
+  }
 
   @include breakpoint-above('large') {
     padding: 2.5em;

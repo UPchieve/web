@@ -2,8 +2,11 @@ import { shallowMount, flushPromises } from '@vue/test-utils'
 import SessionHistoryView from '@/views/SessionHistoryView.vue'
 import { describe, beforeEach, it, expect, vi, type MockInstance } from 'vitest'
 import LoggerService from '@/services/LoggerService'
+import AnalyticsService from '@/services/AnalyticsService'
 import NetworkService from '@/services/NetworkService'
 import { useUserStore } from '@/stores/user'
+import { EVENTS } from '@/consts'
+import PaginationControls from '@/components/PresentationComponents/PaginationControls.vue'
 import { nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import {
@@ -178,5 +181,91 @@ describe('Loading the history fails', () => {
       expect.anything()
     )
     expect(LoggerService.noticeError).not.toHaveBeenCalled()
+  })
+})
+
+describe('Paging', () => {
+  function sessions(count: number) {
+    return Array.from({ length: count }, (_, i) => ({
+      id: `s${i + 1}`,
+      topic: 'math',
+      topicIconLink: 'icon.svg',
+      subject: `Subject ${i + 1}`,
+      createdAt: '2026-03-04T15:30:00.000Z',
+      timeTutored: 600000,
+      isFavorited: false,
+      studentId: 'stu-123',
+      studentFirstName: 'Malzie',
+      volunteerId: 'coach-456',
+      volunteerFirstName: 'Pat',
+    }))
+  }
+
+  async function openPage(page: number, sessionCount = 12) {
+    getSessionHistory.mockResolvedValue({
+      pastSessions: sessions(sessionCount),
+    })
+    const wrapper = await getWrapper({
+      route: { path: ROUTE_PATH, query: { page: String(page) } },
+    })
+    await flushPromises()
+    return wrapper
+  }
+
+  beforeEach(() => {
+    vi.spyOn(AnalyticsService, 'captureEvent').mockImplementation(() => {})
+  })
+
+  it('gives the pager the open page and the page count', async () => {
+    const wrapper = await openPage(2)
+
+    expect(wrapper.findComponent(PaginationControls).props()).toEqual({
+      currentPage: 2,
+      totalPages: 3,
+    })
+  })
+
+  it('opens the page in the URL', async () => {
+    const wrapper = await openPage(3)
+
+    expect(wrapper.text()).toContain('Subject 11')
+    expect(wrapper.text()).not.toContain('Subject 5')
+  })
+
+  it('counts a step to the next page', async () => {
+    const wrapper = await openPage(1)
+
+    wrapper.findComponent(PaginationControls).vm.$emit('change', 2, 'next')
+
+    expect(AnalyticsService.captureEvent).toHaveBeenCalledWith(
+      EVENTS.USER_CLICKED_NEXT_SESSION_HISTORY_PAGE
+    )
+  })
+
+  it('counts a step to the previous page', async () => {
+    const wrapper = await openPage(2)
+
+    wrapper.findComponent(PaginationControls).vm.$emit('change', 1, 'previous')
+
+    expect(AnalyticsService.captureEvent).toHaveBeenCalledWith(
+      EVENTS.USER_CLICKED_PREVIOUS_SESSION_HISTORY_PAGE
+    )
+  })
+
+  it.each([2, 3])('counts a click on page number %i', async (page) => {
+    const wrapper = await openPage(1)
+
+    wrapper.findComponent(PaginationControls).vm.$emit('change', page, 'number')
+
+    expect(AnalyticsService.captureEvent).toHaveBeenCalledExactlyOnceWith(
+      EVENTS.USER_CLICKED_SESSION_HISTORY_PAGE_NUMBER,
+      { page }
+    )
+  })
+
+  it('hides the pager when there are no sessions', async () => {
+    const wrapper = await openPage(1, 0)
+
+    expect(wrapper.findComponent(PaginationControls).exists()).toBe(false)
   })
 })

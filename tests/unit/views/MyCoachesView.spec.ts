@@ -1,12 +1,13 @@
 import MyCoachesView from '@/views/MyCoachesView.vue'
 import NetworkService from '@/services/NetworkService'
 import type { PastVolunteer } from '@/types/students'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { useUserStore } from '@/stores/user'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useDirectMessagesStore } from '@/stores/direct-messages'
+import { useAppStore } from '@/stores/app'
 import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 
 const { mockedRoute, mockedRouter } = vi.hoisted(() => ({
@@ -81,6 +82,7 @@ async function mountView({
         RequestCoachButton: true,
         UnreadFilterChip: true,
         SortDropdown: true,
+        RouterLink: RouterLinkStub,
       },
     },
   })
@@ -528,22 +530,6 @@ describe('MyCoachesView sort', () => {
     })
   })
 
-  it('keeps the sort in the URL when paging', async () => {
-    mockedRoute.query = { sort: 'oldest' }
-    mockedNetworkService.getPastVolunteers.mockResolvedValue({
-      pastVolunteers: Array.from({ length: 11 }, (_, i) =>
-        pastVolunteer({ volunteerId: `coach-${i}`, firstName: `Coach ${i}` })
-      ),
-    })
-    const wrapper = await mountView()
-
-    await wrapper.get('[aria-label="Next page"]').trigger('click')
-
-    expect(mockedRouter.push).toHaveBeenCalledWith({
-      query: { page: 2, favoritesOnly: 'false', sort: 'oldest' },
-    })
-  })
-
   it('leaves the default sort out of the URL', async () => {
     mockedRoute.query = { sort: 'oldest' }
     const wrapper = await mountView()
@@ -553,5 +539,52 @@ describe('MyCoachesView sort', () => {
     expect(mockedRouter.push).toHaveBeenCalledWith({
       query: { page: 1, favoritesOnly: 'false' },
     })
+  })
+})
+
+describe('MyCoachesView paging', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    mockedRoute.query = {}
+    mockedRouter.push.mockResolvedValue(undefined)
+    mockedRouter.replace.mockResolvedValue(undefined)
+    mockedStatuses.value = {}
+    mockedNetworkService.getPastVolunteers.mockResolvedValue({
+      pastVolunteers: Array.from({ length: 25 }, (_, i) =>
+        pastVolunteer({ volunteerId: `coach-${i}`, firstName: `Coach ${i}` })
+      ),
+    })
+  })
+
+  it('shows a phone-sized page after the window narrows to mobile mode', async () => {
+    useAppStore().mobileModeChange(false)
+    const wrapper = await mountView({ isDirectMessagesEnabled: true })
+    expect(nameButtons(wrapper)).toHaveLength(10)
+
+    useAppStore().mobileModeChange(true)
+    await flushPromises()
+
+    expect(nameButtons(wrapper)).toHaveLength(5)
+  })
+
+  it('keeps the page in the URL when unread messages load before coaches', async () => {
+    mockedRoute.query = { page: '2' }
+    mockedNetworkService.getPastVolunteers.mockReturnValue(
+      new Promise(() => {})
+    )
+    await mountView()
+    useDirectMessagesStore().setUnreadDirectMessageSenderIds(['coach-1'])
+    await flushPromises()
+
+    expect(mockedRouter.replace).not.toHaveBeenCalled()
+  })
+
+  it('hides the pager when the student has no coaches', async () => {
+    mockedNetworkService.getPastVolunteers.mockResolvedValue({
+      pastVolunteers: [],
+    })
+    const wrapper = await mountView()
+
+    expect(wrapper.find('.pagination').exists()).toBe(false)
   })
 })

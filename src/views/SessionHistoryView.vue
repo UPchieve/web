@@ -149,11 +149,12 @@
         </ul>
         <footer class="page-actions-container">
           <PaginationControls
+            v-if="filteredSessions.length > 0"
             :current-page="page"
             :total-pages="
               Math.ceil(filteredSessions.length / sessionLimitPerPage)
             "
-            @change="goToPage"
+            @change="logPageClick"
           />
         </footer>
       </section>
@@ -245,11 +246,12 @@
           </ul>
           <footer class="page-actions-container">
             <PaginationControls
+              v-if="filteredSessions.length > 0"
               :current-page="page"
               :total-pages="
                 Math.ceil(filteredSessions.length / sessionLimitPerPage)
               "
-              @change="goToPage"
+              @change="logPageClick"
             />
           </footer>
         </section>
@@ -271,7 +273,7 @@ import { useAppStore } from '@/stores/app'
 import { useSessionStore } from '@/stores/session'
 import { EVENTS } from '@/consts'
 import CaretIcon from '@/assets/caret.svg'
-import PaginationControls from '@/components/PaginationControls.vue'
+import PaginationControls from '@/components/PresentationComponents/PaginationControls.vue'
 import AnalyticsService from '@/services/AnalyticsService'
 import LoggerService from '@/services/LoggerService'
 import NetworkService, { isNetworkError } from '@/services/NetworkService'
@@ -391,14 +393,21 @@ function applyFilter() {
   })
 }
 
-function goToPage(newPage: number) {
-  if (newPage === page.value + 1)
+function logPageClick(
+  newPage: number,
+  control: 'previous' | 'next' | 'number'
+) {
+  if (control === 'next')
     AnalyticsService.captureEvent(EVENTS.USER_CLICKED_NEXT_SESSION_HISTORY_PAGE)
-  else if (newPage === page.value - 1)
+  else if (control === 'previous')
     AnalyticsService.captureEvent(
       EVENTS.USER_CLICKED_PREVIOUS_SESSION_HISTORY_PAGE
     )
-  navigateTo({ page: newPage })
+  else
+    AnalyticsService.captureEvent(
+      EVENTS.USER_CLICKED_SESSION_HISTORY_PAGE_NUMBER,
+      { page: newPage }
+    )
 }
 
 function filter() {
@@ -572,7 +581,7 @@ ul {
   @include flex-container(row, center, center);
   font-weight: 500;
   font-size: 22px;
-  margin: 3rem 1rem 0 1rem;
+  margin: 3rem 1rem;
   text-align: center;
 }
 
@@ -711,11 +720,6 @@ ul {
 }
 
 .caret {
-  &--previous {
-    transform: rotate(90deg);
-    margin-right: 0.4em;
-  }
-
   &--next {
     transform: rotate(-90deg);
     margin-left: 0.4em;
