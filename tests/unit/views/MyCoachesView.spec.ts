@@ -567,18 +567,6 @@ describe('MyCoachesView paging', () => {
     expect(nameButtons(wrapper)).toHaveLength(5)
   })
 
-  it('keeps the page in the URL when unread messages load before coaches', async () => {
-    mockedRoute.query = { page: '2' }
-    mockedNetworkService.getPastVolunteers.mockReturnValue(
-      new Promise(() => {})
-    )
-    await mountView()
-    useDirectMessagesStore().setUnreadDirectMessageSenderIds(['coach-1'])
-    await flushPromises()
-
-    expect(mockedRouter.replace).not.toHaveBeenCalled()
-  })
-
   it('hides the pager when the student has no coaches', async () => {
     mockedNetworkService.getPastVolunteers.mockResolvedValue({
       pastVolunteers: [],

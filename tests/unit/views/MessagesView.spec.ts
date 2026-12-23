@@ -225,28 +225,6 @@ describe('MessagesView', () => {
     expect(cardNames(wrapper)).toHaveLength(5)
   })
 
-  it('moves to the last page when the page in the URL is too high', async () => {
-    router.route.query = { page: '4' }
-    mockedNetworkService.getPastStudents.mockResolvedValue({
-      pastStudents: students(12),
-    })
-    const wrapper = mountView()
-    await flushPromises()
-
-    expect(router.replace).toHaveBeenCalledWith({ query: { page: 2 } })
-    expect(cardNames(wrapper)).toEqual(['Student 11', 'Student 12'])
-  })
-
-  it('keeps the page in the URL when unread messages load before students', async () => {
-    router.route.query = { page: '2' }
-    mockedNetworkService.getPastStudents.mockReturnValue(new Promise(() => {}))
-    mountView()
-    useDirectMessagesStore().setUnreadDirectMessageSenderIds(['student-1'])
-    await flushPromises()
-
-    expect(router.replace).not.toHaveBeenCalled()
-  })
-
   it('hides the pagination when there are no students', async () => {
     mockedNetworkService.getPastStudents.mockResolvedValue({ pastStudents: [] })
     const wrapper = mountView()

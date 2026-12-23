@@ -151,9 +151,7 @@
           <PaginationControls
             v-if="filteredSessions.length > 0"
             :current-page="page"
-            :total-pages="
-              Math.ceil(filteredSessions.length / sessionLimitPerPage)
-            "
+            :total-pages="totalPages"
             @change="logPageClick"
           />
         </footer>
@@ -248,9 +246,7 @@
             <PaginationControls
               v-if="filteredSessions.length > 0"
               :current-page="page"
-              :total-pages="
-                Math.ceil(filteredSessions.length / sessionLimitPerPage)
-              "
+              :total-pages="totalPages"
               @change="logPageClick"
             />
           </footer>
@@ -285,6 +281,7 @@ import LargeButton from '@/components/LargeButton.vue'
 import Loader from '@/components/Loader.vue'
 import BellIcon from '@/assets/BellIcon.svg'
 import RequestCoachButton from '@/components/RequestCoachButton.vue'
+import { usePagination } from '@/composables/usePagination'
 
 const route = useRoute()
 const router = useRouter()
@@ -295,8 +292,6 @@ const { isVolunteer, isStudent, user } = storeToRefs(useUserStore())
 const { sessionPartner } = storeToRefs(useSessionStore())
 
 const sessionLimitPerPage = 5
-const sessions = ref<SessionForSessionHistoryPublic[]>([])
-const filteredSessions = ref<SessionForSessionHistoryPublic[]>([])
 const allSessions = ref<SessionForSessionHistoryPublic[]>([])
 const filters = ref({
   firstName: '',
@@ -305,9 +300,36 @@ const filters = ref({
   volunteerId: '',
   hasUnreadDMs: false,
 })
-const page = ref(1)
 const isFetchingSessions = ref(false)
 const error = ref('')
+
+const filteredSessions = computed(() => {
+  const { firstName, subjectName, studentId, volunteerId, hasUnreadDMs } =
+    filters.value
+  return allSessions.value.filter((session) => {
+    const matchesName =
+      !firstName ||
+      session[isVolunteer.value ? 'studentFirstName' : 'volunteerFirstName'] ===
+        firstName
+    const matchesSubject = !subjectName || session.subject === subjectName
+    const matchesStudent = !studentId || session.studentId === studentId
+    const matchesVolunteer = !volunteerId || session.volunteerId === volunteerId
+    const matchesUnreadDMs =
+      !hasUnreadDMs || sessionsWithUnreadDMs.value.includes(session.id)
+    return (
+      matchesName &&
+      matchesSubject &&
+      matchesStudent &&
+      matchesVolunteer &&
+      matchesUnreadDMs
+    )
+  })
+})
+const {
+  page,
+  totalPages,
+  visibleItems: sessions,
+} = usePagination(filteredSessions, sessionLimitPerPage)
 
 const userId = computed(() => user.value.id)
 
@@ -346,8 +368,7 @@ function queryText(value: LocationQueryValue | LocationQueryValue[]) {
   return typeof value === 'string' ? value : ''
 }
 
-function setStateFromQuery(query: typeof route.query) {
-  page.value = parseInt(queryText(query.page)) || 1
+function setFiltersFromQuery(query: typeof route.query) {
   filters.value.firstName = queryText(query.firstName)
   filters.value.subjectName = queryText(query.subjectName)
   filters.value.studentId = queryText(query.studentId)
@@ -370,29 +391,6 @@ function navigateTo({ page: nextPage }: { page: number }) {
     .catch(() => {})
 }
 
-function applyFilter() {
-  const { firstName, subjectName, studentId, volunteerId, hasUnreadDMs } =
-    filters.value
-  filteredSessions.value = allSessions.value.filter((session) => {
-    const matchesName =
-      !firstName ||
-      session[isVolunteer.value ? 'studentFirstName' : 'volunteerFirstName'] ===
-        firstName
-    const matchesSubject = !subjectName || session.subject === subjectName
-    const matchesStudent = !studentId || session.studentId === studentId
-    const matchesVolunteer = !volunteerId || session.volunteerId === volunteerId
-    const matchesUnreadDMs =
-      !hasUnreadDMs || sessionsWithUnreadDMs.value.includes(session.id)
-    return (
-      matchesName &&
-      matchesSubject &&
-      matchesStudent &&
-      matchesVolunteer &&
-      matchesUnreadDMs
-    )
-  })
-}
-
 function logPageClick(
   newPage: number,
   control: 'previous' | 'next' | 'number'
@@ -411,6 +409,7 @@ function logPageClick(
 }
 
 function filter() {
+  page.value = 1
   navigateTo({ page: 1 })
 }
 
@@ -425,14 +424,7 @@ function clearFilters() {
   filters.value.studentId = ''
   filters.value.volunteerId = ''
   filters.value.hasUnreadDMs = false
-  page.value = 1
   filter()
-}
-
-function paginate() {
-  const start = (page.value - 1) * sessionLimitPerPage
-  const end = page.value * sessionLimitPerPage
-  sessions.value = filteredSessions.value.slice(start, end)
 }
 
 async function fetchSessionHistory() {
@@ -448,9 +440,6 @@ async function fetchSessionHistory() {
     const { pastSessions } =
       await NetworkService.getSessionHistory(queryFilters)
     allSessions.value = pastSessions
-
-    applyFilter()
-    paginate()
   } catch (e) {
     if (!isNetworkError(e) || e.status === undefined) throw e
     LoggerService.noticeError(e.serverMessage)
@@ -473,7 +462,7 @@ function getSessionDuration(timeTutored: number) {
 }
 
 function updateFavoritedVolunteers(volunteerId: string, isFavorited: boolean) {
-  sessions.value = sessions.value.map((session) => ({
+  allSessions.value = allSessions.value.map((session) => ({
     ...session,
     isFavorited:
       session.volunteerId === volunteerId ? isFavorited : session.isFavorited,
@@ -489,16 +478,9 @@ function routeToSessionRecap(sessionId: string, hasNewMessage: boolean) {
   router.push(`/sessions/${sessionId}/recap`)
 }
 
-watch(
-  () => route.query,
-  (query) => {
-    setStateFromQuery(query)
-    applyFilter()
-    paginate()
-  }
-)
+watch(() => route.query, setFiltersFromQuery)
 
-setStateFromQuery(route.query)
+setFiltersFromQuery(route.query)
 onBeforeMount(fetchSessionHistory)
 
 defineExpose({ filters })

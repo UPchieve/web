@@ -195,7 +195,7 @@ describe('Paging', () => {
       timeTutored: 600000,
       isFavorited: false,
       studentId: 'stu-123',
-      studentFirstName: 'Malzie',
+      studentFirstName: i === 0 ? 'Sam' : 'Malzie',
       volunteerId: 'coach-456',
       volunteerFirstName: 'Pat',
     }))
@@ -230,6 +230,20 @@ describe('Paging', () => {
 
     expect(wrapper.text()).toContain('Subject 11')
     expect(wrapper.text()).not.toContain('Subject 5')
+  })
+
+  it('keeps a filter chosen on a later page and goes back to page 1', async () => {
+    const wrapper = await openPage(3)
+
+    wrapper
+      .findComponent({ name: 'FormSearchableSelect' })
+      .vm.$emit('update:modelValue', 'Sam')
+    await flushPromises()
+
+    expect(wrapper.vm.$route.query).toMatchObject({
+      page: '1',
+      firstName: 'Sam',
+    })
   })
 
   it('counts a step to the next page', async () => {

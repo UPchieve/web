@@ -31,6 +31,7 @@ import CoachInfoPopover from '@/components/CoachInfoPopover.vue'
 import RequestCoachButton from '@/components/RequestCoachButton.vue'
 import SharedCoachAvailability from '@/components/SharedCoachAvailability.vue'
 import { useCoachStatuses } from '@/composables/useCoachStatuses'
+import { usePagination } from '@/composables/usePagination'
 import { minutesInMs } from '@/utils/time-utils'
 import { hasSharedInfo } from '@/utils/volunteer-shared-stats'
 import type { PastVolunteer } from '@/types/students'
@@ -112,21 +113,16 @@ function requestDisabledText(coach: Coach) {
 }
 
 const allCoaches = ref<Coach[]>([])
-const filteredCoaches = ref<Coach[]>([])
-const coaches = ref<Coach[]>([])
 const filters = reactive({
   favoritesOnly: false,
   unreadOnly: false,
   sort: DEFAULT_PERSON_SORT as PersonSort,
 })
-const page = ref(1)
 const isFetchingCoaches = ref(false)
 const error = ref('')
 const pageBeforeFavoritesFilter = ref<number | null>(null)
 const coachLimitPerPage = computed(() => (appStore.mobileMode ? 5 : 10))
 const loggedAvailabilityCoachIds = new Set<string>()
-
-const total = computed(() => filteredCoaches.value.length)
 
 const isUnreadFilterActive = computed(
   () => isDirectMessagesEnabled.value && filters.unreadOnly
@@ -147,8 +143,21 @@ const unreadCount = computed(
       .length
 )
 
-function setCurrentPageFromQuery(query: typeof $route.query) {
-  page.value = parseInt(query.page as string) || 1
+const filteredCoaches = computed(() =>
+  allCoaches.value
+    .filter(
+      (coach) => passesFavoritesFilter(coach) && passesUnreadFilter(coach)
+    )
+    .sort(sortPeople(filters.sort))
+)
+const total = computed(() => filteredCoaches.value.length)
+const {
+  page,
+  totalPages,
+  visibleItems: coaches,
+} = usePagination(filteredCoaches, coachLimitPerPage)
+
+function setFiltersFromQuery(query: typeof $route.query) {
   filters.favoritesOnly = query.favoritesOnly === 'true'
   filters.unreadOnly = query.unreadOnly === 'true'
   filters.sort = parsePersonSortQuery(query.sort)
@@ -162,46 +171,12 @@ async function fetchCoaches() {
       ...volunteer,
       lastSession: toLastSession(volunteer),
     }))
-
-    applyFilter()
-    paginate()
   } catch (err) {
     LoggerService.noticeError(err)
     error.value = 'We were unable to load your coaches. Please try again later.'
   } finally {
     isFetchingCoaches.value = false
   }
-}
-
-function applyFilter() {
-  filteredCoaches.value = allCoaches.value
-    .filter(
-      (coach) => passesFavoritesFilter(coach) && passesUnreadFilter(coach)
-    )
-    .sort(sortPeople(filters.sort))
-}
-
-function paginate() {
-  if (!allCoaches.value.length) return
-
-  const maxPage = Math.max(
-    1,
-    Math.ceil(filteredCoaches.value.length / coachLimitPerPage.value)
-  )
-  if (page.value > maxPage) {
-    page.value = maxPage
-    if (parseInt($route.query.page as string) !== page.value) {
-      $router
-        .replace({ query: { ...$route.query, page: page.value } })
-        .catch(() => {})
-    }
-  }
-
-  const start = (page.value - 1) * coachLimitPerPage.value
-  const end = page.value * coachLimitPerPage.value
-
-  coaches.value = filteredCoaches.value.slice(start, end)
-  trackSharedAvailability(coaches.value)
 }
 
 function trackSharedAvailability(displayedCoaches: Coach[]) {
@@ -282,8 +257,6 @@ function handleFavoriteChange(volunteerId: string, isFavorite: boolean) {
     isFavorite:
       coach.volunteerId === volunteerId ? isFavorite : coach.isFavorite,
   }))
-  applyFilter()
-  paginate()
 }
 
 // Track by id so favoriting from either the card or the panel stays in sync
@@ -304,26 +277,14 @@ function closeConversation() {
   activeConversationId.value = null
 }
 
-// Watch the URL as the source of truth for the current page
-// so the back button goes back on step instead of to the previous view
-watch(
-  () => $route.query,
-  (query) => {
-    setCurrentPageFromQuery(query)
-    applyFilter()
-    paginate()
-  }
-)
+// Watch the URL as the source of truth for the filters
+// so the back button goes back one step instead of to the previous view
+watch(() => $route.query, setFiltersFromQuery)
 
-watch(unreadDirectMessageSenderIds, () => {
-  applyFilter()
-  paginate()
-})
-
-watch(coachLimitPerPage, paginate)
+watch(coaches, trackSharedAvailability)
 
 onMounted(async () => {
-  setCurrentPageFromQuery($route.query)
+  setFiltersFromQuery($route.query)
   await fetchCoaches()
 })
 </script>
@@ -540,7 +501,7 @@ onMounted(async () => {
     <PaginationControls
       v-if="total > 0"
       :current-page="page"
-      :total-pages="Math.ceil(total / coachLimitPerPage)"
+      :total-pages="totalPages"
     />
     <DirectMessagePanel
       v-if="activeConversation"

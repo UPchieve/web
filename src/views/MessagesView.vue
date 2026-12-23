@@ -25,6 +25,7 @@ import LargeButton from '@/components/LargeButton.vue'
 import ActivityDot from '@/components/ActivityDot.vue'
 import DirectMessagePanel from '@/components/DirectMessagePanel.vue'
 import PersonCard, { type LastSession } from '@/components/PersonCard.vue'
+import { usePagination } from '@/composables/usePagination'
 import { minutesInMs } from '@/utils/time-utils'
 import type { PastStudentPublic } from '@upchieve/api-contracts/volunteers'
 import MessageIcon from '@/assets/message-circle.svg'
@@ -78,8 +79,6 @@ function messagingUnavailableText(student: Student) {
 }
 
 const allStudents = ref<Student[]>([])
-const filteredStudents = ref<Student[]>([])
-const students = ref<Student[]>([])
 const filters = reactive({
   search: '',
   unreadOnly: false,
@@ -87,11 +86,8 @@ const filters = reactive({
 })
 const isFetchingStudents = ref(true)
 const error = ref('')
-const page = ref(1)
 const appStore = useAppStore()
 const studentLimitPerPage = computed(() => (appStore.mobileMode ? 5 : 10))
-
-const total = computed(() => filteredStudents.value.length)
 
 const isUnreadFilterActive = computed(
   () => isDirectMessagesEnabled.value && filters.unreadOnly
@@ -113,17 +109,22 @@ const unreadCount = computed(
   () => allStudents.value.filter(passesSearch).filter(hasUnreadMessages).length
 )
 
-function setCurrentPageFromQuery(query: typeof $route.query) {
-  page.value = parseInt(query.page as string) || 1
+const filteredStudents = computed(() =>
+  allStudents.value
+    .filter((student) => passesSearch(student) && passesUnreadFilter(student))
+    .sort(sortPeople(filters.sort))
+)
+const total = computed(() => filteredStudents.value.length)
+const {
+  page,
+  totalPages,
+  visibleItems: students,
+} = usePagination(filteredStudents, studentLimitPerPage)
+
+function setFiltersFromQuery(query: typeof $route.query) {
   filters.search = typeof query.search === 'string' ? query.search : ''
   filters.unreadOnly = query.unreadOnly === 'true'
   filters.sort = parsePersonSortQuery(query.sort)
-}
-
-function applyFilter() {
-  filteredStudents.value = allStudents.value
-    .filter((student) => passesSearch(student) && passesUnreadFilter(student))
-    .sort(sortPeople(filters.sort))
 }
 
 async function fetchStudents() {
@@ -134,9 +135,6 @@ async function fetchStudents() {
       ...student,
       lastSession: toLastSession(student),
     }))
-
-    applyFilter()
-    paginate()
   } catch (err) {
     LoggerService.noticeError(err)
     error.value =
@@ -144,28 +142,6 @@ async function fetchStudents() {
   } finally {
     isFetchingStudents.value = false
   }
-}
-
-function paginate() {
-  if (!allStudents.value.length) return
-
-  const maxPage = Math.max(
-    1,
-    Math.ceil(filteredStudents.value.length / studentLimitPerPage.value)
-  )
-  if (page.value > maxPage) {
-    page.value = maxPage
-    if (parseInt($route.query.page as string) !== page.value) {
-      $router
-        .replace({ query: { ...$route.query, page: page.value } })
-        .catch(() => {})
-    }
-  }
-
-  const start = (page.value - 1) * studentLimitPerPage.value
-  const end = page.value * studentLimitPerPage.value
-
-  students.value = filteredStudents.value.slice(start, end)
 }
 
 function buildQuery(query: {
@@ -198,8 +174,6 @@ const syncSearchToUrl = debounce(() => {
 function setSearch(value: string) {
   filters.search = value
   page.value = 1
-  applyFilter()
-  paginate()
   syncSearchToUrl()
 }
 
@@ -227,26 +201,12 @@ function closeConversation() {
   activeConversation.value = null
 }
 
-// Watch the URL as the source of truth for the current page
-// so the back button goes back on step instead of to the previous view
-watch(
-  () => $route.query,
-  (query) => {
-    setCurrentPageFromQuery(query)
-    applyFilter()
-    paginate()
-  }
-)
-
-watch(unreadDirectMessageSenderIds, () => {
-  applyFilter()
-  paginate()
-})
-
-watch(studentLimitPerPage, paginate)
+// Watch the URL as the source of truth for the filters
+// so the back button goes back one step instead of to the previous view
+watch(() => $route.query, setFiltersFromQuery)
 
 onMounted(async () => {
-  setCurrentPageFromQuery($route.query)
+  setFiltersFromQuery($route.query)
   await fetchStudents()
 })
 
@@ -380,7 +340,7 @@ onUnmounted(() => {
     <PaginationControls
       v-if="total > 0"
       :current-page="page"
-      :total-pages="Math.ceil(total / studentLimitPerPage)"
+      :total-pages="totalPages"
     />
     <DirectMessagePanel
       v-if="activeConversation"
