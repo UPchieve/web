@@ -47,11 +47,13 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
+import { useRouter } from 'vue-router'
 import { useSessionStore } from '@/stores/session'
 import { useUserStore } from '@/stores/user'
 import ChatBotIcon from '@/assets/chat-bot-icon.svg'
 import LoggerService from '@/services/LoggerService'
 import NetworkService from '@/services/NetworkService'
+import SessionService from '@/services/SessionService'
 import AnalyticsService from '@/services/AnalyticsService'
 import { EVENTS } from '@/consts'
 import {
@@ -89,6 +91,7 @@ const emit = defineEmits<{
   'loading-chatbot-message': []
 }>()
 
+const router = useRouter()
 const { addMessage } = useSessionStore()
 const userStore = useUserStore()
 const { user, firstName, isStudent, isVolunteer } = storeToRefs(userStore)
@@ -110,6 +113,14 @@ const isSessionStudent = computed(
 const dmsSystemMessage = computed(() =>
   getSessionEndDMsMessage(isSessionStudent.value, props.isInRecap)
 )
+
+function isOnEndedSessionPage() {
+  const route = router.currentRoute.value
+  return (
+    route.name === 'SessionView' &&
+    route.params.sessionId === props.currentSession.id
+  )
+}
 
 function showBotMessage() {
   const newMessage = unsentBotMessages.value.shift()
@@ -146,6 +157,12 @@ function launchSessionEndedChatBot() {
         }
       )
       isFetchingIsSessionRecapEligible.value = false
+      if (response.isStudentDmsEnabled && !props.isInRecap) {
+        if (isOnEndedSessionPage()) {
+          SessionService.postSessionRedirect(props.currentSession)
+        }
+        return
+      }
       if (response.isEligible) {
         emit('recap-eligible')
         addMessage({

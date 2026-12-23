@@ -18,6 +18,7 @@ describe('ChatBot', () => {
     vi.useFakeTimers()
     vi.spyOn(NetworkService, 'isSessionRecapEligible').mockResolvedValue({
       isEligible: true,
+      isStudentDmsEnabled: false,
     })
   })
 
@@ -184,6 +185,7 @@ describe('ChatBot', () => {
         .mockImplementation(() => {})
       vi.spyOn(NetworkService, 'isSessionRecapEligible').mockResolvedValue({
         isEligible: false,
+        isStudentDmsEnabled: false,
       })
       getWrapper({
         user: {
