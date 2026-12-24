@@ -11,6 +11,10 @@ export class NTHSChapterHQPage extends NTHSChapterPage {
     this.noticeLeaveButton = page.getByTestId('hide-page-content-leave')
     this.confirmLeaveButton = page.getByTestId('confirm-remove-self')
     this.startOrientationButton = page.getByTestId('start-orientation')
+    this.renewalBanner = page.getByTestId('renewal-banner')
+    this.renewalBannerButton = page.getByTestId('renewal-banner-primary')
+    this.commitmentCheckboxes = page.locator('input[name^="renewal-"]')
+    this.acceptPresidencyButton = page.getByTestId('accept-presidency-accept')
     this.allMembersChip = page.getByTestId('members-table-chip-everyone')
     this.rosterError = page.getByTestId('roster-error')
     this.confirmRemoveButton = page.getByTestId('confirm-remove-member')
@@ -25,6 +29,16 @@ export class NTHSChapterHQPage extends NTHSChapterPage {
     await this.page.goto('/groups/manage')
     await this.page.waitForURL('**/groups/manage')
     await expect(this.allMembersChip).toBeVisible()
+  }
+
+  async acceptPresidencyFromBanner() {
+    await this.renewalBannerButton.click()
+    await expect(this.commitmentCheckboxes).toHaveCount(5)
+    for (const checkbox of await this.commitmentCheckboxes.all()) {
+      await checkbox.check()
+    }
+    await this.acceptPresidencyButton.click()
+    await expect(this.renewalBanner).toHaveCount(0)
   }
 
   checklistCheckbox(itemName) {

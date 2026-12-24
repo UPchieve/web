@@ -69,7 +69,8 @@ const localServers = [
     stderr: 'pipe',
     env: {
       NODE_ENV: 'test_e2e',
-      SUBWAY_POSTHOG_LOCAL_FLAGS: 'zwibserve',
+      SUBWAY_POSTHOG_LOCAL_FLAGS: 'zwibserve,nths-chapter-renewal',
+      NODE_OPTIONS: `--require "${require.resolve('./tests/e2e/utils/fake-nths-sheets.mjs')}"`,
     },
     gracefulShutdown: {
       signal: 'SIGTERM', // Sends a Ctrl+C signal to your server

@@ -81,7 +81,7 @@
     - export SUBWAY_REDIS_HOST=$REDIS_HOST
     - export SUBWAY_REDIS_PORT=$REDIS_PORT
     - export SUBWAY_SERVER_HOST=localhost:8081
-    - export SUBWAY_POSTHOG_LOCAL_FLAGS=zwibserve
+    - export SUBWAY_POSTHOG_LOCAL_FLAGS=zwibserve,nths-chapter-renewal
     - echo 'Build and start graffiti, the whiteboard server...'
     - curl -fsSL https://go.dev/dl/go1.25.14.linux-amd64.tar.gz | tar -C /usr/local -xz
     - git clone --depth=1 https://gitlab.com/upchieve/graffiti.git /tmp/graffiti
@@ -97,7 +97,7 @@
       WHITEBOARD_AUTH_TOKEN_PUBLIC="$WHITEBOARD_AUTH_TOKEN_PUBLIC" PORT=5503 NEW_RELIC_LICENSE_KEY=0000000000000000000000000000000000000000 graffiti > "$CI_PROJECT_DIR/graffiti.log" 2>&1 &
     - curl -sf --retry 15 --retry-connrefused --retry-delay 1 http://localhost:5503/graffiti/healthz || (cat $CI_PROJECT_DIR/graffiti.log; exit 1)
     - echo 'Start subway server...'
-    - pnpm run e2e:backend > $CI_PROJECT_DIR/subway.log 2>&1 &
+    - NODE_OPTIONS="--require $HIGH_LINE_DIR/tests/e2e/utils/fake-nths-sheets.mjs" pnpm run e2e:backend > $CI_PROJECT_DIR/subway.log 2>&1 &
     - |
       for i in {1..30}; do
         if curl -f http://localhost:3001/healthz 2>/dev/null; then

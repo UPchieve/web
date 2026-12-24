@@ -16,16 +16,21 @@ export type NTHSChapter = {
 
 export const createNthsChapter = async (
   dbClient: DbClient,
-  args: { presidentId: string }
+  args: { presidentId: string; createdAt?: Date }
 ): Promise<NTHSChapter> => {
   const name = `NTHS Chapter ${faker.string.alphanumeric(10)}`
   // The invite page uppercases the code in its URL, and the lookup is exact.
   const inviteCode = faker.string.alpha({ length: 6, casing: 'upper' })
   const { rows } = await dbClient.query(
-    `INSERT INTO nths_groups (id, name, key, invite_code)
-       VALUES (generate_ulid(), $1, $2, $3)
+    `INSERT INTO nths_groups (id, name, key, invite_code, created_at)
+       VALUES (generate_ulid(), $1, $2, $3, $4)
      RETURNING id`,
-    [name, name.split(' ').join('-').toLowerCase(), inviteCode]
+    [
+      name,
+      name.split(' ').join('-').toLowerCase(),
+      inviteCode,
+      args.createdAt ?? new Date(),
+    ]
   )
   const groupId = rows[0].id
 
@@ -71,13 +76,20 @@ export const createHighSchoolCoach = async (
   return coach
 }
 
+export type NthsPresidentOptions = {
+  chapterCreatedAt?: Date
+  hasRenewed?: boolean
+}
+
 export const createNthsPresident = async (
-  dbClient: DbClient
+  dbClient: DbClient,
+  { chapterCreatedAt, hasRenewed = true }: NthsPresidentOptions = {}
 ): Promise<{ president: VolunteerUser; chapter: NTHSChapter }> => {
   const president = await createHighSchoolCoach(dbClient)
 
   const chapter = await createNthsChapter(dbClient, {
     presidentId: president.id,
+    createdAt: chapterCreatedAt,
   })
 
   // These existing HQ scenarios start after the president's orientation.
@@ -87,7 +99,28 @@ export const createNthsPresident = async (
     [chapter.groupId]
   )
 
+  // Unrenewed, a chapter shows its president the renewal banner for part of the year.
+  if (hasRenewed) {
+    await renewNthsChapter(dbClient, {
+      groupId: chapter.groupId,
+      userId: president.id,
+    })
+  }
+
   return { president, chapter }
+}
+
+// Last year's renewal is still the open one until 12:00 UTC on January 1.
+const renewNthsChapter = async (
+  dbClient: DbClient,
+  args: { groupId: string; userId: string }
+) => {
+  const year = new Date().getUTCFullYear()
+  await dbClient.query(
+    `INSERT INTO nths_group_renewal_candidates (nths_group_id, user_id, school_year_starts_on)
+       VALUES ($1, $2, $3), ($1, $2, $4)`,
+    [args.groupId, args.userId, `${year - 1}-07-01`, `${year}-07-01`]
+  )
 }
 
 export const approveNthsApplication = async (
