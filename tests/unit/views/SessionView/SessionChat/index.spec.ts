@@ -1,9 +1,11 @@
-import { beforeEach, describe, expect, it, test, vi } from 'vitest'
-import { shallowMount, flushPromises } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, test, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, shallowMount } from '@vue/test-utils'
 import SessionChat from '@/views/SessionView/SessionChat/index.vue'
 import { useUserStore } from '@/stores/user'
 import { useFeatureFlagsStore } from '@/stores/feature-flags'
 import { useSessionStore } from '@/stores/session'
+import { useSessionAudioStore } from '@/stores/live-media/session-audio'
+import { useSessionTranslationsStore } from '@/stores/session-translations'
 import { POSTHOG_FEATURE_FLAGS } from '@/consts'
 import ModerationService from '@/services/ModerationService'
 import NetworkService from '@/services/NetworkService'
@@ -25,7 +27,8 @@ describe('SessionChat', () => {
       isSocketSessionRoomConnected?: boolean
       currentSession?: Record<string, unknown>
       user?: { state?: Record<string, unknown>; userType?: string }
-    } = {}
+    } = {},
+    mountingOptions = {}
   ) {
     useFeatureFlagsStore().toggleFlags[POSTHOG_FEATURE_FLAGS.PENDING_MESSAGES] =
       overrides.isPendingMessagesEnabled ?? false
@@ -35,6 +38,7 @@ describe('SessionChat', () => {
       userType: overrides?.user?.userType,
     })
     return shallowMount(SessionChat, {
+      ...mountingOptions,
       propsData: {
         isSessionAlive: true,
         isSocketConnected: true,
@@ -390,6 +394,84 @@ describe('SessionChat', () => {
 
     expect(ModerationService.checkIfMessageIsClean).not.toHaveBeenCalled()
     expect(wrapper.vm.editor.getText()).toBe(message)
+  })
+
+  describe('When the newest message grows', () => {
+    enableAutoUnmount(afterEach)
+
+    const partnerMessage = { user: 'partner', contents: 'hola' }
+
+    async function getChatAtBottom() {
+      const wrapper = getWrapper(
+        {
+          currentSession: {
+            id: '123',
+            student: { id: 'partner' },
+            messages: Array(20).fill(partnerMessage),
+          },
+        },
+        {
+          attachTo: document.body,
+          global: {
+            stubs: { MessageTranslation: false, TranscribedMessage: false },
+          },
+        }
+      )
+      await flushPromises()
+      const chat = wrapper.find<HTMLElement>('.messages').element
+      chat.style.height = '100px'
+      await scrollTo(chat, chat.scrollHeight)
+      return chat
+    }
+
+    function scrollTo(chat: HTMLElement, top: number) {
+      chat.scrollTop = top
+      return new Promise((resolve) =>
+        chat.addEventListener('scroll', resolve, { once: true })
+      )
+    }
+
+    async function addTranslation() {
+      useSessionTranslationsStore().addTranslation({
+        ...partnerMessage,
+        translation: 'hello',
+        outcome: 'translated',
+      })
+      await flushPromises()
+    }
+
+    function getHiddenHeight(chat: HTMLElement) {
+      return chat.scrollHeight - chat.scrollTop - chat.clientHeight
+    }
+
+    it('Keeps a translation in view', async () => {
+      const chat = await getChatAtBottom()
+
+      await addTranslation()
+
+      expect(getHiddenHeight(chat)).toBeLessThan(1)
+    })
+
+    test.each([
+      { myInProgressCaptionMessage: { text: 'hola' } },
+      { partnerInProgressCaptionMessage: { text: 'hola' } },
+    ])('Keeps a live caption in view (%o)', async (captions) => {
+      const chat = await getChatAtBottom()
+
+      useSessionAudioStore().$patch(captions)
+      await flushPromises()
+
+      expect(getHiddenHeight(chat)).toBeLessThan(1)
+    })
+
+    it('Leaves a reader who scrolled up where they are', async () => {
+      const chat = await getChatAtBottom()
+      await scrollTo(chat, 0)
+
+      await addTranslation()
+
+      expect(chat.scrollTop).toBe(0)
+    })
   })
 
   describe('updateSessionLastSeen', () => {

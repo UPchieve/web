@@ -56,7 +56,7 @@ function recapSession(
 }
 
 type Options = {
-  userType?: 'student' | 'volunteer'
+  userType?: 'student' | 'volunteer' | 'teacher'
   directMessagesFlag?: boolean
   isRecapDmsAvailable?: boolean
   pastStudents?: { studentId: string; canDirectMessage: boolean }[]
@@ -222,6 +222,20 @@ describe('loading the recap', () => {
 
     expect(router.currentRoute.value.fullPath).toBe('/recap/s1')
   })
+
+  it.each([
+    ['student', 1],
+    ['volunteer', 1],
+    ['teacher', 0],
+  ] as const)(
+    'asks for translations unless a teacher is looking: %s',
+    async (userType, requests) => {
+      await mountView({ userType })
+      expect(NetworkService.getSessionTranslations).toHaveBeenCalledTimes(
+        requests
+      )
+    }
+  )
 
   it('shows the session summary to a student after Show summary', async () => {
     useFeatureFlagsStore().toggleFlags[

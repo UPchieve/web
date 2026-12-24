@@ -419,6 +419,7 @@ export default {
     ...mapPiniaState(useFeatureFlagsStore, ['isPendingMessagesEnabled']),
     ...mapPiniaState(useDirectMessagesStore, ['hasUnreadDMs']),
     ...mapPiniaState(useUserStore, ['user', 'isVolunteer', 'isStudent']),
+    ...mapPiniaState(useSessionTranslationsStore, ['translations']),
     showMyInProgressCaptionMessage() {
       return this.myInProgressCaptionMessage?.text?.length > 0
     },
@@ -762,6 +763,10 @@ export default {
         (messagesBox.lastElementChild?.offsetHeight ?? 0)
     },
 
+    followNewestMessage() {
+      if (this.isAutoscrolling) this.scrollToBottom()
+    },
+
     async triggerAlert(data) {
       const isAudioTranscription = data.type === 'audio-transcription'
       const isFromMe = data.user === this.user.id
@@ -973,22 +978,17 @@ export default {
       }
     },
     myInProgressCaptionMessage: {
-      handler(currentVal) {
-        if (this.isAutoscrolling && currentVal?.text)
-          this.$nextTick(() => {
-            this.scrollToBottom()
-          })
-      },
-      deep: true,
+      handler: 'followNewestMessage',
+      flush: 'post',
     },
     partnerInProgressCaptionMessage: {
-      handler(currentVal) {
-        if (this.isAutoscrolling && currentVal?.text)
-          this.$nextTick(() => {
-            this.scrollToBottom()
-          })
-      },
+      handler: 'followNewestMessage',
+      flush: 'post',
+    },
+    translations: {
+      handler: 'followNewestMessage',
       deep: true,
+      flush: 'post',
     },
     isTyping({ sessionId, isTyping }) {
       if (sessionId !== this.currentSession.id) return

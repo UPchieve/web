@@ -330,7 +330,7 @@ const {
   isDirectMessagesEnabled,
   isStudentRequestSpecificVolunteerSessionsEnabled,
 } = storeToRefs(useFeatureFlagsStore())
-const { user, isVolunteer, isStudent } = storeToRefs(useUserStore())
+const { user, isVolunteer, isStudent, isTeacher } = storeToRefs(useUserStore())
 const { hasCooldown, session: currentSession } = storeToRefs(useSessionStore())
 const { exclusiveSessions } = storeToRefs(useVolunteerStore())
 const { show: showAppModal } = useAppModalStore()
@@ -596,7 +596,8 @@ async function loadRecap() {
       String(route.params.sessionId)
     )
     session.value = response.session
-    useSessionTranslationsStore().loadTranslations(session.value.id)
+    if (!isTeacher.value)
+      useSessionTranslationsStore().loadTranslations(session.value.id)
     isRecapDmsAvailable.value =
       response.isRecapDmsAvailable && !(await canUseDirectMessagesInstead())
     if (isStudent.value && isDirectMessagesEnabled.value) {

@@ -44,6 +44,16 @@ describe('MessageTranslation', () => {
     expect(mountAsCoach().text()).toBe('hola')
   })
 
+  it('lets an untranslated message set its own direction', () => {
+    const wrapper = mount(MessageTranslation, {
+      attachTo: document.body,
+      props: { message: { contents: 'كيف أحل المعادلة 2x + 3 = 11؟' } },
+    })
+    const text = wrapper.get('span span').element
+    expect(getComputedStyle(text).direction).toBe('rtl')
+    wrapper.unmount()
+  })
+
   // TODO: Review test.
   it('shows the original with a note when the translation failed', () => {
     const wrapper = mountAsCoach({

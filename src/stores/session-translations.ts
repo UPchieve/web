@@ -35,6 +35,6 @@ export const useSessionTranslationsStore = defineStore(
       return translations.value.get(keyOf(message))
     }
 
-    return { addTranslation, loadTranslations, findTranslation }
+    return { translations, addTranslation, loadTranslations, findTranslation }
   }
 )

@@ -23,32 +23,25 @@ const showOriginal = ref(false)
 </script>
 
 <template>
-  <span v-if="translation?.translation" class="translated-message">
-    <span class="message-text" dir="auto">{{
-      showOriginal ? props.message.contents : translation.translation
+  <span>
+    <span dir="auto">{{
+      (!showOriginal && translation?.translation) || props.message.contents
     }}</span>
     <button
+      v-if="translation?.translation"
       type="button"
       class="translation-toggle"
       @click="showOriginal = !showOriginal"
     >
       {{ showOriginal ? 'Hide original' : 'Show original' }}
     </button>
-  </span>
-  <span v-else>
-    {{ props.message.contents }}
-    <span v-if="translation" class="translation-note">
+    <span v-else-if="translation" class="translation-note">
       Translation unavailable.
     </span>
   </span>
 </template>
 
 <style scoped lang="scss">
-.translated-message,
-.message-text {
-  display: block;
-}
-
 .translation-toggle {
   display: block;
   margin-top: 4px;
