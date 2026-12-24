@@ -316,6 +316,7 @@ watch(useDocumentVisibility(), (visibility) => {
                 <LargeButton
                   variant="secondary"
                   :showArrow="false"
+                  data-testid="hide-page-content-leave"
                   v-ph:nthshq="'leave_chapter'"
                   @click="onLeaveChapter"
                 >

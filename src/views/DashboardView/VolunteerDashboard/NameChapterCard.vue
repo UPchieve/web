@@ -23,7 +23,10 @@ const subtitle = computed(() => {
       <img :src="createTeamImage" alt="" width="48" />
     </template>
     <template #content>
-      <LargeButton variant="primary-blue" :routeTo="NTHS_ROUTES.create"
+      <LargeButton
+        variant="primary-blue"
+        :routeTo="NTHS_ROUTES.create"
+        data-testid="start-chapter-link"
         >Go to Headquarters</LargeButton
       >
     </template>

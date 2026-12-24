@@ -11,6 +11,7 @@ import { VolunteerOccupations } from '@/services/VolunteerService'
 export type NTHSChapter = {
   groupId: string
   name: string
+  inviteCode: string
 }
 
 export const createNthsChapter = async (
@@ -18,11 +19,13 @@ export const createNthsChapter = async (
   args: { presidentId: string }
 ): Promise<NTHSChapter> => {
   const name = `NTHS Chapter ${faker.string.alphanumeric(10)}`
+  // The invite page uppercases the code in its URL, and the lookup is exact.
+  const inviteCode = faker.string.alpha({ length: 6, casing: 'upper' })
   const { rows } = await dbClient.query(
     `INSERT INTO nths_groups (id, name, key, invite_code)
        VALUES (generate_ulid(), $1, $2, $3)
      RETURNING id`,
-    [name, name.split(' ').join('-').toLowerCase(), faker.string.alpha(6)]
+    [name, name.split(' ').join('-').toLowerCase(), inviteCode]
   )
   const groupId = rows[0].id
 
@@ -37,7 +40,7 @@ export const createNthsChapter = async (
     [args.presidentId, groupId]
   )
 
-  return { groupId, name }
+  return { groupId, name, inviteCode }
 }
 
 export const createCoach = async (
@@ -87,6 +90,17 @@ export const createNthsPresident = async (
   return { president, chapter }
 }
 
+export const approveNthsApplication = async (
+  dbClient: DbClient,
+  userId: string
+) => {
+  await dbClient.query(
+    `INSERT INTO nths_candidate_applications (user_id, status, decided_at, activated_at)
+       VALUES ($1, 'approved', now(), now())`,
+    [userId]
+  )
+}
+
 export const schoolAffiliationStatusOf = async (
   dbClient: DbClient,
   groupId: string
@@ -105,6 +119,7 @@ export const schoolAffiliationStatusOf = async (
 export type NthsMemberOptions = {
   groupId: string
   roleName?: 'admin' | 'member'
+  occupation?: VolunteerOccupations
 }
 
 // getGroupMembers and the roster both need the role row, so a member without
@@ -124,7 +139,7 @@ export const addNthsMember = async (
   })
   await dbClient.query(
     `INSERT INTO volunteer_occupations (user_id, occupation) VALUES ($1, $2)`,
-    [member.id, VolunteerOccupations.HIGH_SCHOOL_STUDENT]
+    [member.id, options.occupation ?? VolunteerOccupations.HIGH_SCHOOL_STUDENT]
   )
   const joinedAt = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
   await dbClient.query(

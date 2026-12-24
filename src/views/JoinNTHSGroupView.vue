@@ -473,7 +473,11 @@ async function joinStudent() {
                 <h1>You've joined {{ team.name }}</h1>
                 <p>You can find NTHS any time in the sidebar.</p>
                 <label v-if="!agreedBeforeJoin" class="conduct-agreement">
-                  <input v-model="conductAgreed" type="checkbox" />
+                  <input
+                    v-model="conductAgreed"
+                    type="checkbox"
+                    data-testid="checkbox-code-of-conduct"
+                  />
                   <span>
                     I agree to follow the NTHS
                     <a
@@ -488,6 +492,7 @@ async function joinStudent() {
                   type="button"
                   class="uc-form-button"
                   :disabled="!conductAgreed"
+                  data-testid="button-go-to-chapter-hq"
                   @click="$router.push('/groups')"
                 >
                   Continue to NTHS HQ
@@ -669,6 +674,7 @@ async function joinStudent() {
                   <button
                     type="button"
                     class="uc-form-button"
+                    data-testid="button-confirm-account"
                     @click="confirmUser"
                   >
                     Continue

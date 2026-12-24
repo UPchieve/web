@@ -18,6 +18,7 @@ defineEmits<{ start: [] }>()
       <LargeButton
         variant="primary-blue"
         :show-arrow="false"
+        data-testid="start-orientation"
         @click="$emit('start')"
         >Start orientation</LargeButton
       >
