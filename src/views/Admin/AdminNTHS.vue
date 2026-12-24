@@ -1,12 +1,37 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import NetworkService from '@/services/NetworkService'
+import { computed, ref } from 'vue'
+import NetworkService, {
+  type NTHSApprovalResult,
+} from '@/services/NetworkService'
 import FormTextArea from '@/components/FormTextArea.vue'
+import { plural } from '@/utils/plural'
 
 const nthsChapertIds = ref<string>('')
 const error = ref('')
 const saving = ref(false)
-const showSuccess = ref(false)
+const results = ref<NTHSApprovalResult[]>([])
+const approved = computed(() =>
+  results.value.filter(({ status }) => status === 'approved')
+)
+const alreadyApproved = computed(() =>
+  results.value.filter(({ status }) => status === 'alreadyApproved')
+)
+const notApproved = computed(() =>
+  results.value.flatMap(({ chapterId, status }) =>
+    status === 'approved' || status === 'alreadyApproved'
+      ? []
+      : [{ chapterId, reason: REASONS[status] }]
+  )
+)
+const REASONS: Record<
+  Exclude<NTHSApprovalResult['status'], 'approved' | 'alreadyApproved'>,
+  string
+> = {
+  missingAdvisor: 'No advisor on file',
+  closed: 'Chapter is closed',
+  notFound: 'Not found',
+  failed: 'Something went wrong, and some people may have been emailed',
+}
 const UUIDregex =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
@@ -20,22 +45,28 @@ function validate(uuids: string[]) {
 async function onSubmitIds() {
   try {
     saving.value = true
-    const chapterIds = nthsChapertIds.value
-      .trim()
-      .split(',')
-      .map((v: string) => v.trim())
+    results.value = []
+    const chapterIds = [
+      ...new Set(
+        nthsChapertIds.value
+          .trim()
+          .split(',')
+          .map((v: string) => v.trim())
+      ),
+    ]
 
-    const results = validate(chapterIds)
-    if (results.every(({ passed }) => passed)) {
-      await NetworkService.adminNTHSAffiliateWithSchool({
+    const validated = validate(chapterIds)
+    if (validated.every(({ passed }) => passed)) {
+      const response = await NetworkService.adminNTHSAffiliateWithSchool({
         chapterIds,
       })
-      nthsChapertIds.value = ''
-      showSuccess.value = true
+      results.value = response.results
+      nthsChapertIds.value = notApproved.value
+        .map(({ chapterId }) => chapterId)
+        .join(', ')
       error.value = ''
-      setTimeout(() => (showSuccess.value = false), 1500)
     } else {
-      error.value = `Not valid ids: ${results
+      error.value = `Not valid ids: ${validated
         .filter(({ passed }) => !passed)
         .map(({ id }) => id)
         .join(', ')}`
@@ -68,8 +99,25 @@ async function onSubmitIds() {
         :is-required="false"
         :readOnly="saving"
       ></form-text-area>
+      <div v-if="notApproved.length" class="error" role="alert">
+        <p>These chapters were not approved:</p>
+        <ul>
+          <li v-for="{ chapterId, reason } in notApproved" :key="chapterId">
+            {{ chapterId }} ({{ reason }})
+          </li>
+        </ul>
+      </div>
+      <div role="status">
+        <p v-if="approved.length" class="success">
+          {{ approved.length }} {{ plural(approved.length, 'chapter') }}
+          approved.
+        </p>
+        <p v-if="alreadyApproved.length">
+          Already approved, so no new email was sent:
+          {{ alreadyApproved.map(({ chapterId }) => chapterId).join(', ') }}
+        </p>
+      </div>
       <div class="button-container">
-        <span class="success" v-if="showSuccess">Saved!</span>
         <button
           class="uc-form-button"
           type="submit"
@@ -87,6 +135,9 @@ form {
   display: flex;
   flex-direction: column;
   gap: 24px;
+}
+.error {
+  color: $c-error-red;
 }
 .success {
   color: $c-success-green;

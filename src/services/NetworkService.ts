@@ -306,6 +306,16 @@ export function isNetworkError(err: unknown): err is NetworkError {
 }
 
 export type NTHSCloseStatus = 'closed' | 'alreadyClosed' | 'notFound' | 'failed'
+export type NTHSApprovalResult = {
+  chapterId: string
+  status:
+    | 'approved'
+    | 'alreadyApproved'
+    | 'missingAdvisor'
+    | 'closed'
+    | 'notFound'
+    | 'failed'
+}
 export type NTHSCloseChapter = {
   id: string
   name: string
@@ -1378,7 +1388,10 @@ export default {
     return httpGet<UserIdByEmailResponse>(`${API_ROOT}/user/email/${email}`)
   },
   adminNTHSAffiliateWithSchool(data: { chapterIds: string[] }) {
-    return httpPost<void>(`${ADMIN_ROOT}/nths/school-affiliation`, data)
+    return httpPost<{ results: NTHSApprovalResult[] }>(
+      `${ADMIN_ROOT}/nths/school-affiliation`,
+      data
+    )
   },
   getQuestions(data: { category: string }) {
     return httpPost<QuestionsResponse>(`${API_ROOT}/training/questions`, data)
