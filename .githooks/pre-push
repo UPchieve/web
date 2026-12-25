@@ -14,8 +14,6 @@
 # the chance to.
 set -uo pipefail
 
-cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
-
 remote="${1:-origin}"
 
 oids=()

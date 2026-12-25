@@ -1,2 +1,4 @@
 #!/bin/sh
-exec "$(dirname "$0")/../bin/run_git_hook.sh" pre-commit "$@"
+# core.hooksPath may name another checkout's .githooks, but git starts hooks at
+# the root of the tree being committed, so run that tree's own script.
+exec ./bin/run_git_hook.sh pre-commit "$@"
